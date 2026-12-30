@@ -1,5 +1,5 @@
 // The release package and the first server. Needs `build` and `build:server`.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -146,6 +146,17 @@ describe('the first server', () => {
     } finally {
       await broken.stop();
     }
+  });
+
+  it('refuses to start beside a live server, which keeps its socket', async () => {
+    const second = spawnSync(process.execPath, [path.join(folder, 'server/main.mjs')], {
+      env: { ...process.env, APP_SOCKET: server.socket },
+      encoding: 'utf8',
+      timeout: 10_000,
+    });
+    expect(second.status).toBe(1);
+    expect(second.stderr).toContain('Another server answers');
+    expect((await get(server.socket, '/config.json')).status).toBe(200);
   });
 
   it('stops on SIGTERM and replaces the socket of a killed server', async () => {

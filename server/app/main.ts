@@ -2,6 +2,7 @@
 // WP5 takes it over.
 import { chmodSync, lstatSync, readFileSync, unlinkSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { connect } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createStaticHandler, listFiles, readRules } from '../../tools/build/static.ts';
@@ -19,9 +20,27 @@ const server = createServer(
   }),
 );
 
-// A socket left behind by a killed process would block the next start.
+/** Whether a server listens there. Only a refused connection means that none does. */
+function answers(file: string): Promise<boolean> {
+  return new Promise((resolve, reject) => {
+    const connection = connect(file, () => {
+      connection.destroy();
+      resolve(true);
+    });
+    connection.on('error', (error: NodeJS.ErrnoException) => {
+      if (error.code === 'ECONNREFUSED' || error.code === 'ENOENT') resolve(false);
+      else reject(error);
+    });
+  });
+}
+
+// A socket left behind by a killed process would block the next start. A live one
+// belongs to another instance, which must keep it.
 try {
-  if (lstatSync(socket).isSocket()) unlinkSync(socket);
+  if (lstatSync(socket).isSocket()) {
+    if (await answers(socket)) throw new Error(`Another server answers on ${socket}`);
+    unlinkSync(socket);
+  }
 } catch (error) {
   if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
 }
