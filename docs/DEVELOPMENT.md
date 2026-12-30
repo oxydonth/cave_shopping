@@ -1,0 +1,75 @@
+# Development
+
+Contracts: [ARCHITECTURE.md](ARCHITECTURE.md). Commits and merging: [PRIVACY.md](PRIVACY.md).
+
+## Setup
+
+Node 22 (at least 22.22.2; `.nvmrc`).
+
+```sh
+npm ci
+npm run setup                       # the privacy hooks, see PRIVACY.md
+npx playwright install chromium webkit
+```
+
+Dependencies run no code at install time (`.npmrc`). WebKit needs system libraries that Playwright names when they are missing; on a system it does not support, WebKit runs only on GitHub.
+
+## Commands
+
+| Command | Does |
+|---|---|
+| `npm run dev` | App on `127.0.0.1` with hot reload; no service worker |
+| `npm run check` | Everything below except the browser tests |
+| `npm run format`, `format:check`, `lint`, `typecheck` | |
+| `npm test` | Unit and interface tests (`*.test.ts` in node, `src/**/*.test.tsx` in jsdom) |
+| `npm run test:db` | `server/tests` |
+| `npm run test:privacy` | The privacy check's own tests |
+| `npm run build`, `build:e2e`, `build:server` | `dist`, `dist-e2e`, `dist-server` |
+| `npm run test:build` | `tools/build/*.dist.test.ts`; needs `build` and `build:server` |
+| `npm run test:e2e` | Browser tests; needs `build` and `build:e2e` first |
+| `npm run ci:times` | Job durations of the last runs (`gh`, read-only) |
+
+`node tools/build/serve.mjs dist` serves a build with the real headers on `127.0.0.1`. `node tools/build/check-server.mjs <url>` or `--socket <path>` checks a server. `node tools/build/icons.mjs` draws the icons again.
+
+## `.env.config.json`
+
+In `npm run dev`, `/config.json` comes from this ignored file in the project folder:
+
+```json
+{ "format": 1, "release": "dev" }
+```
+
+The app has no build variables and no server address: the API is at `location.origin`.
+
+## Slots
+
+Each interface package has a folder with `slot.tsx` (default export: an `AppSlot`, types in `src/app/slot-types.ts`) and `messages.ts` (default export: a flat object without imports, keys prefixed with the slot id). Only the owner edits them. The registry is `src/app/slots.ts`; its order is the order of panels and of Providers, `sync` outermost.
+
+- Routes are relative (`week`, or `stock/*` for sub-paths). A tab or "More" entry is a `nav` entry with an absolute `to`.
+- Panels: `panels: { WeekCard: [{ Component, useHasContent? }] }`. A screen renders `<SlotPanels place="WeekCard" props={{ weekStart }} />`, or calls `usePanels('WeekCard', { weekStart })` to get the panels with content.
+- Translations go in `src/i18n/<lang>/<slot id>.ts`, `export default { … }`.
+
+## Tests
+
+- Browser tests: `tests/e2e/wp<n>-*.spec.ts`. They run on the `e2e` build: no server, `src/ui/fake` instead of the real port. Import `test` and `expect` from `./fixtures.ts`, which fails a run on any violation of the content policy. Wait for `html[data-app-ready]`. `tests/e2e/release` is for the build that ships.
+- Long tests read `SIM_SIZE`: `small` on pull requests, else `full`.
+- On GitHub the `db` job also has PostgreSQL 17, reached through `PGHOST`, `PGPORT`, `PGUSER` and `PGDATABASE`, without a password.
+
+## Release
+
+1. Raise `version` in `package.json` (`npm version <version> --no-git-tag-version`) through a pull request.
+2. On `main`: Actions → `release` → "Run workflow". It runs the privacy check and all of `ci.yml`, packs, attests and creates the release `v<version>`. An existing tag is refused.
+3. The home server fetches it and verifies the attestation.
+
+To look at a release locally: `npm run build && npm run build:server && node tools/build/release.mjs`, which writes `release/`.
+
+A new `http(s)` host in the built app fails `test:build`. Look where it comes from, then add it to `HOSTS` in `tools/build/release-scan.ts`.
+
+## Job times and the browser cache
+
+The jobs have no browser cache. It is to be added only if it measures faster: run the `e2e` job once as it is and once with an `actions/cache` step for `~/.cache/ms-playwright`, keyed by the Playwright version, keep the faster one and record both times here.
+
+Measured on the development machine, not on GitHub: see the table below.
+
+| Step | Seconds |
+|---|---|
