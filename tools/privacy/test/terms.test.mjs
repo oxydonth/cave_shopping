@@ -186,6 +186,26 @@ describe('targets', () => {
     'part of an identifier': [[`3f9${t}ab1`, `the ${t}ab`], [`5f0c1a2b-${t}-4000-8000-0000000000ab`, `id-${t}-x`], [`#a1${t}`, `#${t}`]],
   };
 
+  // [what is caught, the nearest thing that passes], with "#" for the number
+  const NOT_EXCUSED = {
+    'a row of values that looks like a decimal': [['A,#,90 g,60 g', 'A #,90 g'], ['#,90 g,60 g', '#,90 g'], ['x, #,5 g', 'x; #,5 g']],
+    'the kilocalories beside kilojoules': [['Energy 9811 kJ (#)', 'Energy, kJ (#)']],
+    'a number with its unit of energy': [['14 x # kcal', '14 x # jars'], ['May # kcal', 'May # jars'], ['v# kcal', 'v# jars'], ['#kcal', '#kg'], ['kcal # min', 'wait # min']],
+    'a word and a colon that are no host': [['targets.anna:#', 'example.com:#'], ['row [0]:#', '[::1]:#'], ['v1.people:#', 'http://people:#']],
+    'a letter that names the next field': [['A=# B=x', '# B of it'], ['M: # S: x', 'after # s of it'], ['A=# G=x', '# g of it'], ['M: # G: 90', '0 and # g: "x"'], ['# m', '# mm']],
+  };
+
+  for (const [name, pairs] of Object.entries(NOT_EXCUSED)) {
+    test(`caught: ${name}`, () => {
+      // A year, so that the date excuse would apply to it.
+      const listed = parseTerms(`target: ${year}`);
+      for (const [bad, good] of pairs) {
+        assert.deepEqual(matchTerms(listed, on2(bad.replaceAll('#', year))).map((f) => f.line), [2], bad);
+        assert.deepEqual(matchTerms(listed, on2(good.replaceAll('#', year))), [], good);
+      }
+    });
+  }
+
   for (const [name, pairs] of Object.entries(SOMETHING_ELSE)) {
     test(`${name} passes`, () => {
       const listed = parseTerms(`target: ${name === 'a date' ? year : t}`);

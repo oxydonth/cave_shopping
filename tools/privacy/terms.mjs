@@ -187,24 +187,38 @@ export function isKilojoule(s, start, end) {
   if (/^ ?-?\(?(?:kj|kilojoule|کیلو ?ژول)/i.test(after)) return true;
   if (/^ ?-?(?:kcal|cal|kalor|calor|کیلو ?کالری|کالری)/i.test(after)) return false;
   const before = s.slice(Math.max(0, start - 20), start);
-  return /(?:kj|kilojoules?|کیلو ?ژول)[)"'\]]* ?[:=(]? ?["']?$/i.test(before);
+  // After an amount ("<number> kJ (") comes the same energy in the other unit.
+  return /(?<![0-9] ?)(?:kj|kilojoules?|کیلو ?ژول)[)"'\]]* ?[:=(]? ?["']?$/i.test(before);
 }
 
 // A listed target counts wherever it is written. Only a number that is plainly
 // something else passes: another unit, a date, a version, a port, a length of
-// time or a size by its name, or a part of an identifier.
+// time or a size by its name, or a part of an identifier. Written with its unit
+// of energy it never passes.
+const ENERGY_AFTER = /^(?:[.,]0{1,2})?[ \-]?\(?(?:k?cal(?:s|ories?)?(?![\p{L}])|kilokalorien|kalorien|کیلو ?کالری|کالری)/u;
+const ENERGY_BEFORE = /(?:(?<![\p{L}])k?cals?|calories|kalorien|کالری)["')\]]* ?[:=(|]? ?["']?$/u;
 const UNITS = [
-  'mg|μg|mcg|kg|g|gr|gramm|grams?|ml|cl|dl|l|liters?|litres?',
-  'ms|s|sec|secs|seconds?|min|mins|minutes?|h|hrs?|hours?',
-  'b|bytes?|kb|mb|gb|tb|kib|mib|gib',
+  'mg|μg|mcg|kg|gr|gramm|grams?|ml|cl|dl|liters?|litres?',
+  'ms|sec|secs|seconds?|min|mins|minutes?|hrs?|hours?',
+  'bytes?|kb|mb|gb|tb|kib|mib|gib',
   '€|eur|euros?|\\$|usd|£|gbp|chf|ct|cents?|%|percent|prozent',
-  'mm|cm|km|m|px|pt|rem|em|dp|dpi|hz|khz|mhz|ghz|rpm|mah|wh|kwh|kw|w|v|°[cf]?',
+  'mm|cm|km|px|pt|rem|em|dp|dpi|hz|khz|mhz|ghz|rpm|mah|wh|kwh|kw|°[cf]?',
   'chars?|characters?|zeichen|tokens?|lines?|zeilen|rows?|words?|items?|entries|files?',
   'offers?|angebote?|users?|stars?|requests?|times|mal',
   'گرم|کیلو ?گرم|تومان|ریال|میلی|ثانیه',
 ].join('|');
-const UNIT_AFTER = new RegExp(`^[ \\-]?(?:${UNITS})(?![\\p{L}\\p{N}_])`, 'u');
-const DECIMAL_WITH_UNIT = new RegExp(`^,[0-9]{1,2} ?(?:${UNITS})(?![\\p{L}\\p{N}_])`, 'u');
+// One letter is a unit only if it does not name the next field: "<n> S: x",
+// "<n> B=x". Grams and litres are written before a colon in prose, so for those
+// only "=" or a colon with a number counts.
+const ANY_UNIT = [
+  `(?:${UNITS})(?![\\p{L}\\p{N}_])`,
+  `[bsh](?![\\p{L}\\p{N}_])(?! ?[:=])`,
+  `[gl](?![\\p{L}\\p{N}_])(?! ?=| ?: ?["']?[0-9])`,
+].join('|');
+const UNIT_AFTER = new RegExp(`^[ \\-]?(?:${ANY_UNIT})`, 'u');
+const DECIMAL_WITH_UNIT = new RegExp(`^,[0-9]{1,2} ?(?:${ANY_UNIT})`, 'u');
+// A comma on either side makes it a row of values, not a decimal.
+const ROW_AFTER = /^,[0-9]+[^,\n]{0,8},[ ]?[0-9]/;
 const CURRENCY_BEFORE = /(?:€|\$|£|(?<![a-z])(?:eur|usd|gbp|chf)) ?$/;
 const MONTHS = (
   'january february march april may june july august september october november december ' +
@@ -221,8 +235,16 @@ const DATE_BEFORE = [
 ];
 const DATE_AFTER = /^(?:-(?:0[1-9]|1[0-2])(?![0-9])|\/(?:0[1-9]|1[0-2])\/[0-3][0-9])/;
 const VERSION_BEFORE = /(?:@|\^|(?<![a-z0-9])v)$/;
-const PORT_BEFORE =
-  /(?:(?:localhost|[0-9]\.[0-9]{1,3}|[a-z0-9\-]\.[a-z]{2,}|\]):|(?<![a-z])port["']?(?: ?[:=])? ?["']?)$/;
+// A port follows a real host, or the word.
+const HOST = [
+  'localhost',
+  '(?:[0-9]{1,3}\\.){3}[0-9]{1,3}',
+  '\\[[0-9a-f]*:[0-9a-f:.]*\\]',
+  '(?:[a-z0-9\\-]+\\.)+(?:com|net|org|io|dev|app|de|eu|co|ai|local|internal|test|example|invalid|lan|arpa)',
+].join('|');
+const PORT_BEFORE = new RegExp(
+  `(?:(?<![a-z0-9.\\-])(?:${HOST}):|://[^\\s/"']*:|(?<![a-z])port["']?(?: ?[:=])? ?["']?)$`,
+);
 // "timeoutMs: 2000" or width="1500": the name before says what the number is.
 const NAMED_BEFORE =
   /(?<![a-z])[a-z_]*(?:timeout|delay|interval|duration|_ms|width|height|max_?length|bytes)(?:_?ms)?["']? ?[:=(] ?["'{]?$/;
@@ -255,7 +277,11 @@ function isSomethingElse(s, start, end, value) {
   if (/^['_\u066C][0-9]{3}(?![0-9])/.test(after)) return true;
   const separator = /[^0-9]/.exec(s.slice(start, end))?.[0];
   if (separator && after[0] === separator && /^.[0-9]{3}(?![0-9])/.test(after)) return true;
-  if (UNIT_AFTER.test(after) || DECIMAL_WITH_UNIT.test(after) || CURRENCY_BEFORE.test(before)) return true;
+  if (ENERGY_AFTER.test(after)) return false;
+  // "kcal <n> min" is a minimum, not minutes.
+  if (ENERGY_BEFORE.test(before) && /^ ?min(?![\p{L}])/u.test(after)) return false;
+  if (UNIT_AFTER.test(after) || CURRENCY_BEFORE.test(before)) return true;
+  if (DECIMAL_WITH_UNIT.test(after) && !/, ?$/.test(before) && !ROW_AFTER.test(after)) return true;
   if (isKilojoule(s, start, end)) return true;
   const year = [19, 20].includes(Math.floor(value / 100));
   if (year && (DATE_AFTER.test(after) || DATE_BEFORE.some((re) => re.test(before)))) return true;

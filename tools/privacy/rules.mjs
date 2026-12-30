@@ -315,16 +315,25 @@ function* sessionLink(s) {
 
 // A password written out as a value. Variables, placeholders and values that are
 // put together at run time pass.
-const PASSWORD_NAME = '(?:pass(?:word|wd|wort)|kennwort|(?<![a-z])pwd|_pass(?![a-z]))';
-const PASSWORD_QUOTED = new RegExp(
-  `${PASSWORD_NAME}["']?[ \\t]{0,3}(?::=|=>|:|=)[ \\t]{0,3}(["'\`])((?:(?!\\1)[^\\n\\\\]){1,200})\\1(?![ \\t]*(?:\\+|\\.(?:join|repeat|concat)\\b))`,
-  'giu',
-);
+const PASSWORD_NAME = '(?:pass(?:word|wd|wort|phrase)|kennwort|(?<![a-z])pwd|_pass(?![a-z]))';
+// Names that mean other things too: only a value that looks like a password counts.
+const SHORT_NAME = '(?<![a-z])(?:pass|psk)(?![a-z])';
+const quoted = (name) =>
+  new RegExp(
+    `${name}["']?[ \\t]{0,3}(?::=|=>|:|=)[ \\t]{0,3}(["'\`])((?:(?!\\1)[^\\n\\\\]){1,200})\\1(?![ \\t]*(?:\\+|\\.(?:join|repeat|concat)\\b))`,
+    'giu',
+  );
 // Without quotes only where the line is an assignment, or after a command option.
-const PASSWORD_LINE = new RegExp(
-  `^[ \\t]*(?:export[ \\t]+|-[ \\t]+)?[A-Za-z0-9_.\\-]{0,60}${PASSWORD_NAME}[ \\t]{0,3}[:=][ \\t]{0,3}([^\\s"'\`#,;]{4,200})[ \\t]*(?=$|#)`,
-  'gimu',
-);
+const assigned = (name) =>
+  new RegExp(
+    `^[ \\t]*(?:export[ \\t]+|-[ \\t]+)?[A-Za-z0-9_.\\-]{0,60}${name}[ \\t]{0,3}[:=][ \\t]{0,3}([^\\s"'\`#,;]{4,200})[ \\t]*(?=$|#)`,
+    'gimu',
+  );
+const PASSWORD_QUOTED = quoted(PASSWORD_NAME);
+const PASSWORD_LINE = assigned(PASSWORD_NAME);
+const SHORT_QUOTED = quoted(SHORT_NAME);
+const SHORT_LINE = assigned(SHORT_NAME);
+const likePassword = (value) => value.length >= 8 && /\p{L}/u.test(value) && /[0-9!@#$%^&*+=?]/.test(value);
 const PASSWORD_OPTION = /--(?:password|passwd|pwd)(?:=| )([^\s"'`#,;]{4,200})/giu;
 const NOT_A_PASSWORD = new RegExp(
   [
@@ -356,6 +365,12 @@ function* password(s) {
       // A call, a list or a type is code.
       if (/[()[\]{}<>|]/.test(value) || !/[0-9!@#$%^&*+=?]/.test(value)) continue;
       if (!NOT_A_PASSWORD.test(value)) yield m.index;
+    }
+  }
+  for (const [re, group] of [[SHORT_QUOTED, 2], [SHORT_LINE, 1]]) {
+    for (const m of matches(re, s)) {
+      const value = m[group];
+      if (looksChosen(value) && likePassword(value) && !/[()[\]{}<>|]/.test(value) && !NOT_A_PASSWORD.test(value)) yield m.index;
     }
   }
 }
@@ -502,6 +517,9 @@ const MEASURE =
 const METRES = /(?<![\p{N}.,])[12][.,][0-9]{2} ?m(?![\p{L}²³])/giu;
 const BODY_KEY =
   /(?:(?:weight|gewicht)_?(?:in_?)?(?:kg|kilos?)|(?:height|groesse|größe)_?(?:in_?)?cm|age_?(?:in_?)?years|body_?weight|k(?:ö|oe)rpergewicht)["']?[ \t]{0,3}[:=][ \t]{0,3}["']?[1-9][0-9]/giu;
+// The weight a person starts from or aims at, as a field.
+const GOAL_KEY =
+  /(?:start(?:ing)?|current|target|goal|initial|ideal|latest|ziel)[_\-]?(?:body[_\-]?)?(?:weight|gewicht)["']?[ \t]{0,3}[:=][ \t]{0,3}["']?([1-9][0-9]{1,2}(?:\.[0-9]{1,2})?)(?![\p{N}]| ?(?:g|mg|ml|px)(?![\p{L}]))/giu;
 const AGE_KEY = /(?<![\p{L}\p{N}_\-])(?:age|alter)["']?[ \t]{0,3}[:=][ \t]{0,3}["']?([0-9]{1,3})(?![\p{N}.])/giu;
 const BMI = [
   /(?<![\p{L}])bmi(?![\p{L}])[^0-9\n]{0,25}([0-9]{2}(?:[.,][0-9]{1,2})?)(?![\p{N}])/giu,
@@ -553,7 +571,7 @@ function bodySize(value, unit) {
 
 // A column of a table: "| Name | Weight (kg) |" or "name,weight,height".
 const COLUMN =
-  /^(?:body[ _\-]?)?(weight|gewicht|körpergewicht|وزن|height|größe|groesse|körpergröße|قد)(?:[ _]?[([]?(?:in )?(?:kg|cm)[)\]]?)?$/iu;
+  /^(?:(?:body|start(?:ing)?|current|target|goal|initial|latest|ideal|ziel|aktuelles)[ _\-]?)?(weight|gewicht|körpergewicht|وزن|height|größe|groesse|körpergröße|قد)(?:[ _]?[([]?(?:in )?(?:kg|cm)[)\]]?)?$/iu;
 const WEIGHT_COLUMN = /gewicht|weight|وزن/iu;
 const CELL = /^([0-9]{2,3}(?:[.,][0-9]{1,2})?)(?: ?(?:kg|cm))?$/;
 const bare = (cell) => cell.replace(/^[\s*_`"']+|[\s*_`"']+$/g, '');
@@ -579,6 +597,18 @@ function* tableRows(s) {
     for (const delimiter of ['|', '\t', ';', ',']) {
       if (!line.includes(delimiter)) continue;
       const cells = line.split(delimiter);
+      // The same table turned round: the first cell names what the row holds.
+      const first = cells.findIndex((cell) => bare(cell) !== '');
+      const head = first < 0 ? null : COLUMN.exec(bare(cells[first]));
+      if (head) {
+        const weight = WEIGHT_COLUMN.test(head[1]);
+        const inRange = (cell) => {
+          const m = CELL.exec(bare(cell));
+          const value = m ? number(m[1]) : 0;
+          return value >= (weight ? 30 : 100) && value <= (weight ? 300 : 230);
+        };
+        if (cells.slice(first + 1).some(inRange)) yield at;
+      }
       const columns = [];
       cells.forEach((cell, index) => {
         const m = COLUMN.exec(bare(cell));
@@ -633,6 +663,7 @@ function* bodyData(s) {
   yield* tableRows(s);
   yield* weightAndHeight(s);
   for (const m of matches(BODY_KEY, s)) yield m.index;
+  for (const m of matches(GOAL_KEY, s)) if (+m[1] >= 30 && +m[1] <= 300) yield m.index;
   for (const m of matches(AGE_KEY, s)) if (+m[1] >= 10 && +m[1] <= 110) yield m.index;
   yield* bodyMassIndex(s);
 }

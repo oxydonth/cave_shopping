@@ -91,6 +91,10 @@ const CASES = [
   ['password', 'a JSON field', (v) => `{ "password": ${v} }`, j('"s3', 'cret!pw"'), '"<password>"'],
   ['password', 'an environment line', (v) => `DB_PASSWORD=${v}`, j('Zx9', 'kq2!'), '${DB_PASSWORD}'],
   ['password', 'a settings line', (v) => `  password: ${v}`, j('Tr0ub', '4dor'), 'postgres'],
+  ['password', 'a passphrase', (v) => `PASSPHRASE=${v}`, j('Zx9', 'kq2!vv'), '${PASSPHRASE}'],
+  ['password', 'the name "pass"', (v) => `  pass: ${v}`, j('Zx9', 'kq2!vv'), 'true'],
+  ['password', 'a quoted "pass"', (v) => `{ pass: ${v} }`, j("'Zx9", "kq2!vv'"), "'12/12/12'"],
+  ['password', 'a Wi-Fi key', (v) => `wifi_psk=${v}`, j('blue7', 'horse42'), 'bluehorses'],
   ['password', 'a command option', (v) => `psql --password=${v} app`, j('Zx9', 'kq2'), '$PGPASSWORD'],
   ['password', 'between backticks', (v) => `const password = ${v};`, j('`Hunt', 'er22`'), '`otherPhone`'],
   ['password', 'German', (v) => `passwort = ${v}`, j('"Geheim', '-42"'), '"Passwort"'],
@@ -115,6 +119,10 @@ const CASES = [
   // body-data: tables and pairs
   ['body-data', 'a table', (v) => `| Name | Weight (kg) | Note |\n|---|---|---|\n| A | ${v} | x |`, j('7', '2'), 'n/a', 3],
   ['body-data', 'a CSV file', (v) => `name,height,city\nA,${v},x`, j('18', '3'), '-', 2],
+  ['body-data', 'a row that starts with the header', (v) => `| Weight (kg) | ${v} | ${v} |`, j('7', '2'), 'n/a'],
+  ['body-data', 'a CSV row that starts with the header', (v) => `height,${v}`, j('18', '3'), '-'],
+  ['body-data', 'a start weight column', (v) => `| Name | Start weight |\n|---|---|\n| A | ${v} |`, j('7', '2'), 'n/a', 3],
+  ['body-data', 'a start weight field', (v) => `{"startWeight": ${v}}`, j('72', '.4'), '0'],
   ['body-data', 'two fields without quotes', (v) => `weight: ${v}, height: 183`, j('7', '2'), 'unknown'],
   // calorie-target
   ['calorie-target', 'a daily target', (v) => `Daily target: ${v} kcal`, '1873', '187'],

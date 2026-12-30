@@ -273,6 +273,31 @@ async function analyse(source, state, depth = 0) {
   for (const command of parseShell(source)) await analyseCommand(command, state, depth);
 }
 
+// Commands `find -exec` can run on any file without changing it.
+const READERS = new Set(
+  'basename cat cksum cmp diff dirname du echo egrep fgrep file grep head ls md5sum printf readlink realpath rg sha1sum sha256sum stat tail test wc'.split(' '),
+);
+const FIND_WRITES = /^-(?:delete|fls|fprint0?|fprintf)$/;
+const FIND_RUNS = /^-(?:exec|execdir|ok|okdir)$/;
+const FIND_MATCHES = /^-i?(?:path|wholename|name)$/;
+
+/** Whether the `find` with these arguments may change what it finds. */
+const findChanges = (texts) =>
+  texts.some((t, i) => FIND_WRITES.test(t) || (FIND_RUNS.test(t) && !READERS.has((texts[i + 1] ?? '').split('/').at(-1))));
+
+/** Whether the argument at `i` is a pattern that `find` leaves alone. */
+function findSkips(texts, i) {
+  if (!FIND_MATCHES.test(texts[i - 1] ?? '')) return false;
+  // With -delete or -depth, -prune does nothing.
+  if (texts.some((t) => t === '-delete' || t === '-depth')) return false;
+  const negated = texts[i - 2] === '!' || texts[i - 2] === '-not';
+  if (negated) return !texts.some((t) => t === '-o' || t === '-or' || t === ',');
+  let k = i + 1;
+  while (texts[k] === '-o' && FIND_MATCHES.test(texts[k + 1] ?? '')) k += 3;
+  if (texts[k] === ')') k += 1;
+  return texts[k] === '-prune' && texts[k + 1] === '-o';
+}
+
 async function analyseCommand(command, state, depth) {
   let words = [...command.words];
   // Also as seen from the current folder, which may be inside .git.
@@ -366,8 +391,8 @@ async function analyseCommand(command, state, depth) {
     return analyseCommand({ ...command, words: rest, redirects: [] }, state, depth);
   }
   if (name === 'find') {
-    const changes = args.some((w) => /^-(?:delete|exec|execdir|ok|okdir|fprint0?|fprintf)$/.test(w.text));
-    if (changes && args.some((w) => !w.text.startsWith('-') && inGit(w.text))) {
+    const texts = args.map((w) => w.text);
+    if (findChanges(texts) && texts.some((t, i) => !t.startsWith('-') && inGit(t) && !findSkips(texts, i))) {
       refuse('changing .git/config or .git/hooks is not allowed');
     }
     for (let i = 0; i < args.length; i += 1) {
