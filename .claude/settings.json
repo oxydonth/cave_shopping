@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Monitor|PowerShell|mcp__terminal__run_in_terminal",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "guard=\"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --show-toplevel)/tools/privacy/claude-guard.mjs\"; [ -s \"$guard\" ] || { echo \"privacy rule: refused: this checkout has no tools/privacy/claude-guard.mjs. In your own terminal, switch to a branch that has it (git switch <branch>), or merge that branch here.\" >&2; exit 2; }; node \"$guard\" || exit 2",
+            "onFailure": "block",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

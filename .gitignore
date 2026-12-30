@@ -1,0 +1,18 @@
+# Environment files may hold secrets.
+.env*
+
+# Receipts and exports are private. Anchored, so that source folders such as
+# src/ui/receipts stay tracked.
+/receipts/
+/exports/
+cave-shopping-*
+*.pdf
+
+# The word list belongs outside the repository; this is only a safety net.
+private-terms.txt
+
+# Personal Claude Code settings.
+.claude/settings.local.json
+.claude/worktrees/
+
+node_modules/
