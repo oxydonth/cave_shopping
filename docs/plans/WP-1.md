@@ -26,7 +26,7 @@ Caret ranges plus a committed `package-lock.json`; `engines.node >=22.22.2`, `.n
 | `zod` | 4.6.7 | Checking config, server replies, offers and receipts |
 | `pg` | 8.23.1 | Server code (WP5, WP7) |
 
-Development: `vite` 8.4.6, `@vitejs/plugin-react` 6.4.0, `typescript` 6.0.3, `vitest` 5.1.2, `jsdom` 31.3.0, `@testing-library/react` 16.3.3, `/dom` 10.4.2, `/user-event` 14.6.15, `/jest-dom` 8.0.0, `eslint` 10.17.0, `@eslint/js` 10.0.1, `typescript-eslint` 8.79.0, `eslint-plugin-react-hooks` 7.1.1, `eslint-config-prettier` 10.2.0, `globals` 17.15.1, `prettier` 3.10.3, `vite-plugin-pwa` 2.0.0, `workbox-build` and `-window` 7.4.1, `@playwright/test` 1.66.1, `@types/node` 22.20.8, `@types/react` 19.3.4, `@types/react-dom` 19.3.0, `@types/pg` 8.23.1, `fast-check` 5.0.1, `fake-indexeddb` 6.2.9, `@electric-sql/pglite` 0.4.6. Anything else is added by the package that needs it.
+Development: `vite` 8.4.6, `@vitejs/plugin-react` 6.4.0, `typescript` 6.0.3, `vitest` 5.1.2, `jsdom` 31.3.0, `@testing-library/react` 16.3.3, `/dom` 10.4.2, `/user-event` 14.6.15, `/jest-dom` 8.0.0, `eslint` 10.17.0, `@eslint/js` 10.0.1, `typescript-eslint` 8.79.0, `eslint-plugin-react-hooks` 7.1.1, `eslint-config-prettier` 10.2.0, `globals` 17.15.1, `prettier` 3.10.3, `vite-plugin-pwa` 2.0.0, `workbox-build` and `-window` 7.4.1, `@playwright/test` 1.66.1, `@types/node` 22.20.8, `@types/react` 19.3.4, `@types/react-dom` 19.3.0, `@types/pg` 8.23.1, `fast-check` 5.0.1, `fake-indexeddb` 6.2.9, `@electric-sql/pglite` 0.4.6, `yaml` 2.9.1 (tests that parse the workflows). `overrides`: `workbox-build` uses `glob` ^15, because the lock file entry of glob 11 carries a deprecation notice with an email address, which the privacy check refuses. Anything else is added by the package that needs it.
 
 ## 3. Files and interfaces
 | Path | Content |
@@ -39,7 +39,7 @@ Development: `vite` 8.4.6, `@vitejs/plugin-react` 6.4.0, `typescript` 6.0.3, `vi
 | `eslint.config.js`, `.prettierrc.json`, `.prettierignore` | Prettier ignores `docs`, `tools/privacy`, `.githooks`, `.claude`, `privacy.yml` |
 | `src/domain/dates.ts` | `addDays(d, n)`, `diffDays(a, b)`, `weekStartOf(d, shoppingWeekday)` (the latest day after a shopping weekday that is not after `d`), `weekday(d): 1..7` (Monday 1); arithmetic with `Date.UTC`, formatted with `getUTC*` |
 | `src/domain/random.ts` | `rng(seed: number): () => number`, mulberry32 |
-| `src/data/{ingredients,recipes}/index.ts` | Stubs: empty maps, `AISLES = []`, `type Aisle = string`, for WP2 and WP3 |
+| `src/data/{ingredients,recipes}/index.ts` | Stubs: empty maps, `AISLES = []`, `FAMILIES = []`, an empty `VINEGAR` and `attribution` with their contract types, `type Aisle = string`, for WP2 and WP3 |
 | `src/sync/store-version.ts` | `export const STORE_VERSION = 0` and `SERVES_API = false`, no imports; WP5 takes it over and sets `true` only in the pull request that completes the API |
 | `src/ui/fake/index.tsx` | Stub `FakeProvider` that renders its children; WP6 takes it over |
 | `src/app/` | `main.tsx`, `App.tsx`, `zod-setup.ts`, `slots.ts`, `slots.e2e.ts`, `slot-types.ts`, `Shell.tsx`, `More.tsx`, `SlotPanels.tsx`, `UpdateBanner.tsx`, `config.ts`, `today.ts`, `base.css` (logical properties only, system fonts) |
@@ -54,11 +54,10 @@ Development: `vite` 8.4.6, `@vitejs/plugin-react` 6.4.0, `typescript` 6.0.3, `vi
 `zod-setup.ts` is `import { z } from 'zod'; z.config({ jitless: true })`. It is the **first import** of `main.tsx` and every `worker.ts`: zod tries `new Function` when a schema is defined, so a later call is too late.
 
 ### Shared types (`src/domain/types.ts`)
-Holds the "Types" block of ARCHITECTURE unchanged (`Shop` included), and every type that one package exports and another reads, copied from the plan that describes it, with anything those types refer to. `Aisle` comes from the ingredients stub.
+Holds the "Types" block of ARCHITECTURE unchanged (`Shop` included), and, except `SyncData` and `Row` (WP5 defines them in `src/sync`), every type that one package exports and another reads, copied from the plan that describes it, with anything those types refer to. `Aisle` comes from the ingredients stub.
 
 | From | Types |
 |---|---|
-| WP-5 | `SyncData` |
 | WP-10 | `TripPrediction` |
 | WP-11 | `Lot`, `Move`, `StockAction`, `AddPrefill`, `Write` |
 | WP-15 | `IngredientDraft` (with `traces`), `ScanPanel` (`onStock` and `onHousehold` return `Promise<void>`), `OffProduct`, `LookupReply` |
