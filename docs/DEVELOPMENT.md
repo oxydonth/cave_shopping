@@ -69,7 +69,15 @@ A new `http(s)` host in the built app fails `test:build`. Look where it comes fr
 
 The jobs have no browser cache. It is to be added only if it measures faster: run the `e2e` job once as it is and once with an `actions/cache` step for `~/.cache/ms-playwright`, keyed by the Playwright version, keep the faster one and record both times here.
 
-Measured on the development machine, not on GitHub: see the table below.
+Nothing is measured on GitHub yet. On a development machine, 31 December 2026, from a fresh clone, with a warm npm cache and the browsers present:
 
-| Step | Seconds |
-|---|---|
+| Job | Steps | Seconds |
+|---|---|---|
+| `quick` | `npm ci`, `format:check`, `lint`, `typecheck` | 7 |
+| `unit` | `npm ci`, `test`, `test:privacy` (59 of the seconds) | 63 |
+| `build` | `npm ci`, three builds, `test:build` | 13 |
+| `e2e` | `npm ci`, two builds, the Chromium projects (16 tests) | 11 |
+| `db` | `npm ci`, `test:db` (no tests yet, no PostgreSQL) | 3 |
+| `package` | `npm ci`, two builds, `release.mjs` | 4 |
+
+GitHub adds the start of the runner, the checkout and, for `e2e`, the browser install with its system packages (the download alone, with WebKit, took 26 s here). `e2e-webkit` and `screens` were not measured: WebKit does not start on the development machine, and there are no screenshot tests yet.
