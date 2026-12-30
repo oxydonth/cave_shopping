@@ -11,7 +11,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "build:e2e": "vite build --mode e2e --outDir dist-e2e",
-    "build:server": "vite build --config vite.server.config.ts",
+    "build:server": "vite build --config vite.server.config.ts --app",
     "typecheck": "tsc -p tsconfig.app.json && tsc -p tsconfig.node.json",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",

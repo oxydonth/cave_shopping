@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
 import pkg from './package.json' with { type: 'json' };
 
 const path = (p: string) => fileURLToPath(new URL(p, import.meta.url));
@@ -25,6 +26,53 @@ function devConfig(): Plugin {
   };
 }
 
+/** The fake port and its registry never ship: fail if the release graph has them. */
+export function noFakePort(): Plugin {
+  return {
+    name: 'no-fake-port',
+    apply: 'build',
+    buildEnd() {
+      for (const id of this.getModuleIds()) {
+        const file = id.replaceAll('\\', '/');
+        if (file.includes('/src/ui/fake/') || file.includes('/src/app/slots.e2e.ts')) {
+          this.error(`Fake data must not ship: ${file.slice(file.indexOf('/src/'))} is in the release build`);
+        }
+      }
+    },
+  };
+}
+
+// Updates are offered, never forced: no skipWaiting, no clientsClaim.
+const pwa = VitePWA({
+  registerType: 'prompt',
+  injectRegister: false,
+  includeManifestIcons: false,
+  manifest: {
+    name: 'Cave Shopping',
+    short_name: 'Meals',
+    id: '/',
+    start_url: '/',
+    scope: '/',
+    display: 'standalone',
+    theme_color: '#2f5d46',
+    background_color: '#2f5d46',
+    icons: [
+      { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+      { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+    ],
+  },
+  workbox: {
+    globPatterns: ['**/*.{js,css,html,png,svg,woff2,json,webmanifest,wasm}'],
+    globIgnores: ['config.json'],
+    maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+    navigateFallback: '/index.html',
+    navigateFallbackDenylist: [/^\/api\//, /^\/status\//, /^\/config\.json/],
+    cleanupOutdatedCaches: true,
+    inlineWorkboxRuntime: true,
+  },
+});
+
 export default defineConfig(({ mode }) => {
   const e2e = mode === 'e2e';
   return {
@@ -36,6 +84,7 @@ export default defineConfig(({ mode }) => {
     build: { assetsInlineLimit: 0, sourcemap: false },
     server: { host: '127.0.0.1' },
     preview: { host: '127.0.0.1' },
-    plugins: [react(), devConfig()],
+    plugins: [react(), devConfig(), e2e ? null : noFakePort(), pwa],
+    worker: { plugins: () => (e2e ? [] : [noFakePort()]) },
   };
 });
