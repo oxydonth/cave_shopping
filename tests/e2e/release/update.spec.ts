@@ -205,19 +205,47 @@ test('without sw-keep.js the old tab would lose its files', async ({ context, pa
   }
 });
 
-test('"Reload" works on the very first visit, where no worker controls the page', async ({ page }) => {
+/** A first visit, never reloaded. */
+async function visit(page: Page, url: string) {
+  await page.goto(url);
+  await ready(page);
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+}
+
+test('a first visit that never reloads keeps its files through an update', async ({ context, page }) => {
   const { served, server } = await release();
   try {
-    await page.goto(server.url);
-    await ready(page);
-    await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
-    expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(false);
+    await visit(page, server.url);
+    await page.evaluate(() => Object.assign(window, { unsaved: 'typed' }));
+    // The first worker takes the page over without reloading it or offering anything.
     await expect(banner(page)).toHaveCount(0);
+    const other = await context.newPage();
+    await installed(other, server.url);
+    expect(await page.evaluate(() => (window as unknown as { unsaved?: string }).unsaved)).toBe('typed');
+
+    deploy(b, served);
+    await offered(other);
+    await reload(other);
+    await expect.poll(() => running(other)).toBe('b');
+    expect(await running(page)).toBe('a');
+    expect(await lazy(page)).toBe('a');
+  } finally {
+    await server.close();
+  }
+});
+
+test('"Reload" works on a page that no worker controls', async ({ page }) => {
+  const { served, server } = await release();
+  try {
+    await visit(page, server.url);
+    // A forced reload leaves the page uncontrolled.
+    const session = await page.context().newCDPSession(page);
+    await session.send('Page.reload', { ignoreCache: true });
+    await page.waitForFunction(() => document.readyState === 'complete' && !navigator.serviceWorker.controller);
+    await ready(page);
 
     deploy(b, served);
     await offered(page);
-    // Its files came through the HTTP cache while the worker was installed.
-    expect(await page.evaluate(() => fetch('/assets/lazy-a.js').then((r) => r.status))).toBe(200);
     await reload(page);
     await expect.poll(() => running(page)).toBe('b');
     await ready(page);

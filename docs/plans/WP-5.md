@@ -222,7 +222,7 @@ Files: `tables`, `stamp`, `merge`, `ids`, `store`, `store-version`, `engine`, `s
 
 ## 5. Export, deletion, removal
 - **Export:** one JSON file with all rows, unsent ones included, works offline; **no weight, goals, height or notes of anyone.** `exportOwn` writes one's own to a separate file. Files: `cave-shopping-household-<date>.json` with `"kind": "cave_shopping/household"`, and `cave-shopping-weight-<date>.json` with `"kind": "cave_shopping/weight"`; always indented, so that WP0's check finds the text. An export is for reading and keeping; it cannot be loaded back in. Recovery comes from the server's backups.
-- **Delete all data:** needs the password. The database checks it in the same transaction, deletes **every row of the household at once**, clears the claims and adds the epoch `wiped`. The phone clears its store and `cave_shopping:barcode:*`. A phone that is offline erases or exports when it next connects. Accounts stay.
+- **Delete all data:** needs the password. The database checks it in the same transaction, deletes **every row of the household at once**, clears the claims and adds the epoch `wiped`. The phone clears its store and `cave_shopping:barcode:*`. It leaves Cache Storage alone, which holds only public app files. A phone that is offline erases or exports when it next connects. Accounts stay.
 - **Weigh-ins and trial data:** deleting empties the content, on the server at that phone's next sync, and sets the flag. An empty row with its date stays until "Delete all data", because id and date belong together. "Delete my weight data" says: "The weights are gone. The dates on which you weighed yourself stay on the server."
 - **Backups follow later.** All these dialogs carry the text of WP-16 section 6.
 
