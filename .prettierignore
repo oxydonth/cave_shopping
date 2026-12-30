@@ -1,0 +1,14 @@
+docs
+tools/privacy
+.githooks
+.claude
+.github/workflows/privacy.yml
+package-lock.json
+LICENSE
+dist
+dist-e2e
+dist-server
+release
+coverage
+test-results
+playwright-report

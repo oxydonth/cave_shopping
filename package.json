@@ -1,13 +1,70 @@
 {
   "name": "cave_shopping",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.22.2"
   },
   "scripts": {
     "setup": "node tools/privacy/setup.mjs",
-    "test": "npm run test:privacy",
-    "test:privacy": "node --test \"tools/privacy/test/*.test.mjs\""
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "build:e2e": "vite build --mode e2e --outDir dist-e2e",
+    "build:server": "vite build --config vite.server.config.ts",
+    "typecheck": "tsc -p tsconfig.app.json && tsc -p tsconfig.node.json",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run --project logic --project ui",
+    "test:db": "vitest run --project db --passWithNoTests",
+    "test:build": "vitest run --project build",
+    "test:privacy": "node --test \"tools/privacy/test/*.test.mjs\"",
+    "test:e2e": "playwright test",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run test:db && npm run test:privacy && npm run build && npm run build:e2e && npm run build:server && npm run test:build",
+    "ci:times": "node tools/build/ci-times.mjs"
+  },
+  "dependencies": {
+    "idb": "^8.0.4",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.5",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.4.6",
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "fake-indexeddb": "^6.2.9",
+    "fast-check": "^5.0.1",
+    "globals": "^17.15.1",
+    "jsdom": "^31.3.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.79.0",
+    "vite": "^8.4.6",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2",
+    "workbox-build": "^7.4.1",
+    "workbox-window": "^7.4.1",
+    "yaml": "^2.9.1"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": "^15.0.20"
+    }
   }
 }

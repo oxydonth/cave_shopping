@@ -16,3 +16,12 @@ private-terms.txt
 .claude/worktrees/
 
 node_modules/
+
+# Build and test output.
+/dist/
+/dist-e2e/
+/dist-server/
+/release/
+/coverage/
+/test-results/
+/playwright-report/

@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["es2023", "dom", "dom.iterable"],
+    "types": ["node"]
+  },
+  "files": null,
+  "include": ["server", "tools/**/*.ts", "deploy", "tests", "*.config.ts"]
+}
