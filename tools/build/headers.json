@@ -12,6 +12,7 @@
     { "match": "/", "headers": { "Cache-Control": "no-cache" } },
     { "match": "/index.html", "headers": { "Cache-Control": "no-cache" } },
     { "match": "/sw.js", "headers": { "Cache-Control": "no-cache" } },
+    { "match": "/sw-keep.js", "headers": { "Cache-Control": "no-cache" } },
     { "match": "/manifest.webmanifest", "headers": { "Cache-Control": "no-cache" } },
     { "match": "/assets/*", "headers": { "Cache-Control": "public, max-age=31536000, immutable" } },
     { "match": "/config.json", "headers": { "Cache-Control": "no-store" } }

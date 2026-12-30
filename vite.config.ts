@@ -45,6 +45,7 @@ export function noFakePort(): Plugin {
 // Updates are offered, never forced: no skipWaiting, no clientsClaim.
 const pwa = VitePWA({
   registerType: 'prompt',
+  // src/app/UpdateBanner.tsx registers the worker.
   injectRegister: false,
   includeManifestIcons: false,
   manifest: {
@@ -70,6 +71,8 @@ const pwa = VitePWA({
     navigateFallbackDenylist: [/^\/api\//, /^\/status\//, /^\/config\.json/],
     cleanupOutdatedCaches: true,
     inlineWorkboxRuntime: true,
+    // Keeps the files of earlier builds for tabs that still run them.
+    importScripts: ['/sw-keep.js'],
   },
 });
 

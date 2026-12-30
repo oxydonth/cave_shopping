@@ -1,39 +1,101 @@
 // An update waits until a person asks for it: a reload must not interrupt
-// shopping or cooking.
-import { useRegisterSW } from 'virtual:pwa-register/react';
+// shopping or cooking. Only the tab that asked reloads; the others keep running,
+// and public/sw-keep.js keeps their files.
+//
+// Not `useRegisterSW`: it reloads every open tab, stops listening for new
+// workers after the first one that came from elsewhere, and does nothing on a
+// first visit, where no worker controls the page yet.
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { t } from '../i18n/index.ts';
 
 const HOUR = 3_600_000;
-const watched = new WeakSet<ServiceWorkerRegistration>();
 
-function watch(registration: ServiceWorkerRegistration) {
-  if (watched.has(registration)) return;
-  watched.add(registration);
+let registration: ServiceWorkerRegistration | undefined;
+let started = false;
+/** Counts the newer releases seen; "Later" hides the banner until the next one. */
+let seen = 0;
+let announced: ServiceWorker | undefined;
+const listeners = new Set<() => void>();
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function announce(worker: ServiceWorker) {
+  if (worker === announced) return;
+  announced = worker;
+  seen++;
+  for (const listener of listeners) listener();
+}
+
+/** A worker that waits beside an active one belongs to a newer release. */
+function look(found: ServiceWorkerRegistration) {
+  if (found.waiting && found.active) announce(found.waiting);
+}
+
+function follow(found: ServiceWorkerRegistration) {
+  const worker = found.installing;
+  if (!worker) return;
+  // The first install replaces nothing.
+  const replaces = !!found.active;
+  worker.addEventListener('statechange', () => {
+    // Also if it activates at once because no tab is controlled: this page is old.
+    if (worker.state === 'installed' && replaces) announce(worker);
+  });
+}
+
+async function register() {
+  const found = await navigator.serviceWorker.register('/sw.js');
+  registration = found;
+  found.addEventListener('updatefound', () => follow(found));
+  follow(found);
+  look(found);
   // Offline, the check fails; the next one comes anyway.
-  const check = () => void registration.update().catch(() => {});
+  const check = () =>
+    void found.update().then(
+      () => look(found),
+      () => {},
+    );
   setInterval(check, HOUR);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') check();
   });
 }
 
-export function UpdateBanner() {
-  const {
-    needRefresh: [needRefresh, setNeedRefresh],
-    updateServiceWorker,
-  } = useRegisterSW({
-    onRegisteredSW(_url, registration) {
-      if (registration) watch(registration);
-    },
+function start() {
+  // `dev` has no service worker.
+  if (started || !import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+  started = true;
+  register().catch(() => {
+    // Without a worker the app works, only not offline.
   });
-  if (!needRefresh) return null;
+}
+
+function reload() {
+  const waiting = registration?.waiting;
+  // Nothing waits if another tab, or the lack of any controlled tab, let the new
+  // worker in already.
+  if (!waiting) return location.reload();
+  waiting.addEventListener('statechange', () => {
+    // `redundant`: an even newer one took its place, and the reload finds it.
+    if (waiting.state === 'activated' || waiting.state === 'redundant') location.reload();
+  });
+  waiting.postMessage({ type: 'SKIP_WAITING' });
+}
+
+export function UpdateBanner() {
+  const found = useSyncExternalStore(subscribe, () => seen);
+  const [dismissed, setDismissed] = useState(0);
+  useEffect(start, []);
+  if (found <= dismissed) return null;
   return (
     <div className="update" role="status">
       <span>{t('app.updateAvailable')}</span>
-      <button type="button" onClick={() => void updateServiceWorker(true)}>
+      <button type="button" onClick={reload}>
         {t('app.reload')}
       </button>
-      <button type="button" onClick={() => setNeedRefresh(false)}>
+      <button type="button" onClick={() => setDismissed(found)}>
         {t('app.later')}
       </button>
     </div>

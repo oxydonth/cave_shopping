@@ -121,7 +121,8 @@ A stored copy (`localStorage` `cave_shopping:config`) is returned at once and re
 ### PWA
 - Manifest: name `Cave Shopping`, short name `Meals`; `id`, `start_url`, `scope` = `/`; `display: standalone`; three icons.
 - Worker options in `vite.config.ts`: `registerType: 'prompt'`, so it waits and takes over only on `SKIP_WAITING`; `workbox`: `globPatterns` `**/*.{js,css,html,png,svg,woff2,json,webmanifest,wasm}`, `globIgnores` `config.json`, `maximumFileSizeToCacheInBytes` 3 MiB, `navigateFallback` `/index.html`, `navigateFallbackDenylist` `^/api/`, `^/status/`, `^/config\.json`, `cleanupOutdatedCaches`, `inlineWorkboxRuntime: true` (one `sw.js`). No `runtimeCaching`, `skipWaiting` or `clientsClaim`.
-- `UpdateBanner` (`useRegisterSW`): `registration.update()` on return to the foreground and hourly (offline errors ignored); "Update available" with "Reload" and "Later".
+- `UpdateBanner` registers `/sw.js` itself, not with `useRegisterSW`, which reloads every open tab, misses releases after one failed update and cannot reload on a first visit. It calls `registration.update()` on return to the foreground and hourly (offline errors ignored) and shows "Update available" with "Reload" and "Later" whenever a newer worker waits or has installed. "Reload" reloads only that tab; "Later" lasts until a still newer release.
+- `public/sw-keep.js`, imported by the worker (`importScripts`), copies the running build's `/assets/*` aside before an update and serves them to tabs that still run it (at most 60 files).
 
 ### Server and headers
 `server/app/main.ts` (WP1 until WP5 takes it over) listens only on the Unix socket `APP_SOCKET` (default `/run/caveshop/app.sock`, mode 0660, set by `chmod` after listening; the group comes from the folder, which WP16 prepares and only the two containers share), removes a stale socket, stops on `SIGTERM`. `APP_ROOT` defaults to the parent of its folder. It serves the files of `app/` (list read at start), headers from `headers.json`, and `/config.json` `{ format: 1, release: <version from release.json> }`; everything else is 404.
@@ -204,7 +205,7 @@ Needs WP0 merged (`package.json`, `.gitignore` with `.env*`, `privacy.yml`, hook
 | Installable | Built manifest fields and icon pixel sizes; in a persistent context with full Chromium (`channel: 'chromium'`, not the headless shell or an incognito context) `Page.getInstallabilityErrors` is empty |
 | Server paths stay with the server | With the worker active, opening `/api/me`, `/status/` and `/config.json` shows the server's answer, not the app; after stopping the server they fail; Cache Storage holds no entry for them. Removing a denylist line makes it fail |
 | Every file is offline | Each file in `dist` except `sw.js` is in the precache list, a `.wasm` created by the test included |
-| Updates | Serve build A, swap the folder to build B: banner appears, page still shows A; after "Reload" shows B |
+| Updates | Real builds A, B, C: banner appears, page still runs A; after "Reload" it runs B; "Later"; a release after a failed update; two tabs, where only the one that asked reloads and the other can still load A's files; a first visit |
 | Content policy | All end-to-end runs fail on any `securitypolicyviolation`; a planted inline script is blocked; `zod-setup` is the first import of `main.tsx` and every `worker.ts` |
 | Config | No file, slow server, wrong shape, `format: 2`: app renders; a stored copy survives a bad reply and a stopped server |
 | First server | Build `main.mjs`, lay out an unpacked release, start it on a temporary socket: `check-server.mjs` passes; a removed header makes it fail; a path outside `app/` gives 404 |

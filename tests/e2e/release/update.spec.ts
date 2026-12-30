@@ -1,62 +1,191 @@
-// An update is offered, and nothing reloads until a person asks for it.
-import { createHash } from 'node:crypto';
-import { cpSync, readFileSync, writeFileSync } from 'node:fs';
+// An update is offered, nothing reloads until a person asks for it, and no tab
+// that keeps running the old build breaks.
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import type { Page } from '@playwright/test';
 import { serve } from '../../../tools/build/serve.mjs';
 import { expect, test } from '../fixtures.ts';
-import { copyOfBuild, installed, ready } from './helpers.ts';
+import { banner, copyOfBuild, deploy, installed, offered, ready, running, variant } from './helpers.ts';
 
-/** Build B: the same app with a marked page, listed with its new revision. */
-function buildB(): string {
-  const folder = copyOfBuild();
-  const page = path.join(folder, 'index.html');
-  const html = readFileSync(page, 'utf8').replace('<title>', '<meta name="build" content="b" /><title>');
-  writeFileSync(page, html);
-  const worker = path.join(folder, 'sw.js');
-  const old = readFileSync(worker, 'utf8');
-  const changed = old.replace(
-    /(url:"index\.html",revision:")[0-9a-f]+/,
-    `$1${createHash('md5').update(html).digest('hex')}`,
-  );
-  expect(changed).not.toBe(old);
-  writeFileSync(worker, changed);
-  return folder;
+let a: string;
+let b: string;
+let c: string;
+test.beforeAll(() => {
+  [a, b, c] = [variant('a'), variant('b'), variant('c')];
+});
+
+const reload = (page: Page) => page.getByRole('button', { name: 'Reload' }).click();
+const later = (page: Page) => page.getByRole('button', { name: 'Later' }).click();
+
+async function release(folder = a) {
+  const served = copyOfBuild(folder);
+  return { served, server: await serve({ dir: served }) };
+}
+
+/** Loads the file that only build `a` has, as lazy code would be, without the HTTP cache. */
+async function lazy(page: Page): Promise<string> {
+  const session = await page.context().newCDPSession(page);
+  await session.send('Network.enable');
+  await session.send('Network.setCacheDisabled', { cacheDisabled: true });
+  return page.evaluate(async () => {
+    const file = '/assets/lazy-a.js';
+    try {
+      return (await import(file)).default as string;
+    } catch {
+      return 'missing';
+    }
+  });
 }
 
 test('offers a new build and waits for "Reload"', async ({ page }) => {
-  const folder = copyOfBuild();
-  const server = await serve({ dir: folder });
+  const { served, server } = await release();
   try {
     await installed(page, server.url);
-    const build = page.locator('meta[name="build"]');
-    const banner = page.getByText('Update available');
-    await expect(banner).toHaveCount(0);
+    await expect(banner(page)).toHaveCount(0);
 
-    cpSync(buildB(), folder, { recursive: true });
-    // What the app does when it returns to the foreground.
-    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    await expect(banner).toBeVisible();
-    await expect(build).toHaveCount(0);
+    deploy(b, served);
+    await offered(page);
+    expect(await running(page)).toBe('a');
 
-    await page.getByRole('button', { name: 'Reload' }).click();
-    await expect(build).toHaveAttribute('content', 'b');
+    await reload(page);
+    await expect.poll(() => running(page)).toBe('b');
     await ready(page);
-    await expect(banner).toHaveCount(0);
+    await expect(banner(page)).toHaveCount(0);
   } finally {
     await server.close();
   }
 });
 
-test('"Later" hides the banner and keeps the old build', async ({ page }) => {
-  const folder = copyOfBuild();
-  const server = await serve({ dir: folder });
+test('"Later" hides the banner until there is something newer', async ({ page }) => {
+  const { served, server } = await release();
   try {
     await installed(page, server.url);
-    cpSync(buildB(), folder, { recursive: true });
+    deploy(b, served);
+    await offered(page);
+    await later(page);
+    await expect(banner(page)).toHaveCount(0);
+    expect(await running(page)).toBe('a');
+
+    // Coming back to the app does not bring the same release up again.
+    await page.evaluate(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      await (await navigator.serviceWorker.getRegistration())!.update();
+    });
+    await expect(banner(page)).toHaveCount(0);
+
+    deploy(c, served);
+    await offered(page);
+    await reload(page);
+    await expect.poll(() => running(page)).toBe('c');
+  } finally {
+    await server.close();
+  }
+});
+
+test('offers the next release after a failed update', async ({ page }) => {
+  let broken = true;
+  const served = copyOfBuild(a);
+  const server = await serve({
+    dir: served,
+    override: (request, response) => {
+      if (!broken || request.url !== '/assets/lazy-b.js') return false;
+      response.writeHead(500);
+      response.end();
+      return true;
+    },
+  });
+  try {
+    await installed(page, server.url);
+    deploy(b, served);
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    await page.getByRole('button', { name: 'Later' }).click();
-    await expect(page.getByText('Update available')).toHaveCount(0);
-    await expect(page.locator('meta[name="build"]')).toHaveCount(0);
+    await expect
+      .poll(() =>
+        page.evaluate(async () => {
+          const registration = (await navigator.serviceWorker.getRegistration())!;
+          return !registration.installing && !registration.waiting;
+        }),
+      )
+      .toBe(true);
+    await expect(banner(page)).toHaveCount(0);
+
+    broken = false;
+    deploy(c, served);
+    await offered(page);
+    await reload(page);
+    await expect.poll(() => running(page)).toBe('c');
+  } finally {
+    await server.close();
+  }
+});
+
+test('reloads only the tab that asked, and the other one keeps working', async ({ context, page }) => {
+  const { served, server } = await release();
+  try {
+    await installed(page, server.url);
+    const other = await context.newPage();
+    await installed(other, server.url);
+    await other.evaluate(() => Object.assign(window, { unsaved: 'typed' }));
+
+    deploy(b, served);
+    await offered(page);
+    await offered(other);
+    await reload(page);
+    await expect.poll(() => running(page)).toBe('b');
+
+    // The new worker controls the other tab now; it was not reloaded.
+    await expect(banner(other)).toBeVisible();
+    expect(await other.evaluate(() => (window as unknown as { unsaved?: string }).unsaved)).toBe('typed');
+    expect(await running(other)).toBe('a');
+    expect((await fetch(`${server.url}/assets/lazy-a.js`)).status).toBe(404);
+    expect(await lazy(other)).toBe('a');
+
+    await reload(other);
+    await expect.poll(() => running(other)).toBe('b');
+  } finally {
+    await server.close();
+  }
+});
+
+// The proof that the test above can fail.
+test('without sw-keep.js the old tab would lose its files', async ({ context, page }) => {
+  const without = (folder: string) => {
+    const copy = copyOfBuild(folder);
+    writeFileSync(path.join(copy, 'sw-keep.js'), '');
+    return copy;
+  };
+  const { served, server } = await release(without(a));
+  try {
+    await installed(page, server.url);
+    const other = await context.newPage();
+    await installed(other, server.url);
+    expect(readFileSync(path.join(served, 'sw.js'), 'utf8')).toContain('/sw-keep.js');
+
+    deploy(without(b), served);
+    await offered(page);
+    await reload(page);
+    await expect.poll(() => running(page)).toBe('b');
+    expect(await lazy(other)).toBe('missing');
+  } finally {
+    await server.close();
+  }
+});
+
+test('"Reload" works on the very first visit, where no worker controls the page', async ({ page }) => {
+  const { served, server } = await release();
+  try {
+    await page.goto(server.url);
+    await ready(page);
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+    expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(false);
+    await expect(banner(page)).toHaveCount(0);
+
+    deploy(b, served);
+    await offered(page);
+    // Its files came through the HTTP cache while the worker was installed.
+    expect(await page.evaluate(() => fetch('/assets/lazy-a.js').then((r) => r.status))).toBe(200);
+    await reload(page);
+    await expect.poll(() => running(page)).toBe('b');
+    await ready(page);
   } finally {
     await server.close();
   }

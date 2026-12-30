@@ -53,6 +53,7 @@ export async function checkServer(target) {
   const page = await expect('/', { type: 'text/html', cache: 'no-cache' });
   await expect('/index.html', { type: 'text/html', cache: 'no-cache' });
   await expect('/sw.js', { type: 'text/javascript', cache: 'no-cache' });
+  await expect('/sw-keep.js', { type: 'text/javascript', cache: 'no-cache' });
   await expect('/manifest.webmanifest', { type: 'application/manifest+json', cache: 'no-cache' });
   const assets = [...page.body.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((match) => match[1]);
   if (assets.length === 0) problems.push('/: names no asset');

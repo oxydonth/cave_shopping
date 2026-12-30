@@ -7,11 +7,7 @@ const outside = [...configDefaults.exclude, 'server/tests/**', 'tools/privacy/**
 export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify('0.0.0') },
   resolve: {
-    alias: {
-      '#slots': path('./src/app/slots.ts'),
-      // Only the built app has a service worker.
-      'virtual:pwa-register/react': path('./src/app/pwa-register.stub.ts'),
-    },
+    alias: { '#slots': path('./src/app/slots.ts') },
   },
   test: {
     projects: [
