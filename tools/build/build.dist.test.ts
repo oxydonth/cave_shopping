@@ -1,4 +1,5 @@
 // What the builds contain. Needs nothing built: every build here goes to its own folder.
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { build, type Plugin } from 'vite';
@@ -69,10 +70,25 @@ describe('the precache', () => {
       },
     });
     const worker = readFileSync(path.join(outDir, 'sw.js'), 'utf8');
-    const listed = new Set([...worker.matchAll(/\{url:"([^"]+)",revision:/g)].map((match) => match[1]));
+    const entries = [...worker.matchAll(/\{url:"([^"]+)",revision:([^,}]+)(?:,integrity:"([^"]+)")?\}/g)].map(
+      ([, url, revision, integrity]) => ({ url: url!, revision: JSON.parse(revision!), integrity }),
+    );
     const files = filesIn(outDir).filter((file) => file !== 'sw.js');
     expect(files).toContain('assets/test.wasm');
-    expect([...listed].sort()).toEqual(files.sort());
+    expect([...new Set(entries.map((entry) => entry.url))].sort()).toEqual(files.sort());
+
+    // Every file is checked when it installs. The plugin lists the manifest a
+    // second time, without a hash; the worker takes the first entry.
+    const read = (file: string) => readFileSync(path.join(outDir, file));
+    for (const file of files) {
+      const first = entries.find((entry) => entry.url === file)!;
+      const sum = createHash('sha384').update(read(file)).digest('base64');
+      expect(first.integrity, file).toBe(`sha384-${sum}`);
+    }
+    // Changed headers give index.html a new revision, so phones fetch it again.
+    const headers = readFileSync(path.join(root, 'tools/build/headers.json'));
+    const revision = createHash('md5').update(read('index.html')).update(headers).digest('hex');
+    expect(entries.find((entry) => entry.url === 'index.html')!.revision).toBe(revision);
   });
 });
 

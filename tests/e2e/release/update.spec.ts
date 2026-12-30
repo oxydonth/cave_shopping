@@ -5,7 +5,7 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { serve } from '../../../tools/build/serve.mjs';
 import { expect, test } from '../fixtures.ts';
-import { banner, copyOfBuild, deploy, installed, offered, ready, running, variant } from './helpers.ts';
+import { attempt, banner, copyOfBuild, deploy, installed, offered, ready, running, variant } from './helpers.ts';
 
 let a: string;
 let b: string;
@@ -118,6 +118,35 @@ test('offers the next release after a failed update', async ({ page }) => {
   }
 });
 
+test('does not install a new worker beside an old page', async ({ page }) => {
+  // A server that switches releases while a phone installs one.
+  const oldPage = readFileSync(path.join(a, 'index.html'));
+  let mixed = true;
+  const served = copyOfBuild(a);
+  const server = await serve({
+    dir: served,
+    override: (request, response) => {
+      if (!mixed || !request.url?.startsWith('/index.html')) return false;
+      response.writeHead(200, { 'Content-Type': 'text/html' });
+      response.end(oldPage);
+      return true;
+    },
+  });
+  try {
+    await installed(page, server.url);
+    deploy(b, served);
+    expect(await attempt(page)).toBe('redundant');
+    await expect(banner(page)).toHaveCount(0);
+
+    mixed = false;
+    expect(await attempt(page)).toBe('installed');
+    await reload(page);
+    await expect.poll(() => running(page)).toBe('b');
+  } finally {
+    await server.close();
+  }
+});
+
 test('reloads only the tab that asked, and the other one keeps working', async ({ context, page }) => {
   const { served, server } = await release();
   try {
@@ -151,6 +180,12 @@ test('without sw-keep.js the old tab would lose its files', async ({ context, pa
   const without = (folder: string) => {
     const copy = copyOfBuild(folder);
     writeFileSync(path.join(copy, 'sw-keep.js'), '');
+    // The worker would refuse the changed file, so drop its hash.
+    const worker = path.join(copy, 'sw.js');
+    const listed = readFileSync(worker, 'utf8');
+    const changed = listed.replace(/(url:"sw-keep\.js",revision:"[0-9a-f]+"),integrity:"[^"]+"/, '$1');
+    expect(changed).not.toBe(listed);
+    writeFileSync(worker, changed);
     return copy;
   };
   const { served, server } = await release(without(a));

@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import pkg from './package.json' with { type: 'json' };
+import { stampPrecache } from './tools/build/precache.ts';
 
 const path = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
@@ -43,38 +45,56 @@ export function noFakePort(): Plugin {
 }
 
 // Updates are offered, never forced: no skipWaiting, no clientsClaim.
-const pwa = VitePWA({
-  registerType: 'prompt',
-  // src/app/UpdateBanner.tsx registers the worker.
-  injectRegister: false,
-  includeManifestIcons: false,
-  manifest: {
-    name: 'Cave Shopping',
-    short_name: 'Meals',
-    id: '/',
-    start_url: '/',
-    scope: '/',
-    display: 'standalone',
-    theme_color: '#2f5d46',
-    background_color: '#2f5d46',
-    icons: [
-      { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-      { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-      { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-    ],
-  },
-  workbox: {
-    globPatterns: ['**/*.{js,css,html,png,svg,woff2,json,webmanifest,wasm}'],
-    globIgnores: ['config.json'],
-    maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
-    navigateFallback: '/index.html',
-    navigateFallbackDenylist: [/^\/api\//, /^\/status\//, /^\/config\.json/],
-    cleanupOutdatedCaches: true,
-    inlineWorkboxRuntime: true,
-    // Keeps the files of earlier builds for tabs that still run them.
-    importScripts: ['/sw-keep.js'],
-  },
-});
+function pwa() {
+  let outDir = '';
+  const output: Plugin = {
+    name: 'precache-out-dir',
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+    },
+  };
+  return [
+    output,
+    VitePWA({
+      registerType: 'prompt',
+      // src/app/UpdateBanner.tsx registers the worker.
+      injectRegister: false,
+      includeManifestIcons: false,
+      manifest: {
+        name: 'Cave Shopping',
+        short_name: 'Meals',
+        id: '/',
+        start_url: '/',
+        scope: '/',
+        display: 'standalone',
+        theme_color: '#2f5d46',
+        background_color: '#2f5d46',
+        icons: [
+          { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,png,svg,woff2,json,webmanifest,wasm}'],
+        globIgnores: ['config.json'],
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+        navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/api\//, /^\/status\//, /^\/config\.json/],
+        cleanupOutdatedCaches: true,
+        inlineWorkboxRuntime: true,
+        manifestTransforms: [
+          (entries) => ({
+            manifest: stampPrecache(entries, outDir, readFileSync(path('./tools/build/headers.json'))),
+            warnings: [],
+          }),
+        ],
+        // Keeps the files of earlier builds for tabs that still run them.
+        importScripts: ['/sw-keep.js'],
+      },
+    }),
+  ];
+}
 
 export default defineConfig(({ mode }) => {
   const e2e = mode === 'e2e';
@@ -87,7 +107,7 @@ export default defineConfig(({ mode }) => {
     build: { assetsInlineLimit: 0, sourcemap: false },
     server: { host: '127.0.0.1' },
     preview: { host: '127.0.0.1' },
-    plugins: [react(), devConfig(), e2e ? null : noFakePort(), pwa],
+    plugins: [react(), devConfig(), e2e ? null : noFakePort(), pwa()],
     worker: { plugins: () => (e2e ? [] : [noFakePort()]) },
   };
 });
