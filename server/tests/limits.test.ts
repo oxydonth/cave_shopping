@@ -22,6 +22,7 @@ import {
   serve,
   type Phone,
   type Served,
+  type Wrap,
 } from './served.ts';
 
 beforeAll(prepareServed, 60_000);
@@ -34,6 +35,29 @@ async function signedIn(s: Served, name = 'person-a'): Promise<Phone> {
   const made = phone(`login of ${name}`);
   expect((await signIn(s, made, name)).body).toEqual({ result: 'ok' });
   return made;
+}
+
+/**
+ * As a pool that still has to connect: after `next(n)`, n transactions wait 100 ms
+ * and those after them `then` ms, so that a later request can overtake an earlier one.
+ */
+function connecting() {
+  let waiting = 0;
+  let after = 0;
+  const wrap: Wrap = (database) => ({
+    close: () => database.close(),
+    transaction: async (fn) => {
+      const wait = waiting > 0 ? 100 : after;
+      waiting--;
+      await new Promise((done) => setTimeout(done, wait));
+      return database.transaction(fn);
+    },
+  });
+  const next = (n: number, then = 0) => {
+    waiting = n;
+    after = then;
+  };
+  return { wrap, next };
 }
 
 /** A request written by hand, so that its body can stay unfinished. */
@@ -120,10 +144,14 @@ describe('how much is read', () => {
   });
 
   it('for only a few requests at once', async () => {
-    const s = await serve();
+    const pool = connecting();
+    const s = await serve({}, pool.wrap);
     const from = phone('login of person-a');
     const stall = () => unfinished(s.port, '/api/signin', headersOf(from, 'content-length: 100'));
+    pool.next(4);
     const stalled = [stall(), stall(), stall(), stall()];
+    // Each holds its place before anyone else asks for one.
+    for (const { ended } of stalled) expect(await ended(300)).toMatchObject({ closed: false });
     await expect.poll(async () => (await signIn(s, { ...from })).status).toBe(503);
     expect((await signIn(s, phone('login of person-b'), 'person-b')).status).toBe(200);
     for (const { socket } of stalled) socket.destroy();
@@ -131,9 +159,12 @@ describe('how much is read', () => {
   });
 
   it('and for one large one of each network account', async () => {
-    const s = await serve();
+    const pool = connecting();
+    const s = await serve({}, pool.wrap);
     const from = await signedIn(s);
+    pool.next(2, 70);
     const first = unfinished(s.port, '/api/push', headersOf(from, 'content-length: 100'));
+    expect(await first.ended(300)).toMatchObject({ closed: false });
     const push = () => call(s, from, '/api/push', { body: padded(0) });
     await expect.poll(async () => (await push()).body).toEqual({ error: 'busy' });
     expect((await call(s, from, '/api/me')).status).toBe(200);
