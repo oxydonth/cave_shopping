@@ -45,6 +45,8 @@ afterEach(async () => {
 
 interface Net {
   online: boolean;
+  /** A page of the network's own that comes instead of every answer. */
+  portal?: boolean;
   /** A request waits for this before it is sent. */
   hold: ((url: string) => Promise<void> | null) | null;
   /** Every request made: its address and what was sent. */
@@ -72,6 +74,7 @@ async function app(s: Served, name = 'person-a', like: Partial<Rig> & { live?: t
     net.asked.push({ url, body });
     await net.hold?.(url);
     if (!net.online) throw new TypeError('Failed to fetch');
+    if (net.portal) return new Response('<!doctype html><title>Welcome</title>');
     const reply = await call(s, from, url, { method: init?.method ?? 'GET', raw: body });
     return new Response(JSON.stringify(reply.body), { status: reply.status });
   }) as typeof fetch;
@@ -298,6 +301,18 @@ describe('a phone without its server', () => {
     again.net.online = true;
     await again.sync.sync();
     expect(await serverPots(s)).toContain('without a server');
+  });
+
+  it('takes the page of a network in between for no answer', async () => {
+    const s = await serve();
+    const a = await signedIn(s);
+    const had = pots(a);
+    await addPot(a, 'behind a portal');
+    a.net.portal = true;
+    await a.sync.sync();
+    expect(a.sync.state()).toMatchObject({ account: 'in', server: 'offline', unsent: 1 });
+    expect(await a.sync.changePassword('the old', 'the next')).toBe('offline');
+    expect(pots(a)).toEqual([...had, 'behind a portal']);
   });
 
   it('starts signed out, and can sign in once there is one', async () => {
