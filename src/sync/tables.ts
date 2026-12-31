@@ -557,8 +557,7 @@ export const TABLES: { [T in TableName]: TableDef<T> } = {
       height: ['heightCm'],
       restart: ['restartOn'],
       declined: ['declinedOn'],
-      checkedKg: ['checkedKg'],
-      checkedOn: ['checkedOn'],
+      checked: ['checkedKg', 'checkedOn'], // one weight and its day, never of two checks
       hiddenTooFast: ['hiddenTooFastUntil'],
       hiddenFalling: ['hiddenFallingUntil'],
       hiddenUnplanned: ['hiddenUnplannedUntil'],

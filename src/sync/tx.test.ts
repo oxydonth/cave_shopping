@@ -166,4 +166,19 @@ describe('merge groups', () => {
     );
     expect(merged).toMatchObject({ declinedOn: '2027-01-05', checkedKg: 70, checkedOn: '2027-01-04' });
   });
+
+  it('never joins the weight of one check with the day of another', () => {
+    const [mine, theirs] = [phone('aaaaaaaa'), phone('bbbbbbbb')];
+    mine.edit((tx) => tx.put('weight_prefs', 'w', { personId: 'p', checkedKg: 70, checkedOn: '2027-01-04' }));
+    theirs.rows.set('weight_prefs/w', mine.rows.get('weight_prefs/w')!);
+    // One phone only corrects the weight, the other one later stores a new check.
+    mine.edit((tx) => tx.put('weight_prefs', 'w', { checkedKg: 71 }));
+    theirs.edit((tx) => tx.put('pots', 'one', { name: 'One' }));
+    theirs.edit((tx) => tx.put('weight_prefs', 'w', { checkedOn: '2027-03-01' }));
+    const [a, b] = [mine.rows.get('weight_prefs/w')!, theirs.rows.get('weight_prefs/w')!];
+    const pairs = [a, b].map(({ checkedKg, checkedOn }) => ({ checkedKg, checkedOn }));
+    for (const merged of [mergeRow('weight_prefs', a, b), mergeRow('weight_prefs', b, a)]) {
+      expect(pairs).toContainEqual({ checkedKg: merged.checkedKg, checkedOn: merged.checkedOn });
+    }
+  });
 });
