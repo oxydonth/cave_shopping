@@ -72,7 +72,7 @@ describe('an unknown dish', () => {
     const card = within(
       screen.getByRole('heading', { name: 'This phone does not know 1 dish' }).closest('section')!,
     );
-    expect(plain(card.getByRole('link').textContent)).toBe('Thursday (Dinner)Swap');
+    expect(plain(card.getByRole('link').textContent)).toBe('Thursday, dinnerSwap');
     expect(card.getByText(ALLERGENS)).toBeTruthy();
     expect(card.getByText(FOOD)).toBeTruthy();
     const day = document.querySelector<HTMLElement>(`[data-date="${meal!.date}"]`)!;

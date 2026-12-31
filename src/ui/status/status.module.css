@@ -8,9 +8,10 @@
   margin: 0;
 }
 
-/* The line above the buttons: quiet, but it can be tapped. */
+/* The line above the buttons: quiet, but it can be tapped. Large text stops growing
+   where that of the whole footer does. */
 .line {
-  font-size: var(--text-small);
+  font-size: min(var(--text-small), 7.5vw);
 }
 
 .block {

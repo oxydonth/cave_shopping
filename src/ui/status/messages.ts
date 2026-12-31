@@ -63,7 +63,7 @@ export default {
   'ui.status.rejected.one': 'The server did not take {count} change',
   'ui.status.rejected.other': 'The server did not take {count} changes',
   'ui.status.rejectedText':
-    'It is still on this phone, but the other phone does not see it. It is sent again when you change it or after an update of the app.',
+    'Everything is still on this phone, but the other phone does not see it. It is sent again when you change it or after an update of the app.',
   'ui.status.listOutOfDate': 'The shopping list is not up to date',
   'ui.status.listOutOfDateText': 'The next change to the week or the list updates it.',
   'ui.status.restoredText':

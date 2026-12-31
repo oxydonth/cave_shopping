@@ -5,6 +5,7 @@ import { t, tn } from '../../i18n/index.ts';
 import { Card, DishName, Row, Rows } from '../base/index.ts';
 import type { UnknownMeal } from '../model/unknown.ts';
 import { swapPath } from '../paths.ts';
+import { inSentence } from '../week/names.ts';
 import styles from './status.module.css';
 
 /** "Allergens unknown", wherever the dish is shown; `food`: also what may be missing. */
@@ -18,7 +19,7 @@ export function UnknownNote({ food = false }: { food?: boolean }) {
 }
 
 const when = ({ date, slot }: UnknownMeal) =>
-  `${formatDate(date, 'weekday')} (${t(`ui.settings.slot.${slot}`)})`;
+  t('ui.week.mealWhen', { day: formatDate(date, 'weekday'), slot: inSentence(t(`ui.week.${slot}`)) });
 
 /** `swap`: each leads to other dishes for its meals. */
 export function UnknownDishes({ meals, swap }: { meals: readonly UnknownMeal[]; swap?: boolean }) {

@@ -200,11 +200,11 @@ describe('all data was deleted', () => {
     expect(signOut).not.toHaveBeenCalled();
     await press('Not yet');
     await press('Erase this phone');
-    localStorage.setItem('cave.cooking.x', '{}');
+    localStorage.setItem('cave_shopping:config', '{}');
     await press('Erase now');
     expect(signOut).toHaveBeenCalledWith({ discardUnsent: true });
     await waitFor(() => expect(title()).toBe('Welcome'));
-    expect(localStorage.getItem('cave.cooking.x')).toBeNull();
+    expect(localStorage.getItem('cave_shopping:config')).toBeNull();
   });
 
   it('says so when nothing could be erased', async () => {
@@ -274,7 +274,7 @@ describe('news of single changes', () => {
   it('says that a refused change is still here, and who can correct "I am …"', async () => {
     const { port } = open('manyStates', '/status');
     const own = vi.spyOn(port, 'exportOwn');
-    expect(text()).toContain('It is still on this phone, but the other phone does not see it.');
+    expect(text()).toContain('Everything is still on this phone, but the other phone does not see it.');
     expect(text()).toContain('On this phone you are Robin, but not on the server.');
     await press('Save a copy of my weight data');
     expect(own).toHaveBeenCalledOnce();
@@ -319,6 +319,11 @@ describe('two plans for one week', () => {
     expect(planAt(port.getSnapshot(), FAKE_TODAY)!.id).toBe('plan-2');
     expect(await screen.findByText('Plan 2 is used.')).toBeTruthy();
     expect(port.getSnapshot().sync.planConflicts).toEqual([]);
+  });
+
+  it('is not named twice on the week, which has the card', () => {
+    open('twoPlans', '/week');
+    expect(line()).toBeNull();
   });
 
   it('is a line on the list, whose rows stay where they are', () => {

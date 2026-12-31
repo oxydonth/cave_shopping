@@ -208,10 +208,10 @@ function Rejected() {
 }
 
 function Connection({ server }: { server: 'offline' | 'unreachable' }) {
+  const unsent = useSnapshot((s) => s.sync.unsent);
   return (
     <Card title={t(`ui.common.${server}`)}>
-      <p>{t('ui.common.unreachableText')}</p>
-      <Unsent />
+      {unsent > 0 ? <Unsent /> : <p>{t('ui.common.unreachableText')}</p>}
       {server === 'unreachable' && <p>{t('ui.common.unreachableHint')}</p>}
     </Card>
   );
