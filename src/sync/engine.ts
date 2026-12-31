@@ -557,6 +557,8 @@ export async function createEngine(options: EngineOptions) {
   }
 
   async function oneSync(): Promise<void> {
+    // As the store has it now: a tab that was not told may be ours again.
+    if (await store.look()) refresh();
     if (!ours() || meta().account !== 'in') return;
     const before = server;
     server = 'syncing';

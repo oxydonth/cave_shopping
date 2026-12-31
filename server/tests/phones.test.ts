@@ -364,6 +364,9 @@ async function households(s: Served, runs: number): Promise<void> {
     reach(phone);
     await tab.d.engine.sync();
     expect(tab.d.engine.state()).toMatchObject({ server: expect.stringMatching(/ok|restored/), unsent: 0 });
+    // What the store holds, not only what this tab has read of it.
+    await tab.d.store.look();
+    expect([...tab.d.store.contents.records.values()].filter((r) => r.dirty)).toEqual([]);
     expect((await call(s, phone.from, '/api/signout', { body: {} })).status).toBe(200);
     await tab.d.engine.forget();
     const next = Object.keys(PEOPLE).find((person) => person !== phone.person)!;
@@ -798,6 +801,21 @@ describe.each([
     hidden(tab);
     expect(await tab.engine.signedIn('person-b')).toBe(true);
     expect(tab.engine.snapshot().me).toBe(personB);
+  });
+
+  it('sends again what its person entered, once that one is back', async () => {
+    const { s, a, tab, signOut, otherSignsIn } = await opened();
+    await signOut();
+    await otherSignsIn();
+    await tab.engine.sync();
+    hidden(tab);
+    await signOut();
+    a.from.login = 'login of person-a';
+    expect(await a.signIn()).toBe(true);
+    const id = newId();
+    await edit(a, (tx) => void tx.put('pots', id, { name: 'back again' }));
+    await tab.engine.sync();
+    expect((await onServer(s, 'pots')).get(id)?.name).toBe('back again');
   });
 
   it.each(['/api/pull', '/api/push', '/api/me'])(
