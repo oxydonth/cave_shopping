@@ -24,6 +24,7 @@ import { BuildSheet } from './BuildSheet.tsx';
 import { Day } from './Day.tsx';
 import { useHeldWeek } from './held.ts';
 import { MealSheet } from './MealSheet.tsx';
+import { Missed } from './Missed.tsx';
 import { rememberWeek, useWeekShown } from './remember.ts';
 import { NoTarget, TargetFirst, TargetFirstSheet, withoutTarget } from './TargetFirst.tsx';
 import styles from './week.module.css';
@@ -178,6 +179,7 @@ export function WeekScreen() {
           <TwoPlans />
           {plan && <UnknownDishes meals={unknownMeals(s, [plan], today)} swap />}
           {plan && <NotForCard planId={plan.id} onBuild={build} />}
+          {plan && <Missed plan={plan} />}
           <YesterdayCard onStore={held.show} />
           {!shown.next && <PlanNextCard thisStart={thisStart} onPlan={planNext} />}
           {plan && <UsualCards plan={plan} onUpdate={build} />}

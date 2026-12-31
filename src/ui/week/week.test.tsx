@@ -59,6 +59,25 @@ describe('the week', () => {
     expect(within(section(FAKE_TODAY)).queryAllByRole('listitem')).toHaveLength(0);
   });
 
+  it('says what the week misses, but not what is past or cannot be helped', () => {
+    const { port } = open();
+    const error = { severity: 'error' as const, personId: 'person-a' };
+    const problems = [
+      { ...error, code: 'weekUnder' as const },
+      { ...error, code: 'proteinLow' as const, date: '2027-01-07', actual: 61, limit: 90 },
+      { ...error, code: 'dayOver' as const, date: '2027-01-05', actual: 2400 },
+      { ...error, code: 'dayUnder' as const, date: '2027-01-08', actual: 1500, severity: 'warning' as const },
+    ];
+    act(() => port.set({ problems: { [thisWeek(port).id]: problems } }));
+    const card = screen.getByRole('heading', { name: 'Something in the week does not fit' }).parentElement!;
+    expect([...card.querySelectorAll('p')].map((p) => p.textContent.replace(/[\u2068\u2069]/g, ''))).toEqual([
+      'Robin: the week is below the target.',
+      'Robin, Thursday: 61 g protein, 90 g wanted.',
+    ]);
+    act(() => port.set({ problems: {} }));
+    expect(screen.queryByRole('heading', { name: 'Something in the week does not fit' })).toBeNull();
+  });
+
   it('keeps past days folded away and locked', async () => {
     const { user } = open();
     expect(section('2027-01-05')).toBeNull();
