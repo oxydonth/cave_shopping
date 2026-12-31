@@ -272,10 +272,12 @@ Service `server/app`, taken over from WP1 (files, headers and `/config.json` sta
 | 6 | `session`, `map`, `offers`, `backup`, `slot`, live stream | 4, 5 |
 | 7 | Run against `postgres:17-alpine`; then on WP16's virtual machine | 6, WP16 |
 
-**Next: the screens on the real store.** They run on the stand-in (`openMemorySync`), and the release has none. To do:
+**Next: the screens on the real store.** Signing in and the account screens too run on the stand-in (the fake port over `openMemorySync`), and the release has no port. To do:
 1. The rest of step 6: `openSync` (`session`), one `Sync` over the engine. It signs in and out and does the other account calls and the exports, passes `eventStream()` and calls `start()`, erases `cave_shopping:barcode:*` and asks for persistent storage.
 2. `createRealPort` (`src/ui/real`, WP-6) over that `Sync`, and its `PortProvider` in the release's slot.
-3. Sign-in and account screens. `server: 'upgrade'` comes before all else, also signed out: "Update now" lets the waiting app in, as `UpdateBanner` does. A sign-out that fails says that entries are still on the phone.
+3. The states of WP-6 section 4 that no screen shows yet: `upgrade` (also signed out; "Update now" lets the waiting app in, as `UpdateBanner` does), `reset`, `wipeUnknown`, `full`, `noHousehold`, entries not saved or overruled, a wrong "I am …", server notices; and `storageFull`. A sign-out that throws means that entries are still on the phone: `SignOutScreen` now says that it is offline.
+4. Before the first real database: L1 of `lactose-free.md`, the columns that the fake port keeps beside the store.
+
 Joining a typed and an automatic offer into one waits for WP15's `matchOffer`; until then both stay.
 
 **Run time.** One prepared PGlite per test file, copied from a dump. Broken versions change one function in an open database instead of building a new one. On pull requests 50 histories, on `main` 500. The `db` job must stay under WP1's 8 minutes.
