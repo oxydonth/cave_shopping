@@ -18,6 +18,10 @@ import {
   parseData,
   ReadError,
   textOf,
+  textBudget,
+  idOf,
+  MOST,
+  MOST_PAGE,
   type Found,
   type Json,
   type ReadResult,
@@ -30,6 +34,7 @@ const MOST_PRICE = 20; // characters of a price as text
 // the real pages have some 1000 entries, their lists some 600
 const MOST_ENTRIES = 5_000;
 const MOST_LISTED = 20_000;
+const MOST_DAYS = 50; // entries of one article in the list
 
 interface Entry {
   data: Json;
@@ -46,21 +51,24 @@ export function readKaufland(html: string, branchList: string | null, today: Dat
   let thisWeek = 0;
   let listed = 0;
 
-  const { offers: onPage, emptyFood } = entries(html);
+  const { offers: onPage, emptyFood, dropped } = entries(html);
   result.emptyFood = emptyFood;
+  result.badItems = dropped;
+  const count = textBudget();
 
   for (const { data, sections, differs } of onPage) {
     result.seen++;
-    const brandOrTitle = cleanText(data.title);
+    const brandOrTitle = cleanText(data.title) ?? '';
     const subtitle = cleanText(data.subtitle);
-    const title = subtitle || brandOrTitle;
+    // a subtitle that is too long leaves no title: the brand is not the product
+    const title = subtitle === null ? '' : subtitle || brandOrTitle;
     const brand = subtitle ? brandOrTitle : '';
-    const packText = cleanText(data.unit);
+    const packText = cleanText(data.unit) ?? '';
     const base = parseBase(textOf(data.basePrice));
     if (!isFood(CHAIN, sections, { title: `${brand} ${title}`, packText, base })) continue;
     result.food++;
 
-    const klNr = textOf(data.klNr);
+    const klNr = idOf(data.klNr);
     const from = data.salesFrom;
     if (differs || !klNr || !title || !isDate(from)) {
       result.badItems++;
@@ -81,15 +89,18 @@ export function readKaufland(html: string, branchList: string | null, today: Dat
     }
     if (inList && !matches) continue; // the branch does not have it
 
-    const detail = decodeText(data.detailDescription);
-    const fat = readFat(title, [brand, detail]);
+    const description = decodeText(data.detailDescription);
+    count(description);
+    const detail = description ?? '';
+    // a description that is left out could say otherwise about the fat
+    const fat = description === null ? undefined : readFat(title, [brand, detail]);
     const common = {
       chain: CHAIN,
       title,
       ...(brand ? { brand } : {}),
       packText,
       articleNo: klNr.replaceAll('_', '-'),
-      hints: findHints([brandOrTitle, subtitle, detail, packText]),
+      hints: findHints([brandOrTitle, subtitle ?? '', detail, packText]),
       ...(fat === undefined ? {} : { fatPercent: fat }),
       validFrom: from,
       validTo: to,
@@ -146,7 +157,8 @@ function assumedEnd(from: DateStr, dateTo: unknown): DateStr {
 }
 
 /** The offers of the data block, one per offer id, with all its sections. */
-function entries(html: string): { offers: Iterable<Entry>; emptyFood: number } {
+function entries(html: string): { offers: Iterable<Entry>; emptyFood: number; dropped: number } {
+  if (html.length > MOST_PAGE) throw new ReadError('noData');
   const marker = html.indexOf('window.SSR[');
   const start = marker < 0 ? -1 : html.indexOf('] = ', marker);
   const end = start < 0 ? -1 : html.indexOf('</script>', start);
@@ -164,15 +176,20 @@ function entries(html: string): { offers: Iterable<Entry>; emptyFood: number } {
   const byId = new Map<string, Entry>();
   let emptyFood = 0;
   let count = 0;
+  let dropped = 0; // section names that are too long
   for (const cycle of list(offerData.cycles)) {
     for (const category of list(object(cycle).categories)) {
-      const name = textOf(object(category).name);
+      let name = textOf(object(category).name);
+      if (name.length > MOST.line) {
+        name = '';
+        dropped++;
+      }
       const items = list(object(category).offers);
       if (items.length === 0 && isFoodSection(CHAIN, name)) emptyFood++;
       if ((count += items.length) > MOST_ENTRIES) throw new ReadError('noData');
       for (const item of items) {
         const offer = isObject(item) ? item : {};
-        const key = textOf(offer.offerId) || `${textOf(offer.klNr)}|${textOf(offer.salesFrom)}`;
+        const key = idOf(offer.offerId) || `${idOf(offer.klNr)}|${idOf(offer.salesFrom)}`;
         const known = byId.get(key);
         if (!known) byId.set(key, { data: offer, read: readFields(offer), sections: [name], differs: false });
         else {
@@ -182,7 +199,7 @@ function entries(html: string): { offers: Iterable<Entry>; emptyFood: number } {
       }
     }
   }
-  return { offers: byId.values(), emptyFood };
+  return { offers: byId.values(), emptyFood, dropped };
 }
 
 // the fields that a repeat of an offer must not change
@@ -205,7 +222,7 @@ const readFields = (offer: Json) => JSON.stringify(READ.map((field) => offer[fie
 
 /** Article numbers with their days, or null where the list cannot be read. */
 function readList(text: string | null): Map<string, { from: string; to: string }[]> | null {
-  if (text === null) return null;
+  if (text === null || text.length > MOST_PAGE) return null;
   let data: unknown;
   try {
     data = JSON.parse(text);
@@ -215,10 +232,11 @@ function readList(text: string | null): Map<string, { from: string; to: string }
   const found = new Map<string, { from: string; to: string }[]>();
   if (Array.isArray(data) && data.length > MOST_LISTED) return null;
   for (const item of Array.isArray(data) ? data : []) {
-    if (!isObject(item) || !textOf(item.klNr) || !isDate(item.dateFrom) || !isDate(item.dateTo)) continue;
-    const days = found.get(textOf(item.klNr)) ?? [];
+    if (!isObject(item) || !idOf(item.klNr) || !isDate(item.dateFrom) || !isDate(item.dateTo)) continue;
+    const days = found.get(idOf(item.klNr)) ?? [];
+    if (days.length === MOST_DAYS) return null;
     days.push({ from: item.dateFrom, to: item.dateTo });
-    found.set(textOf(item.klNr), days);
+    found.set(idOf(item.klNr), days);
   }
   return found.size > 0 ? found : null;
 }
@@ -233,8 +251,8 @@ interface Price {
 
 // a crossed-out price of the shop itself is a plain number; "UVP" or anything else is not taken
 function plainCents(value: unknown): number | null {
+  if (textOf(value).length > MOST_PRICE) return null;
   const text = textOf(value).trim();
-  if (text.length > MOST_PRICE) return null;
   return /^\d+(?:[.,]\d\d?)?$/.test(text) ? Math.round(Number(text.replace(',', '.')) * 100) : null;
 }
 
@@ -246,6 +264,7 @@ function priced(data: Json): { prices: Price[]; unreadCard: boolean } | 'unread'
   const usual = plainCents(data.formattedOldPrice);
   const card = data.loyaltyFormattedPrice;
   const hasCard = card !== undefined && card !== null && card !== '';
+  const cardText = textOf(card);
 
   const message = data.bbyMessage;
   if (message !== undefined && message !== null && !(Array.isArray(message) && message.length === 0)) {
@@ -262,11 +281,7 @@ function priced(data: Json): { prices: Price[]; unreadCard: boolean } | 'unread'
   const prices: Price[] = [];
   if (price > 0) prices.push({ priceCents: price, usual, basePrice, condition: 'none', packCount: 1 });
   if (!hasCard) return { prices, unreadCard: false };
-  const read = /^(\d+[.,]\d\d) ?\*?$/.exec(
-    textOf(card)
-      .trim()
-      .slice(0, MOST_PRICE + 1),
-  );
+  const read = cardText.length > MOST_PRICE ? null : /^(\d+[.,]\d\d) ?\*?$/.exec(cardText.trim());
   const cardCents = read ? Math.round(Number(read[1]!.replace(',', '.')) * 100) : null;
   if (cardCents === null || (price > 0 && cardCents >= price)) return { prices, unreadCard: true };
   prices.push({
@@ -282,7 +297,7 @@ function priced(data: Json): { prices: Price[]; unreadCard: boolean } | 'unread'
 /** ["4 Stück", "entspr. pro Becher 0.75"]: how many packs the price is for, if both lines agree. */
 function dealCount(message: unknown, price: number): number | null {
   if (!Array.isArray(message) || message.length !== 2) return null;
-  const [what, each] = message.map(cleanText) as [string, string];
+  const [what = '', each = ''] = message.map((line) => cleanText(line) ?? '');
   const many = /^(\d+) Stück$/.exec(what);
   const free = /^(\d+) ?\+ ?(\d+) gratis$/i.exec(what);
   const count = many ? Number(many[1]) : free ? Number(free[1]) + Number(free[2]) : 0;
@@ -294,7 +309,7 @@ function dealCount(message: unknown, price: number): number | null {
 
 // undefined: none stated; null: stated in a way that is not read
 function drainedGrams(basePrice: string): number | null | undefined {
-  if (basePrice.length > 200) return null;
+  if (basePrice.length > MOST.line) return null;
   if (!/abtropf/i.test(basePrice)) return undefined;
   const read = /Abtropfgewicht (\d+) ?g(?![\p{L}])/u.exec(basePrice);
   return read ? Number(read[1]) : null;

@@ -6,6 +6,28 @@ export const AGENT_NAME = 'household-offer-reader';
 // and allows nothing.
 export const ROBOTS_LIMITS = { chars: 100_000, rules: 1_000, line: 4_096 };
 
+const FIELDS = ['user-agent', 'allow', 'disallow', 'sitemap', 'crawl-delay', 'host'];
+
+/** A line without its comment as name and value, or null where it has no known name. */
+function field(line: string): { key: string; value: string } | null {
+  const content = line.split('#', 1)[0]!;
+  const colon = content.indexOf(':');
+  const key = content.slice(0, Math.max(0, colon)).trim().toLowerCase();
+  return FIELDS.includes(key) ? { key, value: content.slice(colon + 1).trim() } : null;
+}
+
+const linesOf = (text: string) => text.split(/\r\n|\r|\n/);
+
+/**
+ * Whether this is a robots.txt: empty, or with at least one line of one. An HTML
+ * page is none, and neither is a file over the size limit.
+ */
+export function isRobotsFile(text: string): boolean {
+  if (text.length > ROBOTS_LIMITS.chars) return false;
+  const content = text.trim();
+  return content === '' || (!content.startsWith('<') && linesOf(content).some((line) => field(line)));
+}
+
 interface Rule {
   allow: boolean;
   path: string;
@@ -22,17 +44,13 @@ export function mayFetch(robotsText: string, path: string): boolean {
   let agents: string[] = [];
   let closed = true; // a rule was read, so the next "User-agent" starts a new group
 
-  if (robotsText.length > ROBOTS_LIMITS.chars || path.length > ROBOTS_LIMITS.line) return false;
+  if (!isRobotsFile(robotsText) || path.length > ROBOTS_LIMITS.line) return false;
   let rules = 0;
-  for (const line of robotsText.split(/\r\n|\r|\n/)) {
+  for (const line of linesOf(robotsText)) {
     if (line.length > ROBOTS_LIMITS.line) return false;
-    const content = line.split('#', 1)[0]!;
-    const colon = content.indexOf(':');
-    if (colon < 0) continue;
-    const key = content.slice(0, colon).trim().toLowerCase();
-    if (key !== 'user-agent' && key !== 'allow' && key !== 'disallow') continue;
+    const { key, value } = field(line) ?? {};
+    if (value === undefined || (key !== 'user-agent' && key !== 'allow' && key !== 'disallow')) continue;
     if (++rules > ROBOTS_LIMITS.rules) return false;
-    const value = content.slice(colon + 1).trim();
     if (key === 'user-agent') {
       if (closed) agents = [];
       closed = false;

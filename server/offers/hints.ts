@@ -198,6 +198,9 @@ const groupOf = (id: Hint) => GROUPS.findIndex((group) => group.includes(id));
 const MOST_TEXT = 10_000;
 const MOST_TITLE = 500;
 
+// as it stands and in NFKC, which can make a text many times longer
+const tooLong = (text: string, most: number) => text.length > most || text.normalize('NFKC').length > most;
+
 interface Entry {
   words: string[];
   exact: boolean;
@@ -279,7 +282,7 @@ export function findHints(texts: string[]): Hint[] {
   const found = new Set<Hint>();
   let withBones = false;
   for (const text of texts) {
-    if (text.length > MOST_TEXT) continue;
+    if (tooLong(text, MOST_TEXT)) continue;
     const words = wordsOf(text);
     withBones ||= words.some((word, i) => word === 'mit' && words[i + 1] === 'knochen');
     for (let at = 0; at < words.length;) {
@@ -333,7 +336,7 @@ const inBounds = (value: number) => (value >= 0.1 && value <= 100 ? value : unde
 /** The fat content in percent, only where the texts state exactly one. */
 export function readFat(title: string, texts: string[]): number | undefined {
   // a part of a text could say something else than the whole, so none of it is read
-  if (title.length > MOST_TITLE || texts.some((text) => text.length > MOST_TEXT)) return undefined;
+  if (tooLong(title, MOST_TITLE) || texts.some((text) => tooLong(text, MOST_TEXT))) return undefined;
   const all = [title, ...texts].map((text) => oneSpace(text.normalize('NFKC')));
   const values = new Set<number>();
   let stated = false; // some "% Fett" stands there, usable or not

@@ -17,15 +17,36 @@ import {
   parseData,
   ReadError,
   textOf,
+  textBudget,
+  idOf,
+  MOST,
+  MOST_PAGE,
   type Found,
   type Json,
   type ReadResult,
 } from './offer.ts';
-import { resolvePack, type Base } from './pack.ts';
+import { resolvePack, type Base, type Pack } from './pack.ts';
 
 const CHAIN = 'aldi-nord';
 // the real pages place some 300 products
 const MOST_PLACES = 5_000;
+
+interface Product {
+  title: string;
+  brand: string;
+  packText: string;
+  promotion: Json;
+  // null: without a price that is read
+  sale: {
+    priceCents: number;
+    usual: number | null;
+    pack: Pack | null;
+    compared: boolean;
+    agreed: boolean;
+    hints: string[];
+    fat: number | undefined;
+  } | null;
+}
 
 interface Place {
   id: string;
@@ -35,15 +56,15 @@ interface Place {
 }
 
 export function readAldi(html: string, week: 'current' | 'next', today: DateStr): ReadResult {
-  const { products, places, blocks } = entries(html, week);
+  const { products, places, blocks, dropped } = entries(html, week);
   const result = emptyResult();
+  result.badItems = dropped;
   result.emptyFood = blocks.filter(
     (block) => isFoodSection(CHAIN, block.title) && !block.ids.some((id) => isObject(products[id])),
   ).length;
   const { monday } = calendarWeek(today);
   const found: Found[] = [];
   const seen = new Set<string>();
-  const counted = new Set<string>();
 
   // a product can stand on several days; on one day it has one offer
   const sections = new Map<string, string[]>();
@@ -52,51 +73,38 @@ export function readAldi(html: string, week: 'current' | 'next', today: DateStr)
     if (known) known.push(section);
     else sections.set(id, [section]);
   }
-  // the texts of a product are read once, however often it is placed
-  const words = new Map<string, { hints: string[]; fat: number | undefined }>();
+  const count = textBudget();
+  // a product is read once, however often it is placed
+  const read = new Map<string, Product | null>();
   const days = new Set<string>();
 
-  for (const place of places) {
-    // a second section of the same day gives the same offer
-    const key = JSON.stringify([place.id, place.start, place.end]);
-    if (days.has(key)) continue;
-    days.add(key);
-    const data = products[place.id];
+  function readProduct(id: string): Product | null {
+    const data = products[id];
     // blocks name products that do not exist
-    if (!isObject(data) || data.isRecall === true || data.isAvailable !== true) continue;
-    const title = cleanText(data.name);
-    const brand = cleanText(data.brandName);
-    const packText = cleanText(data.salesUnit);
+    if (!isObject(data) || data.isRecall === true || data.isAvailable !== true) return null;
+    seen.add(id);
+    const title = cleanText(data.name) ?? '';
+    const brand = cleanText(data.brandName) ?? '';
+    const packText = cleanText(data.salesUnit) ?? '';
     const promotions = Array.isArray(data.promotionPrices) ? data.promotionPrices : [];
     const promotion = isObject(promotions[0]) ? promotions[0] : {};
     const current = isObject(data.currentPrice) ? data.currentPrice : {};
     const base = readBase(promotion.basePrice ?? current.basePrice);
-    const first = !seen.has(place.id);
-    seen.add(place.id);
-    if (!isFood(CHAIN, sections.get(place.id)!, { title: `${brand} ${title}`, packText, base })) continue;
-    if (!counted.has(place.id)) result.food++;
-    counted.add(place.id);
-
-    const dates = readDates(promotion, place);
-    if (!title || dates === null) {
-      result.badItems++;
-      continue;
-    }
-    if (dates.to < monday) continue; // over before this week
+    if (!isFood(CHAIN, sections.get(id)!, { title: `${brand} ${title}`, packText, base })) return null;
+    result.food++;
+    const product = { title, brand, packText, promotion };
 
     const raw = promotion.priceValue;
     // two promotions would need a rule to choose between them
     if (promotions.length > 1 || raw === undefined || raw === null || raw === 0) {
-      if (first) result.noPrice++;
-      continue;
+      result.noPrice++;
+      return { ...product, sale: null };
     }
     if (isDeal(promotion.priceTagLabels)) {
-      if (first) result.unreadDeals++;
-      continue;
+      result.unreadDeals++;
+      return { ...product, sale: null };
     }
     const priceCents = typeof raw === 'number' ? Math.round(raw * 100) : NaN;
-    const usual = usualCents(promotion);
-
     const drained = data.isDrainedWeight === true ? drainedGrams(data) : undefined;
     const size = resolvePack({
       text: packText,
@@ -105,16 +113,45 @@ export function readAldi(html: string, week: 'current' | 'next', today: DateStr)
       base,
       ...(drained ? { drainedGrams: drained } : {}),
     });
-    let read = words.get(place.id);
-    if (!read) {
-      const short = decodeText(data.shortDescription);
-      const long = decodeText(data.longDescription);
-      const hints = new Set(findHints([title, short, long, packText]));
-      if (data.isFreezing === true) hints.add('frozen');
-      read = { hints: [...hints].sort(), fat: readFat(title, [brand, short, long]) };
-      words.set(place.id, read);
+    const short = decodeText(data.shortDescription);
+    const long = decodeText(data.longDescription);
+    count(short);
+    count(long);
+    const hints = new Set(findHints([title, short ?? '', long ?? '', packText]));
+    if (data.isFreezing === true) hints.add('frozen');
+    // a description that is left out could say otherwise about the fat
+    const fat = short === null || long === null ? undefined : readFat(title, [brand, short, long]);
+    const sale = {
+      priceCents,
+      usual: usualCents(promotion),
+      // a drained weight that is not one number of grams: the pack is not known
+      pack: drained === null ? null : size.pack,
+      compared: size.compared,
+      agreed: size.agreed,
+      hints: [...hints].sort(),
+      fat,
+    };
+    return { ...product, sale };
+  }
+
+  for (const place of places) {
+    // a second section of the same day gives the same offer
+    const key = JSON.stringify([place.id, place.start, place.end]);
+    if (days.has(key)) continue;
+    days.add(key);
+    let product = read.get(place.id);
+    if (product === undefined) read.set(place.id, (product = readProduct(place.id)));
+    if (!product) continue;
+    const { title, brand, packText, sale } = product;
+
+    const dates = readDates(product.promotion, place);
+    if (!title || dates === null) {
+      result.badItems++;
+      continue;
     }
-    const { fat } = read;
+    if (dates.to < monday || !sale) continue; // over before this week, or without a price
+
+    const { priceCents, usual, fat } = sale;
     const articleNo = place.id;
     const offer = {
       id: offerId(CHAIN, articleNo, dates.from, 'none'),
@@ -123,19 +160,18 @@ export function readAldi(html: string, week: 'current' | 'next', today: DateStr)
       ...(brand ? { brand } : {}),
       priceCents,
       usualCents: usual !== null && usual > priceCents ? usual : null,
-      // a drained weight that is not one number of grams: the pack is not known
-      pack: drained === null ? null : size.pack,
+      pack: sale.pack,
       packCount: 1,
       packText,
       articleNo,
-      hints: read.hints,
+      hints: sale.hints,
       ...(fat === undefined ? {} : { fatPercent: fat }),
       validFrom: dates.from,
       validTo: dates.to,
       validToAssumed: dates.assumed,
       condition: 'none' as const,
     };
-    if (isSound(offer)) found.push({ offer, compared: size.compared, agreed: size.agreed });
+    if (isSound(offer)) found.push({ offer, compared: sale.compared, agreed: sale.agreed });
     else result.badItems++;
   }
 
@@ -147,7 +183,8 @@ export function readAldi(html: string, week: 'current' | 'next', today: DateStr)
 function entries(
   html: string,
   week: 'current' | 'next',
-): { products: Json; places: Place[]; blocks: { title: string; ids: string[] }[] } {
+): { products: Json; places: Place[]; blocks: { title: string; ids: string[] }[]; dropped: number } {
+  if (html.length > MOST_PAGE) throw new ReadError('noData');
   const marker = html.indexOf('id="__NEXT_DATA__"');
   const start = marker < 0 ? -1 : html.indexOf('>', marker);
   const end = start < 0 ? -1 : html.indexOf('</script>', start);
@@ -161,17 +198,27 @@ function entries(
 
   const places: Place[] = [];
   const blocks: { title: string; ids: string[] }[] = [];
+  let dropped = 0; // section names and article numbers that are too long
   for (const day of list(res.categories)) {
-    const { content, startDate: first, endDate: last } = object(day);
+    const { content, startDate, endDate } = object(day);
+    const first = isDate(startDate) ? startDate : undefined;
+    const last = isDate(endDate) ? endDate : undefined;
     for (const block of list(content)) {
       const { title, productIds } = object(block);
-      const ids = (Array.isArray(productIds) ? productIds : []).map(textOf); // banners have none
-      blocks.push({ title: textOf(title), ids });
-      if (places.length + ids.length > MOST_PLACES) throw new ReadError('noData');
-      for (const id of ids) places.push({ id, section: textOf(title), start: first, end: last });
+      const named = (Array.isArray(productIds) ? productIds : []).map(textOf); // banners have none
+      if (places.length + named.length > MOST_PLACES) throw new ReadError('noData');
+      const ids = named.map(idOf);
+      dropped += ids.filter((id, i) => id !== named[i]).length;
+      let section = textOf(title);
+      if (section.length > MOST.line) {
+        section = '';
+        dropped++;
+      }
+      blocks.push({ title: section, ids });
+      for (const id of ids) places.push({ id, section, start: first, end: last });
     }
   }
-  return { products: object(res.algoliaDataMap), places, blocks };
+  return { products: object(res.algoliaDataMap), places, blocks, dropped };
 }
 
 // The later start and the earlier end of product and section: they often disagree,
@@ -200,7 +247,7 @@ function isDeal(labels: unknown): boolean {
   return Object.values(labels).some((value) => {
     const text = textOf(value);
     // too long to be a label as known: not understood
-    if (text.length > 200) return true;
+    if (text.length > MOST.line) return true;
     return /\d\s*(?:für|\+)\s*\d|gratis|nimm \d|kaufe|\bab \d+ (?:st|stück|packg|fl)|\bapp\b|\bkarte\b/i.test(
       text,
     );

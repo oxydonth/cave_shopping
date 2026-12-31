@@ -1,7 +1,7 @@
 // The only file of the job that uses the network. One request per page, five seconds
 // apart, no retry, no redirect, no cookie but the branch, and nothing after a refusal.
 import type { Reason } from './offer.ts';
-import { AGENT_NAME, mayFetch } from './robots.ts';
+import { AGENT_NAME, isRobotsFile, mayFetch } from './robots.ts';
 
 export const USER_AGENT = `${AGENT_NAME}/1.0 (private, non-commercial)`;
 export const LIMITS = { timeoutMs: 12_000, pauseMs: 5_000, maxBytes: 6_000_000, minPageBytes: 200_000 };
@@ -55,6 +55,8 @@ export async function fetchPage(url: string, options: FetchOptions): Promise<Ans
     // a small page is no page with data, even with a data block in it, as an error page may have
     const small = kind === 'page' && bytes.length < LIMITS.minPageBytes;
     if (isHtml && (!hasData || small) && BOT_CHECK.test(text)) return { reason: 'refused' };
+    if (kind === 'robots' && status === 200 && isHtml && text.trim() !== '')
+      return { reason: 'robotsUnread' };
     if (status !== 200 || !type.includes(TYPES[kind])) return { reason: 'http' };
     if (small) {
       // a small page without data twice in a row is taken as a refusal
@@ -133,7 +135,12 @@ export async function visitShop(
 
   if (readRobots) {
     const robots = await get('/robots.txt', { kind: 'robots' });
-    if ('reason' in robots) return stop(robots.reason === 'refused' ? 'refused' : 'http', false);
+    if ('reason' in robots) {
+      const { reason } = robots;
+      return stop(reason === 'refused' || reason === 'robotsUnread' ? reason : 'http', false);
+    }
+    // not marked as read, so the next run asks again
+    if (!isRobotsFile(robots.text)) return stop('robotsUnread', false);
     if (![first!, second!].every((path) => mayFetch(robots.text, path))) return stop('robots', true);
   }
 

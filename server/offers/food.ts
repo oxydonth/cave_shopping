@@ -8,6 +8,8 @@ export interface FoodItem {
   base: Base | null; // printed price per kg or litre
 }
 
+const MOST = 500; // a longer name or text is not looked at
+
 const KAUFLAND_FOOD = /^(01a?|0[2-8])_/;
 const KAUFLAND_OTHER = /^(09|1[0-2])_|feuerwerk|pyroland|_nf/i;
 const ALDI_FOOD = /obst|fleisch|fisch|wochen(?:end)?-angebote|tiefgekühlt|haltbare|snacks|getränke/i;
@@ -27,12 +29,11 @@ const NOT_FOOD = new RegExp(
 
 /** Whether a section of this name holds food by its name alone. */
 export const isFoodSection = (chain: string, name: string): boolean =>
-  (chain === 'kaufland' ? KAUFLAND_FOOD : ALDI_FOOD).test(name.slice(0, 500));
+  name.length <= MOST && (chain === 'kaufland' ? KAUFLAND_FOOD : ALDI_FOOD).test(name);
 
 export function isFood(chain: string, sections: string[], item: FoodItem): boolean {
   const words =
-    item.title
-      .slice(0, 500)
+    (item.title.length > MOST ? '' : item.title)
       .normalize('NFKC')
       .toLowerCase()
       .match(/\p{L}+/gu) ?? [];
@@ -46,7 +47,7 @@ export function isFood(chain: string, sections: string[], item: FoodItem): boole
       unit === 'g' ||
       unit === 'ml' ||
       item.base !== null ||
-      /^je stück$/i.test(item.packText.slice(0, 500).trim())
+      (item.packText.length <= MOST && /^je stück$/i.test(item.packText.trim()))
     );
   }
   return sections.some((title) => ALDI_FOOD.test(title)) || item.base !== null;

@@ -226,7 +226,7 @@ describe('visitShop', () => {
     ['403', { status: 403 }, 'refused'],
     ['500', { status: 500, type: 'text/plain' }, 'http'],
     ['a redirect', { status: 301, headers: { location: '/x' } }, 'http'],
-    ['a web page instead', { body: '<html>' }, 'http'],
+    ['a web page instead', { body: '<html>' }, 'robotsUnread'],
   ])('stops before the pages on %s for robots.txt', async (_, reply, reason) => {
     replies['/robots.txt'] = reply;
     expect(await aldi({ readRobots: true })).toMatchObject({ first: { reason }, second: null });

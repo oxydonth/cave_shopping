@@ -68,7 +68,7 @@ interface Base { unit: 'g' | 'ml'; low: number; high: number }      // euros per
 interface ReadResult { offers: Omit<Offer, 'source' | 'fetchedAt'>[]; seen: number; food: number; noPrice: number;
   noPack: number; baseChecked: number; baseAgreed: number; branchMatched: number | null; badItems: number; unreadDeals: number }
 type Reason = 'http' | 'refused' | 'tooSmall' | 'tooLarge' | 'timeout' | 'noData' | 'wrongWeek' | 'tooFew'
-  | 'badPrices' | 'badItems' | 'branch' | 'robots' | 'interrupted'
+  | 'badPrices' | 'badItems' | 'branch' | 'robots' | 'robotsUnread' | 'interrupted'
   | 'preview';                 // this week is fine, next week failed
 interface Run { state: 'ok' | 'failed' | 'refused'; reason: Reason | null; at: string; ms: number;
   robotsAt: string | null;     // set when robots.txt was read in this run
@@ -89,7 +89,7 @@ interface Run { state: 'ok' | 'failed' | 'refused'; reason: Reason | null; at: s
 ### Being a considerate visitor
 - **The shops see the household's own internet address,** as with any visit from home, at Kaufland together with the branch code. The owner decides this in WP-16; if not wanted, both chains become manual shops.
 - **One request per page and run**, two pages per chain, 5 s apart, no images or scripts, no retry, no redirects followed. Due on Sunday, Monday, Wednesday and Friday: with `robots.txt` about 18 requests a week in total. After a failure the next day is tried too, at most three days in a row, then only the normal days.
-- **`robots.txt`** is read first when the last reading is 7 days old. Rules for our name, otherwise for `*`; the longest matching rule wins; blank lines do not end a group. A ban on a page we use counts as refusal (`robots`). Status 404 means no rules. If it cannot be read, this run stops with `http`.
+- **`robots.txt`** is read first when the last reading is 7 days old. Rules for our name, otherwise for `*`; the longest matching rule wins; blank lines do not end a group. A ban on a page we use counts as refusal (`robots`). Status 404 or an empty file means no rules. An HTML page, or a file without a single line of a `robots.txt`, allows nothing: the run stops with `robotsUnread`. If it cannot be read, this run stops with `http`.
 - Never more than one try per chain and day, also after a restart or a missed timer.
 - Limits per request: 12 s in total, so three requests and their pauses fit into the 60 seconds, 6 MB unpacked (reading stops there), only `https`, only the two fixed host names.
 - **Refusal:** 401, 403, 429, a ban in `robots.txt`, or a bot check. A bot check is an HTML page without the data block, or under 200 kB, that names a captcha, a challenge or denied or refused access; a small page without the data block and without such words is `tooSmall` the first time and a refusal the second time in a row. Then no further page is requested, the chain is switched off, and only a person can turn it on again in settings. Nothing is tried to get around it.

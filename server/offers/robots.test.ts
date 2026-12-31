@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mayFetch } from './robots.ts';
+import { isRobotsFile, mayFetch } from './robots.ts';
 
 const PATH = '/angebote.html';
 
@@ -54,6 +54,19 @@ describe('mayFetch', () => {
     ['*c', '/abc', false],
   ])('matches %s against %s', (rule, path, allowed) => {
     expect(mayFetch(`User-agent: *\nDisallow: ${rule}`, path)).toBe(allowed);
+  });
+
+  it.each(['<!doctype html><p>Disallow: nothing</p>', 'Wartungsarbeiten', '# only a comment', 'a: b'])(
+    'takes %s for no robots.txt and allows nothing',
+    (text) => {
+      expect(isRobotsFile(text)).toBe(false);
+      expect(mayFetch(text, PATH)).toBe(false);
+    },
+  );
+
+  it.each(['', ' \n', 'Sitemap: https://x.test/s.xml', '\ufeffUser-agent: *'])('takes %j for one', (text) => {
+    expect(isRobotsFile(text)).toBe(true);
+    expect(mayFetch(text, PATH)).toBe(true);
   });
 
   it('reads a dot as a dot', () => {

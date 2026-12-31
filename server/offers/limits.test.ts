@@ -1,4 +1,7 @@
 // Every function that takes text from outside is done soon, however long the text is.
+import { execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { readAldi } from './aldi.ts';
 import { fetchPage } from './fetch.ts';
@@ -166,5 +169,81 @@ describe('long pages', { timeout: 60_000 }, () => {
   it('gives up on an Aldi page that places too many', () => {
     const html = aldiPage('current', [day(Array(5_001).fill(aldiProduct()))]);
     quick(() => expect(() => readAldi(html, 'current', '2030-03-06')).toThrow('noData'));
+  });
+});
+
+describe('long pages in a small heap', () => {
+  const program = fileURLToPath(new URL('./testing/hostile.ts', import.meta.url));
+  const run = async (name: string) => {
+    const { stdout } = await promisify(execFile)(
+      process.execPath,
+      ['--max-old-space-size=192', '--experimental-strip-types', '--no-warnings', program, name],
+      { timeout: 45_000 },
+    );
+    return JSON.parse(stdout) as unknown;
+  };
+
+  it.each<[string, object]>([
+    ['long day of many products', { offers: 4_900 }],
+    ['long name on many days', { offers: 0 }],
+    ['long id on many days', { offers: 0, badItems: 4_900 }],
+    ['one product in many sections', { offers: 1 }],
+    ['descriptions that grow in NFKC', { offers: 190 }],
+    ['many descriptions that grow in NFKC a little', { refused: 'noData' }],
+    ['many long descriptions', { refused: 'noData' }],
+    ['many Kaufland descriptions', { refused: 'noData' }],
+    ['a large list of one article', { offers: 1 }],
+  ])(
+    '%s',
+    async (name, expected) => {
+      expect(await run(name)).toMatchObject(expected);
+    },
+    60_000,
+  );
+});
+
+describe('a text over its limit', () => {
+  const kaufland = (changes: Parameters<typeof kauflandOffer>[0]) =>
+    readKaufland(
+      kauflandPage([{ name: '03_Molkerei', offers: [kauflandOffer(changes)] }]),
+      null,
+      '2030-03-06',
+    );
+  const aldi = (changes: Parameters<typeof aldiProduct>[0]) =>
+    readAldi(
+      aldiPage('current', [
+        {
+          startDate: '2030-03-04',
+          endDate: '2030-03-09',
+          sections: [{ title: 'Getränke', products: [aldiProduct(changes)] }],
+        },
+      ]),
+      'current',
+      '2030-03-06',
+    );
+  const nul = '\u0000'.repeat(99_991);
+
+  it('is not cut to a card price', () => {
+    const card = `${'0'.repeat(17)}1.295 ab 3 Packungen`;
+    const result = kaufland({ price: 2, loyaltyFormattedPrice: card });
+    expect(result.offers.map((o) => o.condition)).toEqual(['none']);
+    expect(result.unreadDeals).toBe(1);
+  });
+
+  it.each(['45 % Fett i. Tr.', 'schweinefleischfrei'])('is not read in part: %s', (tail) => {
+    for (const result of [
+      kaufland({ subtitle: 'Testmilch', detailDescription: nul + tail }),
+      aldi({ name: 'Testmilch', longDescription: nul + tail }),
+    ]) {
+      expect(result.offers).toHaveLength(1);
+      expect(result.offers[0]!.hints).toEqual([]);
+      expect(result.offers[0]).not.toHaveProperty('fatPercent');
+    }
+  });
+
+  it('gives no fat content where a description is left out', () => {
+    const changes = { name: 'Testmilch 3,5%', shortDescription: 'a'.repeat(10_001) };
+    expect(aldi(changes).offers[0]).not.toHaveProperty('fatPercent');
+    expect(aldi({ name: 'Testmilch 3,5%' }).offers[0]!.fatPercent).toBe(3.5);
   });
 });

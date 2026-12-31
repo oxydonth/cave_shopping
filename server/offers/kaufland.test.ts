@@ -51,10 +51,13 @@ describe('fields', () => {
     expect(offer).not.toHaveProperty('brand');
   });
 
-  it('decodes and cuts texts', () => {
-    const offer = only({ subtitle: `K&#xE4;se &amp;\u0000 Co\n${'x'.repeat(200)}` });
-    expect(offer.title).toHaveLength(120);
-    expect(offer.title.startsWith('Käse & Co x')).toBe(true);
+  it('decodes texts', () => {
+    expect(only({ subtitle: 'K&#xE4;se &amp;\u0000 Co\nmild' }).title).toBe('Käse & Co mild');
+  });
+
+  it('leaves out an offer whose title is too long, and never cuts it', () => {
+    const result = read(kauflandOffer({ subtitle: 'x'.repeat(121) }));
+    expect(result).toMatchObject({ offers: [], badItems: 1 });
   });
 
   it.each(['UVP 1.49', 'UVP  1.49', 'statt 1.49', '0.99', '1.00'])(

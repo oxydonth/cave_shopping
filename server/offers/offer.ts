@@ -33,6 +33,7 @@ export type Reason =
   | 'badItems'
   | 'branch'
   | 'robots'
+  | 'robotsUnread' // what came as robots.txt is none, so nothing is allowed
   | 'interrupted'
   | 'preview'; // this week is fine, next week failed
 
@@ -84,13 +85,23 @@ export function parseData(text: string): unknown {
 
 const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 
-// no real field comes near it; more is cut off before a pattern runs over it
-const MOST_CHARS = 100_000;
+// What a reader takes from a page passes here. A text over its limit, as it stands,
+// decoded or in NFKC, is dropped: it is never cut and then read.
+export const MOST = { id: 40, name: 120, line: 200, text: 10_000 };
+export const MOST_PAGE = 6_000_000; // characters, no less than a fetched page can have
+// characters of descriptions that one page may add up to
+const MOST_PAGE_TEXT = 1_000_000;
 
-/** Entities decoded, line breaks as "\n", other control characters removed. */
-export function decodeText(value: unknown): string {
-  return textOf(value)
-    .slice(0, MOST_CHARS)
+const within = (text: string, most: number) => text.length <= most && text.normalize('NFKC').length <= most;
+
+/** An article number or the like; '' where it is too long. */
+export const idOf = (value: unknown): string => {
+  const id = textOf(value);
+  return id.length <= MOST.id ? id : '';
+};
+
+function decode(text: string): string {
+  return text
     .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, name: string) => {
       if (name[0] !== '#') return NAMED[name.toLowerCase()] ?? whole;
       const code = Number(name[1]!.toLowerCase() === 'x' ? `0${name.slice(1)}` : name.slice(1));
@@ -102,10 +113,32 @@ export function decodeText(value: unknown): string {
     .replace(/\p{Surrogate}/gu, '\ufffd'); // "&#xD800;" alone is no character
 }
 
-/** One line of at most 120 characters, to be shown as plain text. */
-export function cleanText(value: unknown): string {
-  const line = decodeText(value).replace(/\s+/g, ' ').trim();
-  return Array.from(line).slice(0, 120).join('').trim();
+/**
+ * Entities decoded, line breaks as "\n", other control characters removed; null
+ * where the text is too long.
+ */
+export function decodeText(value: unknown): string | null {
+  const raw = textOf(value);
+  if (raw.length > MOST.text) return null;
+  const text = decode(raw);
+  return within(text, MOST.text) ? text : null;
+}
+
+/** One line to be shown as plain text; null where it is too long for a name. */
+export function cleanText(value: unknown): string | null {
+  const raw = textOf(value);
+  if (raw.length > MOST.line * 5) return null; // no entity of a character is longer
+  const line = decode(raw).replace(/\s+/g, ' ').trim();
+  return within(line, MOST.name) ? line : null;
+}
+
+/** Counts the descriptions of one page and gives up where they are too much. */
+export function textBudget(): (text: string | null) => void {
+  let used = 0;
+  return (text) => {
+    used += text === null ? 0 : text.normalize('NFKC').length;
+    if (used > MOST_PAGE_TEXT) throw new ReadError('noData');
+  };
 }
 
 export function isDate(value: unknown): value is DateStr {
