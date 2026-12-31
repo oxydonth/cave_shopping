@@ -235,6 +235,7 @@ export interface Rating {
   personId: Id;
   recipeId: Id;
   value: -1 | 0 | 1;
+  ratedOn: DateStr;
 } // both can read it, only its owner writes it
 export interface WeightEntry {
   personId: Id;

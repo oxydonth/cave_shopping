@@ -1,7 +1,7 @@
 // privacy: sample-data
 // Every guard of a suggestion at its boundary, on invented series.
 import { describe, expect, it } from 'vitest';
-import { adviceState, targetAdvice } from './advice.ts';
+import { adviceState, targetAdvice, unplannedTrend } from './advice.ts';
 import type { AdviceContext, TargetNote } from './advice.ts';
 import { at, context, entries, person } from './fixtures.testdata.ts';
 import type { Reading } from './series.testdata.ts';
@@ -231,11 +231,8 @@ describe('waiting', () => {
   });
 
   it('is quiet for 28 days after "No thanks"', () => {
-    const declined = (day: number) => ({
-      notes: [note(-40, 2300, 'seen'), note(day, 2300, 'declined')],
-    });
-    expect(judge({ ctx: declined(36) })).toMatchObject({ state: 'recentChange', change: null });
-    expect(judge({ ctx: declined(35) }).change).not.toBeNull();
+    expect(judge({ ctx: { declinedOn: at(36) } })).toMatchObject({ state: 'recentChange', change: null });
+    expect(judge({ ctx: { declinedOn: at(35) } }).change).not.toBeNull();
   });
 
   it('needs at most 30% of meals off plan, and needs to know', () => {
@@ -364,10 +361,50 @@ describe('faults found in review', () => {
     ];
     expect(judge({ ctx: { notes } })).toMatchObject({ state: 'limitYear', change: null });
   });
+});
 
-  it('does not wait for ever after "No thanks" that is newer than a change', () => {
-    const notes = [note(-80, 2400, 'seen'), note(-40, 2300, 'seen'), note(-35, 2400, 'declined')];
-    expect(judge({ ctx: { notes } }).change).not.toBeNull();
+describe('accepted_from', () => {
+  it('keeps a reduction that "seen" wrote over, also without an earlier note', () => {
+    const notes = [
+      { ...note(-80, 2500, 'seen'), acceptedFrom: 2600 },
+      { ...note(-70, 2400, 'seen'), acceptedFrom: 2500 },
+      { ...note(-60, 2300, 'seen'), acceptedFrom: 2400 },
+    ];
+    expect(judge({ ctx: { notes } })).toMatchObject({ state: 'limitYear', change: null });
+    expect(judge({ ctx: { notes: notes.slice(1) } }).change).not.toBeNull();
+  });
+});
+
+describe('hiding a notice', () => {
+  const series = line(-0.8);
+  const falling = (ctx: Partial<AdviceContext>) => judge({ series, ctx }).notices;
+
+  it('hides it before the stored day only', () => {
+    expect(falling({ hiddenUntil: { falling: at(64) } })).toEqual([]);
+    expect(falling({ hiddenUntil: { falling: at(63) } })).toEqual(['falling']);
+    expect(falling({ hiddenUntil: { tooFast: at(90) } })).toEqual(['falling']);
+  });
+
+  it('is display only: a hidden notice still blocks "less", a number and "on track"', () => {
+    const hiddenUntil = { tooFast: at(90), unplannedLoss: at(90), falling: at(90), underweight: at(90) };
+    expect(judge({ series: line(-1.6), ctx: { hiddenUntil } })).toMatchObject({
+      state: 'recentLoss',
+      change: null,
+      notices: [],
+    });
+    const lost = [...line(0, -100, -30, 85), ...line(0)];
+    expect(judge({ series: lost, ctx: { hiddenUntil } })).toMatchObject({ state: 'recentLoss', notices: [] });
+    const up = [...line(0, -100, -30, 85), ...line(0.6)];
+    expect(judge({ series: up, ctx: { hiddenUntil } })).toMatchObject({ change: null });
+  });
+
+  it('after "I have had this checked" tells an unplanned loss again 2% lower', () => {
+    const lost = [...line(0, -100, -30, 85), ...line(0)];
+    const ctx = context('hold');
+    const checkedKg = unplannedTrend(entries(lost), person(), ctx, TODAY)!;
+    expect(judge({ series: lost, ctx: { checkedKg } }).notices).toEqual([]);
+    expect(judge({ series: lost, ctx: { checkedKg: checkedKg / 0.979 } }).notices).toEqual(['unplannedLoss']);
+    expect(judge({ series: lost, ctx: { checkedKg: checkedKg / 0.981 } }).notices).toEqual([]);
   });
 });
 

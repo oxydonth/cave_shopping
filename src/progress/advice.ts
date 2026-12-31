@@ -65,6 +65,7 @@ export const LIMITS = {
   fallingRangePct: 0.2,
   unplannedPct: 5,
   unplannedDays: 180,
+  checkedAgainPct: 2, // a checked unplanned loss is told again after this much more
   unplannedNewestDays: 14,
   underweightBmi: 18.5,
   underweightNewestDays: 14,
@@ -73,9 +74,10 @@ export const LIMITS = {
 export type Goal = 'none' | 'lose' | 'hold' | 'gain';
 export interface TargetNote {
   date: DateStr;
-  dailyKcal: number; // of a declined suggestion: the target that stayed
+  dailyKcal: number;
   bufferKcal: number;
-  answer: 'accepted' | 'declined' | 'seen';
+  answer: 'accepted' | 'seen';
+  acceptedFrom?: number | null; // the target before an accepted reduction; a later `seen` keeps it
 }
 export interface AdviceContext {
   on: boolean;
@@ -84,6 +86,10 @@ export interface AdviceContext {
   restartOn: DateStr | null;
   notes: TargetNote[];
   offPlanShare: number | null; // eaten out or skipped ÷ all planned meals, last 56 days
+  declinedOn: DateStr | null; // the last "No thanks"
+  // Hiding is display only: a hidden notice still counts everywhere else.
+  hiddenUntil: Partial<Record<Notice, DateStr | null>>; // "Hide for 4 weeks": hidden before that day
+  checkedKg: number | null; // "I have had this checked": unplannedTrend() at that time
 }
 export type Notice = 'tooFast' | 'falling' | 'unplannedLoss' | 'underweight';
 export interface Advice {
@@ -219,6 +225,12 @@ function lower(data: Data, at: number, fitted: number | null): number | null {
   return fitted === null ? null : Math.min(fitted, robustLevel(data.list, at)!);
 }
 
+/** The value of today's side of that check, in kg. */
+function unplannedCurrent(data: Data, sunday: number): number | null {
+  const now = data.list.findLastIndex((p) => p.day <= sunday);
+  return now < 0 ? null : lower(data, now, trendAcrossGaps(data.list, now));
+}
+
 /**
  * Over 5% below the level of 180 days before, or of the day "lose" ended,
  * whichever is later; if there is none on that day, the first one after it.
@@ -229,7 +241,7 @@ function unplannedOn(data: Data, sunday: number, ended: number | null): boolean 
   const list = data.list;
   const now = list.findLastIndex((p) => p.day <= sunday);
   if (now < 0 || sunday - list[now]!.day > LIMITS.unplannedNewestDays) return false;
-  const current = lower(data, now, trendAcrossGaps(list, now));
+  const current = unplannedCurrent(data, sunday);
   if (current === null) return false;
   const ref = Math.max(sunday - LIMITS.unplannedDays, ended ?? -Infinity);
   let at = list.findLastIndex((p) => p.day <= ref);
@@ -322,7 +334,7 @@ function direction(w: readonly Point[], sunday: number, goal: Exclude<Goal, 'non
 
 /** The first day that may count: a week after the last change of anything. */
 function windowStart(data: Data, ctx: AdviceContext): number {
-  const changes = ctx.notes.filter((n) => n.answer !== 'declined').map((n) => dayNumber(n.date));
+  const changes = ctx.notes.map((n) => dayNumber(n.date));
   let before: Goal | null = null;
   for (const g of byDate(ctx.goals)) {
     if (g.goal !== before) changes.push(dayNumber(g.date));
@@ -337,10 +349,10 @@ function reductions(ctx: AdviceContext, today: number): number {
   let previous: number | null = null;
   let sum = 0;
   for (const note of byDate(ctx.notes)) {
-    if (note.answer === 'declined') continue;
     if (dayNumber(note.date) > today - LIMITS.reductionDays) {
-      if (previous !== null) sum += Math.max(0, previous - note.dailyKcal);
-      // Without an earlier note the step that was offered is assumed.
+      const from = Math.max(previous ?? -Infinity, note.acceptedFrom ?? -Infinity);
+      if (from > -Infinity) sum += Math.max(0, from - note.dailyKcal);
+      // Without an earlier value the step that was offered is assumed.
       else if (note.answer === 'accepted') sum += LIMITS.stepKcal;
     }
     previous = note.dailyKcal;
@@ -394,11 +406,10 @@ function suggestion(
   if (goal === 'none') return no('noGoal');
 
   // A target that the notes do not know yet was changed at some unknown time.
-  // A declined suggestion keeps the old target and says nothing about a later change.
-  const newest = byDate(ctx.notes).findLast((n) => n.answer !== 'declined');
+  const newest = byDate(ctx.notes).at(-1);
   if (!newest || newest.dailyKcal !== person.dailyKcal || newest.bufferKcal !== person.bufferKcal)
     return no('recentChange');
-  if (ctx.notes.some((n) => n.answer === 'declined' && dayNumber(n.date) > today - LIMITS.declinedDays))
+  if (ctx.declinedOn !== null && dayNumber(ctx.declinedOn) > today - LIMITS.declinedDays)
     return no('recentChange');
 
   const since = windowStart(data, ctx);
@@ -440,7 +451,29 @@ function suggestion(
   };
 }
 
-/** Notices and, only in clear cases, one change of the target. Null if there is neither. */
+function hidden(notice: Notice, data: Data, ctx: AdviceContext): boolean {
+  const until = ctx.hiddenUntil[notice];
+  if (until && data.today < dayNumber(until)) return true;
+  if (notice !== 'unplannedLoss' || ctx.checkedKg === null) return false;
+  const kg = unplannedCurrent(data, data.sunday);
+  return kg !== null && kg > ctx.checkedKg * (1 - LIMITS.checkedAgainPct / 100);
+}
+
+/** What the screen stores as `checkedKg` when "I have had this checked" is tapped. */
+export function unplannedTrend(
+  entries: readonly WeightEntry[],
+  person: Person,
+  ctx: AdviceContext,
+  today: DateStr,
+): number | null {
+  const data = prepare(entries, person, ctx, today);
+  return unplannedCurrent(data, data.sunday);
+}
+
+/**
+ * The notices to show and, only in clear cases, one change of the target. Null if
+ * there is neither.
+ */
 export function targetAdvice(
   entries: readonly WeightEntry[],
   person: Person,
@@ -448,9 +481,9 @@ export function targetAdvice(
   today: DateStr,
 ): Advice | null {
   const data = prepare(entries, person, ctx, today);
-  const found = notices(data, dayNumber(today));
+  const shown = notices(data, data.today).filter((n) => !hidden(n, data, ctx));
   const { change } = suggestion(data, person, ctx, today);
-  return found.length || change ? { notices: found, change } : null;
+  return shown.length || change ? { notices: shown, change } : null;
 }
 
 /** Why there is or is not a suggestion. Notices are independent of it. */

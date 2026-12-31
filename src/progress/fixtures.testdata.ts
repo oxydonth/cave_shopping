@@ -31,4 +31,7 @@ export const context = (goal: Goal, heightCm: number | null = 175, dailyKcal = 2
   restartOn: null,
   notes: [{ date: at(-40), dailyKcal, bufferKcal: 100, answer: 'seen' }],
   offPlanShare: 0.1,
+  declinedOn: null,
+  hiddenUntil: {},
+  checkedKg: null,
 });

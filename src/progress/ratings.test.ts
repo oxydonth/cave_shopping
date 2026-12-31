@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Recipe } from '../domain/types.ts';
+import type { Rating, Recipe } from '../domain/types.ts';
 import { mayRate, planningScores, ratingScores } from './ratings.ts';
-import type { StoredRating } from './ratings.ts';
 
 const rate = (personId: string, recipeId: string, value: -1 | 0 | 1, ratedOn = '2031-01-01') => ({
   personId,
@@ -74,7 +73,7 @@ describe('planningScores', () => {
 });
 
 describe('mayRate', () => {
-  const ask = (today: string, ratings: StoredRating[] = [], id = 'own-3', who = 'p1') =>
+  const ask = (today: string, ratings: Rating[] = [], id = 'own-3', who = 'p1') =>
     mayRate(id, '2031-03-10', recipes, ratings, who, today);
 
   it('asks on the day of cooking and until day 3', () => {

@@ -3,11 +3,6 @@
 import { diffDays } from '../domain/dates.ts';
 import type { DateStr, Id, Rating, Recipe } from '../domain/types.ts';
 
-/** A rating as it is stored: `rated_on` decides when the question comes again. */
-export interface StoredRating extends Rating {
-  ratedOn: DateStr;
-}
-
 export const RATING = {
   lowerWeight: 0.75, // the unhappy person counts more
   higherWeight: 0.25,
@@ -39,7 +34,7 @@ export function ratingScores(ratings: readonly Rating[]): Record<Id, number> {
 const rootOf = (id: Id, recipes: ReadonlyMap<Id, Recipe>): Id => recipes.get(id)?.rootId ?? id;
 
 /** The ratings with their dish as `recipeId`, the newest one last. */
-function byRoot(ratings: readonly StoredRating[], recipes: ReadonlyMap<Id, Recipe>): StoredRating[] {
+function byRoot(ratings: readonly Rating[], recipes: ReadonlyMap<Id, Recipe>): Rating[] {
   return ratings
     .map((r) => ({ ...r, recipeId: rootOf(r.recipeId, recipes) }))
     .sort((a, b) => (a.ratedOn < b.ratedOn ? -1 : a.ratedOn > b.ratedOn ? 1 : 0));
@@ -50,7 +45,7 @@ function byRoot(ratings: readonly StoredRating[], recipes: ReadonlyMap<Id, Recip
  * not rated. `cookedEver` holds roots. A preference for buildWeek, never a rule.
  */
 export function planningScores(
-  ratings: readonly StoredRating[],
+  ratings: readonly Rating[],
   recipes: ReadonlyMap<Id, Recipe>,
   cookedEver: ReadonlySet<Id>,
 ): Record<Id, number> {
@@ -70,7 +65,7 @@ export function mayRate(
   recipeId: Id,
   date: DateStr,
   recipes: ReadonlyMap<Id, Recipe>,
-  ratings: readonly StoredRating[],
+  ratings: readonly Rating[],
   personId: Id,
   today: DateStr,
 ): boolean {

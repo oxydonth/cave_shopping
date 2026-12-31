@@ -177,7 +177,7 @@ interface Settings { shoppingWeekday: 1 | 2 | 3 | 4 | 5 | 6 | 7; aisleOrder: Ais
   onlineLookup: boolean }      // default false, asked at the first scan; the server checks it too
 interface Shop { chain: string; name: string; isOn: boolean; hasCard: boolean; hasApp: boolean }   // the household's shops, at most 5 on;
                                // edited in WP7's SourceSettings; `cards` in WP8 and WP9 come from here; WP7's activeShops() decides which 5 count
-interface Rating { personId: Id; recipeId: Id; value: -1 | 0 | 1 }   // both can read it, only its owner writes it
+interface Rating { personId: Id; recipeId: Id; value: -1 | 0 | 1; ratedOn: DateStr }   // both can read it, only its owner writes it
 interface WeightEntry { personId: Id; date: DateStr; kg: number }    // readable only by that person unless they share it
 interface PersonProfile { personId: Id; displayName: string; language: 'en' | 'de' | 'fa';
   rulesAnswered: boolean }     // private table only; allergies and rules were asked, "none" is an answer too

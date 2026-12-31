@@ -76,7 +76,7 @@ const scenario = fc.tuple(history, target).chain(([{ series, days }, dailyKcal])
           fc.record({
             date: day.map(at),
             dailyKcal: fc.integer({ min: 14, max: 26 }).map((n) => n * 100),
-            answer: fc.constantFrom<TargetNote['answer']>('accepted', 'declined', 'seen'),
+            answer: fc.constantFrom<TargetNote['answer']>('accepted', 'seen'),
           }),
           { maxLength: 6 },
         ),
@@ -95,6 +95,12 @@ const scenario = fc.tuple(history, target).chain(([{ series, days }, dailyKcal])
         ),
       },
     ),
+    declinedOn: rare(fc.constant(null as string | null), day.map(at)),
+    hiddenUntil: rare(
+      fc.constant({}),
+      fc.record({ tooFast: day.map(at), falling: day.map(at), unplannedLoss: day.map(at) }),
+    ),
+    checkedKg: rare(fc.constant(null as number | null), fc.double({ min: 40, max: 140, noNaN: true })),
     newestNote: rare(fc.constant(true), fc.constant(false)),
     offPlanShare: rare(
       fc.double({ min: 0, max: 0.3, noNaN: true }) as fc.Arbitrary<number | null>,
@@ -118,6 +124,9 @@ function contextOf(s: Scenario): AdviceContext {
     restartOn: s.restartOn,
     notes,
     offPlanShare: s.offPlanShare,
+    declinedOn: s.declinedOn,
+    hiddenUntil: s.hiddenUntil,
+    checkedKg: s.checkedKg,
   };
 }
 
@@ -138,6 +147,12 @@ function check(s: Scenario): 'less' | 'more' | 'quiet' {
   const who = person(s.kcal);
   const advice = targetAdvice(all, who, ctx, s.today);
   const state = adviceState(all, who, ctx, s.today);
+  // hiding is display only
+  const open = { ...ctx, hiddenUntil: {}, checkedKg: null };
+  const unhidden = targetAdvice(all, who, open, s.today);
+  expect(adviceState(all, who, open, s.today)).toBe(state);
+  expect(advice?.change ?? null).toEqual(unhidden?.change ?? null);
+  for (const n of advice?.notices ?? []) expect(unhidden?.notices).toContain(n);
   const sunday = sundayOf(s.today);
   const current = goalAt(ctx, s.today);
   const height = s.heightCm !== null && s.heightCm >= 100 && s.heightCm <= 250 ? s.heightCm / 100 : null;
@@ -163,20 +178,14 @@ function check(s: Scenario): 'less' | 'more' | 'quiet' {
   expect(ctx.offPlanShare).toBeLessThanOrEqual(0.3);
   expect(change.from).toBe(who.dailyKcal);
   // never on a target that the phone has not noted
-  const newest = [...ctx.notes]
-    .filter((n) => n.answer !== 'declined')
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .at(-1);
+  const newest = [...ctx.notes].sort((a, b) => a.date.localeCompare(b.date)).at(-1);
   expect(newest?.dailyKcal).toBe(who.dailyKcal);
   expect(Number.isFinite(change.to)).toBe(true);
   expect(Math.abs(change.to - change.from)).toBe(100);
   expect(notices).not.toContain('tooFast');
 
   // never on thin or unsettled data
-  const changed = [
-    ...ctx.notes.filter((n) => n.answer !== 'declined').map((n) => n.date),
-    ...(ctx.restartOn ? [ctx.restartOn] : []),
-  ];
+  const changed = [...ctx.notes.map((n) => n.date), ...(ctx.restartOn ? [ctx.restartOn] : [])];
   const window = recent(all, sunday, 56).filter((e) => changed.every((d) => diffDays(d, e.date) >= 7));
   expect(window.length).toBeGreaterThanOrEqual(16);
   expect(diffDays(window[0]!.date, sunday)).toBeGreaterThanOrEqual(35);
@@ -185,9 +194,7 @@ function check(s: Scenario): 'less' | 'more' | 'quiet' {
     expect(recent(window, addDays(sunday, -14 * k), 14).length).toBeGreaterThanOrEqual(3);
     expect(recent(window, addDays(sunday, -7 * k), 7).length).toBeGreaterThanOrEqual(2);
   }
-  for (const n of ctx.notes) {
-    if (n.answer === 'declined') expect(diffDays(n.date, s.today)).toBeGreaterThanOrEqual(28);
-  }
+  if (ctx.declinedOn) expect(diffDays(ctx.declinedOn, s.today)).toBeGreaterThanOrEqual(28);
 
   if (change.to > change.from) {
     expect(current).not.toBe('lose');
@@ -201,7 +208,6 @@ function check(s: Scenario): 'less' | 'more' | 'quiet' {
   let previous: number | null = null;
   let reduced = 0;
   for (const n of [...ctx.notes].sort((a, b) => a.date.localeCompare(b.date))) {
-    if (n.answer === 'declined') continue;
     if (diffDays(n.date, s.today) < 182) {
       if (previous !== null) reduced += Math.max(0, previous - n.dailyKcal);
       else if (n.answer === 'accepted') reduced += 100;
@@ -210,7 +216,7 @@ function check(s: Scenario): 'less' | 'more' | 'quiet' {
   }
   expect(reduced + 100).toBeLessThanOrEqual(300);
   for (let k = 0; k < 8; k++) {
-    const before = targetAdvice(all, who, ctx, addDays(s.today, -7 * k))?.notices ?? [];
+    const before = targetAdvice(all, who, open, addDays(s.today, -7 * k))?.notices ?? [];
     expect(before.filter((n) => n !== 'underweight')).toEqual([]);
   }
   return 'less';
@@ -256,6 +262,9 @@ describe('random input', () => {
               restartOn: null,
               notes: [{ date: at(-60), dailyKcal: 2300, bufferKcal: 100, answer: 'seen' }],
               offPlanShare: 0,
+              declinedOn: null,
+              hiddenUntil: {},
+              checkedKg: null,
             };
             const advice = targetAdvice(entries([...series, ...crash]), person(), ctx, at(days + 49));
             fc.pre(kg >= 25);
