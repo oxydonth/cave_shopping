@@ -19,7 +19,7 @@ import { ShoppingForm } from '../settings/ShoppingForm.tsx';
 import { TargetForm } from '../settings/TargetForm.tsx';
 import { UpdateFirst, useHeldSync } from '../status/index.ts';
 import { People, Waiting, WhoAmI } from './Joining.tsx';
-import { doneHere, markDone } from './progress.ts';
+import { clearStart, doneHere, markDone } from './progress.ts';
 import { SignIn } from './SignIn.tsx';
 import { HOUSEHOLD_STEPS, missing, openStep, stepKey, stepPath, stepsOf, type StartStep } from './steps.ts';
 
@@ -46,7 +46,8 @@ export function StartScreen() {
   /** On from here: to the week if nothing is left to ask on this phone. */
   const goOn = () => {
     const now = port.getSnapshot();
-    if (now.me === null) return;
+    // Not all is here yet: this page waits, and goes on by itself.
+    if (now.me === null || now.sync.lastSync === null) return;
     void navigate(openStep(now, doneHere()) || doneHere().size ? '/start' : '/week');
   };
 
@@ -55,8 +56,13 @@ export function StartScreen() {
   useEffect(() => {
     if (nobody) clearCooking();
   }, [nobody]);
+  // Whoever signs in next joins a household that is there: this phone's own first start is over.
+  const out = s.sync.account === 'out';
+  useEffect(() => {
+    if (out) clearStart();
+  }, [out]);
 
-  if (s.sync.account === 'out' && s.sync.server === 'upgrade') return <UpdateFirst />;
+  if (out && s.sync.server === 'upgrade') return <UpdateFirst />;
   // The server does not know who this is: the rest of the app stays usable, so only if asked for.
   const loading = s.sync.lastSync === null;
   const lost = server === 'noHousehold' && !again && (s.me === null || loading || step === 'sign-in');
@@ -82,8 +88,12 @@ export function StartScreen() {
   const at = !step && still ? begun.at : open;
   if (!step && open && !still) setBegun({ visit, at: open });
   if (at) return <StepPage key={stepKey(at)} at={at} />;
-  // Nothing was asked on this phone, so there is nothing to look over either.
-  return step || doneHere().size ? <Ready /> : <Navigate to="/week" replace />;
+  // Nothing was asked on this phone, or there is a week already: nothing to look over either.
+  return step === 'ready' || (doneHere().size && s.plans.length === 0) ? (
+    <Ready />
+  ) : (
+    <Navigate key={visit} to="/week" replace />
+  );
 }
 
 function StepPage({ at }: { at: StartStep }) {
@@ -223,7 +233,8 @@ function Ready() {
       }
     >
       <div className={styles.stack}>
-        <p>{t(open.length ? 'ui.start.notReadyText' : 'ui.start.readyText')}</p>
+        {open.length > 0 && <p>{t('ui.start.notReadyText')}</p>}
+        {open.length === 0 && s.plans.length === 0 && <p>{t('ui.start.readyText')}</p>}
         <Rows label={t('ui.start.rulesCheck')}>
           {meFirst(s).map(({ person, name }) => {
             const answered = s.profiles.some((p) => p.personId === person.id && p.rulesAnswered);

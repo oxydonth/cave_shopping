@@ -36,6 +36,8 @@ const press = (name: string | RegExp) => userEvent.click(screen.getByRole('butto
 const tick = (name: string | RegExp) => userEvent.click(screen.getByRole('checkbox', { name }));
 const kcal = () => screen.getByLabelText('Calories a day');
 const SHARES = { breakfast: 0.25, lunch: 0.3, dinner: 0.35, snack: 0.1 };
+/** What the phone of the first start remembers at its end. */
+const ALL_DONE = ['people', 'foods', 'pots', 'shopping', 'freezer', 'home'];
 const word = ['any', 'word'].join('-');
 
 async function signIn() {
@@ -337,6 +339,50 @@ describe('the second phone', () => {
     port.set({ sync: { account: 'signInAgain', lastSync: null } });
     show(port, '/week');
     await onPage('Please sign in again');
+  });
+
+  it('goes to the week that is there after signing out and in again on the phone of the first start', async () => {
+    localStorage.setItem('cave_shopping:start', JSON.stringify(ALL_DONE));
+    const port = createFakePort('week');
+    port.replies.signIn = 'ok';
+    const router = show(port, '/settings');
+    // Also if it was signed out in another tab, where no page of this one cleared up.
+    await act(async () => void (await port.signOut({ discardUnsent: true })));
+    await onPage('Welcome');
+    expect(localStorage.getItem('cave_shopping:start')).toBeNull();
+    // As the server sends it: first the people, the weeks last.
+    const { signIn: enter } = port;
+    vi.spyOn(port, 'signIn').mockImplementation(async (...given) => {
+      const reply = await enter(...given);
+      port.set({ sync: { lastSync: null, server: 'syncing' } });
+      return reply;
+    });
+    await signIn();
+    await onPage('One moment');
+    expect(text()).not.toMatch(/first week|Ready/);
+    act(() => port.set({ sync: { lastSync: `${FAKE_TODAY}T12:00:00Z`, server: 'ok' } }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/week'));
+    expect(text()).not.toMatch(/first week|Build a week/);
+  });
+
+  it('goes to the week from an old address of the sign-in page', async () => {
+    const router = show(createFakePort('week'), '/start/sign-in');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/week'));
+  });
+
+  it('never speaks of a first week where there is one', async () => {
+    localStorage.setItem('cave_shopping:start', JSON.stringify(ALL_DONE));
+    const router = show(createFakePort('week'), '/start');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/week'));
+    cleanup();
+    show(createFakePort('week'), '/start/ready');
+    await onPage('Ready');
+    expect(text()).not.toContain('first week');
+    expect(screen.getByRole('link', { name: 'To the week' })).toBeTruthy();
+    cleanup();
+    show(createFakePort('noPlan'), '/start/ready');
+    await onPage('Ready');
+    expect(text()).toContain('You can build your first week now.');
   });
 
   it('says what stops the first load, and still lets go of the phone', async () => {

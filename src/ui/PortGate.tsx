@@ -14,7 +14,8 @@ import { followServer } from './status/held.ts';
  */
 function Started({ children }: { children: ReactNode }) {
   const port = usePort();
-  const { pathname } = useLocation();
+  // By visit: a page that was on its way here meanwhile is sent on as well.
+  const { pathname, key } = useLocation();
   useEffect(() => followServer(port), [port]);
   const missing = useSnapshot(
     ({ sync, me }) =>
@@ -22,7 +23,11 @@ function Started({ children }: { children: ReactNode }) {
   );
   // Whoever cannot or will not wait may still empty this phone.
   const leaves = useSnapshot(({ sync }) => sync.account !== 'out') && pathname === accountPath('sign-out');
-  return missing && !leaves && pathname !== START_PATH ? <Navigate to={START_PATH} replace /> : children;
+  return missing && !leaves && pathname !== START_PATH ? (
+    <Navigate key={key} to={START_PATH} replace />
+  ) : (
+    children
+  );
 }
 
 /** Every route is wrapped in this: the release build has no port yet. */
