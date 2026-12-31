@@ -1,0 +1,164 @@
+// Between signing in and the questions: the first sync, the two names, "I am…".
+import { useId, useState } from 'react';
+import type { Id } from '../../domain/types.ts';
+import { t } from '../../i18n/index.ts';
+import { getLang } from '../../i18n/lang.ts';
+import { rowId } from '../../sync/index.ts';
+import { Button, Field, Screen, Segments, StateView } from '../base/index.ts';
+import { usePort, useSnapshot } from '../port.ts';
+import { NotSaved, useStore } from '../settings/save.tsx';
+import styles from '../settings/settings.module.css';
+import { markDone } from './progress.ts';
+
+/** Nothing is asked before everything has arrived, or this phone would ask again what the other answered. */
+export function Waiting() {
+  const server = useSnapshot((s) => s.sync.server);
+  const cut = server === 'offline' || server === 'unreachable';
+  return (
+    <Screen title={t('ui.start.waiting')}>
+      {cut ? (
+        <StateView text={t(server === 'offline' ? 'ui.start.waitOffline' : 'ui.start.waitUnreachable')} />
+      ) : (
+        <>
+          <p role="status">{t('ui.start.waitingText')}</p>
+          <StateView loading />
+        </>
+      )}
+    </Screen>
+  );
+}
+
+export function People() {
+  const { store, failed } = useStore();
+  const form = useId();
+  const [names, setNames] = useState(['', '']);
+  const [tried, setTried] = useState(false);
+  const clean = names.map((n) => n.trim());
+  const alike = clean[0] !== '' && clean[0]!.toLowerCase() === clean[1]!.toLowerCase();
+
+  const save = async () => {
+    setTried(true);
+    if (clean.includes('') || alike) return;
+    const stored = await store({
+      kind: 'rows',
+      puts: clean.map((displayName, index) => {
+        const fixed = { position: index + 1 };
+        // Derived from the position: two phones doing this make the same two people.
+        return {
+          table: 'people',
+          id: rowId('people', fixed),
+          patch: { ...fixed, displayName, language: getLang() },
+        };
+      }),
+    });
+    if (stored) markDone('people');
+  };
+
+  return (
+    <Screen
+      title={t('ui.start.people')}
+      actions={
+        <Button variant="main" type="submit" form={form}>
+          {t('ui.start.next')}
+        </Button>
+      }
+    >
+      <form
+        id={form}
+        noValidate
+        className={styles.stack}
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <p className={styles.notice}>{t('ui.start.otherPhone')}</p>
+        {names.map((name, index) => (
+          <Field
+            key={index}
+            label={t(index === 0 ? 'ui.start.firstName' : 'ui.start.secondName')}
+            value={name}
+            onChange={(next) => setNames(names.map((n, i) => (i === index ? next : n)))}
+            autoComplete="off"
+            dir="auto"
+            maxLength={40}
+            error={
+              !tried
+                ? undefined
+                : clean[index] === ''
+                  ? t('ui.settings.nameMissing')
+                  : alike && index === 1
+                    ? t('ui.start.sameName')
+                    : undefined
+            }
+          />
+        ))}
+        <p className={styles.muted}>{t('ui.start.namesText')}</p>
+        <NotSaved failed={failed} />
+      </form>
+    </Screen>
+  );
+}
+
+export function WhoAmI({ onDone }: { onDone: () => void }) {
+  const port = usePort();
+  const profiles = useSnapshot((s) => s.profiles);
+  const server = useSnapshot((s) => s.sync.server);
+  const { store } = useStore();
+  const [chosen, setChosen] = useState<Id | null>(null);
+  const [refused, setRefused] = useState<{ id: Id; why: 'taken' | 'offline' } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const name = profiles.find((p) => p.personId === chosen)?.displayName ?? '';
+  const refusedName = profiles.find((p) => p.personId === refused?.id)?.displayName ?? '';
+
+  const claim = async (id: Id) => {
+    setBusy(true);
+    let done = false;
+    let cut = server === 'offline' || server === 'unreachable';
+    try {
+      done = await port.claimPerson(id);
+    } catch {
+      cut = true;
+    }
+    setBusy(false);
+    if (!done) return setRefused({ id, why: cut ? 'offline' : 'taken' });
+    // The language this person has just been reading.
+    const language = getLang();
+    if (profiles.find((p) => p.personId === id)?.language !== language) {
+      await store({ kind: 'saveProfile', id, patch: { language } });
+    }
+    onDone();
+  };
+
+  return (
+    <Screen
+      title={t('ui.start.who')}
+      actions={
+        <Button variant="main" disabled={!chosen || busy} onClick={() => void claim(chosen!)}>
+          {chosen ? t('ui.start.whoNext', { name }) : t('ui.start.whoChoose')}
+        </Button>
+      }
+    >
+      <div className={styles.stack}>
+        <p>{t('ui.start.whoText')}</p>
+        <Segments
+          label={t('ui.start.who')}
+          hideLabel
+          value={chosen}
+          onChange={setChosen}
+          options={profiles.map((p) => ({
+            value: p.personId,
+            label: <bdi dir="auto">{p.displayName}</bdi>,
+          }))}
+        />
+        {refused && (
+          <p role="alert" className={styles.error}>
+            {refused.why === 'taken'
+              ? t('ui.start.taken', { name: refusedName })
+              : t('ui.settings.needsServer')}
+          </p>
+        )}
+      </div>
+    </Screen>
+  );
+}

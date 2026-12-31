@@ -34,7 +34,7 @@ describe.each(paths)('%s', (path) => {
 describe('the way to the first start', () => {
   it.each([
     ['firstStart', 'Welcome'],
-    ['secondPhone', 'Welcome'],
+    ['secondPhone', 'I am…'],
     ['signInAgain', 'List'],
   ] as const)('%s', (scenario, title) => {
     render(
