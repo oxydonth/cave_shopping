@@ -179,23 +179,30 @@ describe('the bar', () => {
     expect(screen.getByRole('status').textContent).toContain('Nothing was undone');
   });
 
-  it('moves into an open sheet, with Undo, and back', async () => {
+  it('waits while a sheet opens with its title, and shows what comes up there, with Undo', async () => {
     inPort(
       <Screen title="T">
         <Opener />
       </Screen>,
     );
     await port.dispatch({ opId: 'two', kind: 'saveSettings', patch: { freezerGrams: 0 } });
-    act(() => showBar({ message: 'Saved.', undo: 'two' }));
+    act(() => showBar({ message: 'Before.', undo: 'two' }));
     await userEvent.click(screen.getByRole('button', { name: 'Open' }));
     const dialog = screen.getByRole('dialog');
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('status').textContent).toContain('Before.');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Open' }));
+    const again = screen.getByRole('dialog');
+    act(() => showBar({ message: 'Saved.', undo: 'two' }));
     // Once only, and inside: the page behind a modal dialog is inert.
     expect(screen.getAllByRole('button', { name: 'Undo' })).toHaveLength(1);
-    expect(within(dialog).getByRole('status').textContent).toContain('Saved.');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Undo' }));
+    expect(within(again).getByRole('status').textContent).toContain('Saved.');
+    await userEvent.click(within(again).getByRole('button', { name: 'Undo' }));
     expect(port.getSnapshot().settings.freezerGrams).toBe(1500);
     act(() => showBar({ message: 'Again.' }));
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await userEvent.click(within(again).getByRole('button', { name: 'Close' }));
     expect(screen.getByRole('status').textContent).toContain('Again.');
   });
 });

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { t } from '../../i18n/index.ts';
 import { newId, UndoRefused, usePort } from '../port.ts';
-import { BAR_MS, hideBar, showBar, useBar, useTopSheet } from './bar.ts';
+import { BAR_MS, hideBar, showBar, useBarIn } from './bar.ts';
 import { UndoBar } from './UndoBar.tsx';
 
 /**
@@ -9,8 +9,7 @@ import { UndoBar } from './UndoBar.tsx';
  * region is always there, so that a new message is read out.
  */
 export function BarOutlet({ sheet = null }: { sheet?: string | null }) {
-  const current = useBar();
-  const bar = useTopSheet() === sheet ? current : null;
+  const bar = useBarIn(sheet);
   const port = usePort();
   const [held, setHeld] = useState(false);
 

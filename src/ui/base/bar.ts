@@ -33,14 +33,22 @@ export const hideBar = (): void => set(null);
 export const useBar = (): Bar | null => useSyncExternalStore(subscribe, get, get);
 
 // An open sheet makes the page behind it inert, so the bar shows inside the top one.
-let sheets: readonly string[] = [];
+// One that was up when the sheet opened waits until it closes: a sheet opens with its
+// own title in sight.
+let sheets: readonly { id: string; before: Bar | null }[] = [];
 export function addSheet(id: string): () => void {
-  sheets = [...sheets, id];
+  sheets = [...sheets, { id, before: current }];
   tell();
   return () => {
-    sheets = sheets.filter((other) => other !== id);
+    sheets = sheets.filter((other) => other.id !== id);
     tell();
   };
 }
-const top = () => sheets.at(-1) ?? null;
-export const useTopSheet = (): string | null => useSyncExternalStore(subscribe, top, top);
+/** The bar for the outlet of the sheet `id`, or of the page (`null`). */
+export function useBarIn(id: string | null): Bar | null {
+  const get = () => {
+    const top = sheets.at(-1);
+    return (top?.id ?? null) === id && current !== top?.before ? current : null;
+  };
+  return useSyncExternalStore(subscribe, get, get);
+}
