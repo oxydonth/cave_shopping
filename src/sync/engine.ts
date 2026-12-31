@@ -2,6 +2,7 @@
 // before it is shown or sent, so that nothing is lost when the app is closed.
 import type { Id } from '../domain/types.ts';
 import type { SyncState, Tx, Unsubscribe, UndoReply } from './index.ts';
+import { createLive, type Listen } from './live.ts';
 import { isoTime, planConflicts, toSyncData, type SyncData } from './map.ts';
 import { mergeRow, type StoredRow } from './merge.ts';
 import { createClock, moveBack, newer, rankOf } from './stamp.ts';
@@ -37,6 +38,10 @@ export interface EngineOptions {
   merge?: typeof mergeRow;
   /** `SEND_LIMIT`, shorter in tests. */
   sendLimit?: number;
+  /** Opens a live stream, as `eventStream`; left out, the app syncs without one. */
+  listen?: Listen;
+  /** Whether the app is in front of someone; else it neither listens nor polls. */
+  seen?: () => boolean;
 }
 
 interface Head {
@@ -108,6 +113,7 @@ function overruledBy(record: RowRecord, server: StoredRow): boolean {
 
 export async function createEngine(options: EngineOptions) {
   const { store, send, now = Date.now, release, merge = mergeRow, sendLimit = SEND_LIMIT } = options;
+  const seen = options.seen ?? (() => globalThis.document?.visibilityState !== 'hidden');
   const { contents } = store;
   const clock = createClock(contents.meta.device, now);
   const meta = () => contents.meta;
@@ -144,6 +150,18 @@ export async function createEngine(options: EngineOptions) {
   }
   /** What the other tabs are told of when it changes. */
   const whose = () => JSON.stringify([meta().account, meta().identity, meta().keepsWeight]);
+
+  // When the server can tell of changes -----------------------------------------
+
+  /** Ends what `start` began. */
+  let stop: (() => void) | null = null;
+  const live =
+    options.listen &&
+    createLive(
+      options.listen,
+      () => stop !== null && seen() && ours() && meta().account === 'in',
+      () => later(0),
+    );
 
   // What the screens read -------------------------------------------------------
 
@@ -197,6 +215,8 @@ export async function createEngine(options: EngineOptions) {
     const other = before.me !== data.me || before.keepsWeight !== data.keepsWeight;
     if (changed === undefined || changed.size > 0 || other) for (const cb of dataListeners) cb();
     if (differs) for (const cb of stateListeners) cb(state);
+    // Signed in or out meanwhile, here or in another tab.
+    live?.check();
   }
 
   /**
@@ -652,7 +672,6 @@ export async function createEngine(options: EngineOptions) {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let due = 0;
   let retry = RETRY_FIRST;
-  let stop: (() => void) | null = null;
 
   /** A sync that is due sooner stays. */
   function later(delay: number) {
@@ -666,16 +685,25 @@ export async function createEngine(options: EngineOptions) {
         .catch(() => {})
         .then(() => {
           const failed = server === 'offline' || server === 'unreachable';
-          later(failed ? retry : RETRY_MOST);
+          // In the background nothing is asked until the app is seen again.
+          if (seen()) later(failed ? retry : RETRY_MOST);
           retry = failed ? Math.min(retry * 2, RETRY_MOST) : RETRY_FIRST;
         });
     }, delay);
   }
 
-  /** Syncs now, after edits, when the app is seen again or back online, and every minute. */
+  /**
+   * Syncs now, after edits, on a live signal, when the app is seen again or back
+   * online, and every minute while it is seen.
+   */
   function start(page: Pick<Window, 'addEventListener' | 'removeEventListener'> = window) {
     stop?.();
-    const soon = () => later(0);
+    // Also as the app is left: what was just entered is sent.
+    const soon = () => {
+      if (seen()) live?.retry();
+      else live?.check();
+      later(0);
+    };
     page.addEventListener('online', soon);
     page.addEventListener('visibilitychange', soon);
     stop = () => {
@@ -684,6 +712,7 @@ export async function createEngine(options: EngineOptions) {
       if (timer !== null) clearTimeout(timer);
       timer = null;
       stop = null;
+      live?.check();
     };
     soon();
   }

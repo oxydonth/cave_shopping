@@ -1,6 +1,7 @@
 // privacy: sample-data
 // Two phones with the real engine and store, against the real service and SQL.
 import 'fake-indexeddb/auto';
+import { request } from 'node:http';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   createEngine,
@@ -10,6 +11,7 @@ import {
   type EngineOptions,
   type Send,
 } from '../../src/sync/engine.ts';
+import { eventStream, type Listen, type LiveEvents } from '../../src/sync/live.ts';
 import { LIMITS } from '../app/server.ts';
 import { SEND_TIMEOUT } from '../app/service.ts';
 import { mergeRow, type StoredRow } from '../../src/sync/merge.ts';
@@ -170,6 +172,128 @@ async function same(s: Served, phones: Device[], table: TableName, ids?: string[
 
 const pair = async (s: Served, over: Partial<EngineOptions> = {}) =>
   [await device(s, 'person-a', over), await device(s, 'person-b', over)] as const;
+
+// The live stream -----------------------------------------------------------------
+
+/** As the browser's `EventSource`, with the cookie of one phone of the served app. */
+function eventSource(s: Served, from: Phone): typeof EventSource {
+  return class {
+    onopen: (() => void) | null = null;
+    onmessage: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    private readonly asked;
+    constructor(path: string) {
+      const headers = { 'tailscale-user-login': from.login, cookie: `__Host-caveshop=${from.cookie}` };
+      const options = { host: '127.0.0.1', port: s.port, path, headers, agent: false };
+      this.asked = request(options, (response) => {
+        response.on('error', () => {});
+        response.on('close', () => this.onerror?.());
+        if (response.statusCode !== 200) return void response.resume();
+        this.onopen?.();
+        response.on('data', (part) => {
+          if (String(part).includes('data:')) this.onmessage?.();
+        });
+      });
+      this.asked.on('error', () => this.onerror?.());
+      this.asked.end();
+    }
+    close() {
+      this.asked.destroy();
+    }
+  } as unknown as typeof EventSource;
+}
+
+describe('a phone and the live stream', () => {
+  it('hears at once of what the other phone did', async () => {
+    const s = await serve();
+    const [a, b] = await pair(s);
+    let opened = false;
+    const listen: Listen = (events) =>
+      eventStream(
+        '/api/live',
+        eventSource(s, a.from),
+      )({
+        ...events,
+        opened: () => {
+          opened = true;
+          events.opened();
+        },
+      });
+    const tab = await appOn(s, a.database, a.from, 'person-a', { listen });
+    tab.engine.start(new EventTarget() as unknown as Window);
+    await vi.waitFor(() => expect(opened).toBe(true));
+    await vi.waitFor(() => expect(tab.engine.state().server).toBe('ok'));
+    const id = newId();
+    await edit(b, (tx) => void tx.put('pots', id, { name: 'from b' }));
+    await b.engine.sync();
+    // Without the signal the next round would come after a minute.
+    await vi.waitFor(() => expect(row(tab, 'pots', id)?.name).toBe('from b'), { timeout: 5_000 });
+  });
+
+  it('listens only while it is seen and signed in', async () => {
+    const s = await serve();
+    let opened = 0;
+    let closed = 0;
+    let events!: LiveEvents;
+    const listen: Listen = (given) => {
+      events = given;
+      opened++;
+      return () => void closed++;
+    };
+    let seen = true;
+    const a = await device(s, 'person-a', { listen, seen: () => seen });
+    expect(opened).toBe(0);
+    const page = new EventTarget();
+    a.engine.start(page as unknown as Window);
+    const open = () => opened - closed;
+    expect(open()).toBe(1);
+    a.calls.length = 0;
+    events.changed();
+    await vi.waitFor(() => expect(a.calls.length).toBeGreaterThan(0));
+    for (const [now, streams] of [
+      [false, 0],
+      [true, 1],
+    ] as const) {
+      seen = now;
+      page.dispatchEvent(new Event('visibilitychange'));
+      expect(open(), `seen ${now}`).toBe(streams);
+    }
+    await a.engine.forget();
+    expect(open(), 'signed out').toBe(0);
+    await a.signIn();
+    expect(open(), 'signed in').toBe(1);
+    a.engine.close();
+    expect(open(), 'closed').toBe(0);
+  });
+
+  it('asks nothing again while nobody sees the app', async () => {
+    const s = await serve();
+    let seen = false;
+    const a = await device(s, 'person-a', { seen: () => seen });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      a.online = false;
+      a.calls.length = 0;
+      const page = new EventTarget();
+      a.engine.start(page as unknown as Window);
+      const after = async (ms: number) => {
+        await vi.advanceTimersByTimeAsync(ms);
+        // The round itself runs on real promises.
+        for (let i = 0; i < 20; i++) await new Promise((done) => setImmediate(done));
+        return a.calls.length;
+      };
+      // What was entered just before is still sent, and not tried again.
+      expect(await after(0)).toBe(1);
+      expect(await after(10 * 60_000)).toBe(1);
+      seen = true;
+      page.dispatchEvent(new Event('visibilitychange'));
+      expect(await after(0)).toBe(2);
+      expect(await after(60_000)).toBeGreaterThan(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
 
 // Seeded histories ------------------------------------------------------------------
 
