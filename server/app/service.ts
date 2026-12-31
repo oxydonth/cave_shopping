@@ -233,9 +233,7 @@ export function createService(options: Options) {
         ? renewed
           ? cookie(number!, SESSION_SECONDS)
           : null
-        : made.cookie === null
-          ? cookie('', 0)
-          : cookie(made.cookie.toString('base64url'), SESSION_SECONDS);
+        : made.cookie && cookie(made.cookie.toString('base64url'), SESSION_SECONDS);
     return { body: made.body, set };
   }
 

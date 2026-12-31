@@ -29,7 +29,7 @@ export interface Call {
 
 export interface Answer {
   body: object;
-  /** A new session number for the cookie; null ends the cookie. */
+  /** A new session number for the cookie; null: none is sent, also no renewal. */
   cookie?: Buffer | null;
 }
 
@@ -174,6 +174,8 @@ export const signIn: Handler = async (call) => {
 
 export const signOut: Handler = async (call) => {
   await call.run((query) => query('select private.signout()'));
+  // The cookie, dead now, stays with the phone: a reply that arrives late would
+  // otherwise take away the one of a sign-in after it.
   return { body: { result: 'ok' }, cookie: null };
 };
 

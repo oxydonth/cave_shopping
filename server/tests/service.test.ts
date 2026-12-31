@@ -112,9 +112,8 @@ async function strictAnswers(s: Served): Promise<void> {
   }
   const old = { ...from };
   const out = await call(s, from, '/api/signout', { body: {} });
-  expect(out.headers['set-cookie']).toEqual([
-    '__Host-caveshop=; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=0',
-  ]);
+  // No cookie in the answer: it could arrive after that of the next sign-in.
+  expect(out.headers['set-cookie']).toBeUndefined();
   // Whoever still has the number gets nothing for it.
   expect((await call(s, old, '/api/me')).status).toBe(401);
 }
