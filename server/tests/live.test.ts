@@ -153,6 +153,18 @@ describe('the live stream', () => {
     await expect.poll(() => stream.over(), soon).toBe(true);
   });
 
+  it('leaves renewing the session to a request that can send the cookie anew', async () => {
+    const s = await serve({ liveEvery: 100 });
+    const a = await signedIn(s, 'person-a');
+    const stream = await watch(s, a);
+    await s.w.db.query("update private.sessions set last_used = now() - interval '2 days'");
+    // Several times asked who it is.
+    await new Promise((done) => setTimeout(done, 500));
+    expect(stream.over()).toBe(false);
+    const me = await call(s, a, '/api/me');
+    expect(me.headers['set-cookie']?.[0]).toContain('__Host-caveshop=');
+  });
+
   it(`is one of ${LIVE_EACH} for a network account, and of ${LIVE_ALL} in all`, async () => {
     const s = await serve();
     const a = await signedIn(s, 'person-a');

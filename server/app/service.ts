@@ -198,14 +198,17 @@ export function createService(options: Options) {
     }
 
     if (route.handle === 'live') {
-      // Asked again before each signal: the session may have ended.
+      // Asked again before each signal: the session may have ended. Without
+      // `session_info`, which would renew it here, where no new cookie goes out.
       const who = async (): Promise<Watcher | null> => {
-        const [found] = await run((query) =>
-          query<{ household_id: string | null; person_id: string | null }>(
-            'select household_id, person_id from private.session_info()',
-          ),
-        );
-        return found ? { householdId: found.household_id, personId: found.person_id } : null;
+        const [found] = await run(async (query) => {
+          await query('set local role authenticated');
+          return query<{ user_id: string | null; household_id: string | null; person_id: string | null }>(
+            `select private.current_user_id() as user_id, private.my_household() as household_id,
+               private.my_person() as person_id`,
+          );
+        });
+        return found!.user_id ? { householdId: found!.household_id, personId: found!.person_id } : null;
       };
       return { stream: { login, who }, set: renewed ? cookie(number!, SESSION_SECONDS) : null };
     }
