@@ -1,6 +1,7 @@
 // Amounts as people buy them, on the real food data.
 import { describe, expect, it } from 'vitest';
 import { ingredients } from '../../data/ingredients/index.ts';
+import { setLang } from '../../i18n/lang.ts';
 import { amountText } from '../list/amountText.ts';
 import { amountOf, neededOf } from './shopping.ts';
 
@@ -18,6 +19,19 @@ describe('amounts as people buy them', () => {
   it('counts eggs by the box', () => {
     expect(one('egg', 2)).toEqual([{ kind: 'pieces', unit: 'egg', count: 16, boxes: [10, 6] }]);
     expect(neededOf(food('egg'), 8 * food('egg').gramsPerPiece!)).toMatchObject({ count: 8, unit: 'egg' });
+  });
+
+  it('names the loose ones beside what comes in packs', () => {
+    const { packs } = food('bell-pepper');
+    const of = (label: string) => packs.find((p) => p.label.includes(label))!.grams;
+    const bought = [
+      { grams: of('3 Stück'), count: 2 },
+      { grams: of('lose'), count: 2 },
+    ];
+    expect(amountText(food('bell-pepper'), bought)).toBe('8 peppers (3 + 3 + 2 loose)');
+    setLang('de');
+    expect(amountText(food('bell-pepper'), bought)).toBe('8 Paprika (3 + 3 + 2 lose)');
+    setLang('en');
   });
 
   it('counts garlic in bulbs and lemons one by one', () => {

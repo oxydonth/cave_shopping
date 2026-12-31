@@ -110,4 +110,5 @@ export default {
   'ui.list.drained': '{size} Abtropfgewicht',
   'ui.list.boxOf': '{what} je Packung',
   'ui.list.loose': 'Lose',
+  'ui.list.looseCount': '{count} lose',
 } as const;

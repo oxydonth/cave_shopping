@@ -109,4 +109,5 @@ export default {
   'ui.list.drained': '{size} drained',
   'ui.list.boxOf': 'Pack of {what}',
   'ui.list.loose': 'Loose',
+  'ui.list.looseCount': '{count} loose',
 } as const;

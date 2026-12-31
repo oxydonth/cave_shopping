@@ -14,7 +14,10 @@ function measured(size: Size): string {
 export function partText(part: Part): string {
   if (part.kind === 'weight') return formatWeight(part.grams, { kg: true });
   if (part.kind === 'pieces') {
-    const boxes = part.boxes.length ? ` (${part.boxes.join(' + ')})` : '';
+    // What the packs do not hold is bought one by one.
+    const loose = part.count - part.boxes.reduce((sum, box) => sum + box, 0);
+    const each = [...part.boxes, ...(loose > 0 ? [t('ui.list.looseCount', { count: loose })] : [])];
+    const boxes = part.boxes.length ? ` (${each.join(' + ')})` : '';
     return `${count(part.unit, part.count)}${boxes}`;
   }
   const { size } = part;
