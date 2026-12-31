@@ -62,7 +62,7 @@ describe('weighing', () => {
     expect(text()).toContain('Main pot 55%');
     await userEvent.click(mark());
     expect(port.changes.at(-1)).toMatchObject({
-      logs: [{ netGrams: 800 }, { group: 'main', netGrams: null, potId: null }],
+      logs: [{ group: 'rice', netGrams: 800 }],
     });
   });
 

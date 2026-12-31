@@ -129,7 +129,7 @@ describe('cooking', () => {
     expect(port.changes[0]).toMatchObject({
       kind: 'cookBatch',
       batches: [{ batchId: BATCH }],
-      logs: [{ batchId: BATCH, group: null, cookedOn: FAKE_TODAY }],
+      logs: [{ batchId: BATCH, group: '', cookedOn: FAKE_TODAY }],
     });
     expect(screen.queryByRole('button', { name: 'Mark as cooked' })).toBeNull();
     expect(text()).toContain('Cooked on');

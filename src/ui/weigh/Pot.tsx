@@ -6,7 +6,7 @@ import { t } from '../../i18n/index.ts';
 import { Button, Field, NumberField, SelectField, showBar } from '../base/index.ts';
 import { unlikelyWeight } from '../model/recipeView.ts';
 import { newId, usePort } from '../port.ts';
-import type { PotDraft } from '../recipe/index.ts';
+import type { PotDraft, PotProblem } from '../recipe/index.ts';
 import styles from './weigh.module.css';
 
 const NEW = 'new';
@@ -44,6 +44,7 @@ export function PotFields({
   draft,
   onChange,
   net,
+  problem,
   rawGrams,
 }: {
   /** Absent for a dish with one pot. */
@@ -53,12 +54,12 @@ export function PotFields({
   onChange: (draft: PotDraft) => void;
   /** Food in the pot; `null` while pot or reading are missing. */
   net: number | null;
+  problem: PotProblem | null;
   rawGrams: number;
 }) {
   const [adding, setAdding] = useState(false);
   const pot = pots.find((p) => p.id === draft.potId);
   const fresh = adding || pots.length === 0;
-  const tooLittle = net !== null && net <= 0;
   const options = [
     { value: '', label: t('ui.weigh.choosePot') },
     ...pots.map((p) => ({ value: p.id, label: p.name })),
@@ -74,7 +75,8 @@ export function PotFields({
           options={options}
           onChange={(value) => {
             setAdding(value === NEW);
-            if (value !== NEW) onChange({ ...draft, potId: value || null });
+            // While a new pot is typed in, the one before does not count.
+            onChange({ ...draft, potId: value === NEW ? null : value || null });
           }}
         />
       )}
@@ -86,22 +88,28 @@ export function PotFields({
           }}
         />
       )}
-      <NumberField
+      {/* Not a NumberField: the text itself is kept, so nothing typed gets lost. */}
+      <Field
         label={t('ui.weigh.reading')}
         value={draft.reading}
         onChange={(reading) => onChange({ ...draft, reading })}
         suffix={t('ui.weigh.grams')}
+        inputMode="decimal"
         enterKeyHint="done"
         autoComplete="off"
         error={
-          tooLittle ? t('ui.weigh.tooLittle', { weight: formatWeight(pot?.emptyGrams ?? 0) }) : undefined
+          problem === 'wrong'
+            ? t('ui.common.notNumber')
+            : problem === 'tooLittle'
+              ? t('ui.weigh.tooLittle', { weight: formatWeight(pot?.emptyGrams ?? 0) })
+              : undefined
         }
       />
       <div role="status" className={styles.note}>
         {pot && (
           <p className={styles.quiet}>{t('ui.weigh.empty', { weight: formatWeight(pot.emptyGrams) })}</p>
         )}
-        {draft.reading !== null && !pot && net === null && <p>{t('ui.weigh.potFirst')}</p>}
+        {problem === 'noPot' && <p>{t('ui.weigh.potFirst')}</p>}
         {net !== null && net > 0 && <p>{t('ui.weigh.food', { weight: formatWeight(net) })}</p>}
         {net !== null && net > 0 && unlikelyWeight(net, rawGrams) && (
           <p className={styles.warn}>

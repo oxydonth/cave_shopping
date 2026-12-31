@@ -4,23 +4,16 @@ import { useParams } from 'react-router';
 import { t } from '../../i18n/index.ts';
 import { rowId } from '../../sync/index.ts';
 import { Button, DishName, Screen, showBar, StateView } from '../base/index.ts';
-import { dishId, itemsForBatch } from '../model/logic.ts';
-import {
-  findBatch,
-  groupOf,
-  guestsOf,
-  lastPot,
-  mealsOf,
-  potGroups,
-  servedDate,
-} from '../model/recipeView.ts';
+import { findBatch, guestsOf, mealsOf, servedDate } from '../model/recipeView.ts';
 import { cookPath } from '../paths.ts';
 import { newId, usePort, useSnapshot, useToday } from '../port.ts';
 import {
   groupName,
   MarkCooked,
-  readCooking,
+  openCooking,
+  SwappedNotice,
   useWakeLock,
+  useWeighing,
   writeCooking,
   type PotDraft,
 } from '../recipe/index.ts';
@@ -30,78 +23,43 @@ import styles from './weigh.module.css';
 
 export function WeighScreen() {
   const { batchId = '' } = useParams();
-  return <Weighing key={batchId} batchId={batchId} />;
+  const recipeId = useSnapshot((s) => findBatch(s.plans, batchId)?.batch.recipeId ?? '');
+  // A swapped dish starts with empty pots.
+  return <Weighing key={`${batchId}|${recipeId}`} batchId={batchId} recipeId={recipeId} />;
 }
 
-function Weighing({ batchId }: { batchId: string }) {
+function Weighing({ batchId, recipeId }: { batchId: string; recipeId: string }) {
   const port = usePort();
   const today = useToday();
   const s = useSnapshot((snapshot) => snapshot);
   const wake = useWakeLock();
-  // Once cooked, the saved weights count, not what this phone had typed before.
-  const [drafts, setDrafts] = useState<Record<string, PotDraft>>(() =>
-    findBatch(port.getSnapshot().plans, batchId)?.batch.cooked ? {} : (readCooking(batchId).pots ?? {}),
-  );
+  const [swapped, setSwapped] = useState(() => !!recipeId && !!openCooking(batchId, recipeId).swapped);
+  const [typed, setTyped] = useState<Record<string, PotDraft>>({});
+  const weighing = useWeighing(batchId, typed);
 
-  const found = findBatch(s.plans, batchId);
-  const recipe = found && s.recipes.get(found.batch.recipeId);
-  if (!found || !recipe) {
+  if (!weighing) {
     return (
       <Screen title={t('ui.weigh.title')} back="/week">
         <StateView text={t('ui.recipe.unknown')} />
       </Screen>
     );
   }
-  const { plan, batch } = found;
-  const items = itemsForBatch(plan, batchId, s.recipes, s.ingredients);
-  const named = items.some((i) => !i.plate && i.group !== undefined);
-  const logs = s.cookLogs.filter((l) => l.batchId === batchId);
-  const sameDish = new Set(
-    s.plans
-      .flatMap((p) => p.batches)
-      .filter((b) => {
-        const other = s.recipes.get(b.recipeId);
-        return other && dishId(other) === dishId(recipe);
-      })
-      .map((b) => b.id),
-  );
-
-  const pots = potGroups(items).map((group) => {
-    const log = logs.find((l) => l.group === group);
-    const logged = log?.netGrams ?? null;
-    const loggedPot = s.pots.find((p) => p.id === log?.potId);
-    // What was typed wins; then what is saved; then the pot used last time.
-    const draft: PotDraft = drafts[group ?? ''] ?? {
-      potId: loggedPot?.id ?? lastPot(s.cookLogs, group, s.pots, sameDish),
-      reading: logged !== null && loggedPot ? logged + loggedPot.emptyGrams : null,
-    };
-    const pot = s.pots.find((p) => p.id === draft.potId);
-    const net =
-      draft.reading !== null && pot
-        ? draft.reading - pot.emptyGrams
-        : draft.reading === null && !loggedPot
-          ? logged
-          : null;
-    const rawGrams = items
-      .filter((i) => !i.plate && groupOf(i, named) === group)
-      .reduce((sum, i) => sum + i.grams, 0);
-    return { group, draft, net, rawGrams, logged };
-  });
+  const { plan, batch, recipe, items, named, logs, pots, blocked, cooked } = weighing;
 
   const change = (group: string | null, draft: PotDraft) => {
-    const next = { ...drafts, [group ?? '']: draft };
-    setDrafts(next);
-    writeCooking(batchId, { pots: next });
+    const key = group ?? '';
+    setTyped({ ...typed, [key]: draft });
+    writeCooking(batchId, recipe.id, {
+      pots: { ...openCooking(batchId, recipe.id).pots, [key]: draft },
+    });
   };
-  const blocked = pots.some(
-    (p) => (p.net !== null && p.net <= 0) || (p.draft.reading !== null && p.net === null),
+  const read = () => {
+    setSwapped(false);
+    writeCooking(batchId, recipe.id, { swapped: false });
+  };
+  const changed = pots.filter(
+    (p) => p.net !== null && p.net > 0 && (p.logged === null || Math.abs(p.net - p.logged) > 0.001),
   );
-  const weighed = pots.map((p) => ({
-    group: p.group,
-    netGrams: p.net !== null && p.net > 0 ? p.net : null,
-    potId: p.net !== null && p.net > 0 ? p.draft.potId : null,
-  }));
-  const changed = pots.filter((p) => p.net !== null && p.net > 0 && p.net !== p.logged);
 
   const save = async () => {
     const cookedOn = logs[0]?.cookedOn ?? today;
@@ -116,7 +74,7 @@ function Weighing({ batchId }: { batchId: string }) {
       })),
     });
     // Shown from the saved weights again, also after Undo.
-    setDrafts({});
+    setTyped({});
     showBar({ message: t('ui.weigh.saved'), undo: opId });
   };
 
@@ -133,19 +91,20 @@ function Weighing({ batchId }: { batchId: string }) {
             </Button>
           )
         ) : (
-          <MarkCooked batchId={batchId} logs={weighed} variant="main" disabled={blocked} cookedNow />
+          <MarkCooked batchId={batchId} logs={cooked} variant="main" disabled={blocked} cookedNow />
         )
       }
     >
       <p className={styles.dish}>
         <DishName recipe={recipe} />
       </p>
+      {swapped && <SwappedNotice onRead={read} />}
       {batch.cooked && <MarkCooked batchId={batchId} />}
       <Plates
         meals={meals}
         guests={guestsOf(plan, batch)}
         day={servedDate(meals, today)}
-        pots={weighed.map((p) => ({ group: p.group, net: p.netGrams }))}
+        pots={pots.map((p) => ({ group: p.group, net: p.net !== null && p.net > 0 ? p.net : null }))}
         items={items}
         me={s.me}
         profiles={s.profiles}
@@ -159,6 +118,7 @@ function Weighing({ batchId }: { batchId: string }) {
           draft={p.draft}
           onChange={(draft) => change(p.group, draft)}
           net={p.net}
+          problem={p.problem}
           rawGrams={p.rawGrams}
         />
       ))}

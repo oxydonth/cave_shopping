@@ -40,4 +40,8 @@ export default {
   'ui.recipe.changed': 'Amounts changed',
   'ui.recipe.changedText': 'The portions were changed since you started. The amounts below are the new ones.',
   'ui.recipe.understood': 'Got it',
+  'ui.recipe.swapped': 'Another dish now',
+  'ui.recipe.swappedText':
+    'This meal was changed since you started. Ticks and scale readings of the old dish are not used.',
+  'ui.recipe.checkReadings': 'Check the scale readings',
 } as const;

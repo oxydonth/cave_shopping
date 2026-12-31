@@ -98,6 +98,13 @@
   font-size: var(--text-row);
 }
 
+.check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--target);
+}
+
 .cooked {
   display: flex;
   flex-direction: column;

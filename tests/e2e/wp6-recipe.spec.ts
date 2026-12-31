@@ -169,3 +169,41 @@ for (const phone of PHONES) {
     });
   }
 }
+
+test('a wrong reading and a swapped dish are said on the smallest phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(page, `weigh/${BATCH}`);
+  const rice = page.getByRole('group', { name: 'Rice' });
+  await rice.getByLabel('Pot', { exact: true }).selectOption('pot-small');
+  await rice.getByLabel(/The scale reads/).fill('1620 kg');
+  await expect(page.getByRole('button', { name: 'Mark as cooked' })).toBeDisabled();
+  await shot(page, 'wrong-reading', true);
+  // The same from the cooking page.
+  await page.getByRole('link', { name: 'Back' }).click();
+  await expect(page.getByRole('button', { name: 'Mark as cooked' })).toBeDisabled();
+  await page.getByRole('link', { name: 'Check the scale readings' }).scrollIntoViewIfNeeded();
+  await shot(page, 'wrong-reading-cook');
+  expect(await sizes(page)).toEqual([]);
+  expect(await accessibility(page)).toEqual([]);
+  // What this phone kept was for another dish.
+  await page.evaluate(
+    (batch) => localStorage.setItem(`cave.cooking.${batch}`, '{"recipeId":"ash","done":[0]}'),
+    BATCH,
+  );
+  await page.reload();
+  await expect(page.getByText('Another dish now')).toBeVisible();
+  await shot(page, 'swapped');
+  expect(await sizes(page)).toEqual([]);
+  expect(await accessibility(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Got it' }).click();
+  // Marking moves the focus to the confirmation.
+  await page.getByRole('button', { name: 'Mark as cooked' }).click();
+  await expect(page.getByText(/^Cooked on/)).toBeFocused();
+  // Not behind the bar and the button at the bottom.
+  const onTop = (el: Element) => {
+    const box = el.getBoundingClientRect();
+    return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === el;
+  };
+  await expect.poll(() => page.getByText(/^Cooked on/).evaluate(onTop)).toBe(true);
+  await shot(page, 'focused');
+});

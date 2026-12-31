@@ -11,6 +11,12 @@ export function findBatch(plans: readonly WeekPlan[], batchId: Id): { plan: Week
   return null;
 }
 
+/**
+ * The group of a log that only says the day. No pot has it, so it never overwrites a
+ * weight that the other phone logged for the same batch.
+ */
+export const DAY_ONLY = '';
+
 /** The meals that eat from the batch, in the order of the days. */
 export const mealsOf = (plan: WeekPlan, batchId: Id): Meal[] =>
   plan.meals

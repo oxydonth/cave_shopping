@@ -4,20 +4,23 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 import { t, tn } from '../../i18n/index.ts';
 import { Button, Card, LinkButton, ProductName, Screen, StateView } from '../base/index.ts';
-import { amountsKey } from '../model/recipeView.ts';
+import { amountsKey, findBatch } from '../model/recipeView.ts';
 import { recipePath, weighPath } from '../paths.ts';
+import { useSnapshot } from '../port.ts';
 import { amountText, stepsOf } from './Amounts.tsx';
-import { readCooking, writeCooking } from './cookStore.ts';
+import { openCooking, writeCooking } from './cookStore.ts';
 import { MarkCooked } from './MarkCooked.tsx';
 import { DishTitle } from './DishTitle.tsx';
 import styles from './recipe.module.css';
+import { SwappedNotice } from './SwappedNotice.tsx';
 import { useDish } from './useDish.ts';
 import { useWakeLock } from './useWakeLock.ts';
 
 export function CookScreen() {
   const { batchId = '' } = useParams();
-  // A new batch starts with its own ticks.
-  return <Cooking key={batchId} batchId={batchId} />;
+  const recipeId = useSnapshot((s) => findBatch(s.plans, batchId)?.batch.recipeId ?? '');
+  // A new batch or a swapped dish starts with its own ticks.
+  return <Cooking key={`${batchId}|${recipeId}`} batchId={batchId} />;
 }
 
 function Cooking({ batchId }: { batchId: string }) {
@@ -25,16 +28,15 @@ function Cooking({ batchId }: { batchId: string }) {
   const steps = stepsOf(recipe, items, s.ingredients);
   const wake = useWakeLock();
   const key = recipe ? amountsKey(recipe, items) : '';
-  const [stored] = useState(() => readCooking(batchId));
-  // Ticks of another dish under the same batch id mean nothing.
-  const other = stored.amounts !== undefined && stored.amounts.split('|')[0] !== recipe?.id;
-  const [done, setDone] = useState<number[]>(other ? [] : (stored.done ?? []));
+  const [stored] = useState(() => (recipe ? openCooking(batchId, recipe.id) : {}));
+  const [done, setDone] = useState<number[]>(stored.done ?? []);
+  const [swapped, setSwapped] = useState(stored.swapped);
   // What the cook has seen: a later change of the portions is said, never slipped in.
-  const [seen, setSeen] = useState(other || !stored.amounts ? key : stored.amounts);
+  const [seen, setSeen] = useState(stored.amounts ?? key);
 
   useEffect(() => {
-    if (seen) writeCooking(batchId, { amounts: seen, done });
-  }, [batchId, seen, done]);
+    if (recipe) writeCooking(batchId, recipe.id, { amounts: seen, done, swapped });
+  }, [batchId, recipe, seen, done, swapped]);
 
   if (!recipe || !batch) {
     return (
@@ -63,6 +65,7 @@ function Cooking({ batchId }: { batchId: string }) {
       <p className={styles.wake} role="status">
         {wake === 'on' ? t('ui.recipe.screenOn') : wake === 'refused' ? t('ui.recipe.screenMayOff') : ''}
       </p>
+      {swapped && <SwappedNotice onRead={() => setSwapped(false)} />}
       {seen !== key && (
         <Card title={t('ui.recipe.changed')}>
           <p role="alert">{t('ui.recipe.changedText')}</p>
