@@ -33,6 +33,13 @@ describe('parseNumber', () => {
     ['۱.۵۰۰٫۲', 1500.2],
     ['1 500', 1500],
     ['1\u00a0500', 1500],
+    ['1\u202f500', 1500],
+    ['12 500 000', 12_500_000],
+    ['1 500,5', 1500.5],
+    ['1 500.500', 1500.5],
+    [' 1290\u00a0', 1290],
+    ['1,29\n', 1.29],
+    ['- 5', -5],
     ['\u200e\u2212۳', -3],
     ['-0', 0],
   ])('reads the decimal %j', (text, value) => {
@@ -57,6 +64,19 @@ describe('parseNumber', () => {
     '1٬50',
     '1.500٬000',
     '1--2',
+    '1 29',
+    '1 5',
+    '2\n500',
+    '2\t500',
+    '2\u2009500',
+    '1  500',
+    '0 500',
+    '1500 000',
+    '1 50 000',
+    '1 500.000,5',
+    '1.500 000',
+    '1 , 5',
+    '9007199254740993',
     '9'.repeat(400),
   ])('refuses %j', (text) => {
     expect(parseNumber(text, 'decimal')).toBeNull();
@@ -70,6 +90,8 @@ describe('parseNumber', () => {
     ['۱.۵۰۰', [1500, 1.5]],
     ['999,000', [999000, 999]],
     ['-1.500', [-1500, -1.5]],
+    ['01.500', [1500, 1.5]],
+    ['001,500', [1500, 1.5]],
   ])('does not guess %j', (text, readings) => {
     expect(parseNumber(text, 'decimal')).toBeNull();
     expect(ambiguity(text)).toEqual(readings);
@@ -80,7 +102,7 @@ describe('parseNumber', () => {
       expect(parseNumber(text, 'integer')).toBe(1500);
     }
     expect(parseNumber('1,500,000', 'integer')).toBe(1_500_000);
-    for (const text of ['1,5', '0.500', '1.500,000', '۱٫۵۰۰']) {
+    for (const text of ['1,5', '0.500', '1.500,000', '۱٫۵۰۰', '1 500,5', '1 29', '01.500']) {
       expect(parseNumber(text, 'integer')).toBeNull();
     }
   });
@@ -98,7 +120,7 @@ describe('parseCents', () => {
     expect(parseCents(text)).toBe(cents);
   });
 
-  it.each(['1.500', '1,2900', '0.500', 'free', '9'.repeat(20)])('refuses %j', (text) => {
+  it.each(['1.500', '1,2900', '0.500', '1 29', 'free', '9'.repeat(20)])('refuses %j', (text) => {
     expect(parseCents(text)).toBeNull();
   });
 });

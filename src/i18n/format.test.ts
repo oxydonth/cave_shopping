@@ -149,6 +149,19 @@ describe('format', () => {
     }
   });
 
+  it('keeps six decimals in a number field', () => {
+    expect(formatForInput(0.0625)).toBe('0.0625');
+    expect(formatForInput(0.000125)).toBe('0.000125');
+  });
+
+  it('reads its own numbers back with the space before the unit', () => {
+    for (const lang of ['en', 'de'] as const) {
+      setLang(lang);
+      expect(parseNumber(formatWeight(1290).replace('g', ''), 'decimal')).toBe(1290);
+      expect(parseNumber(formatMoney(129).replace('€', ''), 'decimal')).toBe(1.29);
+    }
+  });
+
   it('adds a zero only where a field would ask', () => {
     setLang('de');
     expect(formatForInput(1.125)).toBe('1,1250');

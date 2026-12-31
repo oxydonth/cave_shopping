@@ -4,8 +4,12 @@
 export type NumberKind = 'integer' | 'decimal';
 
 const EASTERN_DIGITS = /[۰-۹٠-٩]/g;
-// Spaces and the invisible marks that steer text direction.
-const IGNORED = /[\s\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+// The invisible marks that steer text direction.
+const IGNORED = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+// Normal, no-break and narrow no-break. Inside a number they only group thousands.
+const SPACE = /[ \u00a0\u202f]/g;
+const AFTER_SIGN = /^-[ \u00a0\u202f]*/;
+const SPACED = /^([1-9]\d{0,2}(?:[ \u00a0\u202f]\d{3})+)(?:[.,٫](\d+))?$/;
 // Whole thousands: "1.500", "12,000,000". One kind of mark per number.
 const GROUPED = /^[1-9]\d{0,2}([.,٬])\d{3}(?:\1\d{3})*$/;
 const DIGITS = /^\d+$/;
@@ -24,7 +28,7 @@ type Reading = { value: number; places: number } | { ambiguous: [grouped: number
 
 function number(whole: string, fraction = ''): Reading {
   const value = Number(`${whole.replace(/[.,٬]/g, '')}.${fraction}`);
-  return Number.isFinite(value) ? { value, places: fraction.length } : null;
+  return value <= Number.MAX_SAFE_INTEGER ? { value, places: fraction.length } : null;
 }
 
 const integer = (s: string): Reading => (DIGITS.test(s) || GROUPED.test(s) ? number(s) : null);
@@ -46,17 +50,26 @@ function decimal(s: string): Reading {
   const [whole = '', fraction = ''] = s.split(last!);
   const reading = split(s, last!);
   // "1.500" is 1500 to one person and 1.5 to another.
-  if (reading && fraction.length === 3 && /^[1-9]\d{0,2}$/.test(whole)) {
+  // Only a lone leading 0 settles it.
+  if (reading && fraction.length === 3 && whole !== '0' && /^\d{1,3}$/.test(whole)) {
     return { ambiguous: [Number(whole + fraction), Number(`${whole}.${fraction}`)] };
   }
   return reading;
 }
 
+/** A number whose thousands are set apart by spaces: any mark in it is decimal. */
+function spaced(s: string, kind: NumberKind): Reading {
+  const [, whole, fraction] = SPACED.exec(s) ?? [];
+  if (!whole || (kind === 'integer' && fraction !== undefined)) return null;
+  return number(whole.replace(SPACE, ''), fraction);
+}
+
 function read(s: string, kind: NumberKind): Reading {
-  const text = latin(s.replace(IGNORED, '')).replace(/−/g, '-');
+  const text = latin(s.replace(IGNORED, '')).replace(/−/g, '-').trim();
   const sign = text.startsWith('-') ? -1 : 1;
-  const rest = sign < 0 ? text.slice(1) : text;
-  const reading = kind === 'integer' ? integer(rest) : decimal(rest);
+  const rest = text.replace(AFTER_SIGN, '');
+  const reading =
+    rest.search(SPACE) >= 0 ? spaced(rest, kind) : kind === 'integer' ? integer(rest) : decimal(rest);
   if (!reading) return null;
   // `|| 0` turns -0 into 0.
   if ('value' in reading) return { ...reading, value: sign * reading.value || 0 };
