@@ -417,6 +417,10 @@ describe('a phone whose storage fails', () => {
     expect(pots(again)).toEqual(had);
     await again.sync.sync();
     expect(again.sync.state()).toMatchObject({ account: 'in', server: 'storageFull' });
+    // Nor can anybody sign in on such a phone: the state says why.
+    const other = await app(s, 'person-b');
+    await expect(signIn(other, 'person-b')).rejects.toMatchObject({ name: 'QuotaExceededError' });
+    expect(other.sync.state()).toMatchObject({ account: 'out', server: 'storageFull' });
   });
 
   it('says where there is none to be had', async () => {

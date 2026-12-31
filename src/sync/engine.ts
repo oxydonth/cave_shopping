@@ -203,7 +203,8 @@ export async function createEngine(options: EngineOptions) {
       planConflicts: planConflicts(view()),
       overruled: here ? [...overruled] : [],
       // Before anything else: the app must be loaded again.
-      server: store.outdated ? 'upgrade' : here ? server : 'ok',
+      // A phone too full to store who signs in says so, also while signed out.
+      server: store.outdated ? 'upgrade' : here || server === 'storageFull' ? server : 'ok',
     };
   };
   let state = readState();
