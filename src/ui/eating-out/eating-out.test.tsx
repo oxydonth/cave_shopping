@@ -1,12 +1,13 @@
 // Eating out and skipping (WP-6), on the fake port. `eatOut` is the real one, called here
 // instead of in the planner's worker; a few tests give it fixed answers.
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Id, Problem, Slot, WeekPlan } from '../../domain/types.ts';
 import { eatOut } from '../../logic/eatOut.ts';
+import { recipeLabels } from '../../logic/fit.ts';
 import { formatKcal } from '../../i18n/format.ts';
 import { hideBar } from '../base/index.ts';
 import { createFakePort, FAKE_TODAY, type FakePort, type Scenario } from '../fake/index.tsx';
@@ -276,6 +277,25 @@ describe('home again', () => {
   });
 });
 
+describe('home again, with a new allergy', () => {
+  it('is not offered the dish the other one has if it must not be eaten', async () => {
+    const { port, user } = open('week', await listed());
+    await tapCell(user, 'Dinner, Robin, eat out');
+    const { batchId } = mealOf(thisWeek(port), 'person-b', 'dinner');
+    const pot = thisWeek(port).batches.find((b) => b.id === batchId)!;
+    const { recipes, ingredients } = port.getSnapshot();
+    const [label] = recipeLabels(recipes.get(pot.recipeId)!, ingredients);
+    await act(() =>
+      port.dispatch({ opId: 'allergy', kind: 'setLabel', personId: 'person-a', label: label!, on: true }),
+    );
+    await user.click(today().getByRole('button', { name: /^Dinner.*(out)/i }));
+    await user.click(dialog().getByRole('button', { name: 'Eat at home after all' }));
+    const page = document.body.textContent!.replace(/[\u2066-\u2069]/g, '');
+    expect(screen.getAllByRole('list')[0]!.querySelector('button')).toBeTruthy();
+    expect(page).not.toContain('Kim’s dish');
+  });
+});
+
 describe('the bar', () => {
   it.each([
     ['later', false, /moves to .*Friday.*\./],
@@ -465,6 +485,10 @@ describe('"Change"', () => {
     const rows = dialog().getAllByRole('listitem');
     expect(rows).toHaveLength(options.length);
     expect(within(rows[0]!).getByText('Chosen')).toBeTruthy();
+    // Each way is a choice, and which one is chosen is also said to a screen reader.
+    expect(rows.map((row) => within(row).getByRole('button').getAttribute('aria-pressed'))).toEqual(
+      rows.map((_, at) => String(at === 0)),
+    );
     await user.click(within(rows.at(-1)!).getByRole('button'));
     await act(() => new Promise((done) => setTimeout(done)));
     const stored = (plan: WeekPlan) => plan.batches.map((b) => `${b.id} ${b.recipeId} ${b.cookDate}`).sort();
@@ -472,6 +496,35 @@ describe('"Change"', () => {
     await user.click(inBar('Undo'));
     await act(() => new Promise((done) => setTimeout(done)));
     expect(asStored(port)).toEqual(before);
+  });
+
+  it('can still be changed, and undone, after more ticks than can be taken back', async () => {
+    const port = await listed();
+    const before = asStored(port);
+    const { user } = open('week', port);
+    await tapCell(user, 'Dinner, Both, eat out');
+    const { options } = (await planner.mock.results[0]!.value) as { options: EatOutOption[] };
+    const row = port.getSnapshot().list.find((r) => r.weekPlanId === thisWeek(port).id)!;
+    for (let n = 0; n <= 20; n++)
+      await act(() =>
+        port.dispatch({
+          opId: `tick-${n}`,
+          kind: 'checkItem',
+          itemId: row.id,
+          packs: n % 2 ? null : row.packs,
+        }),
+      );
+    await user.click(inBar('Change'));
+    await act(() => new Promise((done) => setTimeout(done)));
+    await user.click(within(dialog().getAllByRole('listitem').at(-1)!).getByRole('button'));
+    await act(() => new Promise((done) => setTimeout(done)));
+    expect(bar()).not.toContain('changed since');
+    const stored = (plan: WeekPlan) => plan.batches.map((b) => `${b.id} ${b.recipeId} ${b.cookDate}`).sort();
+    expect(stored(thisWeek(port))).toEqual(stored(options.at(-1)!.plan));
+    await user.click(inBar('Undo'));
+    await act(() => new Promise((done) => setTimeout(done)));
+    expect(asStored(port).meals).toEqual(before.meals);
+    expect(asStored(port).batches).toEqual(before.batches);
   });
 
   it('takes a new estimate, still in one step', async () => {
@@ -613,6 +666,33 @@ describe('"Change"', () => {
   });
 });
 
+describe('a worker that is slow', () => {
+  afterEach(() => void vi.useRealTimers());
+
+  it('is said to be still calculating after two seconds, for as long as it takes', async () => {
+    const port = await listed();
+    const { user } = open('week', port);
+    let answer = () => {};
+    planner.mockImplementation((args) => new Promise((done) => (answer = () => void real(args).then(done))));
+    await user.click(today().getByRole('button', { name: 'Eat out' }));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fireEvent.click(dialog().getByRole('button', { name: plain('Dinner, Both, eat out') }));
+    await act(() => vi.advanceTimersByTimeAsync(1900));
+    expect(bar()).not.toContain('Still calculating');
+    await act(() => vi.advanceTimersByTimeAsync(200));
+    expect(bar()).toContain('Still calculating …');
+    // Longer than a bar stays by itself.
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
+    expect(bar()).toContain('Still calculating …');
+    await act(async () => {
+      answer();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(bar()).not.toContain('Still calculating');
+    expect(inBar('Undo')).toBeTruthy();
+  });
+});
+
 describe('what an answer does besides', () => {
   /** The text of the chosen answer under "Change". */
   const chosen = () =>
@@ -667,13 +747,21 @@ describe('what an answer does besides', () => {
     planner.mockImplementation(async (args) => {
       const { options } = await fixed('drop')(args);
       const [{ plan: next }] = options as [EatOutOption];
-      const batches = next.batches.map((b) => (b.id === later.id ? { ...b, recipeId: other.id } : b));
+      // Every other dish that is left gives way.
+      const ids = [...port.getSnapshot().recipes.keys()];
+      const batches = next.batches.map((b) => ({
+        ...b,
+        recipeId: b.id === later.id ? other.id : ids.find((id) => id !== b.recipeId)!,
+      }));
       return { options: [{ ...options[0]!, plan: { ...next, batches, guests: [] } }] };
     });
     const { user } = open('week', port);
     await tapCell(user, 'Dinner, Both, eat out');
+    expect(bar()).toContain('No guests now.');
     await user.click(inBar('Change'));
     const old = port.getSnapshot().recipes.get(later.recipeId)!;
+    // All of them are named: the other lists stop at three lines and "more".
+    expect(chosen().match(/ instead of /g)!.length).toBeGreaterThan(4);
     expect(chosen()).toContain(`${other.title.en} instead of ${old.title.en}.`);
     expect(chosen()).toContain('No guests to cook for on Wednesday any more.');
   });

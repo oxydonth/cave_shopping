@@ -52,6 +52,8 @@ export default {
   'ui.eatingOut.lost':
     'Das ließ sich nicht speichern, und die Woche ist wie vorher. Bitte tragt es noch einmal ein.',
   'ui.eatingOut.again': 'Noch einmal',
+  'ui.eatingOut.working': 'Rechnet noch …',
+  'ui.eatingOut.guestsGone': 'Ohne Gäste.',
   'ui.eatingOut.notSaved': 'Das ließ sich nicht speichern. Nichts hat sich geändert.',
   'ui.eatingOut.changedSince': 'Die Woche wurde inzwischen geändert. Es wurde nichts verändert.',
 } as const;

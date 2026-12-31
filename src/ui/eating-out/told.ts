@@ -87,8 +87,13 @@ const few = (lines: string[]): string[] =>
     ? [...lines.slice(0, MOST - 1), tn('ui.eatingOut.more', lines.length - MOST + 1)]
     : lines;
 
+/** The meals whose guests are not cooked for any more. */
+export const unfed = ({ before }: Done, option: EatOutOption) =>
+  before.guests.filter((g) => !option.plan.guests.some((h) => h.date === g.date && h.slot === g.slot));
+
 /** Dishes that take the place of others, and guests who are not fed any more. */
-function otherDishes(s: Snapshot, { before }: Done, option: EatOutOption): string[] {
+function otherDishes(s: Snapshot, done: Done, option: EatOutOption): string[] {
+  const { before } = done;
   const dishes = (plan: WeekPlan) => {
     const recipeOf = new Map(plan.batches.map((batch) => [batch.id, batch.recipeId]));
     return new Map(
@@ -104,10 +109,9 @@ function otherDishes(s: Snapshot, { before }: Done, option: EatOutOption): strin
     if (!old || old === dish) return [];
     return t('ui.eatingOut.instead', { day: weekday(key.split('|')[0]!), dish, old });
   });
-  const unfed = before.guests
-    .filter((g) => !option.plan.guests.some((h) => h.date === g.date && h.slot === g.slot))
-    .map((g) => t('ui.eatingOut.noGuests', { day: weekday(g.date) }));
-  return [...few([...new Set(replaced)]), ...new Set(unfed)];
+  const guests = unfed(done, option).map((g) => t('ui.eatingOut.noGuests', { day: weekday(g.date) }));
+  // All of them: a dish that gives way is not one to hide.
+  return [...new Set(replaced), ...new Set(guests)];
 }
 
 /**

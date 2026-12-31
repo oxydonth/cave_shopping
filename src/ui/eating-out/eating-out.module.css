@@ -95,6 +95,31 @@
   margin: 0;
 }
 
+.ways {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A choice with all it does; the chosen one is marked like the chosen estimate. */
+.ways .way {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  inline-size: 100%;
+  padding-inline: 0.75rem;
+  font-weight: 400;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.ways .way[aria-pressed='true'] {
+  border-width: 3px;
+}
+
 .sentence {
   display: block;
   font-weight: 600;

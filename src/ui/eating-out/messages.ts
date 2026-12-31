@@ -50,6 +50,8 @@ export default {
   'ui.eatingOut.noGuests': 'No guests to cook for on {day} any more.',
   'ui.eatingOut.lost': 'That could not be saved, and the week is as it was before. Please enter it again.',
   'ui.eatingOut.again': 'Try again',
+  'ui.eatingOut.working': 'Still calculating …',
+  'ui.eatingOut.guestsGone': 'No guests now.',
   'ui.eatingOut.notSaved': 'That could not be saved. Nothing has changed.',
   'ui.eatingOut.changedSince': 'The week has changed since. Nothing was changed.',
 } as const;

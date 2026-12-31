@@ -3,7 +3,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import type { DateStr, Id, Slot, StockItem, WeekPlan } from '../../domain/types.ts';
 import { t } from '../../i18n/index.ts';
-import { showBar } from '../base/index.ts';
+import { hideBar, showBar } from '../base/index.ts';
 import { openPlans } from '../model/deriveList.ts';
 import { frozenThisWeek } from '../model/inventory.ts';
 import { mealKey, stockAfterShopping, type EatOutContext, type EatOutOption } from '../model/logic.ts';
@@ -11,7 +11,7 @@ import { planAt } from '../model/plans.ts';
 import { planEatOut } from '../planner/client.ts';
 import { newId, UndoRefused, type AppPort, type Snapshot } from '../port.ts';
 import { weekInput } from '../week/index.ts';
-import { told } from './told.ts';
+import { told, unfed } from './told.ts';
 
 export interface Request {
   who: Id[];
@@ -65,6 +65,26 @@ const seen = (s: Snapshot, date: DateStr): string => stored(s, date) + trolley(s
 
 export const isCurrent = (s: Snapshot, done: Done): boolean => stored(s, done.request.date) === done.saved;
 
+/** After this long an answer is said to be still on its way, and again while it is. */
+const SLOW_MS = 2000;
+const AGAIN_MS = 5000;
+
+/** Says that it is still calculating, for as long as `answer` takes; the bar would leave by itself. */
+async function patiently<T>(answer: Promise<T>): Promise<T> {
+  let said = false;
+  let timer = setTimeout(function say() {
+    said = true;
+    showBar({ message: t('ui.eatingOut.working') });
+    timer = setTimeout(say, AGAIN_MS);
+  }, SLOW_MS);
+  try {
+    return await answer;
+  } finally {
+    clearTimeout(timer);
+    if (said) hideBar();
+  }
+}
+
 /** Asked again if the week or the trolley changed while the answer was worked out. */
 async function ask(port: AppPort, today: DateStr, request: Request, base?: WeekPlan) {
   const { who, date, slots, as, kcalAssumed } = request;
@@ -73,7 +93,7 @@ async function ask(port: AppPort, today: DateStr, request: Request, base?: WeekP
     const plan = base ?? planAt(s, date);
     if (!plan) break;
     const given = context(s, today, plan);
-    const { options } = await planEatOut([plan, who, date, slots, as, kcalAssumed, given]);
+    const { options } = await patiently(planEatOut([plan, who, date, slots, as, kcalAssumed, given]));
     if (seen(port.getSnapshot(), date) === seen(s, date)) return { options, plan, given };
   }
   throw new Error('No week to change, or it kept changing');
@@ -110,8 +130,10 @@ const offerChange = () => ({ label: t('ui.eatingOut.change'), onClick: () => set
 function announce(port: AppPort, done: Done): void {
   last = done;
   tell();
+  const option = done.options[done.chosen]!;
+  const said = told(port.getSnapshot(), done, option);
   showBar({
-    message: told(port.getSnapshot(), done, done.options[done.chosen]!),
+    message: unfed(done, option).length ? `${said} ${t('ui.eatingOut.guestsGone')}` : said,
     undo: done.opId,
     actions: [offerChange()],
   });
@@ -220,8 +242,10 @@ export const changeChoice = (
     try {
       await port.dispatch({ opId: newId(), kind: 'undo', of: done.opId });
     } catch (error) {
-      if (error instanceof UndoRefused) return tooLate();
-      throw error;
+      if (!(error instanceof UndoRefused)) throw error;
+      // Only so many steps can be taken back, and ticks are steps. The week is as the meal out
+      // left it (see above), so the week before it is saved: "Undo" then goes back to that.
+      await store(port, done.before);
     }
     let opId: Id;
     try {

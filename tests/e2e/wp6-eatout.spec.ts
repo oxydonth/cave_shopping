@@ -69,8 +69,20 @@ async function accessibility(page: Page) {
 }
 
 const words = {
-  en: { out: 'Eat out', change: 'Change', undo: 'Undo', atHome: 'Eat at home after all', dinner: /^Dinner/ },
+  en: {
+    guests: 'Guests',
+    oneGuest: '1 guest',
+    noGuests: 'No guests now.',
+    out: 'Eat out',
+    change: 'Change',
+    undo: 'Undo',
+    atHome: 'Eat at home after all',
+    dinner: /^Dinner/,
+  },
   de: {
+    guests: 'Gäste',
+    oneGuest: '1 Gast',
+    noGuests: 'Ohne Gäste.',
     out: 'Auswärts',
     change: 'Ändern',
     undo: 'Rückgängig',
@@ -220,13 +232,24 @@ for (const lang of ['en', 'de'] as const) {
         await page.goto('about:blank');
         await open(page, { lang, text });
         const name = `small-${lang}-${colorScheme}-${text}`;
+        // With guests tonight, so that the bar has the most to say.
+        await click(dinnerRow(page, lang));
+        const guests = page.locator('dialog[open]').getByRole('group', { name: words[lang].guests });
+        await click(guests.getByRole('button').last());
+        await page.keyboard.press('Escape');
+        await expect(todaySection(page)).toContainText(words[lang].oneGuest);
         await click(header(page, lang));
         await calm(page);
         expect(await sizes(page), `grid ${text}`).toEqual([]);
         expect(await accessibility(page), `grid ${text}`).toEqual([]);
         await shot(page, `${name}-grid`);
         await click(cell(page, 0, 2));
-        await expect(bar(page)).toBeVisible();
+        await expect(bar(page)).toContainText(words[lang].noGuests);
+        // All of it is on the screen: the words about the guests are not cut off.
+        const said = (await bar(page).boundingBox())!;
+        expect(said.y).toBeGreaterThanOrEqual(0);
+        expect(said.y + said.height).toBeLessThanOrEqual(640);
+        expect(await bar(page).evaluate((b) => b.scrollHeight - b.clientHeight)).toBeLessThanOrEqual(1);
         expect(await sizes(page), `bar ${text}`).toEqual([]);
         expect(await accessibility(page), `bar ${text}`).toEqual([]);
         await shot(page, `${name}-bar`);
