@@ -28,13 +28,32 @@
 }
 
 .actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  /* Side by side and as high as each other, however the words wrap. */
+  grid-auto-flow: column;
+  /* Equal where the words allow it, never narrower than a word. */
+  grid-auto-columns: minmax(min-content, 1fr);
   gap: var(--gap);
 }
 
+/* Room for two lines from the start: a longer word must not move the rows above. */
 .actions > * {
-  flex: 1 1 8rem;
+  min-block-size: calc(2lh + 1rem);
+  overflow-wrap: normal;
+  hyphens: manual;
+}
+
+.trolley {
+  display: flex;
+  flex-direction: column;
+  margin-block: 0.5rem 0;
+  font-size: var(--text-row);
+}
+
+.meals {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .note {

@@ -59,6 +59,13 @@ async function accessibility(page: Page) {
 
 const boxOf = (page: Page, name: RegExp) => page.getByRole('checkbox', { name });
 const trolley = (page: Page) => page.getByRole('list', { name: /In the trolley/ });
+const trolleyButton = (page: Page) => page.getByRole('button', { name: /In the trolley/ });
+/** The heights of "+ Add" and "Done shopping", each once. */
+const buttonHeights = async (page: Page) => {
+  const buttons = [/\+ Add/, /Done shopping/].map((name) => page.getByRole('button', { name }));
+  const boxes = await Promise.all(buttons.map((b) => b.boundingBox()));
+  return [...new Set(boxes.map((b) => Math.round(b!.height)))];
+};
 
 /** Ticks two things, adds one by hand and changes an amount. */
 async function shopALittle(page: Page, name: string) {
@@ -66,8 +73,11 @@ async function shopALittle(page: Page, name: string) {
   await boxOf(page, /Zwiebeln · Onions|Zwiebeln Onions/)
     .first()
     .click();
+  await shot(page, `${name}-struck`);
+  await trolleyButton(page).click();
   await expect(trolley(page).getByRole('listitem')).toHaveCount(2);
   await shot(page, `${name}-ticked`);
+  expect.soft(await buttonHeights(page), 'the two buttons').toHaveLength(1);
   await page.getByRole('button', { name: '+ Add' }).click();
   await page.getByRole('textbox').fill('Spülmittel');
   await shot(page, `${name}-add`);
@@ -125,8 +135,9 @@ test('one tap ticks, Undo takes it back, "Done shopping" puts away', async ({ pa
   await open(page);
   const rows = page.getByRole('checkbox');
   const before = await rows.count();
-  await expect(page.getByRole('button', { name: /Done shopping/ })).toBeHidden();
+  await expect(page.getByRole('button', { name: /Done shopping/ })).toBeDisabled();
   await boxOf(page, /Möhren/).click();
+  await trolleyButton(page).click();
   await expect(trolley(page).getByRole('checkbox', { name: /Möhren/ })).toBeChecked();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(trolley(page)).toBeHidden();
@@ -148,11 +159,28 @@ test('the list works with the keyboard', async ({ page }) => {
   const next = await second.evaluate((el) => el.closest('label')!.textContent);
   await first.focus();
   await page.keyboard.press('Space');
-  await expect(trolley(page).getByRole('listitem')).toHaveCount(1);
+  await expect(trolleyButton(page)).toHaveText(/\(1\)/);
   // The focus stays where it was, on the row that moved up.
   await expect
     .poll(() => page.evaluate(() => document.activeElement?.closest('label')?.textContent))
     .toBe(next);
   await page.keyboard.press('Space');
+  await expect(trolleyButton(page)).toHaveText(/\(2\)/);
+});
+
+test('two quick taps at neighbouring places tick what was shown there', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await open(page);
+  const places = [];
+  const names = [];
+  for (const n of [0, 1]) {
+    const row = page.locator('main li').nth(n);
+    const box = (await row.locator('label').boundingBox())!;
+    places.push({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+    names.push((await row.locator('[data-row] bdi').first().textContent())!);
+  }
+  for (const { x, y } of places) await page.mouse.click(x, y);
+  await trolleyButton(page).click();
   await expect(trolley(page).getByRole('listitem')).toHaveCount(2);
+  for (const name of names) await expect(trolley(page).getByText(name).first()).toBeVisible();
 });

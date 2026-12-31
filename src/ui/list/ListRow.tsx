@@ -11,6 +11,7 @@ export function ListRow({
   item,
   ingredient,
   freeze,
+  inTrolley,
   onTick,
   onMore,
   onTake,
@@ -19,13 +20,15 @@ export function ListRow({
   ingredient?: Ingredient;
   /** Part of it goes into the freezer at home. */
   freeze: boolean;
+  /** Listed under the trolley. A row in its aisle keeps its size when it is ticked. */
+  inTrolley: boolean;
   onTick: (checked: boolean) => void;
   onMore: () => void;
   /** A speciality item that can be taken along on this trip. */
   onTake?: () => void;
 }) {
   const amount = amountText(ingredient, packsOf(item));
-  const needed = !item.checked && ingredient && item.neededGrams !== null;
+  const needed = !inTrolley && ingredient && item.neededGrams !== null;
   return (
     <CheckRow
       checked={item.checked}
@@ -45,7 +48,7 @@ export function ListRow({
       }
       badges={
         <>
-          {freeze && <Badge>{t('ui.list.freeze')}</Badge>}
+          {freeze && !inTrolley && <Badge>{t('ui.list.freeze')}</Badge>}
           <SlotPanels place="ListItemExtras" props={{ itemId: item.id }} />
         </>
       }

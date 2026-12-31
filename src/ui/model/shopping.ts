@@ -1,6 +1,7 @@
 // How the list is shown: amounts as people buy them, and rows in walking order.
 import { AISLES } from '../../data/ingredients/lists.ts';
-import type { Aisle, DateStr, Id, Ingredient, ListItem, WeekPlan } from '../../domain/types.ts';
+import type { Aisle, DateStr, Id, Ingredient, ListItem, Recipe, Slot, WeekPlan } from '../../domain/types.ts';
+import { itemsForBatch, SLOTS } from './logic.ts';
 
 type Ingredients = ReadonlyMap<Id, Ingredient>;
 type Packs = ListItem['packs'];
@@ -125,6 +126,45 @@ export function neededOf(ingredient: Ingredient, grams: number): Part {
 export function sizesOf(ingredient: Ingredient, packs: Packs): number[] {
   const all = [...ingredient.packs.map((p) => p.grams), ...packs.map((p) => p.grams)];
   return [...new Set(all)].sort((a, b) => b - a);
+}
+
+// ---------------------------------------------------------------- what it is for
+
+export interface MealUse {
+  batchId: Id;
+  recipeId: Id;
+  /** The days it is eaten, each once. */
+  meals: { date: DateStr; slot: Slot }[];
+}
+
+/** The dishes of a plan still to be cooked that need this food, in the order of eating. */
+export function mealsFor(
+  plan: WeekPlan,
+  ingredientId: Id,
+  recipes: ReadonlyMap<Id, Recipe>,
+  ingredients: Ingredients,
+  today: DateStr,
+): MealUse[] {
+  const order = (m: { date: DateStr; slot: Slot }) => `${m.date}|${SLOTS.indexOf(m.slot)}`;
+  return plan.batches
+    .filter(
+      (b) =>
+        !b.cooked &&
+        b.cookDate >= today &&
+        recipes.has(b.recipeId) &&
+        itemsForBatch(plan, b.id, recipes, ingredients).some((i) => i.ingredientId === ingredientId),
+    )
+    .map(({ id: batchId, recipeId, cookDate }) => {
+      const eaten = [...plan.meals, ...plan.guests].filter((m) => m.batchId === batchId);
+      const days = new Map(eaten.map((m) => [order(m), { date: m.date, slot: m.slot }]));
+      const meals = [...days.keys()].sort().map((key) => days.get(key)!);
+      return {
+        batchId,
+        recipeId,
+        meals: meals.length ? meals : [{ date: cookDate, slot: 'dinner' as const }],
+      };
+    })
+    .sort((a, b) => order(a.meals[0]!).localeCompare(order(b.meals[0]!)));
 }
 
 // ---------------------------------------------------------------- order

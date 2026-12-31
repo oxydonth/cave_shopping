@@ -1,6 +1,6 @@
 // The shopping list (docs/plans/WP-6.md, "List"): in walking order, a tap ticks, what
 // is ticked moves down into the trolley. The rows themselves are derived by the port.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { SlotPanels } from '../../app/SlotPanels.tsx';
 import { AISLES } from '../../data/ingredients/lists.ts';
 import { formatDate } from '../../i18n/format.ts';
@@ -21,12 +21,13 @@ import {
 import { currentPlans, openPlans, takenAlong, toFreeze } from '../model/deriveList.ts';
 import { boughtActions } from '../model/inventory.ts';
 import { weekStartOf } from '../model/logic.ts';
-import { sectionsOf, type Section } from '../model/shopping.ts';
+import { mealsFor, sectionsOf, type Section } from '../model/shopping.ts';
 import { newId, usePort, useSnapshot, useToday } from '../port.ts';
 import { StatusArea } from '../status/index.ts';
 import { AddSheet } from './AddSheet.tsx';
 import { useHeldList } from './held.ts';
 import { plainName } from './ItemName.tsx';
+import { useLinger } from './linger.ts';
 import { ListRow } from './ListRow.tsx';
 import { RowSheet } from './RowSheet.tsx';
 import styles from './list.module.css';
@@ -39,33 +40,6 @@ function aisleName(id: Aisle | null): string {
   return getLang() === 'en' ? `${aisle.de} · ${aisle.en}` : aisle.de;
 }
 
-/** A checkbox moves with its row: the keyboard stays at the place it was. */
-function useKeptFocus(rows: ListItem[]) {
-  const pending = useRef<{ from: Id; checked: boolean; to: Id } | null>(null);
-  const area = useRef<HTMLDivElement>(null);
-  const inputOf = (id: Id) =>
-    [...(area.current?.querySelectorAll('[data-row]') ?? [])]
-      .find((el) => el.getAttribute('data-row') === id)
-      ?.closest('label')
-      ?.querySelector('input');
-  useEffect(() => {
-    const move = pending.current;
-    if (!move || rows.find((r) => r.id === move.from)?.checked !== move.checked) return;
-    pending.current = null;
-    inputOf(move.to)?.focus();
-  });
-  const keep = (from: Id, checked: boolean) => {
-    const input = inputOf(from);
-    // Only for the keyboard: after a tap a focus ring would only be in the way.
-    if (!input || input !== document.activeElement || !input.matches(':focus-visible')) return;
-    const all = [...area.current!.querySelectorAll('[data-row]')].map((el) => el.getAttribute('data-row')!);
-    const at = all.indexOf(from);
-    const to = all[at + 1] ?? all[at - 1];
-    if (to) pending.current = { from, checked, to };
-  };
-  return { area, keep };
-}
-
 export function ListScreen() {
   const port = usePort();
   const today = useToday();
@@ -76,7 +50,9 @@ export function ListScreen() {
   const [more, setMore] = useState<Id | null>(null);
   const [adding, setAdding] = useState(false);
   const [asking, setAsking] = useState(false);
-  const { area, keep } = useKeptFocus(live);
+  const [trolleyOpen, setTrolleyOpen] = useState(false);
+  const area = useRef<HTMLDivElement>(null);
+  const { lingering, linger, settle } = useLinger(area);
   const freeze = useMemo(
     () => toFreeze(snapshot, stock, recipes, ingredients, today),
     [snapshot, stock, recipes, ingredients, today],
@@ -94,8 +70,10 @@ export function ListScreen() {
         takenAlong(live, r.ingredientId!).length > 0
       ),
   );
-  const trolley = visible.filter((r) => r.checked && !stay.has(r.id));
-  const inPlace = visible.filter((r) => !r.checked || stay.has(r.id));
+  // What was just ticked or unticked is still where it was.
+  const isAway = (r: ListItem) => lingering.get(r.id) ?? (r.checked && !stay.has(r.id));
+  const trolley = visible.filter(isAway);
+  const inPlace = visible.filter((r) => !isAway(r));
   const stockUps = inPlace.filter((r) => r.list === 'stockUp');
   const current: Tab = tab === 'stockUp' && stockUps.length === 0 ? 'week' : tab;
   const here = inPlace.filter((r) => r.list === current);
@@ -108,15 +86,17 @@ export function ListScreen() {
   const firstPlan = openPlans(snapshot, today)[0];
 
   const tick = (item: ListItem, packs: ListItem['packs'] | null) => {
-    keep(item.id, packs !== null);
-    touched(item.id);
     const opId = newId();
-    void port.dispatch({ opId, kind: 'checkItem', itemId: item.id, packs });
     const name = plainName(item, ingredientOf(item));
-    showBar({ message: t(packs ? 'ui.list.taken' : 'ui.list.putBack', { name }), undo: opId });
+    const message = t(packs ? 'ui.list.taken' : 'ui.list.putBack', { name });
+    // The bar waits too: popping up at once, it would lie under the next tap.
+    linger(item.id, isAway(item), { message, undo: opId });
+    touched(item.id);
+    void port.dispatch({ opId, kind: 'checkItem', itemId: item.id, packs });
   };
 
   const save = async (add: ListItem[], remove: Id[], message: string) => {
+    settle(true);
     for (const id of [...add.map((r) => r.id), ...remove]) touched(id);
     const opId = newId();
     await port.dispatch({ opId, kind: 'saveItems', add, remove });
@@ -157,6 +137,7 @@ export function ListScreen() {
       return;
     }
     setAsking(false);
+    settle(true);
     for (const row of ticked) touched(row.id);
     const opId = newId();
     await port.dispatch({
@@ -174,10 +155,12 @@ export function ListScreen() {
       key={item.id}
       item={item}
       ingredient={ingredientOf(item)}
-      freeze={!item.checked && freeze.has(item.id)}
+      freeze={freeze.has(item.id)}
+      inTrolley={isAway(item)}
       onTick={(checked) => tick(item, checked ? item.packs : null)}
       onMore={() => {
         // The bar of the step before would take the room of the sheet.
+        settle(true);
         hideBar();
         setMore(item.id);
       }}
@@ -202,6 +185,11 @@ export function ListScreen() {
 
   const empty = visible.length === 0;
   const opened = more === null ? undefined : rows.find((r) => r.id === more);
+  const openedPlan = opened && plans.find((p) => p.id === opened.weekPlanId);
+  const meals =
+    openedPlan && opened.ingredientId
+      ? mealsFor(openedPlan, opened.ingredientId, recipes, ingredients, today)
+      : [];
 
   return (
     <Screen
@@ -214,15 +202,17 @@ export function ListScreen() {
           <div className={styles.actions}>
             <Button
               onClick={() => {
+                settle(true);
                 hideBar();
                 setAdding(true);
               }}
             >
               {t('ui.list.add')}
             </Button>
-            {ticked.length > 0 && (
-              <Button variant="main" onClick={() => void finish()}>
-                {t('ui.list.done', { n: ticked.length })}
+            {/* There from the start: a button that appears would move the rows. */}
+            {!empty && (
+              <Button variant="main" disabled={ticked.length === 0} onClick={() => void finish()}>
+                {ticked.length ? t('ui.list.done', { n: ticked.length }) : t('ui.list.doneNone')}
               </Button>
             )}
           </div>
@@ -273,8 +263,13 @@ export function ListScreen() {
         })}
         {inCart.length > 0 && (
           <section className={styles.group}>
-            <h2 className={styles.section}>{t('ui.list.trolley', { n: inCart.length })}</h2>
-            <Rows label={t('ui.list.trolley', { n: inCart.length })}>{inCart.map(row)}</Rows>
+            <h2 className={styles.trolley}>
+              <Button aria-expanded={trolleyOpen} onClick={() => setTrolleyOpen(!trolleyOpen)}>
+                {t('ui.list.trolley', { n: inCart.length })}
+                <span aria-hidden="true">{trolleyOpen ? '▴' : '▾'}</span>
+              </Button>
+            </h2>
+            {trolleyOpen && <Rows label={t('ui.list.trolley', { n: inCart.length })}>{inCart.map(row)}</Rows>}
           </section>
         )}
       </div>
@@ -289,6 +284,8 @@ export function ListScreen() {
           key={opened.id}
           item={opened}
           ingredient={ingredientOf(opened)}
+          meals={meals}
+          recipes={recipes}
           onClose={() => setMore(null)}
           onTaken={(packs) => {
             setMore(null);

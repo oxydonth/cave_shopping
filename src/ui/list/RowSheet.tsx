@@ -2,14 +2,41 @@
 import { useState } from 'react';
 import { SlotPanels } from '../../app/SlotPanels.tsx';
 import { t } from '../../i18n/index.ts';
-import type { Ingredient, ListItem } from '../../domain/types.ts';
-import { Button, Field, NumberField, Sheet, Stepper } from '../base/index.ts';
+import { formatDate } from '../../i18n/format.ts';
+import type { Id, Ingredient, ListItem, Recipe } from '../../domain/types.ts';
+import { Button, DishName, Field, NumberField, Sheet, Stepper } from '../base/index.ts';
 import { packsOf } from '../model/deriveList.ts';
-import { amountOf, pieceGrams, sizeOf, sizesOf } from '../model/shopping.ts';
+import { amountOf, pieceGrams, sizeOf, sizesOf, type MealUse } from '../model/shopping.ts';
 import { neededText, partText } from './amountText.ts';
 import { ItemName } from './ItemName.tsx';
+import styles from './list.module.css';
 
 type Packs = ListItem['packs'];
+
+interface Uses {
+  meals: MealUse[];
+  recipes: ReadonlyMap<Id, Recipe>;
+}
+
+/** "Wednesday dinner: Barley and mushroom pot": what the food is bought for. */
+function Meals({ meals, recipes }: Uses) {
+  if (meals.length === 0) return null;
+  return (
+    <ul className={styles.meals} aria-label={t('ui.list.for')}>
+      {meals.map((use) => (
+        <li key={use.batchId}>
+          {use.meals
+            .map((m) =>
+              t('ui.list.meal', { day: formatDate(m.date, 'weekday'), slot: t(`ui.list.slot.${m.slot}`) }),
+            )
+            .join(', ')}
+          {': '}
+          <DishName recipe={recipes.get(use.recipeId)!} />
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /** What one step of a size is called: "Pack of 10 eggs", "1 tin, 240 g". */
 function sizeLabel(ingredient: Ingredient, grams: number): string {
@@ -23,9 +50,11 @@ function sizeLabel(ingredient: Ingredient, grams: number): string {
 function Amount({
   item,
   ingredient,
+  meals,
+  recipes,
   onTaken,
   onClose,
-}: {
+}: Uses & {
   item: ListItem;
   ingredient: Ingredient;
   onTaken: (packs: Packs) => void;
@@ -73,6 +102,7 @@ function Amount({
       )}
       {/* Under the steppers: with large text they have to be in sight. */}
       {item.neededGrams !== null && <p>{neededText(ingredient, item.neededGrams, 'ui.list.weekNeeds')}</p>}
+      <Meals meals={meals} recipes={recipes} />
       <SlotPanels place="ListItemMenu" props={{ item }} />
     </Sheet>
   );
@@ -81,11 +111,13 @@ function Amount({
 export function RowSheet({
   item,
   ingredient,
+  meals,
+  recipes,
   onTaken,
   onText,
   onRemove,
   onClose,
-}: {
+}: Uses & {
   item: ListItem;
   ingredient?: Ingredient;
   onTaken: (packs: Packs) => void;
@@ -100,7 +132,7 @@ export function RowSheet({
     </Button>
   );
   if (ingredient && item.source === 'plan')
-    return <Amount item={item} ingredient={ingredient} onTaken={onTaken} onClose={onClose} />;
+    return <Amount {...{ item, ingredient, meals, recipes, onTaken, onClose }} />;
   return (
     <Sheet
       open
