@@ -9,7 +9,7 @@ import { usualKeep, withChoices } from './buildChoices.ts';
 import { weekInput } from '../week/index.ts';
 import { mainAction } from './mainAction.ts';
 import { planAt } from './plans.ts';
-import { swapCandidates } from './swapCandidates.ts';
+import { bySwapOrder, swapCandidates, type SwapCandidate } from './swapCandidates.ts';
 import { dayRows, dayTotals } from './weekView.ts';
 
 const snapshot = (scenario: Scenario = 'week') => createFakePort(scenario).getSnapshot();
@@ -87,6 +87,43 @@ describe('what is eaten every day', () => {
     const base = input();
     const people = base.people.map((p) => ({ ...p, excludedLabels: ['nuts' as const, 'gluten' as const] }));
     expect(usualKeep({ ...base, people }, FAKE_TODAY, none).batches).toHaveLength(0);
+  });
+});
+
+describe('the order of swaps', () => {
+  const candidate = (recipeId: string, change: number, missing = 0, off = 0) => ({
+    recipeId,
+    missing,
+    off: Array.from({ length: off }, () => ({ code: 'repeated' as const, severity: 'error' as const })),
+    kcalChange: { 'person-a': change, 'person-b': -change / 2 },
+  });
+  const order = (...all: ReturnType<typeof candidate>[]) =>
+    all
+      .sort((a, b) => bySwapOrder(a as unknown as SwapCandidate, b as unknown as SwapCandidate))
+      .map((c) => c.recipeId);
+
+  it('puts the smallest change in calories first, up or down', () => {
+    expect(order(candidate('a', 200), candidate('b', -20), candidate('c', 80))).toEqual(['b', 'c', 'a']);
+  });
+
+  it('looks first at the catch, then at what is missing', () => {
+    expect(order(candidate('a', 0, 0, 1), candidate('b', 300, 3), candidate('c', 400, 1))).toEqual([
+      'c',
+      'b',
+      'a',
+    ]);
+  });
+
+  it('is the order of what is offered', () => {
+    const { candidates } = swapCandidates({
+      snapshot: s,
+      plan,
+      mealKey: `person-a|${FAKE_TODAY}|dinner`,
+      today: FAKE_TODAY,
+    });
+    expect(candidates.map((c) => c.recipeId)).toEqual(
+      [...candidates].sort(bySwapOrder).map((c) => c.recipeId),
+    );
   });
 });
 

@@ -120,6 +120,11 @@ export default {
   'ui.week.whichEaten': 'Nimm den Haken weg, wo nicht gekocht wurde.',
   'ui.week.save': 'Speichern',
   'ui.week.marked': 'Als gekocht gespeichert.',
+  'ui.week.saveFailed': 'Das konnte nicht gespeichert werden. Bitte versuch es noch einmal.',
+  'ui.week.changedMeanwhile':
+    'Die Woche hat sich inzwischen geändert. Das ist ein neuer Vorschlag, nichts wurde gespeichert.',
+  'ui.week.waiting.one': '{count} Änderung · Zeigen',
+  'ui.week.waiting.other': '{count} Änderungen · Zeigen',
 
   'ui.week.open': '{day}, {slot}: noch offen. Gericht wählen oder auswärts essen.',
   'ui.week.buyOnDay': '{food} hält nicht bis {day}. Am {buyDay} kaufen oder weglassen.',

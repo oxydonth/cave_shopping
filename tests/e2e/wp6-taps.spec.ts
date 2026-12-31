@@ -114,10 +114,13 @@ for (const phone of PHONES) {
 test('quick taps on different rows, on plus and on minus, and keys all count', async ({ page }) => {
   await page.setViewportSize(PHONES[1]!);
   await page.goto('/?today=2027-01-06&scenario=week#/week');
+  // The lower one first: what opens below does not move the one above.
+  const friday = page.getByRole('button', { name: /Friday/ });
+  await friday.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await friday.click();
   await page.getByRole('button', { name: /Thursday/ }).click();
-  await page.getByRole('button', { name: /Friday/ }).click();
+  await expect(page.locator('section[data-date="2027-01-07"] li')).not.toHaveCount(0);
   await expect(page.locator('section[data-date="2027-01-08"] li')).not.toHaveCount(0);
-  await tap(page.getByRole('button', { name: /^.?Today/ }));
   await tap(today(page).getByRole('button', { name: /^Dinner/ }));
   const sheet = page.getByRole('dialog');
   const more = sheet.getByRole('button', { name: /More: .*Guests/ });
@@ -132,3 +135,25 @@ test('quick taps on different rows, on plus and on minus, and keys all count', a
   await page.keyboard.press('Space');
   await expect(sheet.locator('output')).toHaveText('4');
 });
+
+for (const phone of PHONES) {
+  test(`a tapped day header stays where it is, ${phone.width} px`, async ({ page }) => {
+    await page.setViewportSize(phone);
+    await page.goto('/?today=2027-01-06&scenario=week#/week');
+    const stays = async (name: RegExp) => {
+      const header = page.getByRole('button', { name });
+      // Clear of the button bar, or the click itself would scroll first.
+      await header.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await page.waitForTimeout(TAP_MS + 100);
+      const before = (await header.boundingBox())!.y;
+      await header.click();
+      expect(Math.abs((await header.boundingBox())!.y - before)).toBeLessThan(2);
+    };
+    await stays(/Thursday/);
+    await stays(/Saturday/);
+    // Near the end of the page: closing leaves less below than was scrolled.
+    await stays(/Saturday/);
+    await stays(/Thursday/);
+    await stays(/^.?Today/);
+  });
+}

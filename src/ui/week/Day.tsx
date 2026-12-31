@@ -5,7 +5,7 @@ import { formatDate, formatKcal, formatNumber, formatWeight } from '../../i18n/f
 import { t, tn } from '../../i18n/index.ts';
 import { Badge, DishName, Row, Rows } from '../base/index.ts';
 import { EatOutButton } from '../eating-out/index.ts';
-import { addDays } from '../model/logic.ts';
+import { addDays, mealKey } from '../model/logic.ts';
 import { dayRows, dayTotals, mainDish, type DayRow, type DayTotal } from '../model/weekView.ts';
 import { useSnapshot } from '../port.ts';
 import { foodNames } from './names.ts';
@@ -53,13 +53,14 @@ function MealRow({ row, onClick }: { row: DayRow; onClick: () => void }) {
     <Row
       onClick={onClick}
       title={
-        <>
+        // `data-meals`: where the focus returns to after a swap.
+        <span data-meals={row.people.map((p) => mealKey(p.meal)).join(' ')}>
           <span className={styles.slot}>
             {t(`ui.week.${row.slot}`)}
             {!row.all && row.people.map((p) => ` · ${p.name}`).join('')}
           </span>
           {dishOrState(row)}
-        </>
+        </span>
       }
       detail={
         row.kind !== 'skipped' && (

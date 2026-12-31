@@ -1,9 +1,9 @@
 // The week page, its sheets and the swap screen on the fake port.
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { hideBar } from '../base/index.ts';
 import { createFakePort, FAKE_TODAY, type FakePort, type Scenario } from '../fake/index.tsx';
 import { planAt } from '../model/plans.ts';
@@ -39,7 +39,7 @@ const dinner = () => today().getByRole('button', { name: /^Dinner/ });
 const heading = (name: RegExp) => screen.getByRole('button', { name });
 
 describe('the week', () => {
-  it('opens today with both people and folds the other days', async () => {
+  it('opens today with both people; a day opens and closes on its own', async () => {
     const { user } = open();
     expect(today().getAllByRole('listitem').length).toBeGreaterThan(2);
     expect(dinner().textContent).toMatch(/Robin.*kcal.*Kim.*kcal/);
@@ -47,6 +47,9 @@ describe('the week', () => {
     expect(within(section('2027-01-07')).queryAllByRole('listitem')).toHaveLength(0);
     await user.click(heading(/Thursday/));
     expect(within(section('2027-01-07')).getAllByRole('listitem').length).toBeGreaterThan(2);
+    // Today stays open, so that the tapped header does not move.
+    expect(within(section(FAKE_TODAY)).getAllByRole('listitem').length).toBeGreaterThan(2);
+    await user.click(heading(/^.?Today/));
     expect(within(section(FAKE_TODAY)).queryAllByRole('listitem')).toHaveLength(0);
   });
 
@@ -240,5 +243,238 @@ describe('"Yesterday as planned?"', () => {
     expect(cooked(port)).toHaveLength(8);
     expect(thisWeek(port).meals.filter((m) => m.kind === 'skipped')).toHaveLength(2);
     expect(screen.queryByText(/as planned\?/)).toBeNull();
+  });
+});
+
+/** The other phone adds two guests to tonight's dinner. */
+const guestsElsewhere = (port: FakePort) => {
+  const plan = thisWeek(port);
+  const batchId = plan.meals.find((m) => m.date === FAKE_TODAY && m.slot === 'dinner')!.batchId!;
+  const guests = [{ date: FAKE_TODAY, slot: 'dinner' as const, batchId, servings: 2 }];
+  return act(async () => {
+    await port.remote({ opId: 'far', kind: 'savePlan', plan: { ...plan, guests }, chains: [] });
+  });
+};
+
+describe('the other phone', () => {
+  it('moves nothing by itself: its changes wait behind "Show"', async () => {
+    const { port, user } = open();
+    const before = section(FAKE_TODAY).textContent;
+    await guestsElsewhere(port);
+    const button = await screen.findByRole('button', { name: /1.? change · Show/ });
+    expect(section(FAKE_TODAY).textContent).toBe(before);
+    await user.click(button);
+    expect(dinner().textContent).toMatch(/2.? guests/);
+    expect(screen.queryByRole('button', { name: /Show$/ })).toBeNull();
+  });
+
+  it('holds back what would appear above the days, too', async () => {
+    const { port, user } = open('yesterday');
+    const plan = thisWeek(port);
+    const ids = plan.batches.filter((b) => b.cookDate < FAKE_TODAY).map((b) => b.id);
+    await act(async () => {
+      await port.remote({
+        opId: 'far',
+        kind: 'cookBatch',
+        batches: ids.map((batchId) => ({ batchId, uses: [] })),
+        logs: ids.map((batchId) => ({
+          batchId,
+          group: null,
+          cookedOn: FAKE_TODAY,
+          netGrams: null,
+          potId: null,
+        })),
+      });
+    });
+    const button = await screen.findByRole('button', { name: /change.* · Show/ });
+    expect(screen.getByRole('button', { name: 'Yes' })).toBeTruthy();
+    await user.click(button);
+    expect(screen.queryByRole('button', { name: 'Yes' })).toBeNull();
+  });
+
+  it('is shown at once with what this phone changes itself', async () => {
+    const { port, user } = open();
+    await guestsElsewhere(port);
+    await user.click(today().getByRole('button', { name: /^Breakfast/ }));
+    const sheet = within(screen.getByRole('dialog'));
+    await user.click(sheet.getByRole('button', { name: /More: .*Guests/ }));
+    await act(async () => {});
+    await user.click(sheet.getByRole('button', { name: 'Close' }));
+    expect(dinner().textContent).toMatch(/2.? guests/);
+    expect(today().getByRole('button', { name: /^Breakfast/ }).textContent).toMatch(/1.? guest/);
+    expect(screen.queryByRole('button', { name: /Show$/ })).toBeNull();
+  });
+
+  const cookElsewhere = (port: FakePort) => {
+    const batchId = thisWeek(port).meals.find((m) => m.date === FAKE_TODAY && m.slot === 'dinner')!.batchId!;
+    return act(async () => {
+      await port.remote({
+        opId: 'far',
+        kind: 'cookBatch',
+        batches: [{ batchId, uses: [] }],
+        logs: [{ batchId, group: null, cookedOn: FAKE_TODAY, netGrams: null, potId: null }],
+      });
+    });
+  };
+  const eatOutElsewhere = (port: FakePort) => {
+    const plan = thisWeek(port);
+    const meals = plan.meals.map((m) =>
+      m.date === '2027-01-08' && m.slot === 'dinner'
+        ? { personId: m.personId, date: m.date, slot: m.slot, kind: 'eatenOut' as const }
+        : m,
+    );
+    return act(async () => {
+      await port.remote({ opId: 'far', kind: 'savePlan', plan: { ...plan, meals }, chains: [] });
+    });
+  };
+
+  it.each([
+    ['cooks', cookElsewhere],
+    ['enters eating out', eatOutElsewhere],
+  ])('%s while the preview is open: nothing is replaced unseen', async (_, change) => {
+    const { port, user } = open();
+    await user.click(screen.getByRole('button', { name: 'Plan this week again' }));
+    await user.click(screen.getByRole('button', { name: 'Build' }));
+    await screen.findByRole('button', { name: 'Use this week' });
+    await change(port);
+    const theirs = thisWeek(port);
+    await user.click(screen.getByRole('button', { name: 'Use this week' }));
+    expect(await screen.findByText(/nothing was saved/)).toBeTruthy();
+    expect(port.changes).toHaveLength(0);
+    // The new suggestion keeps what they did.
+    await user.click(screen.getByRole('button', { name: 'Use this week' }));
+    await user.click(screen.getByRole('button', { name: 'Replace the plan' }));
+    const plan = thisWeek(port);
+    for (const batch of theirs.batches.filter((b) => b.cooked)) expect(plan.batches).toContainEqual(batch);
+    const out = theirs.meals.filter((m) => m.kind === 'eatenOut');
+    for (const meal of out) expect(plan.meals).toContainEqual(meal);
+  });
+
+  it('keeps what they entered while the choices were still open', async () => {
+    const { port, user } = open();
+    await user.click(screen.getByRole('button', { name: 'Plan this week again' }));
+    await eatOutElsewhere(port);
+    await user.click(screen.getByRole('button', { name: 'Build' }));
+    await user.click(await screen.findByRole('button', { name: 'Use this week' }));
+    await user.click(screen.getByRole('button', { name: 'Replace the plan' }));
+    const out = thisWeek(port).meals.filter((m) => m.date === '2027-01-08' && m.slot === 'dinner');
+    expect(out.map((m) => m.kind)).toEqual(['eatenOut', 'eatenOut']);
+  });
+
+  it('does not take its own new ids for their change, with a dish eaten every day', async () => {
+    const port = createFakePort('week');
+    const usual = { breakfast: { recipeId: 'porridge', servings: 1 } };
+    await port.dispatch({ opId: 'own', kind: 'savePerson', id: 'person-a', patch: { usual } });
+    const { user } = open('week', '/week', port);
+    await user.click(screen.getByRole('radio', { name: 'Next week' }));
+    await user.click(screen.getByRole('button', { name: 'Build a week' }));
+    await user.click(await screen.findByRole('button', { name: 'Use this week' }));
+    expect(screen.queryByText(/nothing was saved/)).toBeNull();
+    expect(planAt(port.getSnapshot(), NEXT)?.weekStart).toBe(NEXT);
+  });
+
+  it('checks again when "Replace" is tapped', async () => {
+    const { port, user } = open();
+    await user.click(screen.getByRole('button', { name: 'Plan this week again' }));
+    await user.click(screen.getByRole('button', { name: 'Build' }));
+    await user.click(await screen.findByRole('button', { name: 'Use this week' }));
+    await cookElsewhere(port);
+    await user.click(screen.getByRole('button', { name: 'Replace the plan' }));
+    expect(await screen.findByText(/nothing was saved/)).toBeTruthy();
+    expect(port.changes).toHaveLength(0);
+  });
+});
+
+describe('two plans for one week', () => {
+  it('"Yes" marks only the dishes of the plan in use', async () => {
+    const port = createFakePort('yesterday');
+    const first = thisWeek(port);
+    const second = {
+      ...first,
+      id: 'other-plan',
+      batches: first.batches.map((b) => ({ ...b, id: `other-${b.id}` })),
+      meals: first.meals.map((m) => ({ ...m, ...(m.batchId && { batchId: `other-${m.batchId}` }) })),
+    };
+    await port.remote({ opId: 'far', kind: 'savePlan', plan: second, chains: [] });
+    expect(port.getSnapshot().plans.filter((p) => p.weekStart === first.weekStart)).toHaveLength(2);
+    const inUse = thisWeek(port).id;
+    const { user } = open('yesterday', '/week', port);
+    await user.click(screen.getByRole('button', { name: 'Yes' }));
+    for (const plan of port.getSnapshot().plans) {
+      const cooked = plan.batches.filter((b) => b.cooked).length;
+      expect(cooked).toBe(plan.id === inUse ? 9 : 0);
+    }
+  });
+});
+
+const failOnce = (port: FakePort) => vi.spyOn(port, 'dispatch').mockRejectedValueOnce(new Error('full'));
+
+describe('a save that fails', () => {
+  it('is said, and the preview stays', async () => {
+    const { port, user } = open();
+    failOnce(port);
+    await user.click(screen.getByRole('radio', { name: 'Next week' }));
+    await user.click(screen.getByRole('button', { name: 'Build a week' }));
+    await user.click(await screen.findByRole('button', { name: 'Use this week' }));
+    expect(screen.getByText(/could not be saved/)).toBeTruthy();
+    expect(screen.queryByText('The new week is saved.')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Use this week' }));
+    expect(planAt(port.getSnapshot(), NEXT)?.weekStart).toBe(NEXT);
+  });
+
+  it('leaves the swap screen usable', async () => {
+    const { port, user } = open('week', `/week/swap?meal=${DINNER_KEY}`);
+    const before = dishOf(port, FAKE_TODAY, 'dinner');
+    failOnce(port);
+    const first = () => within(screen.getByRole('list', { name: 'Best three' })).getAllByRole('button')[0]!;
+    await user.click(first());
+    expect(screen.getByRole('heading', { level: 1, name: 'Swap' })).toBeTruthy();
+    expect(screen.getByText(/could not be saved/)).toBeTruthy();
+    await user.click(first());
+    expect(dishOf(port, FAKE_TODAY, 'dinner')).not.toBe(before);
+  });
+
+  it('keeps what was ticked in "Not quite"', async () => {
+    const { port, user } = open('yesterday');
+    failOnce(port);
+    await user.click(screen.getByRole('button', { name: 'Not quite' }));
+    const sheet = within(screen.getByRole('dialog'));
+    await user.click(sheet.getAllByRole('checkbox')[0]!);
+    await user.click(sheet.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText(/could not be saved/)).toBeTruthy();
+    expect(sheet.getAllByRole<HTMLInputElement>('checkbox')[0]!.checked).toBe(false);
+  });
+});
+
+describe('quick taps on a slow store', () => {
+  it('all count for guests', async () => {
+    const port = createFakePort('week');
+    const store = port.dispatch.bind(port);
+    vi.spyOn(port, 'dispatch').mockImplementation(async (change) => {
+      await new Promise((done) => setTimeout(done, 100));
+      await store(change);
+    });
+    const { user } = open('week', '/week', port);
+    await user.click(dinner());
+    const sheet = within(screen.getByRole('dialog'));
+    const more = sheet.getByRole('button', { name: /More: .*Guests/ });
+    await user.click(more);
+    await user.click(more);
+    await user.click(more);
+    // The number follows the taps, not the store.
+    expect(sheet.getByRole('group', { name: 'Guests' }).textContent).toContain('3');
+    await waitFor(() => expect(thisWeek(port).guests.map((g) => g.servings)).toEqual([3]));
+  });
+});
+
+describe('the keyboard', () => {
+  it('lands on the swapped meal', async () => {
+    const { user } = open('week', `/week/swap?meal=${DINNER_KEY}`);
+    within(screen.getByRole('list', { name: 'Best three' }))
+      .getAllByRole('button')[0]!
+      .focus();
+    await user.keyboard('{Enter}');
+    await screen.findByRole('heading', { level: 1, name: 'Week' });
+    await waitFor(() => expect(document.activeElement).toBe(dinner()));
   });
 });

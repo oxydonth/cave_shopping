@@ -15,7 +15,7 @@ import { members } from '../model/weekView.ts';
 import { usePort, useSnapshot, useToday, type Snapshot } from '../port.ts';
 import { foodName, foodNames, inSentence } from './names.ts';
 import { problemText } from './problemText.ts';
-import { rememberWeek } from './remember.ts';
+import { openDay, rememberWeek } from './remember.ts';
 import { savePlan } from './savePlan.ts';
 import styles from './week.module.css';
 
@@ -91,13 +91,16 @@ export function SwapScreen() {
   const only =
     eaters?.length === 1 && all?.eating.some((m) => m.personId !== eaters[0]) ? eaters[0] : undefined;
 
-  const take = async (plan: WeekPlan, recipeId: Id, date: string) => {
+  const take = async (plan: WeekPlan, recipeId: Id, date: string, meal: string) => {
     // Once only, also if tapped twice.
     if (picked) return;
     setPicked(true);
+    const said = t('ui.week.swapped', { dish: dishTitle(s.recipes.get(recipeId)!) });
+    // Stays here if it failed, to be tried again.
+    if (!(await savePlan(port, plan, said))) return setPicked(false);
     const next = diffDays(today, plan.weekStart) > 0;
-    rememberWeek(port, { next, day: date, earlier: false });
-    await savePlan(port, plan, t('ui.week.swapped', { dish: dishTitle(s.recipes.get(recipeId)!) }));
+    openDay(port, { next, day: date, today });
+    rememberWeek(port, { earlier: false, focus: meal });
     void navigate('/week', { replace: true });
   };
 
@@ -185,7 +188,10 @@ export function SwapScreen() {
                 key={batch.id}
                 title={old ? <DishName recipe={old} /> : t('ui.week.noDish')}
                 detail={mealsOf(plan, batch.id, eaters?.length === 1 ? eaters[0] : undefined)}
-                onClick={() => void take(found.plan, chosen.id, batch.cookDate)}
+                onClick={() => {
+                  const meal = plan.meals.find((m) => m.batchId === batch.id)!;
+                  void take(found.plan, chosen.id, batch.cookDate, mealKey(meal));
+                }}
               />
             );
           })}
@@ -238,7 +244,7 @@ export function SwapScreen() {
                     title={<DishName recipe={s.recipes.get(c.recipeId)!} />}
                     detail={detail(c)}
                     badges={reasons[i] && <Badge>{why(reasons[i])}</Badge>}
-                    onClick={() => void take(c.plan, c.recipeId, date!)}
+                    onClick={() => void take(c.plan, c.recipeId, date!, key)}
                   />
                 ))}
               </Rows>

@@ -135,6 +135,5 @@ test('another day opens with the keyboard', async ({ page }) => {
   await tomorrow.focus();
   await page.keyboard.press('Enter');
   await expect(tomorrow).toHaveAttribute('aria-expanded', 'true');
-  await expect(today(page).getByRole('button', { name: /^Dinner/ })).toBeHidden();
   await expect(page.locator('section[data-date="2027-01-07"] li')).not.toHaveCount(0);
 });

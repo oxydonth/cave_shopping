@@ -19,6 +19,34 @@ export interface Choices {
   guests: Record<DateStr, number>;
   stay: Set<Id>;
   freezerFull: boolean;
+  /** Meals out and dinner guests the plan had when these choices were last touched. */
+  seen: Pick<Choices, 'out' | 'guests'>;
+}
+
+/** What the plan of the week itself holds of the choices. */
+function ofPlan(plan: WeekPlan | null, today: DateStr): Choices['seen'] {
+  const dinners = (plan?.guests ?? []).filter((g) => g.slot === 'dinner');
+  return {
+    out: plan ? mealsOut(undefined, plan, today) : new Set(),
+    guests: Object.fromEntries(dinners.map((g) => [g.date, g.servings])),
+  };
+}
+
+/**
+ * The choices with what the other phone entered or took back since they were made:
+ * a new plan must not delete a meal out or guests that nobody here has seen.
+ */
+export function latest(choices: Choices, plan: WeekPlan | null, today: DateStr): Choices {
+  const now = ofPlan(plan, today);
+  const { seen } = choices;
+  const out = new Set([...choices.out].filter((key) => now.out.has(key) || !seen.out.has(key)));
+  for (const key of now.out) if (!seen.out.has(key)) out.add(key);
+  const guests = { ...choices.guests };
+  for (const date of new Set([...Object.keys(seen.guests), ...Object.keys(now.guests)])) {
+    // Changed here: that counts.
+    if ((choices.guests[date] ?? 0) === (seen.guests[date] ?? 0)) guests[date] = now.guests[date] ?? 0;
+  }
+  return { ...choices, out, guests, seen: now };
 }
 
 export function initialChoices(
@@ -28,11 +56,12 @@ export function initialChoices(
   plan: WeekPlan | null,
 ): Choices {
   const freezer = s.settings.freezerWeek;
-  const dinners = (plan?.guests ?? []).filter((g) => g.slot === 'dinner');
+  const seen = ofPlan(plan, today);
   return {
     cookDays: 5,
     out: mealsOut(planAt(s, addDays(weekStart, -7)), plan, today),
-    guests: Object.fromEntries(dinners.map((g) => [g.date, g.servings])),
+    guests: seen.guests,
+    seen,
     stay: new Set(),
     freezerFull: freezer?.weekStart === weekStart && freezer.grams === 0,
   };

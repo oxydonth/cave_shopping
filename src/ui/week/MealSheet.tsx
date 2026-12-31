@@ -1,5 +1,6 @@
 // The sheet of one dish of one day (WP-6, "Week"): the recipe, swap, guests, eat
 // out or skip, mark as cooked. Past days are locked.
+import { useRef, useState } from 'react';
 import type { WeekPlan } from '../../domain/types.ts';
 import { SlotPanels } from '../../app/SlotPanels.tsx';
 import { formatDate, formatKcal, formatWeight } from '../../i18n/format.ts';
@@ -34,6 +35,9 @@ export function MealSheet({ mealKey: key, onClose }: { mealKey: string | null; o
   const today = useToday();
   const s = useSnapshot((snapshot) => snapshot);
   const colour = useColour();
+  // Tapped and not stored yet: every tap counts, however slow the store is.
+  const [wanted, setWanted] = useState<{ key: string; servings: number } | null>(null);
+  const queue = useRef({ last: Promise.resolve(), open: 0 });
   const date = key?.split('|')[1] ?? '';
   const plan = key ? planAt(s, date) : undefined;
   const row = plan && dayRows(s, plan, date).find((r) => r.people.some((p) => mealKey(p.meal) === key));
@@ -45,6 +49,21 @@ export function MealSheet({ mealKey: key, onClose }: { mealKey: string | null; o
   const slot = inSentence(t(`ui.week.${row.slot}`));
   // "How was it?" stays here for three days.
   const extras = recipe && row.cooked && date <= today && date >= addDays(today, -3);
+  const guests = wanted?.key === row.key ? wanted.servings : row.guests;
+  const addGuests = (servings: number) => {
+    setWanted({ key: row.key, servings });
+    const writes = queue.current;
+    writes.open++;
+    // One after the other, each on the plan the one before has stored.
+    writes.last = writes.last.then(async () => {
+      const now = port.getSnapshot();
+      const latest = planAt(now, date);
+      const found = latest && dayRows(now, latest, date).find((r) => r.key === row.key);
+      if (latest && found?.batch) await setGuests(port, latest, found, today, servings);
+      if (--writes.open === 0) setWanted(null);
+    });
+  };
+
   return (
     <Sheet
       open
@@ -82,12 +101,7 @@ export function MealSheet({ mealKey: key, onClose }: { mealKey: string | null; o
       )}
       {open && recipe && (
         <div className={styles.narrow}>
-          <Stepper
-            label={t('ui.week.guests')}
-            value={row.guests}
-            max={12}
-            onChange={(n) => void setGuests(port, plan, row, today, n)}
-          />
+          <Stepper label={t('ui.week.guests')} value={guests} max={12} onChange={addGuests} />
         </div>
       )}
       {open && <EveryDay row={row} />}

@@ -2,6 +2,7 @@
 import type { Batch, DateStr, WeekPlan } from '../../domain/types.ts';
 import type { Snapshot } from '../port.ts';
 import { addDays, mealKey } from './logic.ts';
+import { planAt } from './plans.ts';
 
 /** How far back the question goes. */
 const DAYS = 14;
@@ -13,7 +14,7 @@ export interface Unmarked {
   past: string[];
 }
 
-export function unmarked(s: Pick<Snapshot, 'plans' | 'recipes'>, today: DateStr): Unmarked[] {
+export function unmarked(s: Pick<Snapshot, 'plans' | 'planInfo' | 'recipes'>, today: DateStr): Unmarked[] {
   const from = addDays(today, -DAYS);
   return s.plans
     .flatMap((plan) =>
@@ -24,6 +25,8 @@ export function unmarked(s: Pick<Snapshot, 'plans' | 'recipes'>, today: DateStr)
           batch,
           past: plan.meals
             .filter((m) => m.kind === 'batch' && m.batchId === batch.id && m.date < today)
+            // Of two plans for one week only the one in use: food is taken once.
+            .filter((m) => planAt(s, m.date) === plan)
             .map(mealKey),
         })),
     )

@@ -1,13 +1,14 @@
 // The notes of the week itself above the days: next week, what is eaten every day.
 import type { DateStr, WeekPlan } from '../../domain/types.ts';
 import { t } from '../../i18n/index.ts';
-import { Button, Card, showBar } from '../base/index.ts';
+import { Button, Card } from '../base/index.ts';
 import { addDays, diffDays, shoppingDayFor } from '../model/logic.ts';
 import { dishTitle, personName } from '../model/names.ts';
 import { planAt } from '../model/plans.ts';
 import { USUAL_SLOTS, usualDish, usualMissing, type UsualSlot } from '../model/usual.ts';
 import { weekDates } from '../model/weekView.ts';
-import { newId, usePort, useSnapshot, useToday } from '../port.ts';
+import { usePort, useSnapshot, useToday } from '../port.ts';
+import { save } from './savePlan.ts';
 
 /** From two days before the next shopping day, while next week has no plan. */
 export function PlanNextCard({ thisStart, onPlan }: { thisStart: DateStr; onPlan: () => void }) {
@@ -37,12 +38,12 @@ export function UsualCards({ plan, onUpdate }: { plan: WeekPlan; onUpdate: () =>
     }),
   );
   const stop = async (id: string, slot: UsualSlot, dish: string) => {
-    const usual = { ...s.people.find((p) => p.id === id)!.usual };
+    // From the newest data: what this card shows may wait behind "Show".
+    const usual = { ...port.getSnapshot().people.find((p) => p.id === id)!.usual };
     delete usual[slot];
-    const opId = newId();
-    await port.dispatch({ opId, kind: 'savePerson', id, patch: { usual } });
     const name = personName(s.profiles, id);
-    showBar({ message: t('ui.week.everyDayStopped', { name, dish }), undo: opId });
+    const said = t('ui.week.everyDayStopped', { name, dish });
+    await save(port, { kind: 'savePerson', id, patch: { usual } }, said);
   };
   const ahead = weekDates(plan.weekStart).filter((d) => d >= today);
   return (

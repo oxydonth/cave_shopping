@@ -120,6 +120,16 @@ export function swapTarget({
   return { batch, eating, open: true };
 }
 
+const group = (c: SwapCandidate) => (c.missing === 0 ? 0 : c.missing <= 2 ? 1 : 2);
+const change = (c: SwapCandidate) => Object.values(c.kcalChange).reduce((a, k) => a + Math.abs(k), 0);
+
+/** Without a catch first; then all at home, then one or two missing; then the smallest change. */
+export const bySwapOrder = (a: SwapCandidate, b: SwapCandidate): number =>
+  a.off.length - b.off.length ||
+  group(a) - group(b) ||
+  change(a) - change(b) ||
+  a.recipeId.localeCompare(b.recipeId);
+
 export function swapCandidates(input: SwapInput): Swaps {
   const { snapshot: s, plan, mealKey: key, today, only, until, recipeId } = input;
   const target = swapTarget(input);
@@ -247,16 +257,7 @@ export function swapCandidates(input: SwapInput): Swaps {
       },
     ];
   });
-  // All at home first, then one or two missing; within that the smallest change.
-  const group = (c: SwapCandidate) => (c.missing === 0 ? 0 : c.missing <= 2 ? 1 : 2);
-  const change = (c: SwapCandidate) => Object.values(c.kcalChange).reduce((a, k) => a + Math.abs(k), 0);
-  candidates.sort(
-    (a, b) =>
-      a.off.length - b.off.length ||
-      group(a) - group(b) ||
-      change(a) - change(b) ||
-      a.recipeId.localeCompare(b.recipeId),
-  );
+  candidates.sort(bySwapOrder);
   // A dish that breaks something is only offered if there is no other.
   const clean = candidates.filter((c) => !c.off.length);
   if (!clean.length) return { candidates: candidates.slice(0, SWAPS_SHOWN), others };

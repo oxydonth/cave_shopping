@@ -1,13 +1,14 @@
 // "Yesterday as planned?": one tap marks all past dishes as cooked on their days.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { CookLog, WeekPlan } from '../../domain/types.ts';
 import { formatDate } from '../../i18n/format.ts';
 import { t } from '../../i18n/index.ts';
-import { Button, Card, DishName, Sheet, showBar } from '../base/index.ts';
+import { Button, Card, DishName, Sheet } from '../base/index.ts';
 import { cookUses } from '../model/inventory.ts';
 import { addDays } from '../model/logic.ts';
 import { unmarked, type Unmarked } from '../model/unmarked.ts';
-import { newId, usePort, useSnapshot, useToday } from '../port.ts';
+import { usePort, useSnapshot, useToday } from '../port.ts';
+import { save } from './savePlan.ts';
 import styles from './week.module.css';
 
 export function YesterdayCard() {
@@ -16,11 +17,14 @@ export function YesterdayCard() {
   const s = useSnapshot((snapshot) => snapshot);
   const [listed, setListed] = useState(false);
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
+  // A second tap while the first is being saved does nothing.
+  const saving = useRef(false);
   const open = unmarked(s, today);
   if (!open.length) return null;
 
   const mark = async (done: Unmarked[], not: Unmarked[]) => {
-    setListed(false);
+    if (saving.current) return;
+    saving.current = true;
     // One plan of all of them, so that food is taken once, in the order of the days.
     const plans = [...new Set(open.map((u) => u.plan))];
     const all: WeekPlan = {
@@ -39,9 +43,11 @@ export function YesterdayCard() {
       netGrams: null,
       potId: null,
     }));
-    const opId = newId();
-    await port.dispatch({ opId, kind: 'cookBatch', batches, logs, skip: not.flatMap((u) => u.past) });
-    showBar({ message: t('ui.week.marked'), undo: opId });
+    const skip = not.flatMap((u) => u.past);
+    const ok = await save(port, { kind: 'cookBatch', batches, logs, skip }, t('ui.week.marked'));
+    saving.current = false;
+    // Kept open if it failed, with what was ticked.
+    if (ok) setListed(false);
   };
 
   const first = open[0]!.batch.cookDate;

@@ -10,9 +10,10 @@ import { Button, Card, LinkButton, Sheet, StateView } from '../base/index.ts';
 import { withChoices } from '../model/buildChoices.ts';
 import { addDays, mealKey, shopOpen, weekStartOf } from '../model/logic.ts';
 import { batchById, dayRows, dayTotals, members, weekDates } from '../model/weekView.ts';
+import { planAt } from '../model/plans.ts';
 import { FOODS_PATH, swapPath } from '../paths.ts';
 import { getBuilder, usePort, useSnapshot, useToday, type BuildResult, type Snapshot } from '../port.ts';
-import { BuildForm, initialChoices, type Choices } from './BuildForm.tsx';
+import { BuildForm, initialChoices, latest, type Choices } from './BuildForm.tsx';
 import { dishOrState, useColour } from './Day.tsx';
 import { problemText } from './problemText.ts';
 import { rememberWeek } from './remember.ts';
@@ -23,7 +24,14 @@ import { weekInput } from './weekInput.ts';
 interface Preview {
   input: WeekInput;
   result: BuildResult;
+  choices: Choices;
+  /** The data it was built from, to see whether the other phone changed it since. */
+  stamp: string;
 }
+
+const stampOf = (plan: WeekPlan | null, input: WeekInput): string =>
+  // Without a plan the input has a new id each time, and so have the dishes named after it.
+  JSON.stringify([plan, input]).replaceAll(input.id, '');
 
 /** Every day of the new week with its dishes and both calorie sums. */
 function PreviewDays({ plan, days }: { plan: WeekPlan; days: DateStr[] }) {
@@ -96,13 +104,10 @@ function ProblemCard({ text, steps }: { text: string; steps: Step[] }) {
 
 export function BuildSheet({
   weekStart,
-  plan,
   start,
   onClose,
 }: {
   weekStart: DateStr;
-  /** The plan of that week, if it is built again. */
-  plan: WeekPlan | null;
   /** Already chosen on the page: planning starts at once. */
   start?: Choices | undefined;
   onClose: () => void;
@@ -110,12 +115,17 @@ export function BuildSheet({
   const port = usePort();
   const today = useToday();
   const s = useSnapshot((snapshot) => snapshot);
+  /** The plan of that week, if it is built again. */
+  const plan = planAt(s, weekStart > today ? weekStart : today) ?? null;
   const freezer = s.settings.freezerWeek;
   const [choices, setChoices] = useState<Choices>(() => start ?? initialChoices(s, today, weekStart, plan));
-  const change = (patch: Partial<Choices>) => setChoices((c) => ({ ...c, ...patch }));
+  const change = (patch: Partial<Choices>) => setChoices((c) => ({ ...latest(c, plan, today), ...patch }));
   const [seed, setSeed] = useState(1);
   const [preview, setPreview] = useState<Preview | 'busy' | 'failed' | null>(null);
   const [asking, setAsking] = useState<false | { then: string | undefined }>(false);
+  const [changed, setChanged] = useState(false);
+  // A second tap while the first is being saved does nothing.
+  const saving = useRef(false);
   const navigate = useNavigate();
   const running = useRef<AbortController | null>(null);
   // Closing the sheet stops the planning.
@@ -124,26 +134,30 @@ export function BuildSheet({
   const ahead = weekDates(weekStart).filter((d) => d >= today);
   const people = members(s);
 
-  const build = async (next: number, chosen: Choices) => {
-    setSeed(next);
-    setAsking(false);
+  /** What the builder gets, from the newest data. */
+  const gather = (next: number, before: Choices): WeekInput => {
+    const chosen = latest(before, plan, today);
     const guests: GuestMeal[] = [
       ...(plan?.guests ?? []).filter((g) => g.slot !== 'dinner'),
       ...Object.entries(chosen.guests).flatMap(([date, servings]) =>
         servings ? [{ date, slot: 'dinner' as const, batchId: '', servings }] : [],
       ),
     ];
-    const input = withChoices(
-      weekInput(port.getSnapshot(), today, weekStart, {
-        plan,
-        seed: next,
-        cookDays: chosen.cookDays,
-        guests,
-      }),
+    const gathered = weekInput(port.getSnapshot(), today, weekStart, {
       plan,
-      today,
-      chosen,
-    );
+      seed: next,
+      cookDays: chosen.cookDays,
+      guests,
+    });
+    return withChoices(gathered, plan, today, chosen);
+  };
+
+  const build = async (next: number, chosen: Choices) => {
+    setSeed(next);
+    setAsking(false);
+    setChanged(false);
+    const input = gather(next, chosen);
+    const stamp = stampOf(plan, input);
     // Offers, once there: their comparison takes over.
     const builder = getBuilder();
     if (builder) {
@@ -157,7 +171,7 @@ export function BuildSheet({
     setPreview('busy');
     try {
       const result = await port.build(input, controller.signal);
-      if (!controller.signal.aborted) setPreview({ input, result });
+      if (!controller.signal.aborted) setPreview({ input, result, choices: chosen, stamp });
     } catch {
       if (!controller.signal.aborted) setPreview('failed');
     }
@@ -177,23 +191,34 @@ export function BuildSheet({
 
   /** `then`: the meal whose dish is chosen right after. */
   const apply = async (then?: string) => {
-    if (!ready || !built) return;
+    if (!ready || !built || saving.current) return;
+    // What the other phone cooked or entered meanwhile must not be replaced: show anew.
+    if (stampOf(plan, gather(seed, ready.choices)) !== ready.stamp) {
+      await build(seed, ready.choices);
+      setChanged(true);
+      return;
+    }
     // Only replacing the week in use is asked about.
     if (plan && weekStart <= today && !asking) return setAsking({ then });
     const stored = freezer?.weekStart === weekStart && freezer.grams === 0;
+    const full = ready.choices.freezerFull;
     const puts: Write[] =
-      choices.freezerFull === stored
+      full === stored
         ? []
         : [
             {
               table: 'settings',
               id: rowId('settings', { key: 'freezerWeek' }),
-              patch: { key: 'freezerWeek', value: choices.freezerFull ? { weekStart, grams: 0 } : null },
+              patch: { key: 'freezerWeek', value: full ? { weekStart, grams: 0 } : null },
             },
           ];
+    saving.current = true;
+    const ok = await savePlan(port, built, t('ui.week.used'), puts);
+    saving.current = false;
+    // The preview stays, to be tried again.
+    if (!ok) return;
+    rememberWeek(port, { open: undefined, day: undefined, earlier: false });
     onClose();
-    rememberWeek(port, { day: undefined, earlier: false });
-    await savePlan(port, built, t('ui.week.used'), puts);
     if (then) void navigate(swapPath({ mealKey: then }));
   };
 
@@ -254,6 +279,7 @@ export function BuildSheet({
       {preview === 'failed' && <p role="alert">{t('ui.week.buildFailed')}</p>}
       {ready && built && (
         <>
+          {changed && <p role="alert">{t('ui.week.changedMeanwhile')}</p>}
           {asking && <p role="alert">{t('ui.week.replaces')}</p>}
           {problems.length > 0 && <p>{t('ui.week.closest')}</p>}
           {[...notes].map(([text, problem]) => (
@@ -281,7 +307,12 @@ export function BuildSheet({
       )}
       {(preview === null || preview === 'failed') && (
         <>
-          <BuildForm weekStart={weekStart} plan={plan} choices={choices} change={change} />
+          <BuildForm
+            weekStart={weekStart}
+            plan={plan}
+            choices={latest(choices, plan, today)}
+            change={change}
+          />
         </>
       )}
     </Sheet>
