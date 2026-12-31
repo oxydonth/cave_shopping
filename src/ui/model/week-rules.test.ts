@@ -127,6 +127,45 @@ describe('the order of swaps', () => {
   });
 });
 
+describe('somebody home again', () => {
+  const key = `person-a|${FAKE_TODAY}|dinner`;
+  const out = {
+    ...plan,
+    meals: plan.meals.map((m) =>
+      m.personId === 'person-a' && m.date === FAKE_TODAY && m.slot === 'dinner'
+        ? { personId: m.personId, date: m.date, slot: m.slot, kind: 'eatenOut' as const }
+        : m,
+    ),
+  };
+  const first = (stock: Snapshot['stock'], cooked = false) => {
+    const batches = out.batches.map((b) => ({ ...b, ...(cooked && { cooked }) }));
+    const week = { ...out, batches };
+    const of = { ...s, stock, plans: s.plans.map((p) => (p.id === plan.id ? week : p)) };
+    return swapCandidates({ snapshot: of, plan: week, mealKey: key, today: FAKE_TODAY }).candidates[0]!;
+  };
+
+  it('is told what the shared pot lacks at home, and what of it is there', () => {
+    const bare = first([]);
+    expect(bare.joins).toBe('person-b');
+    expect(bare.missing).toBeGreaterThan(0);
+    expect(bare.atHome).toEqual([]);
+    const items = s.recipes.get(bare.recipeId)!.items;
+    const full = items.map((i, n) => ({
+      id: `lot-${n}`,
+      ingredientId: i.ingredientId,
+      grams: 50_000,
+      place: 'cupboard' as const,
+      level: 'exact' as const,
+      opened: false,
+      useBy: null,
+    }));
+    expect(first(full).missing).toBe(0);
+    expect(first(full).atHome.length).toBeGreaterThan(0);
+    // A cooked dish is there, whatever the cupboard holds.
+    expect(first([], true).missing).toBe(0);
+  });
+});
+
 describe('swap candidates', () => {
   const key = `person-a|${FAKE_TODAY}|dinner`;
   const swaps = (of: Snapshot) => swapCandidates({ snapshot: of, plan, mealKey: key, today: FAKE_TODAY });
