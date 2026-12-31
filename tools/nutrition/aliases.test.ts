@@ -82,6 +82,20 @@ describe('the alias list', () => {
     ['haricot beans', 'white-beans-can', 'white-beans-dry'],
     ['Schinkenwürfel', 'bacon', 'ham-cooked'],
     ['tareh', 'chives', 'leek'],
+    ['tomato puree', 'passata', 'tomato-paste'],
+    ['cannellini beans', 'white-beans-can', 'white-beans-dry'],
+    ['kadu', 'courgette', 'hokkaido-squash'],
+    ['Hähnchenschenkel', 'chicken-thigh', 'chicken-whole'],
+    ['Hühnerschenkel', 'chicken-thigh', 'chicken-whole'],
+    ['ran morgh', 'chicken-thigh', 'chicken-whole'],
+    ['Speisequark', 'cream-cheese', 'quark-low-fat'],
+    ['Germ', 'baking-powder', 'dry-yeast'],
+    ['broth', 'salt', 'vegetable-broth-powder'],
+    ['double cream', 'cream', 'creme-fraiche'],
+    ['heavy cream', 'cream', 'creme-fraiche'],
+    ['Krabben', 'prawns-frozen', 'saithe-frozen'],
+    ['Suppenfleisch', 'beef-roulade', 'beef-stewing'],
+    ['apple puree', 'apple', 'apple-sauce'],
   ])('finds %s', (word, ...ids) => {
     expect(lookup(word)).toEqual(ids.sort());
   });
@@ -89,8 +103,7 @@ describe('the alias list', () => {
   // A single hit counts as sure, so a word for a food the list lacks finds nothing.
   it.each(
     [
-      ['Hähnchenschenkel', 'Hühnerschenkel', 'ran morgh', 'chicken thighs', 'Suppenfleisch', 'trout'],
-      ['double cream', 'heavy cream', 'Quark', 'Topfen', 'Schinken', 'Brühe', 'broth', 'vegetable stock'],
+      ['chicken thighs', 'trout', 'Quark', 'Topfen', 'Schinken', 'Brühe', 'vegetable stock'],
       ['Gemüsebrühe, flüssig', 'Hefe', 'yeast', 'Apfelmus', 'apple sauce puree', 'Kakao', 'Pistazien'],
       ['Koriander', 'coriander', 'orange peel', 'neshasteh'],
     ].flat(),

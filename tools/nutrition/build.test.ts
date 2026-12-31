@@ -155,9 +155,16 @@ describe('build', () => {
     expect(
       failures((w) => {
         widen(w);
-        w.ranges['carrot']!['note'] = 'young carrots';
+        w.ranges['carrot']!['note'] = 'carrot: young carrots';
       }),
     ).toEqual([]);
+    for (const note of ['young carrots', 'carrot:', 'carrot:  ', 'kohlrabi: young carrots'])
+      expect(
+        failures((w) => {
+          widen(w);
+          w.ranges['carrot']!['note'] = note;
+        }),
+      ).toEqual(['expected carrot kcal moved']);
   });
 
   it('keeps packs, days, pieces and factors within limits', () => {
@@ -343,7 +350,7 @@ describe('build', () => {
     expect(
       lockedThen((w) => {
         delete w.lock!['carrot'];
-        w.ranges['carrot']!['note'] = 'added later';
+        w.ranges['carrot']!['note'] = 'carrot: added later';
       }),
     ).toEqual([]);
   });

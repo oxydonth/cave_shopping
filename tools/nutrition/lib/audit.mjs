@@ -71,9 +71,10 @@ function expected({ seed, ingredient }, ctx) {
     }
     const [low, high] = limits;
     if (tooWide(limits)) found.push(finding(id, 'expected', { field: `${field} width`, low, high }));
-    // Once the lock exists, a range may only shrink without a note.
+    // Once the lock exists, a range may only shrink, unless a note names the id and says why.
     const locked = lock?.[field];
-    if (ctx.lock && !range.note) {
+    const explained = range.note?.startsWith(`${id}: `) && range.note.slice(id.length + 2).trim() !== '';
+    if (ctx.lock && !explained) {
       if (!locked) found.push(finding(id, 'expected', { field: `${field} unlocked`, low, high }));
       else if (low < locked[0] - 1e-9 || high > locked[1] + 1e-9)
         found.push(finding(id, 'expected', { field: `${field} moved`, low, high }));
