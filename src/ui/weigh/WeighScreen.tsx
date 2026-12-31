@@ -4,6 +4,7 @@ import { useParams } from 'react-router';
 import { t } from '../../i18n/index.ts';
 import { rowId } from '../../sync/index.ts';
 import { Button, DishName, Screen, showBar, StateView } from '../base/index.ts';
+import { NotFor } from '../foods/index.ts';
 import { findBatch, guestsOf, mealsOf, servedDate } from '../model/recipeView.ts';
 import { cookPath } from '../paths.ts';
 import { newId, usePort, useSnapshot, useToday } from '../port.ts';
@@ -98,6 +99,7 @@ function Weighing({ batchId, recipeId }: { batchId: string; recipeId: string }) 
       <p className={styles.dish}>
         <DishName recipe={recipe} />
       </p>
+      <NotFor batchId={batchId} />
       {swapped && <SwappedNotice onRead={read} />}
       {batch.cooked && <MarkCooked batchId={batchId} />}
       <Plates

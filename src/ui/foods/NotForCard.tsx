@@ -10,10 +10,11 @@ export function NotForCard({ planId, onBuild }: { planId: Id; onBuild: () => voi
   if (affected.length === 0) return null;
   return (
     <Card title={t('ui.foods.affected')}>
-      <AffectedDishes affected={affected} />
+      {/* First: the list can be longer than the screen. */}
       {affected.some((a) => !a.batch.cooked) && (
         <Button onClick={onBuild}>{t('ui.foods.affectedBuild')}</Button>
       )}
+      <AffectedDishes affected={affected} />
     </Card>
   );
 }

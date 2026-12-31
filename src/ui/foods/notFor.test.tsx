@@ -122,7 +122,7 @@ describe('gluten ticked in a running week', () => {
     await waitFor(() => expect(new Set(affected(port).map((a) => a.batch.id)).size).toBe(before - 1));
   });
 
-  it('is said by the week, the meal, the recipe and the cooking page', async () => {
+  it('is said by the week, the meal, the recipe, the cooking and the weighing page', async () => {
     const port = createFakePort();
     await rule(port, 'gluten');
     const { batch, recipe, meal } = affected(port).find((a) => !a.batch.cooked)!;
@@ -137,7 +137,11 @@ describe('gluten ticked in a running week', () => {
       .find((b) => plain(b.textContent).includes(CAREFUL))!;
     await userEvent.click(row);
     expect(plain(screen.getByRole('dialog').textContent)).toContain(CAREFUL);
-    for (const path of [`/recipe/${recipe.id}?batch=${batch.id}`, `/cook/${batch.id}`]) {
+    for (const path of [
+      `/recipe/${recipe.id}?batch=${batch.id}`,
+      `/cook/${batch.id}`,
+      `/weigh/${batch.id}`,
+    ]) {
       cleanup();
       show(port, path);
       expect(text()).toContain(CAREFUL);
