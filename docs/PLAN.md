@@ -104,7 +104,7 @@ This is work package 0. Apart from the licence file, nothing is committed until 
 | Before push | Scans every outgoing commit, including author name and email |
 | Before sending | Scans branch names, and pull request text and comments written by Claude Code. Text typed into GitHub's website is not covered |
 | On GitHub | Repeats the scan. This is an alarm, not protection: by then the content is already public |
-| Commit identity | Uses the GitHub no-reply address; GitHub's "block pushes that expose my email" is switched on |
+| Commit identity | Uses the GitHub no-reply address; GitHub's "block pushes that expose my email" should be switched on |
 | Reviews | Every review checks for personal details that a pattern cannot recognise |
 
 **What it blocks:** email addresses, phone numbers, IBANs, postcodes with town, coordinates, API keys and tokens, `.env` files, receipts, photos with location data, home-folder paths, and calorie targets or body data outside marked sample files.
