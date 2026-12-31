@@ -31,6 +31,7 @@ Read: the BLS site, its 4.0 manual (January 2026), its errata (August 2026) and 
 | `tools/nutrition/lib/xlsx.mjs` | ZIP and XLSX reader using `node:zlib` only |
 | `tools/nutrition/lib/bls.mjs` | `parseHeader(cells)`, `parseCell(raw)`, `readFoods(path)` |
 | `tools/nutrition/extract.mjs` | Archive to `bls-extract.json`; `candidates` mode for matching |
+| `tools/nutrition/match.mjs` | `batches`: the candidates of 20 ids per file, without values. `check`: refuses a code that was not offered |
 | `tools/nutrition/build.mjs` | Seeds, matches and extract to the two generated files; `--check` compares without writing |
 | `tools/nutrition/seed/<group>.json` | Hand-written fields: names, state, packs, piece data, keeping times, labels, family, factors, each with a source key |
 | `tools/nutrition/matches.json` | `{ [id]: { code, blsName, cookedCode?, checkedBy: 'opus' \| 'human', note? } }` |

@@ -1,8 +1,12 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { archivePath, candidates, makeExtract } from './extract.mjs';
 import { ARCHIVE_SHA256, COLUMNS, parseCell, parseHeader, readFoods } from './lib/bls.mjs';
 import { fromBls, fromOther } from './lib/energy.mjs';
+import { checkAnswers, checkFolder, makeBatches, writeBatches } from './match.mjs';
 import { unpack, unzip } from './lib/xlsx.mjs';
 import { archive, table, workbook, zip, type Cell, type Food } from './test/workbook.ts';
 
@@ -159,6 +163,67 @@ describe('the import', () => {
     const offered = candidates({ state: 'raw', search: { de: 'Möhre roh', en: 'carrot raw' } }, all.foods);
     expect(offered.map((c) => c.code)).toEqual(['G1', 'G3', 'G2']);
     expect(Object.keys(offered[0]!)).toEqual(['code', 'de', 'en']);
+  });
+});
+
+describe('the matching batches', () => {
+  const seed = (id: string, state: string, de: string, more = {}) => ({
+    id,
+    name: { de, en: id },
+    state,
+    search: { de, en: id },
+    ...more,
+  });
+  const seeds = [
+    seed('rice', 'dry', 'Reis roh', { cookedFactor: 3 }),
+    seed('tea', 'dry', 'Tee', { infusion: true }),
+    seed('carrot', 'raw', 'Möhre roh'),
+  ];
+  const made = async () => {
+    const { foods } = await read(
+      table([food('G1', 'Möhre roh'), food('C1', 'Reis roh'), food('C2', 'Reis gekocht')]),
+    );
+    return makeBatches(seeds, foods, ['carrot', 'rice', 'tea'], 1);
+  };
+  const good = [{ id: 'rice', codes: ['C1'], cookedCode: 'C2', reason: 'raw rice' }];
+
+  it('go by the id list, without values and without the infusion', async () => {
+    const batches = await made();
+    expect(batches.map((b) => b.map((e) => e.id))).toEqual([['carrot'], ['rice']]);
+    const [rice] = batches[1]!;
+    expect(rice!.cookedCandidates!.map((c) => c.code)).toEqual(['C2']);
+    expect(batches[0]![0]!.cookedCandidates).toBeUndefined();
+    for (const c of [...rice!.candidates, ...rice!.cookedCandidates!])
+      expect(Object.keys(c)).toEqual(['code', 'de', 'en']);
+  });
+
+  it('refuse a code that was not offered, and other faults', async () => {
+    const batch = (await made())[1]!;
+    const with_ = (change: object) => checkAnswers(batch, [{ ...good[0], ...change }]);
+    expect(checkAnswers(batch, good)).toEqual([]);
+    expect(with_({ codes: ['G9'] })).toEqual(['rice: G9 was not offered']);
+    expect(with_({ cookedCode: 'C1' })).toEqual(['rice: C1 was not offered as cooked']);
+    expect(with_({ codes: [] })).toEqual(['rice: no code and not unsure']);
+    expect(with_({ codes: [], unsure: true })).toEqual([]);
+    expect(with_({ codes: ['C1', 'C1'] })).toEqual(['rice: codes must be up to three different codes']);
+    expect(with_({ reason: ' ' })).toEqual(['rice: no reason']);
+    expect(with_({ unsure: 'no' })).toEqual(['rice: unsure is not true or false']);
+    expect(with_({ kcal: 1 })).toEqual(['rice: unknown field kcal']);
+    expect(with_({ id: 'leek' })).toEqual(['leek: not asked', 'rice: no answer']);
+    expect(checkAnswers(batch, [...good, ...good])).toEqual(['rice: answered twice']);
+    expect(checkAnswers(batch, {})).toEqual(['the answers are not a list']);
+  });
+
+  it('checks a folder, and misses no batch without answers', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'match-'));
+    try {
+      expect(checkFolder(dir)).toEqual(['no batches in the folder']);
+      writeBatches(dir, await made());
+      writeFileSync(join(dir, 'batch-02.answers.json'), JSON.stringify(good));
+      expect(checkFolder(dir)).toEqual(['batch-01.answers.json: missing']);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
   });
 });
 
