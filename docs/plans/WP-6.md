@@ -94,7 +94,7 @@ A switch "Eat out / Skip" in the grid starts on Eat out. A cell that is already 
 5. If no dish is left for a meal, it stays open (`missingMeal`): "Choose a dish or eat out". An option with problems is saved all the same, because the meal out is a fact; the day says by how much it misses.
 
 ### Undo
-After each change a bar offers Undo for 8 seconds, longer while focused. Undo goes through WP5's `undo`, stock steps through WP11's `undoWrites`; then the list is derived again and ticks made since then stay. If something was changed since, it says so and does nothing. `silent` writes have no bar and no undo.
+After each change a bar offers Undo for 8 seconds, longer while focused; ticking and unticking on the list show none, as a second tap takes it back. Undo goes through WP5's `undo`, stock steps through WP11's `undoWrites`; then the list is derived again and ticks made since then stay. If something was changed since, it says so and does nothing. `silent` writes have no bar and no undo.
 
 ## 3. Food selector
 | | Allergies and rules | Foods |
