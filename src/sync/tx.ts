@@ -356,13 +356,20 @@ export function undoChanges(edit: Change[], store: RowReader, clock: Clock): Cha
       automatic = auto.includes('what') ? auto : [...auto, 'what'];
     } else {
       const restore = before ? touched : def.erase ? Object.keys(def.groups) : [];
-      row.deleted = before ? before.deleted : true;
       for (const group of restore) {
         for (const column of groupsOf(table)[group]!) row[column] = before?.[column] ?? null;
       }
-      stamped = [...restore, 'life'];
-      // `life` is the app's only if all of the step was.
-      if (groups.every((group) => auto.includes(group))) automatic = [...auto, 'life'];
+      const ownStep = groups.every((group) => auto.includes(group));
+      // The app's changes of a row that was there never touch `life`, neither
+      // does taking them back: what was removed since stays removed.
+      if (before && ownStep) {
+        stamped = restore;
+      } else {
+        row.deleted = before ? before.deleted : true;
+        stamped = [...restore, 'life'];
+        // `life` is the app's only if all of the step was.
+        if (ownStep) automatic = [...auto, 'life'];
+      }
     }
     time ??= clock.tick();
     for (const group of stamped) {

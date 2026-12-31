@@ -75,7 +75,12 @@ declare
   coverage jsonb := coalesce(p_run -> 'coverage', '[]');
   weeks jsonb := coalesce(p_run -> 'withdrawIn', '[]');
   counts jsonb := coalesce(nullif(p_run -> 'counts', 'null'), '{}');
-  ran date := (coalesce((p_run ->> 'at')::timestamptz, now()) at time zone 'UTC')::date;
+  -- A day, and for `at` a time with its zone: a cast alone also takes "now".
+  day constant text := '^\d{4}-\d\d-\d\d';
+  clock constant text := 'T\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d(:?\d\d)?)';
+  ran date := (coalesce(
+    case when p_run ->> 'at' ~ (day || clock || '$') then (p_run ->> 'at')::timestamptz end,
+    now()) at time zone 'UTC')::date;
   over text;
 begin
   if octet_length(p_run::text) > 5000000 then
@@ -87,13 +92,16 @@ begin
     over := 'entries';
   elsif coalesce(p_run ->> 'state', '') not in ('ok', 'failed', 'refused')
       or length(p_run ->> 'reason') > 40 or length(p_run ->> 'at') > 40 or length(p_run ->> 'robotsAt') > 40
+      or p_run ->> 'at' !~ (day || clock || '$')
+      or p_run ->> 'robotsAt' !~ (day || '(' || clock || ')?$')
       or exists (select 1 from jsonb_object_keys(counts) k where length(k) > 40) then
     over := 'text';
+  -- Counts are whole numbers, written as such: `offer_job_config` reads them so.
   elsif (p_run ->> 'ms')::numeric not between 0 and 3600000
       or exists (
         select 1 from jsonb_each(counts) c
-        where jsonb_typeof(c.value) not in ('number', 'null')
-          or (c.value #>> '{}')::numeric not between 0 and 1000000) then
+        where jsonb_typeof(c.value) <> 'null'
+          and not (jsonb_typeof(c.value) = 'number' and c.value #>> '{}' ~ '^([0-9]{1,6}|1000000)$')) then
     over := 'number';
   elsif ran not between date '2025-01-01' and date '2099-12-31'
       or (p_run ->> 'robotsAt')::timestamptz not between '2025-01-01Z' and '2099-12-31Z'
@@ -106,7 +114,7 @@ begin
       select case
         when length(x ->> 'validOn') <> 10 or (x ->> 'validOn') is null
           or (x ->> 'validOn')::date not between ran - 62 and ran + 62 then 'date'
-        when length(x ->> 'status') > 20 then 'text'
+        when coalesce(length(x ->> 'status'), 0) not between 1 and 20 then 'text'
       end as over
       from jsonb_array_elements(coverage) x
       union all

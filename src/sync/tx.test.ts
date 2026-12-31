@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { StoredRow } from './merge.ts';
+import { mergeRow, type StoredRow } from './merge.ts';
 import { createClock, makeStamp, parseStamp } from './stamp.ts';
 import type { TableName } from './tables.ts';
-import { runEdit, type Change, type Tx } from './tx.ts';
+import { runEdit, undoChanges, type Change, type Tx } from './tx.ts';
 
 /** A store of rows and a phone that edits them. */
 function phone(device = 'aaaaaaaa') {
@@ -17,6 +17,11 @@ function phone(device = 'aaaaaaaa') {
     rows,
     edit(fn: (tx: Tx) => void): Change[] {
       const changes = runEdit(reader, clock, fn);
+      for (const c of changes) rows.set(`${c.table}/${c.id}`, c.after);
+      return changes;
+    },
+    undo(step: Change[]): Change[] {
+      const changes = undoChanges(step, reader, clock)!;
       for (const c of changes) rows.set(`${c.table}/${c.id}`, c.after);
       return changes;
     },
@@ -126,5 +131,39 @@ describe('stamps of an edit', () => {
       place: '0-0000000000000-0000-aaaaaaaa',
       life: '0-0000000000000-0000-aaaaaaaa',
     });
+  });
+});
+
+describe('undo of an automatic step', () => {
+  it('leaves `life` alone, so that what was removed since stays removed', () => {
+    const p = phone();
+    p.edit((tx) => tx.auto((a) => a.put('pots', 'one', { name: 'One', emptyG: 1 })));
+    const step = p.edit((tx) => tx.auto((a) => a.put('pots', 'one', { emptyG: 2 })));
+    p.edit((tx) => tx.remove('pots', 'one'));
+    const removed = p.rows.get('pots/one')!;
+    const [change] = p.undo(step);
+    expect(change!.after).toMatchObject({ emptyG: 1, deleted: true });
+    expect(change!.after.stamps.life).toBe(removed.stamps.life);
+    expect(change!.groups).not.toContain('life');
+    // The server, which has the removal, ends with the same row.
+    expect(mergeRow('pots', removed, change!.after)).toEqual(change!.after);
+  });
+});
+
+describe('merge groups', () => {
+  it('keeps "checked" when a later "No thanks" comes from the other phone', () => {
+    const [mine, theirs] = [phone('aaaaaaaa'), phone('bbbbbbbb')];
+    mine.edit((tx) => tx.put('weight_prefs', 'w', { personId: 'p', enabled: true }));
+    theirs.rows.set('weight_prefs/w', mine.rows.get('weight_prefs/w')!);
+    mine.edit((tx) => tx.put('weight_prefs', 'w', { checkedKg: 70, checkedOn: '2027-01-04' }));
+    // Later, on the phone that has not heard of it.
+    theirs.edit((tx) => tx.put('pots', 'one', { name: 'One' }));
+    theirs.edit((tx) => tx.put('weight_prefs', 'w', { declinedOn: '2027-01-05' }));
+    const merged = mergeRow(
+      'weight_prefs',
+      mine.rows.get('weight_prefs/w'),
+      theirs.rows.get('weight_prefs/w')!,
+    );
+    expect(merged).toMatchObject({ declinedOn: '2027-01-05', checkedKg: 70, checkedOn: '2027-01-04' });
   });
 });

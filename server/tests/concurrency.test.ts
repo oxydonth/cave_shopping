@@ -76,8 +76,8 @@ const by =
   <T>(fn: () => Promise<T>) =>
     asUser(db, device, fn);
 
-/** Whether a statement of this database waits for a lock before `running` ends. */
-async function blocked(observer: Db, running: Promise<unknown>): Promise<boolean> {
+/** Whether `count` statements of this database wait for a lock before `running` ends. */
+async function blocked(observer: Db, running: Promise<unknown>, count = 1): Promise<boolean> {
   let ended = false;
   const end = () => {
     ended = true;
@@ -89,14 +89,14 @@ async function blocked(observer: Db, running: Promise<unknown>): Promise<boolean
       `select count(*)::int as n from pg_stat_activity
        where datname = current_database() and wait_event_type = 'Lock'`,
     );
-    if (found!.n > 0) return true;
+    if (found!.n >= count) return true;
     await new Promise((done) => setTimeout(done, 50));
   }
   return false;
 }
 
-async function waits(observer: Db, running: Promise<unknown>): Promise<void> {
-  if (!(await blocked(observer, running))) throw new Error('did not wait for the other transaction');
+async function waits(observer: Db, running: Promise<unknown>, count = 1): Promise<void> {
+  if (!(await blocked(observer, running, count))) throw new Error('did not wait for the other transaction');
 }
 
 const pot = (id: string, name: string, grams: number, groups: string[], at = stamp()) =>
@@ -416,37 +416,38 @@ async function oneAccountToANetwork(w: Both): Promise<void> {
   expect(await second).toBe('other_phone');
 }
 
-/** A new password and a sign-in with the old cookie, many times at once. */
+/** Sign-in and password change both lock the account first, so neither waits for the other in a ring. */
 async function newPasswordWhileSigningIn(w: Both): Promise<void> {
-  let device = w.a;
-  const failures: string[] = [];
-  for (let i = 0; i < 15; i++) {
-    await countTry(w.one, device);
-    await start(w.two, 'person-a', device.network!);
-    const token = newToken();
-    const results = await Promise.allSettled([
-      asService(w.one, device, () =>
-        rows(w.one, 'select private.password_change($1, $2, $3, $4)', [
-          keyOf('person-a'),
-          randomBytes(16),
-          createHash('sha256').update(keyOf('person-a')).digest(),
-          token,
-        ]),
-      ),
-      asService(w.two, null, () =>
-        rows(w.two, 'select private.signin_finish($1, $2, $3, $4, $5, true)', [
-          'person-a',
-          device.network,
-          keyOf('person-a'),
-          newToken(),
-          device.token,
-        ]),
-      ),
-    ]);
-    for (const r of results) if (r.status === 'rejected') failures.push((r.reason as Error).message);
-    device = (await signIn(w.db, 'person-a')).device;
-  }
-  expect(failures).toEqual([]);
+  const device = w.a;
+  await countTry(w.one, device);
+  await start(w.two, 'person-a', device.network!);
+  // Holds the counted tries, which both compare against, until both wait.
+  const holder = await w.db.again!();
+  await holder.exec('begin');
+  await holder.query('select 1 from private.attempts for update');
+  const signingIn = asService(w.two, null, () =>
+    rows<{ r: string }>(w.two, 'select private.signin_finish($1, $2, $3, $4, $5, true) as r', [
+      'person-a',
+      device.network,
+      keyOf('person-a'),
+      newToken(),
+      device.token,
+    ]),
+  );
+  await waits(w.db, signingIn);
+  const changing = asService(w.one, device, () =>
+    rows(w.one, 'select private.password_change($1, $2, $3, $4)', [
+      keyOf('person-a'),
+      randomBytes(16),
+      createHash('sha256').update(keyOf('person-a')).digest(),
+      newToken(),
+    ]),
+  );
+  await waits(w.db, changing, 2);
+  await holder.exec('commit');
+  const results = await Promise.allSettled([signingIn, changing]);
+  expect(results.filter((r) => r.status === 'rejected')).toEqual([]);
+  expect((results[0] as PromiseFulfilledResult<{ r: string }[]>).value).toEqual([{ r: 'ok' }]);
 }
 
 async function nobodyOnAReusedConnection(w: Both): Promise<void> {
@@ -509,6 +510,15 @@ const BROKEN: [string, keyof typeof CASES, (db: Db) => Promise<unknown>][] = [
   head := private.context(p_epoch, p_client, p_wipes);`,
       `head := private.context(p_epoch, p_client, p_wipes);
   start_seq := private.lock_household();`,
+    ),
+  ],
+  [
+    'sign-in without the lock on the account',
+    'a new password while signing in: no deadlock',
+    sql(
+      'private.signin_finish(text,bytea,bytea,bytea,bytea,boolean)',
+      'where name = p_name for no key update',
+      'where name = p_name',
     ),
   ],
 ];

@@ -221,15 +221,20 @@ async function keepsItsLimits(w: World): Promise<void> {
     ],
     ['counts', run([], [], { counts: Object.fromEntries(many(31, (i) => [`c${i}`, 1])) })],
     ['a count', run([], [], { counts: { food: 'many' } })],
+    ['a fraction', run([], [], { state: 'failed', reason: 'tooFew', counts: { food: 3.5 } })],
     ['a key of counts', run([], [], { counts: { [long(41)]: 1 } })],
     ['state', run([], [], { state: long(10) })],
     ['reason', run([], [], { reason: long(41) })],
     ['ms', run([], [], { ms: 1e9 })],
     ['at', run([], [], { at: '1999-01-01T00:00:00Z' })],
+    ['at as a word', run([], [], { at: 'now' })],
+    ['at without a time', run([], [], { at: '2027-01-04' })],
     ['robotsAt', run([], [], { robotsAt: 'infinity' })],
+    ['robotsAt as a word', run([], [], { robotsAt: 'today' })],
     ['a week', run([], ['2031-01-06'], { coverage: [] })],
     ['a day of coverage', run([], [], { coverage: [{ ...week, validOn: '2031-01-06' }] })],
     ['a status', run([], [], { coverage: [{ ...week, status: long(21) }] })],
+    ['no status', run([], [], { coverage: [{ chain: 'shop-a', validOn: '2027-01-04' }] })],
     ['no id', withOffer({ id: '' })],
     ['id', withOffer({ id: long(101) })],
     ['title', withOffer({ title: long(201) })],
@@ -262,6 +267,11 @@ async function keepsItsLimits(w: World): Promise<void> {
     }
   }
   expect(through).toEqual([]);
+  // Written as `3.0`, a whole number would be stored so and fail to be read.
+  const written = JSON.stringify(run([])).replace('"food":0', '"food":3.0');
+  await expect(
+    job(w, 'select private.replace_offers($1, $2, $3)', [w.home, 'shop-a', written]),
+  ).rejects.toMatchObject({ code: 'CS001' });
   expect((await contents(w.db, w.home)).offers).toEqual([]);
   // The run is still open. What it says beyond the known is not kept.
   await replace(w, run([{ ...one, secret: 'x' }], [], { debug: long(100) }));

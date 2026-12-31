@@ -62,7 +62,7 @@ Merge groups are separated by `;`. *Fixed* columns never change after insert. Ev
 | `match_decisions` | `chain, title_key` | `ingredient_ids, verdict, decided_by, cents_per_kg` | derived |
 | `manual_offers` | – | all `Offer` fields | random |
 | `manual_coverage` | `chain, valid_on` | `status, confirmed, checked_at` | derived |
-| `offers`, `offer_coverage`, `offer_sources`, `person_shares` | written by the server only | – | derived |
+| `offers`, `offer_coverage`, `offer_sources`, `person_shares` | written by the server only | – | made by the server |
 
 - **Derived ids** are UUID v5 of a constant namespace, table name and naming columns, so two phones creating the same thing offline make one row. The household is left out, so an export fits a new server.
 - Ingredient and recipe columns take slugs and UUIDs. `settings` holds one row per setting, `freezerGrams` and `freezerWeek` among them, `timeLimit:1` to `timeLimit:7` separately, so two phones changing two settings keep both.

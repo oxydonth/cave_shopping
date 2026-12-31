@@ -410,11 +410,14 @@ describe('push and pull', () => {
       const items = Array.from({ length: 500 }, () => sent('pots', newId(), { name: 'x' }, ['name']));
       const start = performance.now();
       const reply = await push(w.db, w.a, items);
-      console.log(`500 rows pushed in ${Math.round(performance.now() - start)} ms`);
+      const taken = performance.now() - start;
+      console.log(`500 rows pushed in ${Math.round(taken)} ms`);
+      // Far more than it needs: it fails only if a push grows badly with its size.
+      expect(taken).toBeLessThan(30_000);
       expect(reply.rejected).toEqual([]);
       expect(reply.rows).toHaveLength(500);
     });
-  }, 60_000);
+  }, 120_000);
 
   it('notifies the household once, and only if something changed', async () => {
     await withWorld(async (w) => {
