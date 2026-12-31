@@ -87,7 +87,7 @@ const scenario = fc.tuple(history, target).chain(([{ series, days }, dailyKcal])
         arbitrary: fc.integer({ min: 1, max: 4 }).chain((steps) =>
           kcal.map((k) =>
             Array.from({ length: steps + 1 }, (_, i) => ({
-              date: at(-150 + 20 * i),
+              date: at(days - 150 + 20 * i),
               dailyKcal: k + 100 * (steps - i),
               answer: (i ? 'accepted' : 'seen') as TargetNote['answer'],
             })),
