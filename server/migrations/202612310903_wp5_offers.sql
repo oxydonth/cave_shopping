@@ -65,14 +65,96 @@ begin
   return true;
 end $$;
 
+-- Limits of a run that stand on their own, whatever the job has checked: a job
+-- gone wrong, or whoever holds its role, cannot fill the database. A run over one
+-- of them is refused whole. Internal: no grant.
+create function private.check_offer_run(p_run jsonb) returns void
+language plpgsql stable set search_path = pg_catalog, pg_temp as $$
+declare
+  offers jsonb := coalesce(p_run -> 'offers', '[]');
+  coverage jsonb := coalesce(p_run -> 'coverage', '[]');
+  weeks jsonb := coalesce(p_run -> 'withdrawIn', '[]');
+  counts jsonb := coalesce(nullif(p_run -> 'counts', 'null'), '{}');
+  ran date := (coalesce((p_run ->> 'at')::timestamptz, now()) at time zone 'UTC')::date;
+  over text;
+begin
+  if octet_length(p_run::text) > 5000000 then
+    over := 'size';
+  elsif jsonb_array_length(offers) > 3000 then
+    over := 'offers';
+  elsif jsonb_array_length(coverage) > 100 or jsonb_array_length(weeks) > 20
+      or (select count(*) from jsonb_object_keys(counts)) > 30 then
+    over := 'entries';
+  elsif coalesce(p_run ->> 'state', '') not in ('ok', 'failed', 'refused')
+      or length(p_run ->> 'reason') > 40 or length(p_run ->> 'at') > 40 or length(p_run ->> 'robotsAt') > 40
+      or exists (select 1 from jsonb_object_keys(counts) k where length(k) > 40) then
+    over := 'text';
+  elsif (p_run ->> 'ms')::numeric not between 0 and 3600000
+      or exists (
+        select 1 from jsonb_each(counts) c
+        where jsonb_typeof(c.value) not in ('number', 'null')
+          or (c.value #>> '{}')::numeric not between 0 and 1000000) then
+    over := 'number';
+  elsif ran not between date '2025-01-01' and date '2099-12-31'
+      or (p_run ->> 'robotsAt')::timestamptz not between '2025-01-01Z' and '2099-12-31Z'
+      or exists (
+        select 1 from jsonb_array_elements_text(weeks) w
+        where w is null or length(w) <> 10 or w::date not between ran - 62 and ran + 62) then
+    over := 'date';
+  else
+    select c.over into over from (
+      select case
+        when length(x ->> 'validOn') <> 10 or (x ->> 'validOn') is null
+          or (x ->> 'validOn')::date not between ran - 62 and ran + 62 then 'date'
+        when length(x ->> 'status') > 20 then 'text'
+      end as over
+      from jsonb_array_elements(coverage) x
+      union all
+      select case
+        when coalesce(length(x ->> 'id'), 0) not between 1 and 100
+          or coalesce(length(x ->> 'title'), 0) not between 1 and 200
+          or length(x ->> 'brand') > 200 or length(x ->> 'packText') > 200
+          or length(x ->> 'articleNo') > 40 or length(x ->> 'condition') > 20 then 'text'
+        when jsonb_array_length(coalesce(x -> 'hints', '[]')) > 30 or exists (
+          select 1 from jsonb_array_elements_text(coalesce(x -> 'hints', '[]')) h
+          where h is null or length(h) > 40) then 'hints'
+        when (x ->> 'priceCents') is null or (x ->> 'priceCents')::numeric not between 1 and 100000
+          or (x ->> 'usualCents')::numeric not between 1 and 100000 then 'price'
+        when (x ->> 'packCount')::numeric not between 1 and 100
+          or (x ->> 'fatPercent')::numeric not between 0 and 100 then 'number'
+        when coalesce(jsonb_typeof(x -> 'pack'), 'null') <> 'null' and not coalesce(
+          (x -> 'pack') - '{amount,unit,loose}'::text[] = '{}'
+          and (x -> 'pack' ->> 'amount')::numeric > 0 and (x -> 'pack' ->> 'amount')::numeric <= 100000
+          and (x -> 'pack' ->> 'unit') in ('g', 'ml', 'piece')
+          and jsonb_typeof(x -> 'pack' -> 'loose') = 'boolean', false) then 'pack'
+        when length(x ->> 'validFrom') <> 10 or length(x ->> 'validTo') <> 10
+          or (x ->> 'validFrom') is null or (x ->> 'validTo') is null
+          or (x ->> 'validFrom')::date not between ran - 62 and ran + 62
+          or (x ->> 'validTo')::date not between (x ->> 'validFrom')::date and (x ->> 'validFrom')::date + 31
+          then 'date'
+      end
+      from jsonb_array_elements(offers) x
+    ) c
+    where c.over is not null
+    limit 1;
+  end if;
+  if over is not null then
+    raise exception 'offer run over a limit: %', over using errcode = 'CS001';
+  end if;
+end $$;
+
 create function private.replace_offers(p_household uuid, p_chain text, p_run jsonb) returns void
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
   good boolean := coalesce(p_run ->> 'state', '') = 'ok';
   ran text := coalesce(p_run ->> 'at', private.utc_text(now()));
 begin
+  perform private.check_offer_run(p_run);
   perform 1 from private.sync_clock k where k.household_id = p_household for update;
-  update private.offer_runs r set done = true, run = p_run - 'offers' - 'coverage'
+  -- The log keeps what is known and checked above, nothing else.
+  update private.offer_runs r set done = true, run = (
+    select coalesce(jsonb_object_agg(e.key, e.value), '{}') from jsonb_each(p_run) e
+    where e.key in ('state', 'reason', 'at', 'ms', 'robotsAt', 'withdrawIn', 'counts'))
   where r.household_id = p_household and r.chain = p_chain and not r.done
     and r.at > now() - interval '1 hour';
   if not found then raise exception 'no run was started' using errcode = '22023'; end if;

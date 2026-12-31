@@ -198,7 +198,87 @@ async function typedOffersStay(w: World): Promise<void> {
   );
 }
 
+const RUN_LOG = 'select run from private.offer_runs where done';
+
+/** Every part of a run has its limit, and nothing unknown reaches the run log. */
+async function keepsItsLimits(w: World): Promise<void> {
+  await begin(w);
+  const one = offer('first', '2027-01-04');
+  const week = { chain: 'shop-a', validOn: '2027-01-04', status: 'complete', checkedAt: null };
+  const long = (n: number) => 'x'.repeat(n);
+  const many = <T>(n: number, make: (i: number) => T) => Array.from({ length: n }, (_, i) => make(i));
+  const withOffer = (over: object) => run([{ ...one, ...over }]);
+  const bad: [string, object][] = [
+    ['offers', run(many(3001, (i) => ({ ...one, id: `o${i}` })))],
+    ['coverage', run([], [], { coverage: many(101, () => week) })],
+    [
+      'weeks',
+      run(
+        [],
+        many(21, () => '2027-01-04'),
+        { coverage: [] },
+      ),
+    ],
+    ['counts', run([], [], { counts: Object.fromEntries(many(31, (i) => [`c${i}`, 1])) })],
+    ['a count', run([], [], { counts: { food: 'many' } })],
+    ['a key of counts', run([], [], { counts: { [long(41)]: 1 } })],
+    ['state', run([], [], { state: long(10) })],
+    ['reason', run([], [], { reason: long(41) })],
+    ['ms', run([], [], { ms: 1e9 })],
+    ['at', run([], [], { at: '1999-01-01T00:00:00Z' })],
+    ['robotsAt', run([], [], { robotsAt: 'infinity' })],
+    ['a week', run([], ['2031-01-06'], { coverage: [] })],
+    ['a day of coverage', run([], [], { coverage: [{ ...week, validOn: '2031-01-06' }] })],
+    ['a status', run([], [], { coverage: [{ ...week, status: long(21) }] })],
+    ['no id', withOffer({ id: '' })],
+    ['id', withOffer({ id: long(101) })],
+    ['title', withOffer({ title: long(201) })],
+    ['no title', withOffer({ title: null })],
+    ['brand', withOffer({ brand: long(201) })],
+    ['packText', withOffer({ packText: long(201) })],
+    ['articleNo', withOffer({ articleNo: long(41) })],
+    ['hints', withOffer({ hints: many(31, () => 'hint') })],
+    ['a hint', withOffer({ hints: [long(41)] })],
+    ['price', withOffer({ priceCents: 0 })],
+    ['no price', withOffer({ priceCents: null })],
+    ['usual price', withOffer({ usualCents: 100001 })],
+    ['packCount', withOffer({ packCount: 101 })],
+    ['fatPercent', withOffer({ fatPercent: 101 })],
+    ['pack amount', withOffer({ pack: { amount: 0, unit: 'g', loose: false } })],
+    ['pack unit', withOffer({ pack: { amount: 1, unit: long(5), loose: false } })],
+    ['pack key', withOffer({ pack: { amount: 1, unit: 'g', loose: false, more: long(10) } })],
+    ['validFrom', withOffer({ validFrom: '2031-01-06', validTo: '2031-01-06' })],
+    ['validTo before', withOffer({ validTo: '2027-01-03' })],
+    ['validTo far', withOffer({ validTo: '2027-03-01' })],
+    ['size', run([], [], { note: long(5_000_001) })],
+  ];
+  const through: string[] = [];
+  for (const [what, value] of bad) {
+    try {
+      await replace(w, value);
+      through.push(what);
+    } catch (error) {
+      if ((error as { code?: string }).code !== 'CS001') through.push(`${what}: ${(error as Error).message}`);
+    }
+  }
+  expect(through).toEqual([]);
+  expect((await contents(w.db, w.home)).offers).toEqual([]);
+  // The run is still open. What it says beyond the known is not kept.
+  await replace(w, run([{ ...one, secret: 'x' }], [], { debug: long(100) }));
+  const [logged] = await rows<{ run: Record<string, unknown> }>(w.db, RUN_LOG);
+  expect(Object.keys(logged!.run).sort()).toEqual([
+    'at',
+    'counts',
+    'ms',
+    'reason',
+    'robotsAt',
+    'state',
+    'withdrawIn',
+  ]);
+}
+
 const CASES = {
+  'a run over a limit is refused, and unknown keys are dropped': keepsItsLimits,
   'one start a day, of a shop that is switched on': oneStartADay,
   'no result without a started run': needsAStartedRun,
   'a good run stores offers, coverage and state': storesAndReports,
@@ -222,6 +302,20 @@ const REPLACE = 'private.replace_offers(uuid,text,jsonb)';
 
 /** what, which check must fail, function, its text, the broken text */
 const BROKEN: [string, keyof typeof CASES, string, string, string][] = [
+  [
+    'no limits',
+    'a run over a limit is refused, and unknown keys are dropped',
+    REPLACE,
+    'perform private.check_offer_run(p_run);',
+    '',
+  ],
+  [
+    'the run logged as it came',
+    'a run over a limit is refused, and unknown keys are dropped',
+    REPLACE,
+    "where e.key in ('state', 'reason', 'at', 'ms', 'robotsAt', 'withdrawIn', 'counts')",
+    '',
+  ],
   [
     'two starts a day',
     'one start a day, of a shop that is switched on',
