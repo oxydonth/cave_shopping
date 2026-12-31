@@ -1,0 +1,693 @@
+[
+  {
+    "id": "basmati-rice",
+    "name": {
+      "de": "Basmatireis",
+      "en": "Basmati rice"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Reis poliert roh",
+      "en": "rice white polished raw"
+    },
+    "edibleShare": 1,
+    "cookedFactor": 2.98,
+    "packs": [
+      {
+        "grams": 1000,
+        "label": "Packung"
+      },
+      {
+        "grams": 500,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "family": "rice",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "cookedFactor": {
+        "key": "bognar-2002:table-29",
+        "quality": "analogue"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "parboiled-rice",
+    "name": {
+      "de": "Reis, parboiled",
+      "en": "Parboiled rice"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Reis parboiled roh",
+      "en": "rice parboiled raw"
+    },
+    "edibleShare": 1,
+    "cookedFactor": 2.9,
+    "packs": [
+      {
+        "grams": 1000,
+        "label": "Packung"
+      },
+      {
+        "grams": 500,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "family": "rice",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "cookedFactor": {
+        "key": "bognar-2002:table-29",
+        "quality": "published"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "round-rice",
+    "name": {
+      "de": "Rundkornreis (Milchreis)",
+      "en": "Round-grain rice"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Reis poliert Rundkorn roh",
+      "en": "rice round grain raw"
+    },
+    "edibleShare": 1,
+    "cookedFactor": 3.19,
+    "packs": [
+      {
+        "grams": 1000,
+        "label": "Packung"
+      },
+      {
+        "grams": 500,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "family": "rice",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "cookedFactor": {
+        "key": "bognar-2002:table-29",
+        "quality": "published"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "spaghetti",
+    "name": {
+      "de": "Spaghetti (ohne Ei)",
+      "en": "Spaghetti (without egg)"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Teigwaren eifrei trocken roh",
+      "en": "pasta egg-free dried"
+    },
+    "edibleShare": 1,
+    "cookedFactor": 2.1,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Packung"
+      },
+      {
+        "grams": 1000,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": ["gluten"],
+    "family": "pasta",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "cookedFactor": {
+        "key": "bognar-2002:table-30",
+        "quality": "published"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "short-pasta",
+    "name": {
+      "de": "Kurze Nudeln, z. B. Penne (ohne Ei)",
+      "en": "Short pasta such as penne (without egg)"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Teigwaren eifrei trocken roh",
+      "en": "pasta egg-free dried"
+    },
+    "edibleShare": 1,
+    "cookedFactor": 2.1,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": ["gluten"],
+    "family": "pasta",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "cookedFactor": {
+        "key": "bognar-2002:table-30",
+        "quality": "published"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "egg-noodles",
+    "name": {
+      "de": "Eiernudeln",
+      "en": "Egg noodles"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Eierteigwaren trocken roh",
+      "en": "egg pasta dried"
+    },
+    "edibleShare": 1,
+    "cookedFactor": 2.6,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Packung"
+      },
+      {
+        "grams": 250,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 180
+    },
+    "labels": ["gluten", "egg"],
+    "family": "pasta",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "cookedFactor": {
+        "key": "bognar-2002:table-30",
+        "quality": "published"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "pearl-barley",
+    "name": {
+      "de": "Perlgraupen",
+      "en": "Pearl barley"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Gerste Graupen",
+      "en": "pearl barley"
+    },
+    "edibleShare": 1,
+    "cookedFactor": 2.5,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": ["gluten"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "cookedFactor": {
+        "key": "bognar-2002:table-29",
+        "quality": "published"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "brown-lentils-dry",
+    "name": {
+      "de": "Braune Linsen, getrocknet",
+      "en": "Brown lentils, dried"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Linse reif",
+      "en": "lentil mature dry"
+    },
+    "edibleShare": 1,
+    "cookedFactor": 2.73,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "family": "lentils",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "cookedFactor": {
+        "key": "bognar-2002:table-20",
+        "quality": "published"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "red-lentils-dry",
+    "name": {
+      "de": "Rote Linsen, getrocknet",
+      "en": "Red lentils, dried"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Linse rot geschält reif",
+      "en": "red lentil mature"
+    },
+    "edibleShare": 1,
+    "cookedFactor": 2.73,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "family": "lentils",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "cookedFactor": {
+        "key": "bognar-2002:table-20",
+        "quality": "analogue"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "yellow-split-peas-dry",
+    "name": {
+      "de": "Gelbe Schälerbsen, getrocknet",
+      "en": "Yellow split peas, dried"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Erbse geschält reif",
+      "en": "split peas mature dry"
+    },
+    "edibleShare": 1,
+    "cookedFactor": 2.45,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "cookedFactor": {
+        "key": "bognar-2002:table-20",
+        "quality": "analogue"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "chickpeas-dry",
+    "name": {
+      "de": "Kichererbsen, getrocknet",
+      "en": "Chickpeas, dried"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Kichererbse reif",
+      "en": "chickpea mature dry"
+    },
+    "edibleShare": 1,
+    "cookedFactor": 2.5,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "family": "chickpeas",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "cookedFactor": {
+        "key": "bognar-2002:table-20",
+        "quality": "analogue"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "kidney-beans-dry",
+    "name": {
+      "de": "Kidneybohnen, getrocknet",
+      "en": "Kidney beans, dried"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Kidneybohne reif",
+      "en": "kidney bean mature dry"
+    },
+    "edibleShare": 1,
+    "cookedFactor": 2.5,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "family": "kidney-beans",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "cookedFactor": {
+        "key": "bognar-2002:table-20",
+        "quality": "published"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "white-beans-dry",
+    "name": {
+      "de": "Weiße Bohnen, getrocknet",
+      "en": "White beans, dried"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Bohne weiß reif",
+      "en": "white bean mature dry"
+    },
+    "edibleShare": 1,
+    "cookedFactor": 2.5,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "family": "white-beans",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "cookedFactor": {
+        "key": "bognar-2002:table-20",
+        "quality": "published"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "mung-beans-dry",
+    "name": {
+      "de": "Mungbohnen, getrocknet",
+      "en": "Mung beans, dried"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Mungbohne reif",
+      "en": "mung bean mature dry"
+    },
+    "edibleShare": 1,
+    "cookedFactor": 2.5,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "cookedFactor": {
+        "key": "bognar-2002:table-20",
+        "quality": "analogue"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "pinto-beans-dry",
+    "name": {
+      "de": "Wachtelbohnen (Pinto), getrocknet",
+      "en": "Pinto beans, dried"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Bohne Pinto Wachtelbohne reif",
+      "en": "pinto bean mature dry"
+    },
+    "edibleShare": 1,
+    "cookedFactor": 2.5,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "cookedFactor": {
+        "key": "bognar-2002:table-20",
+        "quality": "analogue"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  }
+]

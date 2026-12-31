@@ -1,0 +1,862 @@
+[
+  {
+    "id": "egg",
+    "name": {
+      "de": "Ei, Größe M",
+      "en": "Egg, size M"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Hühnerei Vollei roh",
+      "en": "chicken egg whole raw"
+    },
+    "edibleShare": 0.9,
+    "gramsPerPiece": 61,
+    "pieceStep": 1,
+    "packs": [
+      {
+        "grams": 610,
+        "label": "Schachtel, 10 Stück"
+      },
+      {
+        "grams": 366,
+        "label": "Schachtel, 6 Stück"
+      }
+    ],
+    "keepsDays": {
+      "closed": 21,
+      "opened": 14
+    },
+    "labels": ["egg"],
+    "sources": {
+      "edibleShare": {
+        "key": "bognar-2002:boiled-egg",
+        "quality": "analogue"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "milk-1-5",
+    "name": {
+      "de": "Milch, 1,5 % Fett",
+      "en": "Milk, 1.5 % fat"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Milch fettarm 1,5 % Fett",
+      "en": "milk semi skimmed 1.5% fat"
+    },
+    "edibleShare": 1,
+    "gramsPerMl": 1.03,
+    "packs": [
+      {
+        "grams": 1030,
+        "label": "Packung, 1 l"
+      }
+    ],
+    "keepsDays": {
+      "closed": 7,
+      "opened": 3
+    },
+    "labels": ["lactose"],
+    "family": "milk",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "gramsPerMl": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "milk-3-5",
+    "name": {
+      "de": "Vollmilch, 3,5 % Fett",
+      "en": "Whole milk, 3.5 % fat"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Vollmilch 3,5 % Fett",
+      "en": "whole milk 3.5% fat"
+    },
+    "edibleShare": 1,
+    "gramsPerMl": 1.03,
+    "packs": [
+      {
+        "grams": 1030,
+        "label": "Packung, 1 l"
+      }
+    ],
+    "keepsDays": {
+      "closed": 7,
+      "opened": 3
+    },
+    "labels": ["lactose"],
+    "family": "milk",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "gramsPerMl": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "oat-drink",
+    "name": {
+      "de": "Haferdrink, ungesüßt",
+      "en": "Oat drink, unsweetened"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Haferdrink Hafergetränk",
+      "en": "oat drink"
+    },
+    "edibleShare": 1,
+    "gramsPerMl": 1.03,
+    "packs": [
+      {
+        "grams": 1030,
+        "label": "Packung, 1 l"
+      }
+    ],
+    "keepsDays": {
+      "closed": 90,
+      "opened": 5
+    },
+    "labels": ["gluten"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "gramsPerMl": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "yoghurt-1-5",
+    "name": {
+      "de": "Joghurt, 1,5 % Fett",
+      "en": "Yoghurt, 1.5 % fat"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Joghurt natur 1,5 % Fett",
+      "en": "yoghurt plain 1.5% fat"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Becher"
+      },
+      {
+        "grams": 150,
+        "label": "Becher"
+      }
+    ],
+    "keepsDays": {
+      "closed": 14,
+      "opened": 4
+    },
+    "labels": ["lactose"],
+    "family": "yoghurt",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "yoghurt-3-5",
+    "name": {
+      "de": "Joghurt, 3,5 % Fett",
+      "en": "Yoghurt, 3.5 % fat"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Joghurt natur 3,5 % Fett",
+      "en": "yoghurt plain 3.5% fat"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Becher"
+      },
+      {
+        "grams": 150,
+        "label": "Becher"
+      }
+    ],
+    "keepsDays": {
+      "closed": 14,
+      "opened": 4
+    },
+    "labels": ["lactose"],
+    "family": "yoghurt",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "greek-yoghurt",
+    "name": {
+      "de": "Griechischer Joghurt, 10 % Fett",
+      "en": "Greek yoghurt, 10 % fat"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Joghurt griechisch 10 % Fett",
+      "en": "greek yoghurt 10% fat"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Becher"
+      },
+      {
+        "grams": 150,
+        "label": "Becher"
+      }
+    ],
+    "keepsDays": {
+      "closed": 14,
+      "opened": 4
+    },
+    "labels": ["lactose"],
+    "family": "yoghurt",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "quark-low-fat",
+    "name": {
+      "de": "Magerquark",
+      "en": "Low-fat quark"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Speisequark Magerstufe",
+      "en": "quark low fat"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Becher"
+      },
+      {
+        "grams": 250,
+        "label": "Becher"
+      }
+    ],
+    "keepsDays": {
+      "closed": 14,
+      "opened": 4
+    },
+    "labels": ["lactose"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "cream",
+    "name": {
+      "de": "Schlagsahne, 30 % Fett",
+      "en": "Whipping cream, 30 % fat"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Schlagsahne 30 % Fett",
+      "en": "whipping cream 30% fat"
+    },
+    "edibleShare": 1,
+    "gramsPerMl": 1.0,
+    "packs": [
+      {
+        "grams": 200,
+        "label": "Becher"
+      }
+    ],
+    "keepsDays": {
+      "closed": 14,
+      "opened": 3
+    },
+    "labels": ["lactose"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "gramsPerMl": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "sour-cream",
+    "name": {
+      "de": "Saure Sahne, 10 % Fett",
+      "en": "Sour cream, 10 % fat"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Saure Sahne 10 % Fett",
+      "en": "sour cream 10% fat"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 200,
+        "label": "Becher"
+      }
+    ],
+    "keepsDays": {
+      "closed": 14,
+      "opened": 4
+    },
+    "labels": ["lactose"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "creme-fraiche",
+    "name": {
+      "de": "Crème fraîche, 30 % Fett",
+      "en": "Crème fraîche, 30 % fat"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Crème fraîche 30 % Fett",
+      "en": "creme fraiche 30% fat"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 200,
+        "label": "Becher"
+      },
+      {
+        "grams": 150,
+        "label": "Becher"
+      }
+    ],
+    "keepsDays": {
+      "closed": 21,
+      "opened": 5
+    },
+    "labels": ["lactose"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "butter",
+    "name": {
+      "de": "Butter",
+      "en": "Butter"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Butter Süßrahmbutter",
+      "en": "butter"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 250,
+        "label": "Stück"
+      }
+    ],
+    "keepsDays": {
+      "closed": 45,
+      "opened": 21,
+      "frozen": 180
+    },
+    "labels": ["lactose"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "gouda",
+    "name": {
+      "de": "Gouda, jung, 48 % Fett i. Tr. (ohne Ei)",
+      "en": "Gouda, young, 48 % fat in dry matter (without egg)"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Gouda 48 % Fett i. Tr.",
+      "en": "gouda 48% fat"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 250,
+        "label": "Scheiben"
+      },
+      {
+        "grams": 400,
+        "label": "Stück"
+      }
+    ],
+    "keepsDays": {
+      "closed": 30,
+      "opened": 7
+    },
+    "labels": ["lactose"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "emmental",
+    "name": {
+      "de": "Emmentaler, 45 % Fett i. Tr. (ohne Ei)",
+      "en": "Emmental, 45 % fat in dry matter (without egg)"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Emmentaler 45 % Fett i. Tr.",
+      "en": "emmental 45% fat"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 250,
+        "label": "Scheiben"
+      },
+      {
+        "grams": 200,
+        "label": "Stück"
+      }
+    ],
+    "keepsDays": {
+      "closed": 30,
+      "opened": 7
+    },
+    "labels": ["lactose"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "parmesan",
+    "name": {
+      "de": "Parmigiano Reggiano (ohne Ei)",
+      "en": "Parmigiano Reggiano (without egg)"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Parmesan Parmigiano",
+      "en": "parmesan"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 150,
+        "label": "Stück"
+      },
+      {
+        "grams": 100,
+        "label": "Beutel, gerieben"
+      }
+    ],
+    "keepsDays": {
+      "closed": 90,
+      "opened": 21
+    },
+    "labels": ["lactose"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "feta",
+    "name": {
+      "de": "Feta, aus Schaf- und Ziegenmilch",
+      "en": "Feta, from sheep and goat milk"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Feta Schafkäse",
+      "en": "feta cheese"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 180,
+        "label": "Packung, abgetropft"
+      },
+      {
+        "grams": 200,
+        "label": "Packung, abgetropft"
+      }
+    ],
+    "keepsDays": {
+      "closed": 60,
+      "opened": 5
+    },
+    "labels": ["lactose"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "mozzarella",
+    "name": {
+      "de": "Mozzarella, Vollfettstufe",
+      "en": "Mozzarella, full fat"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Mozzarella",
+      "en": "mozzarella"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 125,
+        "label": "Packung, abgetropft"
+      }
+    ],
+    "keepsDays": {
+      "closed": 14,
+      "opened": 3
+    },
+    "labels": ["lactose"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "cream-cheese",
+    "name": {
+      "de": "Frischkäse, Doppelrahmstufe",
+      "en": "Cream cheese, full fat"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Frischkäse Doppelrahmstufe",
+      "en": "cream cheese double cream"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 200,
+        "label": "Becher"
+      },
+      {
+        "grams": 175,
+        "label": "Becher"
+      }
+    ],
+    "keepsDays": {
+      "closed": 30,
+      "opened": 7
+    },
+    "labels": ["lactose"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "spaetzle-fresh",
+    "name": {
+      "de": "Spätzle, frisch (ohne Milch)",
+      "en": "Fresh spaetzle (without milk)"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Spätzle Eierteigwaren frisch",
+      "en": "spaetzle egg pasta fresh"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 400,
+        "label": "Packung"
+      },
+      {
+        "grams": 500,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 21,
+      "opened": 3
+    },
+    "labels": ["gluten", "egg"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "potato-dumpling-dough",
+    "name": {
+      "de": "Kartoffelkloßteig (ohne Milch und Gluten)",
+      "en": "Potato dumpling dough (without milk or gluten)"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Kartoffelkloß Teig",
+      "en": "potato dumpling dough"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 750,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 21,
+      "opened": 2
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  }
+]

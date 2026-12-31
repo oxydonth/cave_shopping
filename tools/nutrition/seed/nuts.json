@@ -1,0 +1,328 @@
+[
+  {
+    "id": "walnuts",
+    "name": {
+      "de": "Walnusskerne",
+      "en": "Walnut kernels"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Walnuss",
+      "en": "walnut"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 200,
+        "label": "Beutel"
+      },
+      {
+        "grams": 150,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 180,
+      "opened": 60
+    },
+    "labels": ["nuts"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "almonds",
+    "name": {
+      "de": "Mandeln, ganz",
+      "en": "Almonds, whole"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Mandel süß",
+      "en": "almond sweet"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 200,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 90
+    },
+    "labels": ["nuts"],
+    "family": "almonds",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "sesame",
+    "name": {
+      "de": "Sesamsaat",
+      "en": "Sesame seeds"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Sesam Samen",
+      "en": "sesame seed"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 200,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 120
+    },
+    "labels": [],
+    "family": "sesame",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "raisins",
+    "name": {
+      "de": "Rosinen",
+      "en": "Raisins"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Rosine Weinbeere getrocknet",
+      "en": "raisins dried"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 250,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 120
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "dates",
+    "name": {
+      "de": "Datteln, getrocknet, ohne Stein",
+      "en": "Dates, dried, pitted"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Dattel getrocknet",
+      "en": "dates dried"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 200,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 120
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "dried-apricots",
+    "name": {
+      "de": "Getrocknete Aprikosen",
+      "en": "Dried apricots"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Aprikose getrocknet",
+      "en": "apricot dried"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 200,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 90
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "prunes",
+    "name": {
+      "de": "Trockenpflaumen, ohne Stein",
+      "en": "Prunes, pitted"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Pflaume getrocknet",
+      "en": "plum dried"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 250,
+        "label": "Beutel"
+      },
+      {
+        "grams": 200,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 90
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "pumpkin-seeds",
+    "name": {
+      "de": "Kürbiskerne",
+      "en": "Pumpkin seeds"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Kürbiskern",
+      "en": "pumpkin seed"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 150,
+        "label": "Beutel"
+      },
+      {
+        "grams": 200,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 90
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  }
+]

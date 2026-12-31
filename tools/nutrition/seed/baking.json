@@ -1,0 +1,361 @@
+[
+  {
+    "id": "wheat-flour",
+    "name": {
+      "de": "Weizenmehl, Type 405",
+      "en": "Wheat flour, type 405"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Weizenmehl Type 405",
+      "en": "wheat flour type 405"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 1000,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 180
+    },
+    "labels": ["gluten"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "semolina",
+    "name": {
+      "de": "Weichweizengrieß",
+      "en": "Soft wheat semolina"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Weizengrieß",
+      "en": "wheat semolina"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 180
+    },
+    "labels": ["gluten"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "cornstarch",
+    "name": {
+      "de": "Speisestärke (Mais)",
+      "en": "Cornflour (maize starch)"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Maisstärke",
+      "en": "maize starch"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 400,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "breadcrumbs",
+    "name": {
+      "de": "Paniermehl (ohne Milch)",
+      "en": "Breadcrumbs (without milk)"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Paniermehl Semmelbrösel",
+      "en": "breadcrumbs"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 400,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 180,
+      "opened": 90
+    },
+    "labels": ["gluten"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "sugar",
+    "name": {
+      "de": "Zucker",
+      "en": "Sugar"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Zucker weiß Saccharose",
+      "en": "sugar white"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 1000,
+        "label": "Packung"
+      },
+      {
+        "grams": 500,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 730
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "vanilla-sugar",
+    "name": {
+      "de": "Vanillezucker",
+      "en": "Vanilla sugar"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Vanillezucker",
+      "en": "vanilla sugar"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 80,
+        "label": "Packung, 10 Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "baking-powder",
+    "name": {
+      "de": "Backpulver (ohne Gluten)",
+      "en": "Baking powder (without gluten)"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Backpulver",
+      "en": "baking powder"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 90,
+        "label": "Packung, 6 Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "dry-yeast",
+    "name": {
+      "de": "Trockenhefe",
+      "en": "Dried yeast"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Trockenhefe Backhefe getrocknet",
+      "en": "yeast dried"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 21,
+        "label": "Packung, 3 Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 60
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "cocoa",
+    "name": {
+      "de": "Backkakao, ungesüßt (ohne Milch)",
+      "en": "Cocoa powder, unsweetened (without milk)"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Kakaopulver schwach entölt",
+      "en": "cocoa powder"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 250,
+        "label": "Packung"
+      },
+      {
+        "grams": 125,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  }
+]

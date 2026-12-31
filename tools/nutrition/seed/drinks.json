@@ -1,0 +1,177 @@
+[
+  {
+    "id": "white-wine",
+    "name": {
+      "de": "Weißwein, trocken",
+      "en": "White wine, dry"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Weißwein trocken",
+      "en": "white wine dry"
+    },
+    "edibleShare": 1,
+    "gramsPerMl": 0.99,
+    "packs": [
+      {
+        "grams": 743,
+        "label": "Flasche, 750 ml"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 60
+    },
+    "labels": ["alcohol"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "gramsPerMl": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "red-wine",
+    "name": {
+      "de": "Rotwein, trocken",
+      "en": "Red wine, dry"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Rotwein trocken",
+      "en": "red wine dry"
+    },
+    "edibleShare": 1,
+    "gramsPerMl": 0.99,
+    "packs": [
+      {
+        "grams": 743,
+        "label": "Flasche, 750 ml"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 60
+    },
+    "labels": ["alcohol"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "gramsPerMl": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "beer",
+    "name": {
+      "de": "Bier, Pils",
+      "en": "Beer, pilsner"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Bier Pils",
+      "en": "beer pilsner"
+    },
+    "edibleShare": 1,
+    "gramsPerMl": 1.01,
+    "packs": [
+      {
+        "grams": 505,
+        "label": "Flasche, 500 ml"
+      }
+    ],
+    "keepsDays": {
+      "closed": 180,
+      "opened": 60
+    },
+    "labels": ["gluten", "alcohol"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "gramsPerMl": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "black-tea",
+    "name": {
+      "de": "Schwarzer Tee, lose",
+      "en": "Black tea, loose leaf"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Tee schwarz trocken",
+      "en": "tea black leaves"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 250,
+        "label": "Packung"
+      },
+      {
+        "grams": 100,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  }
+]

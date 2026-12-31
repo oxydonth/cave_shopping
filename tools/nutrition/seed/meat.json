@@ -1,0 +1,910 @@
+[
+  {
+    "id": "beef-mince",
+    "name": {
+      "de": "Rinderhackfleisch, bis 20 % Fett",
+      "en": "Beef mince, up to 20 % fat"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Rind Hackfleisch roh",
+      "en": "beef minced raw"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Packung"
+      },
+      {
+        "grams": 250,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 1,
+      "opened": 1,
+      "frozen": 60
+    },
+    "labels": ["meat"],
+    "family": "beef",
+    "rawAnimal": true,
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "mixed-mince",
+    "name": {
+      "de": "Hackfleisch, halb Rind, halb Schwein",
+      "en": "Mince, half beef, half pork"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Hackfleisch gemischt Rind Schwein roh",
+      "en": "mixed minced meat raw"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Packung"
+      },
+      {
+        "grams": 1000,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 1,
+      "opened": 1,
+      "frozen": 60
+    },
+    "labels": ["pork", "meat"],
+    "family": "beef",
+    "rawAnimal": true,
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "lamb-mince",
+    "name": {
+      "de": "Lammhackfleisch",
+      "en": "Lamb mince"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Lamm Hackfleisch roh",
+      "en": "lamb minced raw"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 400,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 1,
+      "opened": 1,
+      "frozen": 60
+    },
+    "labels": ["meat"],
+    "family": "lamb",
+    "rawAnimal": true,
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "beef-stewing",
+    "name": {
+      "de": "Rindergulasch, mageres Schmorfleisch",
+      "en": "Stewing beef, lean"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Rind Gulasch Schulter roh",
+      "en": "beef stewing raw"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 3,
+      "opened": 2,
+      "frozen": 180
+    },
+    "labels": ["meat"],
+    "family": "beef",
+    "rawAnimal": true,
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "beef-roulade",
+    "name": {
+      "de": "Rinderroulade, Fleischscheiben",
+      "en": "Beef roulade slices"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Rind Roulade Oberschale roh",
+      "en": "beef topside raw"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 600,
+        "label": "Packung, 4 Scheiben"
+      }
+    ],
+    "keepsDays": {
+      "closed": 3,
+      "opened": 2,
+      "frozen": 180
+    },
+    "labels": ["meat"],
+    "family": "beef",
+    "rawAnimal": true,
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "lamb-shoulder",
+    "name": {
+      "de": "Lammschulter, ohne Knochen",
+      "en": "Lamb shoulder, boneless"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Lamm Schulter roh",
+      "en": "lamb shoulder raw"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 1000,
+        "label": "Stück"
+      },
+      {
+        "grams": 500,
+        "label": "Stück"
+      }
+    ],
+    "keepsDays": {
+      "closed": 3,
+      "opened": 2,
+      "frozen": 180
+    },
+    "labels": ["meat"],
+    "family": "lamb",
+    "rawAnimal": true,
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "lamb-shank",
+    "name": {
+      "de": "Lammhaxe, mit Knochen",
+      "en": "Lamb shank, bone in"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Lamm Haxe roh",
+      "en": "lamb shank raw"
+    },
+    "edibleShare": 0.7,
+    "packs": [
+      {
+        "grams": 800,
+        "label": "Packung, 2 Stück"
+      }
+    ],
+    "keepsDays": {
+      "closed": 3,
+      "opened": 2,
+      "frozen": 180
+    },
+    "labels": ["meat"],
+    "family": "lamb",
+    "rawAnimal": true,
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "pork-shoulder",
+    "name": {
+      "de": "Schweineschulter, ohne Knochen",
+      "en": "Pork shoulder, boneless"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Schwein Schulter roh",
+      "en": "pork shoulder raw"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 1000,
+        "label": "Stück"
+      },
+      {
+        "grams": 500,
+        "label": "Stück"
+      }
+    ],
+    "keepsDays": {
+      "closed": 3,
+      "opened": 2,
+      "frozen": 180
+    },
+    "labels": ["pork", "meat"],
+    "rawAnimal": true,
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "pork-loin",
+    "name": {
+      "de": "Schweinelachs, ohne Knochen",
+      "en": "Pork loin, boneless"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Schwein Kotelett Lachs roh",
+      "en": "pork loin raw"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 600,
+        "label": "Packung"
+      },
+      {
+        "grams": 1000,
+        "label": "Stück"
+      }
+    ],
+    "keepsDays": {
+      "closed": 3,
+      "opened": 2,
+      "frozen": 180
+    },
+    "labels": ["pork", "meat"],
+    "rawAnimal": true,
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "pork-neck",
+    "name": {
+      "de": "Schweinenacken, ohne Knochen",
+      "en": "Pork neck, boneless"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Schwein Nacken Kamm roh",
+      "en": "pork neck raw"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 600,
+        "label": "Packung"
+      },
+      {
+        "grams": 1000,
+        "label": "Stück"
+      }
+    ],
+    "keepsDays": {
+      "closed": 3,
+      "opened": 2,
+      "frozen": 180
+    },
+    "labels": ["pork", "meat"],
+    "rawAnimal": true,
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "kassler",
+    "name": {
+      "de": "Kasseler, ohne Knochen (ohne Milch und Gluten)",
+      "en": "Kassler smoked pork, boneless (without milk or gluten)"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Kasseler Schwein gepökelt geräuchert",
+      "en": "cured smoked pork"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 400,
+        "label": "Packung"
+      },
+      {
+        "grams": 600,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 14,
+      "opened": 3,
+      "frozen": 60
+    },
+    "labels": ["pork", "meat"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "bacon",
+    "name": {
+      "de": "Bauchspeck, geräuchert, gewürfelt (ohne Milch und Gluten)",
+      "en": "Smoked bacon, diced (without milk or gluten)"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Speck Bauch geräuchert",
+      "en": "bacon smoked"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 250,
+        "label": "Packung, 2 x 125 g"
+      },
+      {
+        "grams": 125,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 21,
+      "opened": 5,
+      "frozen": 60
+    },
+    "labels": ["pork", "meat"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "ham-cooked",
+    "name": {
+      "de": "Kochschinken (ohne Milch und Gluten)",
+      "en": "Cooked ham (without milk or gluten)"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Kochschinken gekocht Schwein",
+      "en": "ham cooked"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 200,
+        "label": "Packung"
+      },
+      {
+        "grams": 100,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 14,
+      "opened": 4,
+      "frozen": 60
+    },
+    "labels": ["pork", "meat"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "bratwurst",
+    "name": {
+      "de": "Bratwurst, gebrüht",
+      "en": "Bratwurst, scalded"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Bratwurst Schwein gebrüht",
+      "en": "bratwurst sausage"
+    },
+    "edibleShare": 1,
+    "gramsPerPiece": 100,
+    "pieceStep": 1,
+    "packs": [
+      {
+        "grams": 400,
+        "label": "Packung, 4 Stück"
+      },
+      {
+        "grams": 500,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 14,
+      "opened": 2,
+      "frozen": 60
+    },
+    "labels": ["pork", "meat", "gluten", "lactose", "egg"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "wiener-sausage",
+    "name": {
+      "de": "Wiener Würstchen (ohne Milch und Gluten)",
+      "en": "Wiener sausages (without milk or gluten)"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Wiener Würstchen",
+      "en": "vienna sausage"
+    },
+    "edibleShare": 1,
+    "gramsPerPiece": 50,
+    "pieceStep": 1,
+    "packs": [
+      {
+        "grams": 300,
+        "label": "Packung, 6 Stück"
+      },
+      {
+        "grams": 380,
+        "label": "Glas, abgetropft"
+      }
+    ],
+    "keepsDays": {
+      "closed": 14,
+      "opened": 4,
+      "frozen": 60
+    },
+    "labels": ["pork", "meat"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "chicken-breast",
+    "name": {
+      "de": "Hähnchenbrustfilet, natur",
+      "en": "Chicken breast fillet, plain"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Hähnchen Brustfilet ohne Haut roh",
+      "en": "chicken breast fillet raw"
+    },
+    "edibleShare": 1,
+    "cookedFactor": 0.8,
+    "packs": [
+      {
+        "grams": 400,
+        "label": "Packung"
+      },
+      {
+        "grams": 600,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 2,
+      "opened": 2,
+      "frozen": 180
+    },
+    "labels": ["meat"],
+    "family": "chicken",
+    "rawAnimal": true,
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "cookedFactor": {
+        "key": "bognar-2002:table-9",
+        "quality": "published"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "chicken-breast-sliced",
+    "name": {
+      "de": "Hähnchenbrust-Aufschnitt, gegart (ohne Milch und Gluten)",
+      "en": "Sliced chicken breast, cooked (without milk or gluten)"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Hähnchenbrust Aufschnitt Putenbrust gepökelt gegart",
+      "en": "chicken breast cold cut cooked"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 100,
+        "label": "Packung"
+      },
+      {
+        "grams": 150,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 14,
+      "opened": 4,
+      "frozen": 60
+    },
+    "labels": ["meat"],
+    "family": "chicken",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "chicken-thigh",
+    "name": {
+      "de": "Hähnchenoberschenkelfilet, ohne Haut und Knochen",
+      "en": "Chicken thigh fillet, without skin and bone"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Hähnchen Oberschenkel ohne Haut roh",
+      "en": "chicken thigh without skin raw"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 2,
+      "opened": 2,
+      "frozen": 180
+    },
+    "labels": ["meat"],
+    "family": "chicken",
+    "rawAnimal": true,
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "chicken-whole",
+    "name": {
+      "de": "Hähnchen, ganz, mit Haut",
+      "en": "Chicken, whole, with skin"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Hähnchen ganz mit Haut roh",
+      "en": "chicken whole with skin raw"
+    },
+    "edibleShare": 0.65,
+    "gramsPerPiece": 1300,
+    "pieceStep": 1,
+    "packs": [
+      {
+        "grams": 1300,
+        "label": "lose"
+      },
+      {
+        "grams": 1200,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 2,
+      "opened": 2,
+      "frozen": 180
+    },
+    "labels": ["meat"],
+    "family": "chicken",
+    "rawAnimal": true,
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "turkey-breast",
+    "name": {
+      "de": "Putenbrustfilet, natur",
+      "en": "Turkey breast fillet, plain"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Pute Brustfilet ohne Haut roh",
+      "en": "turkey breast fillet raw"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 400,
+        "label": "Packung"
+      },
+      {
+        "grams": 600,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 2,
+      "opened": 2,
+      "frozen": 180
+    },
+    "labels": ["meat"],
+    "rawAnimal": true,
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  }
+]

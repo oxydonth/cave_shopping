@@ -1,0 +1,149 @@
+[
+  {
+    "id": "salmon-fillet",
+    "name": {
+      "de": "Lachsfilet, mit Haut",
+      "en": "Salmon fillet, skin on"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Lachs Filet roh",
+      "en": "salmon fillet raw"
+    },
+    "edibleShare": 0.9,
+    "cookedFactor": 0.8,
+    "packs": [
+      {
+        "grams": 250,
+        "label": "Packung, 2 Stück"
+      },
+      {
+        "grams": 500,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 1,
+      "opened": 1,
+      "frozen": 60
+    },
+    "labels": ["fish"],
+    "family": "salmon",
+    "rawAnimal": true,
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "cookedFactor": {
+        "key": "bognar-2002:table-13",
+        "quality": "analogue"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "trout",
+    "name": {
+      "de": "Forelle, ganz, ausgenommen",
+      "en": "Trout, whole, gutted"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Forelle roh",
+      "en": "trout raw"
+    },
+    "edibleShare": 0.55,
+    "gramsPerPiece": 300,
+    "pieceStep": 1,
+    "packs": [
+      {
+        "grams": 300,
+        "label": "lose"
+      },
+      {
+        "grams": 600,
+        "label": "Packung, 2 Stück"
+      }
+    ],
+    "keepsDays": {
+      "closed": 1,
+      "opened": 1,
+      "frozen": 60
+    },
+    "labels": ["fish"],
+    "rawAnimal": true,
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "smoked-salmon",
+    "name": {
+      "de": "Räucherlachs",
+      "en": "Smoked salmon"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Lachs geräuchert",
+      "en": "salmon smoked"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 100,
+        "label": "Packung"
+      },
+      {
+        "grams": 200,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 10,
+      "opened": 3,
+      "frozen": 60
+    },
+    "labels": ["fish"],
+    "family": "salmon",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  }
+]

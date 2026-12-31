@@ -1,0 +1,619 @@
+[
+  {
+    "id": "chickpeas-can",
+    "name": {
+      "de": "Kichererbsen, Dose, abgetropft",
+      "en": "Chickpeas, canned, drained"
+    },
+    "state": "drained",
+    "search": {
+      "de": "Kichererbse Konserve abgetropft",
+      "en": "chickpeas canned drained"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 240,
+        "label": "Dose, 240 g abgetropft"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 3
+    },
+    "labels": [],
+    "family": "chickpeas",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "kidney-beans-can",
+    "name": {
+      "de": "Kidneybohnen, Dose, abgetropft",
+      "en": "Kidney beans, canned, drained"
+    },
+    "state": "drained",
+    "search": {
+      "de": "Kidneybohne reif Konserve abgetropft",
+      "en": "kidney beans canned drained"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 255,
+        "label": "Dose, 255 g abgetropft"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 3
+    },
+    "labels": [],
+    "family": "kidney-beans",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "sweetcorn-can",
+    "name": {
+      "de": "Gemüsemais, Dose, abgetropft",
+      "en": "Sweetcorn, canned, drained"
+    },
+    "state": "drained",
+    "search": {
+      "de": "Zuckermais Konserve abgetropft",
+      "en": "sweet corn canned drained"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 285,
+        "label": "Dose, 285 g abgetropft"
+      },
+      {
+        "grams": 140,
+        "label": "Dose, 140 g abgetropft"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 3
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "chopped-tomatoes",
+    "name": {
+      "de": "Gehackte Tomaten",
+      "en": "Chopped tomatoes"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Tomate gehackt Konserve",
+      "en": "tomatoes chopped canned"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 400,
+        "label": "Dose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 3
+    },
+    "labels": [],
+    "family": "tomato",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "passata",
+    "name": {
+      "de": "Passierte Tomaten",
+      "en": "Passata"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Tomate passiert",
+      "en": "tomatoes strained passata"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Packung"
+      },
+      {
+        "grams": 690,
+        "label": "Flasche"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 4
+    },
+    "labels": [],
+    "family": "tomato",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "tomato-paste",
+    "name": {
+      "de": "Tomatenmark",
+      "en": "Tomato paste"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Tomatenmark",
+      "en": "tomato paste concentrate"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 200,
+        "label": "Tube"
+      },
+      {
+        "grams": 140,
+        "label": "Dose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 28
+    },
+    "labels": [],
+    "family": "tomato",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "sauerkraut",
+    "name": {
+      "de": "Sauerkraut (ohne Wein)",
+      "en": "Sauerkraut (without wine)"
+    },
+    "state": "drained",
+    "search": {
+      "de": "Sauerkraut abgetropft",
+      "en": "sauerkraut drained"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 520,
+        "label": "Dose, 520 g abgetropft"
+      },
+      {
+        "grams": 500,
+        "label": "Beutel, abgetropft"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 7
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "red-cabbage-jar",
+    "name": {
+      "de": "Rotkohl im Glas (ohne Wein)",
+      "en": "Red cabbage in a jar (without wine)"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Rotkohl Konserve",
+      "en": "red cabbage preserved"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 680,
+        "label": "Glas"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 5
+    },
+    "labels": [],
+    "family": "red-cabbage",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "gherkins",
+    "name": {
+      "de": "Gewürzgurken, abgetropft",
+      "en": "Gherkins, drained"
+    },
+    "state": "drained",
+    "search": {
+      "de": "Gewürzgurke Konserve abgetropft",
+      "en": "gherkins pickled drained"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 360,
+        "label": "Glas, 360 g abgetropft"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 30
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "olives",
+    "name": {
+      "de": "Oliven ohne Stein, abgetropft",
+      "en": "Olives, pitted, drained"
+    },
+    "state": "drained",
+    "search": {
+      "de": "Olive Konserve abgetropft",
+      "en": "olives canned drained"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 160,
+        "label": "Glas, 160 g abgetropft"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 30
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "sour-cherries-jar",
+    "name": {
+      "de": "Sauerkirschen im Glas, abgetropft",
+      "en": "Sour cherries in a jar, drained"
+    },
+    "state": "drained",
+    "search": {
+      "de": "Sauerkirsche Konserve abgetropft",
+      "en": "sour cherry canned drained"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 350,
+        "label": "Glas, 350 g abgetropft"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 5
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "tuna-can",
+    "name": {
+      "de": "Thunfisch in eigenem Saft",
+      "en": "Tuna in its own juice"
+    },
+    "state": "drained",
+    "search": {
+      "de": "Thunfisch im eigenen Saft Konserve abgetropft",
+      "en": "tuna canned in own juice drained"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 140,
+        "label": "Dose, 140 g abgetropft"
+      },
+      {
+        "grams": 150,
+        "label": "Dose, 150 g abgetropft"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 2
+    },
+    "labels": ["fish"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "white-beans-can",
+    "name": {
+      "de": "Weiße Bohnen, Dose, abgetropft",
+      "en": "White beans, canned, drained"
+    },
+    "state": "drained",
+    "search": {
+      "de": "Bohne weiß Konserve abgetropft",
+      "en": "white beans canned drained"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 250,
+        "label": "Dose, 250 g abgetropft"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 3
+    },
+    "labels": [],
+    "family": "white-beans",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "capers",
+    "name": {
+      "de": "Kapern, abgetropft",
+      "en": "Capers, drained"
+    },
+    "state": "drained",
+    "search": {
+      "de": "Kaper Konserve abgetropft",
+      "en": "capers drained"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 60,
+        "label": "Glas, 60 g abgetropft"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 90
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "apple-sauce",
+    "name": {
+      "de": "Apfelmark, ungesüßt",
+      "en": "Apple sauce, unsweetened"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Apfelmus Apfelmark ungesüßt",
+      "en": "apple puree unsweetened"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 700,
+        "label": "Glas"
+      },
+      {
+        "grams": 360,
+        "label": "Glas"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 5
+    },
+    "labels": [],
+    "family": "apple",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  }
+]

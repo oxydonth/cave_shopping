@@ -1,0 +1,166 @@
+[
+  {
+    "id": "rolled-oats",
+    "name": {
+      "de": "Haferflocken",
+      "en": "Rolled oats"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Haferflocken",
+      "en": "oat flakes"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 90
+    },
+    "labels": ["gluten"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "honey",
+    "name": {
+      "de": "Honig",
+      "en": "Honey"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Honig Blütenhonig",
+      "en": "honey"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Glas"
+      },
+      {
+        "grams": 250,
+        "label": "Glas"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "jam",
+    "name": {
+      "de": "Konfitüre",
+      "en": "Jam"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Konfitüre Erdbeere",
+      "en": "jam strawberry"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 340,
+        "label": "Glas"
+      },
+      {
+        "grams": 450,
+        "label": "Glas"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 60
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "peanut-butter",
+    "name": {
+      "de": "Erdnussmus, 100 % Erdnüsse",
+      "en": "Peanut butter, 100 % peanuts"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Erdnussmus",
+      "en": "peanut butter"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 350,
+        "label": "Glas"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 90
+    },
+    "labels": ["nuts"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  }
+]

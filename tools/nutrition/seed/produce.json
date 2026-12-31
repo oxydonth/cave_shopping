@@ -1,0 +1,1961 @@
+[
+  {
+    "id": "onion",
+    "name": {
+      "de": "Zwiebel",
+      "en": "Onion"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Speisezwiebel roh",
+      "en": "onion raw"
+    },
+    "edibleShare": 0.9,
+    "gramsPerPiece": 100,
+    "packs": [
+      {
+        "grams": 1000,
+        "label": "Netz"
+      },
+      {
+        "grams": 500,
+        "label": "Netz"
+      },
+      {
+        "grams": 100,
+        "label": "lose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 60,
+      "opened": 7
+    },
+    "labels": [],
+    "family": "onion",
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "red-onion",
+    "name": {
+      "de": "Rote Zwiebel",
+      "en": "Red onion"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Zwiebel rot roh",
+      "en": "onion red raw"
+    },
+    "edibleShare": 0.9,
+    "gramsPerPiece": 100,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Netz"
+      },
+      {
+        "grams": 100,
+        "label": "lose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 45,
+      "opened": 7
+    },
+    "labels": [],
+    "family": "onion",
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "spring-onion",
+    "name": {
+      "de": "Frühlingszwiebel",
+      "en": "Spring onion"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Frühlingszwiebel Lauchzwiebel roh",
+      "en": "spring onion raw"
+    },
+    "edibleShare": 0.85,
+    "packs": [
+      {
+        "grams": 130,
+        "label": "Bund"
+      }
+    ],
+    "keepsDays": {
+      "closed": 7,
+      "opened": 4
+    },
+    "labels": [],
+    "family": "onion",
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "leek",
+    "name": {
+      "de": "Lauch",
+      "en": "Leek"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Porree Lauch roh",
+      "en": "leek raw"
+    },
+    "edibleShare": 0.65,
+    "gramsPerPiece": 250,
+    "packs": [
+      {
+        "grams": 250,
+        "label": "lose"
+      },
+      {
+        "grams": 500,
+        "label": "Bund"
+      }
+    ],
+    "keepsDays": {
+      "closed": 14,
+      "opened": 5
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "garlic",
+    "name": {
+      "de": "Knoblauch",
+      "en": "Garlic"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Knoblauch roh",
+      "en": "garlic raw"
+    },
+    "edibleShare": 0.85,
+    "gramsPerPiece": 50,
+    "packs": [
+      {
+        "grams": 150,
+        "label": "Netz, 3 Knollen"
+      },
+      {
+        "grams": 50,
+        "label": "lose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 90,
+      "opened": 21
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "potato-waxy",
+    "name": {
+      "de": "Kartoffeln, festkochend",
+      "en": "Potatoes, waxy"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Kartoffel geschält roh",
+      "en": "potato peeled raw"
+    },
+    "edibleShare": 0.85,
+    "gramsPerPiece": 100,
+    "cookedFactor": 1.0,
+    "packs": [
+      {
+        "grams": 2500,
+        "label": "Netz"
+      },
+      {
+        "grams": 1000,
+        "label": "Netz"
+      },
+      {
+        "grams": 100,
+        "label": "lose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 30,
+      "opened": 14
+    },
+    "labels": [],
+    "family": "potato",
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "cookedFactor": {
+        "key": "bognar-2002:table-21",
+        "quality": "published"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "potato-floury",
+    "name": {
+      "de": "Kartoffeln, mehligkochend",
+      "en": "Potatoes, floury"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Kartoffel geschält roh",
+      "en": "potato peeled raw"
+    },
+    "edibleShare": 0.85,
+    "gramsPerPiece": 120,
+    "cookedFactor": 1.0,
+    "packs": [
+      {
+        "grams": 2500,
+        "label": "Netz"
+      },
+      {
+        "grams": 1000,
+        "label": "Netz"
+      },
+      {
+        "grams": 120,
+        "label": "lose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 30,
+      "opened": 14
+    },
+    "labels": [],
+    "family": "potato",
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "cookedFactor": {
+        "key": "bognar-2002:table-21",
+        "quality": "published"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "carrot",
+    "name": {
+      "de": "Möhre",
+      "en": "Carrot"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Karotte Möhre roh",
+      "en": "carrot raw"
+    },
+    "edibleShare": 0.85,
+    "gramsPerPiece": 90,
+    "packs": [
+      {
+        "grams": 1000,
+        "label": "Beutel"
+      },
+      {
+        "grams": 90,
+        "label": "lose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 30,
+      "opened": 10
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "celeriac",
+    "name": {
+      "de": "Knollensellerie",
+      "en": "Celeriac"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Sellerie Knolle roh",
+      "en": "celeriac raw"
+    },
+    "edibleShare": 0.75,
+    "gramsPerPiece": 700,
+    "packs": [
+      {
+        "grams": 700,
+        "label": "lose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 60,
+      "opened": 7
+    },
+    "labels": [],
+    "family": "celery",
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "celery",
+    "name": {
+      "de": "Staudensellerie",
+      "en": "Celery"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Bleichsellerie Staudensellerie roh",
+      "en": "celery stalk raw"
+    },
+    "edibleShare": 0.75,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Staude"
+      }
+    ],
+    "keepsDays": {
+      "closed": 14,
+      "opened": 7
+    },
+    "labels": [],
+    "family": "celery",
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "kohlrabi",
+    "name": {
+      "de": "Kohlrabi",
+      "en": "Kohlrabi"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Kohlrabi roh",
+      "en": "kohlrabi raw"
+    },
+    "edibleShare": 0.7,
+    "gramsPerPiece": 400,
+    "packs": [
+      {
+        "grams": 400,
+        "label": "lose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 14,
+      "opened": 4
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "white-cabbage",
+    "name": {
+      "de": "Weißkohl",
+      "en": "White cabbage"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Weißkohl roh",
+      "en": "white cabbage raw"
+    },
+    "edibleShare": 0.8,
+    "gramsPerPiece": 1500,
+    "packs": [
+      {
+        "grams": 1500,
+        "label": "lose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 60,
+      "opened": 7
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "red-cabbage",
+    "name": {
+      "de": "Rotkohl, frisch",
+      "en": "Red cabbage, fresh"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Rotkohl roh",
+      "en": "red cabbage raw"
+    },
+    "edibleShare": 0.8,
+    "gramsPerPiece": 1400,
+    "packs": [
+      {
+        "grams": 1400,
+        "label": "lose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 60,
+      "opened": 7
+    },
+    "labels": [],
+    "family": "red-cabbage",
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "savoy-cabbage",
+    "name": {
+      "de": "Wirsing",
+      "en": "Savoy cabbage"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Wirsing roh",
+      "en": "savoy cabbage raw"
+    },
+    "edibleShare": 0.75,
+    "gramsPerPiece": 1000,
+    "packs": [
+      {
+        "grams": 1000,
+        "label": "lose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 21,
+      "opened": 5
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "cauliflower",
+    "name": {
+      "de": "Blumenkohl",
+      "en": "Cauliflower"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Blumenkohl roh",
+      "en": "cauliflower raw"
+    },
+    "edibleShare": 0.6,
+    "gramsPerPiece": 1000,
+    "cookedFactor": 1.0,
+    "packs": [
+      {
+        "grams": 1000,
+        "label": "lose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 10,
+      "opened": 4
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "cookedFactor": {
+        "key": "bognar-2002:table-19",
+        "quality": "published"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "broccoli",
+    "name": {
+      "de": "Brokkoli",
+      "en": "Broccoli"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Brokkoli roh",
+      "en": "broccoli raw"
+    },
+    "edibleShare": 0.65,
+    "gramsPerPiece": 500,
+    "cookedFactor": 1.11,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Stück"
+      }
+    ],
+    "keepsDays": {
+      "closed": 6,
+      "opened": 3
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "cookedFactor": {
+        "key": "bognar-2002:table-19",
+        "quality": "published"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "brussels-sprouts",
+    "name": {
+      "de": "Rosenkohl",
+      "en": "Brussels sprouts"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Rosenkohl roh",
+      "en": "brussels sprouts raw"
+    },
+    "edibleShare": 0.8,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Netz"
+      }
+    ],
+    "keepsDays": {
+      "closed": 7,
+      "opened": 4
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "spinach",
+    "name": {
+      "de": "Spinat, frisch",
+      "en": "Spinach, fresh"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Spinat roh",
+      "en": "spinach raw"
+    },
+    "edibleShare": 0.85,
+    "cookedFactor": 0.84,
+    "packs": [
+      {
+        "grams": 250,
+        "label": "Beutel"
+      },
+      {
+        "grams": 500,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 4,
+      "opened": 2,
+      "frozen": 180
+    },
+    "labels": [],
+    "family": "spinach",
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "cookedFactor": {
+        "key": "bognar-2002:table-18",
+        "quality": "published"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "lettuce",
+    "name": {
+      "de": "Kopfsalat",
+      "en": "Lettuce"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Kopfsalat roh",
+      "en": "lettuce raw"
+    },
+    "edibleShare": 0.75,
+    "gramsPerPiece": 350,
+    "packs": [
+      {
+        "grams": 350,
+        "label": "lose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 6,
+      "opened": 3
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "cucumber",
+    "name": {
+      "de": "Salatgurke",
+      "en": "Cucumber"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Gurke roh",
+      "en": "cucumber raw"
+    },
+    "edibleShare": 0.95,
+    "gramsPerPiece": 400,
+    "packs": [
+      {
+        "grams": 400,
+        "label": "lose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 10,
+      "opened": 4
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "tomato",
+    "name": {
+      "de": "Tomate",
+      "en": "Tomato"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Tomate roh",
+      "en": "tomato raw"
+    },
+    "edibleShare": 0.95,
+    "gramsPerPiece": 100,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Packung"
+      },
+      {
+        "grams": 100,
+        "label": "lose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 8,
+      "opened": 3
+    },
+    "labels": [],
+    "family": "tomato",
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "cherry-tomato",
+    "name": {
+      "de": "Kirschtomaten",
+      "en": "Cherry tomatoes"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Tomate Kirschtomate roh",
+      "en": "cherry tomato raw"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 250,
+        "label": "Schale"
+      },
+      {
+        "grams": 500,
+        "label": "Schale"
+      }
+    ],
+    "keepsDays": {
+      "closed": 8,
+      "opened": 4
+    },
+    "labels": [],
+    "family": "tomato",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "bell-pepper",
+    "name": {
+      "de": "Paprikaschote",
+      "en": "Bell pepper"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Gemüsepaprika roh",
+      "en": "sweet pepper raw"
+    },
+    "edibleShare": 0.8,
+    "gramsPerPiece": 170,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Beutel, 3 Stück"
+      },
+      {
+        "grams": 170,
+        "label": "lose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 10,
+      "opened": 4
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "chilli",
+    "name": {
+      "de": "Chilischote, frisch",
+      "en": "Chilli, fresh"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Chili Peperoni Schote roh",
+      "en": "chilli pepper raw"
+    },
+    "edibleShare": 0.85,
+    "gramsPerPiece": 12,
+    "packs": [
+      {
+        "grams": 50,
+        "label": "Beutel"
+      },
+      {
+        "grams": 12,
+        "label": "lose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 14,
+      "opened": 7,
+      "frozen": 180
+    },
+    "labels": [],
+    "family": "chilli",
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "courgette",
+    "name": {
+      "de": "Zucchini",
+      "en": "Courgette"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Zucchini roh",
+      "en": "courgette zucchini raw"
+    },
+    "edibleShare": 0.9,
+    "gramsPerPiece": 250,
+    "packs": [
+      {
+        "grams": 250,
+        "label": "lose"
+      },
+      {
+        "grams": 500,
+        "label": "Netz"
+      }
+    ],
+    "keepsDays": {
+      "closed": 10,
+      "opened": 4
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "aubergine",
+    "name": {
+      "de": "Aubergine",
+      "en": "Aubergine"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Aubergine roh",
+      "en": "aubergine raw"
+    },
+    "edibleShare": 0.85,
+    "gramsPerPiece": 300,
+    "packs": [
+      {
+        "grams": 300,
+        "label": "lose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 10,
+      "opened": 4
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "hokkaido-squash",
+    "name": {
+      "de": "Hokkaido-Kürbis",
+      "en": "Hokkaido squash"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Kürbis Hokkaido roh",
+      "en": "squash hokkaido raw"
+    },
+    "edibleShare": 0.8,
+    "gramsPerPiece": 1200,
+    "packs": [
+      {
+        "grams": 1200,
+        "label": "lose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 60,
+      "opened": 5
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "green-beans",
+    "name": {
+      "de": "Grüne Bohnen, frisch",
+      "en": "Green beans, fresh"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Bohne grün roh",
+      "en": "green beans raw"
+    },
+    "edibleShare": 0.95,
+    "cookedFactor": 0.93,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 6,
+      "opened": 3,
+      "frozen": 180
+    },
+    "labels": [],
+    "family": "green-beans",
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "cookedFactor": {
+        "key": "bognar-2002:table-20",
+        "quality": "published"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "mushrooms",
+    "name": {
+      "de": "Champignons",
+      "en": "Mushrooms"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Champignon roh",
+      "en": "mushroom raw"
+    },
+    "edibleShare": 0.95,
+    "packs": [
+      {
+        "grams": 250,
+        "label": "Schale"
+      },
+      {
+        "grams": 400,
+        "label": "Schale"
+      }
+    ],
+    "keepsDays": {
+      "closed": 6,
+      "opened": 3
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "radish",
+    "name": {
+      "de": "Radieschen",
+      "en": "Radishes"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Radieschen roh",
+      "en": "radish raw"
+    },
+    "edibleShare": 0.6,
+    "packs": [
+      {
+        "grams": 200,
+        "label": "Bund"
+      }
+    ],
+    "keepsDays": {
+      "closed": 7,
+      "opened": 3
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "beetroot",
+    "name": {
+      "de": "Rote Bete",
+      "en": "Beetroot"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Rote Bete roh",
+      "en": "beetroot raw"
+    },
+    "edibleShare": 0.8,
+    "gramsPerPiece": 150,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Beutel"
+      },
+      {
+        "grams": 150,
+        "label": "lose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 30,
+      "opened": 7
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "white-asparagus",
+    "name": {
+      "de": "Spargel, weiß",
+      "en": "White asparagus"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Spargel weiß roh",
+      "en": "asparagus white raw"
+    },
+    "edibleShare": 0.75,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Bund"
+      },
+      {
+        "grams": 1000,
+        "label": "Bund"
+      }
+    ],
+    "keepsDays": {
+      "closed": 4,
+      "opened": 2
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "parsley",
+    "name": {
+      "de": "Petersilie",
+      "en": "Parsley"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Petersilie Blatt roh",
+      "en": "parsley leaf raw"
+    },
+    "edibleShare": 0.75,
+    "packs": [
+      {
+        "grams": 40,
+        "label": "Bund"
+      }
+    ],
+    "keepsDays": {
+      "closed": 7,
+      "opened": 4,
+      "frozen": 180
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "coriander-leaf",
+    "name": {
+      "de": "Koriandergrün",
+      "en": "Coriander leaves"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Koriander Blatt roh",
+      "en": "coriander leaf raw"
+    },
+    "edibleShare": 0.8,
+    "packs": [
+      {
+        "grams": 20,
+        "label": "Bund"
+      }
+    ],
+    "keepsDays": {
+      "closed": 5,
+      "opened": 3,
+      "frozen": 180
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "dill",
+    "name": {
+      "de": "Dill",
+      "en": "Dill"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Dill roh",
+      "en": "dill raw"
+    },
+    "edibleShare": 0.75,
+    "packs": [
+      {
+        "grams": 25,
+        "label": "Bund"
+      }
+    ],
+    "keepsDays": {
+      "closed": 5,
+      "opened": 3,
+      "frozen": 180
+    },
+    "labels": [],
+    "family": "dill",
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "mint",
+    "name": {
+      "de": "Minze, frisch",
+      "en": "Mint, fresh"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Minze Pfefferminze roh",
+      "en": "mint leaves raw"
+    },
+    "edibleShare": 0.65,
+    "packs": [
+      {
+        "grams": 20,
+        "label": "Bund"
+      }
+    ],
+    "keepsDays": {
+      "closed": 5,
+      "opened": 3,
+      "frozen": 180
+    },
+    "labels": [],
+    "family": "mint",
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "chives",
+    "name": {
+      "de": "Schnittlauch",
+      "en": "Chives"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Schnittlauch roh",
+      "en": "chives raw"
+    },
+    "edibleShare": 0.95,
+    "packs": [
+      {
+        "grams": 25,
+        "label": "Bund"
+      }
+    ],
+    "keepsDays": {
+      "closed": 5,
+      "opened": 3,
+      "frozen": 180
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "basil",
+    "name": {
+      "de": "Basilikum, frisch",
+      "en": "Basil, fresh"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Basilikum roh",
+      "en": "basil raw"
+    },
+    "edibleShare": 0.7,
+    "packs": [
+      {
+        "grams": 15,
+        "label": "Topf"
+      }
+    ],
+    "keepsDays": {
+      "closed": 7,
+      "opened": 3
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "apple",
+    "name": {
+      "de": "Apfel",
+      "en": "Apple"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Apfel roh",
+      "en": "apple raw"
+    },
+    "edibleShare": 0.9,
+    "gramsPerPiece": 160,
+    "packs": [
+      {
+        "grams": 1000,
+        "label": "Beutel"
+      },
+      {
+        "grams": 160,
+        "label": "lose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 30,
+      "opened": 5
+    },
+    "labels": [],
+    "family": "apple",
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "banana",
+    "name": {
+      "de": "Banane",
+      "en": "Banana"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Banane roh",
+      "en": "banana raw"
+    },
+    "edibleShare": 0.65,
+    "gramsPerPiece": 180,
+    "packs": [
+      {
+        "grams": 180,
+        "label": "lose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 6,
+      "opened": 2
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "lemon",
+    "name": {
+      "de": "Zitrone",
+      "en": "Lemon"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Zitrone roh",
+      "en": "lemon raw"
+    },
+    "edibleShare": 0.65,
+    "gramsPerPiece": 120,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Netz"
+      },
+      {
+        "grams": 120,
+        "label": "lose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 21,
+      "opened": 5
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "orange",
+    "name": {
+      "de": "Orange",
+      "en": "Orange"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Orange Apfelsine roh",
+      "en": "orange raw"
+    },
+    "edibleShare": 0.7,
+    "gramsPerPiece": 220,
+    "packs": [
+      {
+        "grams": 1500,
+        "label": "Netz"
+      },
+      {
+        "grams": 220,
+        "label": "lose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 21,
+      "opened": 5
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "pomegranate",
+    "name": {
+      "de": "Granatapfel",
+      "en": "Pomegranate"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Granatapfel roh",
+      "en": "pomegranate raw"
+    },
+    "edibleShare": 0.6,
+    "gramsPerPiece": 300,
+    "packs": [
+      {
+        "grams": 300,
+        "label": "lose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 30,
+      "opened": 5
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  }
+]

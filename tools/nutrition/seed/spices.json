@@ -1,0 +1,561 @@
+[
+  {
+    "id": "salt",
+    "name": {
+      "de": "Salz",
+      "en": "Salt"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Speisesalz",
+      "en": "table salt"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "black-pepper",
+    "name": {
+      "de": "Pfeffer, schwarz",
+      "en": "Black pepper"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Pfeffer schwarz",
+      "en": "pepper black"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 50,
+        "label": "Streuer"
+      },
+      {
+        "grams": 100,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "sweet-paprika",
+    "name": {
+      "de": "Paprikapulver, edelsüß",
+      "en": "Paprika powder, sweet"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Paprika Pulver edelsüß",
+      "en": "paprika powder sweet"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 50,
+        "label": "Dose"
+      },
+      {
+        "grams": 100,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "chilli-flakes",
+    "name": {
+      "de": "Chiliflocken",
+      "en": "Chilli flakes"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Chili getrocknet",
+      "en": "chilli dried"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 40,
+        "label": "Streuer"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "family": "chilli",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "caraway",
+    "name": {
+      "de": "Kümmel, ganz",
+      "en": "Caraway seeds"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Kümmel",
+      "en": "caraway"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 40,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "cumin",
+    "name": {
+      "de": "Kreuzkümmel",
+      "en": "Cumin"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Kreuzkümmel Cumin",
+      "en": "cumin"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 40,
+        "label": "Dose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "cinnamon",
+    "name": {
+      "de": "Zimt, gemahlen",
+      "en": "Cinnamon, ground"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Zimt",
+      "en": "cinnamon"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 50,
+        "label": "Dose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "turmeric",
+    "name": {
+      "de": "Kurkuma, gemahlen",
+      "en": "Turmeric, ground"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Kurkuma",
+      "en": "turmeric"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 40,
+        "label": "Dose"
+      },
+      {
+        "grams": 100,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "nutmeg",
+    "name": {
+      "de": "Muskatnuss",
+      "en": "Nutmeg"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Muskatnuss",
+      "en": "nutmeg"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 20,
+        "label": "Glas"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "bay-leaf",
+    "name": {
+      "de": "Lorbeerblätter",
+      "en": "Bay leaves"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Lorbeerblatt getrocknet",
+      "en": "bay leaf dried"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 10,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "marjoram",
+    "name": {
+      "de": "Majoran, getrocknet",
+      "en": "Marjoram, dried"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Majoran getrocknet",
+      "en": "marjoram dried"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 15,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "thyme",
+    "name": {
+      "de": "Thymian, getrocknet",
+      "en": "Thyme, dried"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Thymian getrocknet",
+      "en": "thyme dried"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 15,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "oregano",
+    "name": {
+      "de": "Oregano, getrocknet",
+      "en": "Oregano, dried"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Oregano getrocknet",
+      "en": "oregano dried"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 15,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "juniper",
+    "name": {
+      "de": "Wacholderbeeren",
+      "en": "Juniper berries"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Wacholderbeere",
+      "en": "juniper berry"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 25,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  }
+]

@@ -1,0 +1,153 @@
+// The committed seeds and ranges, held against the tables of the plans. They need
+// no nutrition values.
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { IDS_BY_AISLE, INGREDIENT_IDS } from '../../src/data/ingredients/ids.ts';
+import { build, readInput } from './build.mjs';
+import * as tables from './lib/tables.mjs';
+
+const dir = new URL('.', import.meta.url).pathname;
+const input = await readInput(dir);
+const seeds = input.seeds as {
+  id: string;
+  name: { de: string; en: string };
+  state: string;
+  search: { de: string; en: string };
+  edibleShare: number;
+  gramsPerPiece?: number;
+  pieceStep?: number;
+  keepsDays: { closed: number; frozen?: number };
+  labels: string[];
+  family?: string;
+  rawAnimal?: true;
+}[];
+const seed = (id: string) => seeds.find((s) => s.id === id)!;
+
+const plan = (name: string) => readFileSync(new URL(`../../docs/plans/${name}`, import.meta.url), 'utf8');
+const wp2 = plan('WP-2.md');
+const between = (from: string, to: string) =>
+  wp2.slice(wp2.indexOf(from), wp2.indexOf(to, wp2.indexOf(from) + 1));
+const ticked = (text: string) => [...text.matchAll(/`([a-z0-9-]+)`/g)].map((m) => m[1]!);
+const sorted = <T>(list: T[]) => [...list].sort();
+
+describe('the tables of the build', () => {
+  it('hold the labels of the plan', () => {
+    const rows = [...between('| Labels | Ids |', '`lactose` means').matchAll(/^\| ([^|]+) \| ([^|]+) \|$/gm)]
+      .map(([, labels, ids]) => [labels!.toLowerCase().split(/, | and /), ids!.split(', ')] as const)
+      .filter(([labels]) => !['labels', 'none'].includes(labels[0]!));
+    const planned = Object.fromEntries(
+      rows.flatMap(([labels, ids]) => ids.map((id) => [id, sorted(labels)])),
+    );
+    const built = Object.fromEntries(
+      tables.LABEL_GROUPS.flatMap(([labels, ids]) => ids.map((id) => [id, sorted(labels)])),
+    );
+    expect(built).toEqual(planned);
+    expect(INGREDIENT_IDS.length - Object.keys(built).length).toBe(128);
+  });
+
+  it('hold the "without" ids of the plan', () => {
+    const rows = [
+      ...between('| "ohne …" in both names |', '`bratwurst` varies').matchAll(
+        /^\| ohne (\S.*?) \| (.+) \|$/gm,
+      ),
+    ];
+    const english: Record<string, string> = {
+      Milch: 'milk',
+      Ei: 'egg',
+      Gluten: 'gluten',
+      Wein: 'wine',
+      Alkohol: 'alcohol',
+    };
+    const planned = Object.fromEntries(
+      rows.flatMap(([, what, ids]) =>
+        ticked(ids!).map((id) => [id, what!.split(' und ').map((w) => english[w])]),
+      ),
+    );
+    expect(tables.WITHOUT).toEqual(planned);
+  });
+
+  it('hold the families, raw animal foods and piece steps of the plan', () => {
+    const families = [
+      ...between('### Families', '**Rule:**').matchAll(/^\| `([a-z-]+)` \|[^|]+\| (.+) \|$/gm),
+    ];
+    expect(tables.FAMILY_MEMBERS).toEqual(
+      Object.fromEntries(families.map(([, id, members]) => [id, members!.split(', ')])),
+    );
+    const raw = between('- **`rawAnimal`:**', 'Never for cured');
+    expect(sorted(tables.RAW_ANIMAL)).toEqual(
+      sorted(ticked(raw).filter((id) => INGREDIENT_IDS.includes(id))),
+    );
+    expect(tables.RAW_ANIMAL).toHaveLength(18);
+    const steps = between('| Step | Ids |', '- **Keeping times:**');
+    expect(tables.PIECE_STEPS).toEqual(
+      Object.fromEntries([
+        ...ticked(/^\| 1 \|.*$/m.exec(steps)![0]).map((id) => [id, 1]),
+        ...ticked(/^\| 0\.5 \|.*$/m.exec(steps)![0]).map((id) => [id, 0.5]),
+      ]),
+    );
+  });
+});
+
+describe('the seeds', () => {
+  it('are one per id, filed by aisle', () => {
+    for (const [aisle, ids] of Object.entries(IDS_BY_AISLE)) {
+      const file = JSON.parse(readFileSync(`${dir}seed/${aisle}.json`, 'utf8')) as { id: string }[];
+      expect(file.map((s) => s.id)).toEqual(ids);
+    }
+    expect(seeds).toHaveLength(199);
+  });
+
+  it('pass every rule that needs no nutrition value and no alias', () => {
+    const result = build({ ...input, matches: {}, extract: { foods: {} }, aliases: {} });
+    const rest = result.findings.filter(
+      (f) => f.rule !== 'aliases' && !(f.rule === 'sources' && f.values['field'] === 'nutrition'),
+    );
+    expect(rest).toEqual([]);
+  });
+
+  it('have a state and search words', () => {
+    for (const s of seeds) {
+      expect(['raw', 'dry', 'drained', 'ready']).toContain(s.state);
+      expect(s.search.de && s.search.en, s.id).toBeTruthy();
+      if (/-dry$/.test(s.id)) expect(s.state, s.id).toBe('dry');
+      if (/-can$/.test(s.id)) expect(s.state, s.id).toBe('drained');
+    }
+  });
+
+  it('have ranges for exactly these ids', () => {
+    expect(sorted(Object.keys(input.ranges))).toEqual(sorted([...INGREDIENT_IDS]));
+  });
+
+  it('count eggs, and know what may be frozen', () => {
+    const egg = seed('egg');
+    expect(Math.abs(egg.gramsPerPiece! * egg.edibleShare - 55)).toBeLessThanOrEqual(0.5);
+    for (const id of ['beef-mince', 'beef-stewing', 'mixed-rye-bread'])
+      expect(seed(id).keepsDays.frozen, id).toBeGreaterThan(0);
+    for (const id of ['egg', 'yoghurt-3-5', 'peas-frozen'])
+      expect(seed(id).keepsDays.frozen, id).toBeUndefined();
+  });
+
+  it('give every dish of the recipe plan its labels', () => {
+    const letters: [string, string][] = [
+      ['P', 'pork'],
+      ['M', 'meat'],
+      ['F', 'fish'],
+      ['N', 'nuts'],
+      ['G', 'gluten'],
+      ['L', 'lactose'],
+      ['E', 'egg'],
+      ['A', 'alcohol'],
+    ];
+    const dishes = plan('WP-3.md')
+      .split('\n')
+      .map((line) => line.split('|').map((cell) => cell.trim()))
+      .filter((cells) => /^`[a-z0-9-]+`$/.test(cells[1] ?? '') && /^\d+–\d+$/.test(cells[5] ?? ''));
+    expect(dishes).toHaveLength(74);
+    for (const cells of dishes) {
+      const items = cells[4]!.split(', ').map((item) => item.split(' ')[0]!);
+      const found = new Set(items.flatMap((id) => seed(id).labels));
+      const calculated = letters.filter(([, label]) => found.has(label)).map(([letter]) => letter);
+      expect(sorted(calculated), cells[1]).toEqual(sorted([...cells[8]!]));
+    }
+  });
+});

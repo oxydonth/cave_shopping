@@ -1,0 +1,398 @@
+[
+  {
+    "id": "rapeseed-oil",
+    "name": {
+      "de": "Rapsöl",
+      "en": "Rapeseed oil"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Rapsöl",
+      "en": "rapeseed oil"
+    },
+    "edibleShare": 1,
+    "gramsPerMl": 0.92,
+    "packs": [
+      {
+        "grams": 920,
+        "label": "Flasche, 1 l"
+      },
+      {
+        "grams": 690,
+        "label": "Flasche, 750 ml"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 90
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "gramsPerMl": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "olive-oil",
+    "name": {
+      "de": "Olivenöl",
+      "en": "Olive oil"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Olivenöl",
+      "en": "olive oil"
+    },
+    "edibleShare": 1,
+    "gramsPerMl": 0.92,
+    "packs": [
+      {
+        "grams": 690,
+        "label": "Flasche, 750 ml"
+      },
+      {
+        "grams": 460,
+        "label": "Flasche, 500 ml"
+      }
+    ],
+    "keepsDays": {
+      "closed": 540,
+      "opened": 90
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "gramsPerMl": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "sunflower-oil",
+    "name": {
+      "de": "Sonnenblumenöl",
+      "en": "Sunflower oil"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Sonnenblumenöl",
+      "en": "sunflower oil"
+    },
+    "edibleShare": 1,
+    "gramsPerMl": 0.92,
+    "packs": [
+      {
+        "grams": 920,
+        "label": "Flasche, 1 l"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 90
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "gramsPerMl": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "ghee",
+    "name": {
+      "de": "Butterschmalz (Ghee)",
+      "en": "Ghee (clarified butter)"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Butterschmalz",
+      "en": "clarified butter"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 250,
+        "label": "Stück"
+      },
+      {
+        "grams": 400,
+        "label": "Glas"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 90
+    },
+    "labels": ["lactose"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "wine-vinegar",
+    "name": {
+      "de": "Weinessig",
+      "en": "Wine vinegar"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Weinessig",
+      "en": "wine vinegar"
+    },
+    "edibleShare": 1,
+    "gramsPerMl": 1.01,
+    "packs": [
+      {
+        "grams": 750,
+        "label": "Flasche"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "gramsPerMl": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "mustard",
+    "name": {
+      "de": "Senf, mittelscharf (ohne Wein)",
+      "en": "Mustard, medium hot (without wine)"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Senf mittelscharf",
+      "en": "mustard"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 200,
+        "label": "Glas"
+      },
+      {
+        "grams": 250,
+        "label": "Tube"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 90
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "mayonnaise",
+    "name": {
+      "de": "Mayonnaise, 80 % Fett (ohne Milch)",
+      "en": "Mayonnaise, 80 % fat (without milk)"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Mayonnaise 80 % Fett",
+      "en": "mayonnaise 80% fat"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 250,
+        "label": "Glas"
+      },
+      {
+        "grams": 500,
+        "label": "Glas"
+      }
+    ],
+    "keepsDays": {
+      "closed": 180,
+      "opened": 60
+    },
+    "labels": ["egg"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "tahini",
+    "name": {
+      "de": "Tahin (Sesammus)",
+      "en": "Tahini (sesame paste)"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Sesammus Tahin",
+      "en": "sesame paste tahini"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 250,
+        "label": "Glas"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 90
+    },
+    "labels": [],
+    "family": "sesame",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "vegetable-broth-powder",
+    "name": {
+      "de": "Gemüsebrühe, Pulver (ohne Milch und Gluten)",
+      "en": "Vegetable stock powder (without milk or gluten)"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Gemüsebrühe Pulver trocken",
+      "en": "vegetable broth powder"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 150,
+        "label": "Dose"
+      },
+      {
+        "grams": 250,
+        "label": "Dose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 180
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  }
+]

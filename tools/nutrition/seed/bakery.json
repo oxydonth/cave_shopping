@@ -1,0 +1,266 @@
+[
+  {
+    "id": "mixed-rye-bread",
+    "name": {
+      "de": "Roggenmischbrot (ohne Milch)",
+      "en": "Mixed rye bread (without milk)"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Roggenmischbrot",
+      "en": "rye wheat bread"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Laib"
+      },
+      {
+        "grams": 750,
+        "label": "Laib"
+      },
+      {
+        "grams": 1000,
+        "label": "Laib"
+      }
+    ],
+    "keepsDays": {
+      "closed": 5,
+      "opened": 4,
+      "frozen": 60
+    },
+    "labels": ["gluten"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "wholemeal-bread",
+    "name": {
+      "de": "Vollkornbrot (ohne Milch)",
+      "en": "Wholemeal bread (without milk)"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Roggenvollkornbrot",
+      "en": "wholemeal rye bread"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Packung"
+      },
+      {
+        "grams": 750,
+        "label": "Laib"
+      }
+    ],
+    "keepsDays": {
+      "closed": 7,
+      "opened": 5,
+      "frozen": 60
+    },
+    "labels": ["gluten"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "toast-bread",
+    "name": {
+      "de": "Toastbrot, Weizen (ohne Milch)",
+      "en": "Wheat toast bread (without milk)"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Weizentoastbrot Toastbrot",
+      "en": "wheat toast bread"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 8,
+      "opened": 5,
+      "frozen": 60
+    },
+    "labels": ["gluten"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "wheat-roll",
+    "name": {
+      "de": "Weizenbrötchen (ohne Milch)",
+      "en": "Wheat roll (without milk)"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Weizenbrötchen Semmel",
+      "en": "wheat bread roll"
+    },
+    "edibleShare": 1,
+    "gramsPerPiece": 60,
+    "pieceStep": 0.5,
+    "packs": [
+      {
+        "grams": 60,
+        "label": "lose"
+      },
+      {
+        "grams": 300,
+        "label": "Beutel, 6 Aufbackbrötchen"
+      }
+    ],
+    "keepsDays": {
+      "closed": 2,
+      "opened": 2,
+      "frozen": 60
+    },
+    "labels": ["gluten"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "flatbread",
+    "name": {
+      "de": "Fladenbrot (ohne Milch und Ei)",
+      "en": "Flatbread (without milk or egg)"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Fladenbrot Weizen",
+      "en": "flat bread wheat"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Stück"
+      }
+    ],
+    "keepsDays": {
+      "closed": 2,
+      "opened": 2,
+      "frozen": 60
+    },
+    "labels": ["gluten"],
+    "family": "flatbread",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "lavash",
+    "name": {
+      "de": "Lavasch, dünnes Fladenbrot (ohne Milch)",
+      "en": "Lavash, thin flatbread (without milk)"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Fladenbrot dünn Weizen Lavash",
+      "en": "thin flat bread wheat"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 300,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 7,
+      "opened": 4,
+      "frozen": 60
+    },
+    "labels": ["gluten"],
+    "family": "flatbread",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  }
+]

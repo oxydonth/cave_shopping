@@ -1,0 +1,884 @@
+[
+  {
+    "id": "saffron",
+    "name": {
+      "de": "Safran",
+      "en": "Saffron"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Safran",
+      "en": "saffron"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 0.5,
+        "label": "Döschen"
+      },
+      {
+        "grams": 1,
+        "label": "Döschen"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "dried-lime",
+    "name": {
+      "de": "Getrocknete Limette, ganz",
+      "en": "Dried lime, whole"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Limette getrocknet",
+      "en": "lime dried"
+    },
+    "edibleShare": 1,
+    "gramsPerPiece": 5,
+    "pieceStep": 1,
+    "packs": [
+      {
+        "grams": 50,
+        "label": "Beutel"
+      },
+      {
+        "grams": 100,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "barberries",
+    "name": {
+      "de": "Berberitzen, getrocknet",
+      "en": "Barberries, dried"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Berberitze getrocknet",
+      "en": "barberry dried"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 100,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 180
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "sumac",
+    "name": {
+      "de": "Sumach",
+      "en": "Sumac"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Sumach",
+      "en": "sumac"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 100,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "pomegranate-molasses",
+    "name": {
+      "de": "Granatapfelsirup",
+      "en": "Pomegranate molasses"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Granatapfel Sirup",
+      "en": "pomegranate molasses syrup"
+    },
+    "edibleShare": 1,
+    "gramsPerMl": 1.35,
+    "packs": [
+      {
+        "grams": 405,
+        "label": "Flasche, 300 ml"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 180
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "gramsPerMl": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "verjuice",
+    "name": {
+      "de": "Verjus, saurer Traubensaft (ohne Alkohol)",
+      "en": "Verjuice, sour grape juice (without alcohol)"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Traubensaft unreif Verjus",
+      "en": "verjuice unripe grape juice"
+    },
+    "edibleShare": 1,
+    "gramsPerMl": 1.03,
+    "packs": [
+      {
+        "grams": 515,
+        "label": "Flasche, 500 ml"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 60
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "gramsPerMl": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "rose-water",
+    "name": {
+      "de": "Rosenwasser (ohne Alkohol)",
+      "en": "Rose water (without alcohol)"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Rosenwasser",
+      "en": "rose water"
+    },
+    "edibleShare": 1,
+    "gramsPerMl": 1.0,
+    "packs": [
+      {
+        "grams": 250,
+        "label": "Flasche, 250 ml"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 180
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "gramsPerMl": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "golpar",
+    "name": {
+      "de": "Golpar (persischer Bärenklau), gemahlen",
+      "en": "Golpar (Persian hogweed), ground"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Gewürz Samen gemahlen",
+      "en": "spice seeds ground"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 50,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "advieh",
+    "name": {
+      "de": "Advieh, persische Gewürzmischung (ohne Gluten)",
+      "en": "Advieh, Persian spice mix (without gluten)"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Gewürzmischung",
+      "en": "spice mix"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 50,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "cardamom",
+    "name": {
+      "de": "Kardamom, gemahlen",
+      "en": "Cardamom, ground"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Kardamom",
+      "en": "cardamom"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 20,
+        "label": "Glas"
+      },
+      {
+        "grams": 50,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "dried-mint",
+    "name": {
+      "de": "Minze, getrocknet",
+      "en": "Mint, dried"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Minze getrocknet",
+      "en": "mint dried"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 50,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "family": "mint",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "dried-fenugreek-leaf",
+    "name": {
+      "de": "Bockshornkleeblätter, getrocknet",
+      "en": "Fenugreek leaves, dried"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Bockshornklee Blatt getrocknet",
+      "en": "fenugreek leaf dried"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 100,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "dried-dill",
+    "name": {
+      "de": "Dill, getrocknet",
+      "en": "Dill, dried"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Dill getrocknet",
+      "en": "dill dried"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 50,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "family": "dill",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "ghormeh-herbs-dry",
+    "name": {
+      "de": "Ghormeh-Sabzi-Kräuter, getrocknet",
+      "en": "Ghormeh sabzi herbs, dried"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Kräuter getrocknet Mischung",
+      "en": "herbs dried mix"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 180,
+        "label": "Beutel"
+      },
+      {
+        "grams": 100,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "kashk",
+    "name": {
+      "de": "Kaschk, flüssig (ohne Gluten)",
+      "en": "Kashk, liquid (without gluten)"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Molke Sauermilch Konzentrat",
+      "en": "whey fermented dairy concentrate"
+    },
+    "edibleShare": 1,
+    "gramsPerMl": 1.15,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Glas"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 14
+    },
+    "labels": ["lactose"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "gramsPerMl": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "reshteh",
+    "name": {
+      "de": "Reschteh-Nudeln (ohne Ei)",
+      "en": "Reshteh noodles (without egg)"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Teigwaren eifrei trocken roh",
+      "en": "wheat noodles egg-free dried"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Packung"
+      },
+      {
+        "grams": 400,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 180
+    },
+    "labels": ["gluten"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "pistachio-slivers",
+    "name": {
+      "de": "Pistazienstifte",
+      "en": "Pistachio slivers"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Pistazie",
+      "en": "pistachio"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 100,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 90
+    },
+    "labels": ["nuts"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "almond-slivers",
+    "name": {
+      "de": "Mandelstifte",
+      "en": "Almond slivers"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Mandel süß geschält",
+      "en": "almond blanched"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 100,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 90
+    },
+    "labels": ["nuts"],
+    "family": "almonds",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "orange-peel-slivers",
+    "name": {
+      "de": "Orangenschalenstreifen, getrocknet",
+      "en": "Orange peel slivers, dried"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Orangenschale getrocknet",
+      "en": "orange peel dried"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 100,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "broad-beans-dry",
+    "name": {
+      "de": "Dicke Bohnen, getrocknet, geschält",
+      "en": "Broad beans, dried, peeled"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Dicke Bohne Saubohne reif",
+      "en": "broad bean mature dry"
+    },
+    "edibleShare": 1,
+    "cookedFactor": 2.5,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Packung"
+      },
+      {
+        "grams": 900,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": [],
+    "family": "broad-beans",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "cookedFactor": {
+        "key": "bognar-2002:table-20",
+        "quality": "analogue"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "tamarind-paste",
+    "name": {
+      "de": "Tamarindenpaste",
+      "en": "Tamarind paste"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Tamarinde Paste",
+      "en": "tamarind paste"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 400,
+        "label": "Glas"
+      },
+      {
+        "grams": 200,
+        "label": "Block"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 60
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  }
+]

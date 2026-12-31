@@ -1,0 +1,361 @@
+[
+  {
+    "id": "peas-frozen",
+    "name": {
+      "de": "Erbsen, tiefgefroren (ohne Milch)",
+      "en": "Peas, frozen (without milk)"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Erbse grün tiefgefroren",
+      "en": "peas green frozen"
+    },
+    "edibleShare": 1,
+    "cookedFactor": 0.89,
+    "packs": [
+      {
+        "grams": 450,
+        "label": "Beutel"
+      },
+      {
+        "grams": 750,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 90
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "cookedFactor": {
+        "key": "bognar-2002:table-20",
+        "quality": "published"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "spinach-frozen",
+    "name": {
+      "de": "Blattspinat, tiefgefroren (ohne Milch)",
+      "en": "Leaf spinach, frozen (without milk)"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Spinat tiefgefroren",
+      "en": "spinach frozen"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 450,
+        "label": "Beutel"
+      },
+      {
+        "grams": 750,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 90
+    },
+    "labels": [],
+    "family": "spinach",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "broad-beans-frozen",
+    "name": {
+      "de": "Dicke Bohnen, tiefgefroren",
+      "en": "Broad beans, frozen"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Dicke Bohne Saubohne tiefgefroren",
+      "en": "broad beans frozen"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 750,
+        "label": "Beutel"
+      },
+      {
+        "grams": 450,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 90
+    },
+    "labels": [],
+    "family": "broad-beans",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "kale-frozen",
+    "name": {
+      "de": "Grünkohl, tiefgefroren (ohne Milch und Gluten)",
+      "en": "Kale, frozen (without milk or gluten)"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Grünkohl tiefgefroren",
+      "en": "kale frozen"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 600,
+        "label": "Beutel"
+      },
+      {
+        "grams": 450,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 90
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "berries-frozen",
+    "name": {
+      "de": "Beerenmischung, tiefgefroren",
+      "en": "Mixed berries, frozen"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Beerenmischung tiefgefroren",
+      "en": "berries mixed frozen"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 750,
+        "label": "Beutel"
+      },
+      {
+        "grams": 300,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 90
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "saithe-frozen",
+    "name": {
+      "de": "Seelachsfilet, natur, tiefgefroren",
+      "en": "Saithe fillet, plain, frozen"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Köhler Seelachs Filet tiefgefroren roh",
+      "en": "saithe coalfish frozen raw"
+    },
+    "edibleShare": 1,
+    "cookedFactor": 0.8,
+    "packs": [
+      {
+        "grams": 400,
+        "label": "Packung"
+      },
+      {
+        "grams": 800,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 270,
+      "opened": 90
+    },
+    "labels": ["fish"],
+    "rawAnimal": true,
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "cookedFactor": {
+        "key": "bognar-2002:table-13",
+        "quality": "analogue"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "prawns-frozen",
+    "name": {
+      "de": "Garnelen, roh, geschält, tiefgefroren",
+      "en": "Prawns, raw, peeled, frozen"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Garnele roh tiefgefroren",
+      "en": "shrimp prawn raw frozen"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 225,
+        "label": "Beutel"
+      },
+      {
+        "grams": 500,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 270,
+      "opened": 90
+    },
+    "labels": ["fish"],
+    "rawAnimal": true,
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "green-beans-frozen",
+    "name": {
+      "de": "Grüne Bohnen, tiefgefroren",
+      "en": "Green beans, frozen"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Bohne grün tiefgefroren",
+      "en": "green beans frozen"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 750,
+        "label": "Beutel"
+      },
+      {
+        "grams": 450,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 365,
+      "opened": 90
+    },
+    "labels": [],
+    "family": "green-beans",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  }
+]
