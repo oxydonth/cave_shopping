@@ -27,6 +27,8 @@ export type RecipeRuleName =
   | 'dryBeans'
   | 'riceDays'
   | 'doneness'
+  | 'eggSet'
+  | 'proseFood'
   | 'cookEarly'
   | 'plateWeight'
   | 'extraField'
@@ -49,6 +51,11 @@ export interface Words {
   done: string[];
   units: string[];
   with: string[];
+  numbers: string[];
+  measures: string[];
+  sizes: string[];
+  negations: string[];
+  runny: string[];
 }
 export interface Classes {
   canBeRaw: Set<Id>;
@@ -56,6 +63,7 @@ export interface Classes {
   fat: Set<Id>;
   rice: Set<Id>;
   dryBeans: Set<Id>;
+  egg: Set<Id>;
 }
 /** `r` = raw, `p` = plate. */
 export type Mark = 'r' | 'p' | 'rp';
@@ -146,6 +154,38 @@ export const WORDS_EN: Words = {
     ...['piece', 'pieces', 'handful', 'handfuls', 'bunch', 'bunches'],
   ],
   with: ['with', 'mit'],
+  // Amounts in words. Cups are not measures: a cup of water is how a step says it.
+  numbers: [
+    ...['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'],
+    ...['fifteen', 'twenty', 'thirty', 'forty', 'fifty', 'hundred', 'thousand', 'dozen'],
+  ],
+  measures: [
+    ...['g', 'kg', 'gram', 'grams', 'kilo', 'kilos', 'ml', 'litre', 'litres', 'liter', 'liters'],
+    ...['tbsp', 'tsp', 'tablespoon', 'tablespoons', 'teaspoon', 'teaspoons'],
+  ],
+  sizes: ['small', 'large', 'big', 'medium', 'whole', 'more'],
+  negations: [
+    'do not',
+    "don't",
+    'no need',
+    'need not',
+    'not necessary',
+    'never',
+    'without waiting',
+    'skip',
+    'no longer',
+    'not',
+  ],
+  runny: [
+    'runny',
+    'soft-boiled',
+    'soft boiled',
+    'soft yolk',
+    'soft yolks',
+    'jammy',
+    'barely set',
+    'half set',
+  ],
 };
 
 const NOT_EATEN_RAW = new Set<Id>(['egg', 'spaetzle-fresh', 'potato-dumpling-dough']);
@@ -167,6 +207,7 @@ export const CLASSES: Classes = {
     'pinto-beans-dry',
     'broad-beans-dry',
   ]),
+  egg: new Set(['egg']),
 };
 
 const SERVINGS = 2; // at scale 1
@@ -174,6 +215,7 @@ const MAX_SHARE_OF_PLATE = 0.4;
 const FAT_HIGH = 12;
 const FAT_TOO_HIGH = 16;
 const MAX_STEP_LENGTH = 300;
+const MIN_BOILED_EGG = 8; // minutes
 const PIECE_TOLERANCE = 0.02;
 const MAX_PLATE: Record<Slot, number> = { breakfast: 440, lunch: 760, dinner: 760, snack: 320 };
 
@@ -195,6 +237,48 @@ const escape = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const anyOf = (words: string[]) => `(?<![\\p{L}])(?:${words.map(escape).join('|')})(?![\\p{L}])`;
 const has = (text: string, words: string[]) =>
   words.length > 0 && new RegExp(anyOf(words), 'iu').test(prose(text));
+/** Sentences, with their references kept. A decimal point does not end one. */
+const sentences = (step: string) => step.split(/(?<=[.!?;])\s+/);
+
+/** The words of the sign, and whether a sentence takes them back ("no need to wait until …"). */
+function signs(steps: string[], sign: string[], ctx: RuleContext): { said: boolean; denied: boolean } {
+  const found = { said: false, denied: false };
+  if (sign.length === 0) return found;
+  for (const sentence of steps.flatMap(sentences)) {
+    const text = prose(sentence);
+    const at = text.search(new RegExp(anyOf(sign), 'iu'));
+    if (at < 0) continue;
+    const clause = text
+      .slice(0, at)
+      .split(/[,:;(]/)
+      .at(-1)!;
+    if (has(clause, ctx.words.negations)) found.denied = true;
+    else found.said = true;
+  }
+  return found;
+}
+
+/** The head noun of a food's name in one language, with its plural and singular. */
+function nouns(full: string): string[] {
+  const head = (
+    full
+      .split(/[,(]/)[0]!
+      .toLowerCase()
+      .match(/\p{L}{2,}/gu) ?? []
+  ).at(-1);
+  if (!head) return [];
+  const forms = [head, `${head}s`, `${head}es`, `${head}n`, head.replace(/s$/, ''), head.replace(/es$/, '')];
+  return [...new Set(forms.filter((f) => f.length > 2 || f === head))];
+}
+const wordsOf = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+
+/** A food's whole name, with its plural and singular. */
+function phrases(full: string): string[] {
+  const name = full.split(/[,(]/)[0]!.trim().toLowerCase();
+  const forms = [name, `${name}s`, `${name}es`, `${name}n`, name.replace(/s$/, ''), name.replace(/es$/, '')];
+  return [...new Set(forms.filter((f) => f.length > 2 || f === name))];
+}
+const nounsOf = (ingredient: Ingredient) => [...nouns(ingredient.name.en), ...nouns(ingredient.name.de)];
 
 /**
  * Stands in for WP4's `nutrition` at scale 1 until that exists: foods with a
@@ -262,6 +346,9 @@ function differences(recipe: Recipe, row: ExpectedRow, ctx: RuleContext): string
     minutes: recipe.minutes.active !== row.minutes.active || recipe.minutes.total !== row.minutes.total,
     leftovers:
       recipe.leftovers.days !== row.leftovers.days || recipe.leftovers.freezable !== row.leftovers.freezable,
+    grams:
+      sorted(recipe.items.map((i) => `${i.ingredientId}:${i.grams}`)) !==
+      sorted(row.items.map(([id, grams]) => `${id}:${grams}`)),
     labels: sorted(labelsOf(recipe, ctx.ingredients)) !== sorted(row.labels),
     marks:
       marks(recipe.items.map((i) => [i.ingredientId, markOf(i)])) !==
@@ -297,8 +384,15 @@ export const RULES: Record<RecipeRuleName, Rule> = {
     return found;
   }),
   typedAmount: error('typedAmount', (r, ctx) => {
-    const typed = new RegExp(`(?:\\d+(?:[.,/]\\d+)?|[½¼¾])\\s*${anyOf(ctx.words.units)}`, 'iu');
-    return r.steps.flatMap((s, step) => (typed.test(prose(s)) ? [{ step: step + 1 }] : []));
+    const digits = '(?:\\d+(?:[.,/]\\d+)?|[½¼¾])';
+    const numbers = `(?:${digits}|${anyOf(ctx.words.numbers)})`;
+    const foods = [...ctx.ingredients.values()].flatMap(nounsOf);
+    const typed = [
+      new RegExp(`${digits}\\s*${anyOf(ctx.words.units)}`, 'iu'),
+      new RegExp(`${numbers}[\\s-]+${anyOf(ctx.words.measures)}`, 'iu'),
+      new RegExp(`${numbers}\\s+(?:${anyOf(ctx.words.sizes)}\\s+)?${anyOf(foods)}`, 'iu'),
+    ];
+    return r.steps.flatMap((s, step) => (typed.some((t) => t.test(prose(s))) ? [{ step: step + 1 }] : []));
   }),
   unusedItem: error('unusedItem', (r, ctx) =>
     perItem(
@@ -354,7 +448,14 @@ export const RULES: Record<RecipeRuleName, Rule> = {
     perItem(r.items, (i) => {
       if (!i.plate) return false;
       const naming = r.steps.filter((s) => names(s, i.ingredientId));
-      return !naming.some((s) => has(s, ctx.words.serve)) || naming.some((s) => has(s, ctx.words.mix));
+      if (!naming.some((s) => has(s, ctx.words.serve)) || naming.some((s) => has(s, ctx.words.mix)))
+        return true;
+      // Named in words or by reference, it may not go into another bowl either.
+      const food = ctx.ingredients.get(i.ingredientId);
+      const called = food ? nounsOf(food) : [];
+      return r.steps
+        .flatMap(sentences)
+        .some((s) => (names(s, i.ingredientId) || has(s, called)) && intoBowl(prose(s), ctx));
     }),
   ),
   plateCore: error('plateCore', (r, ctx) => {
@@ -419,11 +520,57 @@ export const RULES: Record<RecipeRuleName, Rule> = {
       ? [{ days: r.leftovers.days }]
       : [],
   ),
-  doneness: error('doneness', (r, ctx) =>
-    r.steps.some((s) => has(s, ctx.words.done))
+  doneness: error('doneness', (r, ctx) => {
+    const sign = signs(r.steps, ctx.words.done, ctx);
+    return sign.said && !sign.denied
       ? []
-      : perItem(r.items, (i) => ctx.ingredients.get(i.ingredientId)?.rawAnimal === true),
-  ),
+      : perItem(r.items, (i) => ctx.ingredients.get(i.ingredientId)?.rawAnimal === true);
+  }),
+  // A warning, so that own recipes (WP12) are told and not refused.
+  eggSet: warning('eggSet', (r, ctx) => {
+    const eggs = r.items.filter((i) => ctx.classes.egg.has(i.ingredientId));
+    if (eggs.length === 0) return [];
+    const runny = signs(r.steps, ctx.words.runny, ctx).said;
+    const short = r.steps.some(
+      (s) =>
+        eggs.some((i) => names(s, i.ingredientId)) &&
+        sentences(s).some((part) => {
+          const minutes = /(\d+)\s*(?:minutes?|Minuten)/i.exec(part);
+          return !!minutes && Number(minutes[1]) < MIN_BOILED_EGG && has(part, ctx.words.boil);
+        }),
+    );
+    return runny || short ? eggs.map((i) => ({ ingredientId: i.ingredientId })) : [];
+  }),
+  // A food that a step speaks of and the list lacks would be neither bought nor counted.
+  // Only the whole name counts: "water" alone is not rose water.
+  proseFood: warning('proseFood', (r, ctx) => {
+    const listed = r.items.flatMap((i) => {
+      const name = ctx.ingredients.get(i.ingredientId)?.name;
+      return name ? [name.en.toLowerCase(), name.de.toLowerCase()] : [];
+    });
+    const unlisted = new Map<string, Id>();
+    for (const food of ctx.ingredients.values()) {
+      if (r.items.some((i) => i.ingredientId === food.id)) continue;
+      for (const phrase of [food.name.en, food.name.de].flatMap(phrases))
+        if (!listed.some((name) => name.includes(phrase))) unlisted.set(wordsOf(phrase).join(' '), food.id);
+    }
+    if (unlisted.size === 0) return [];
+    // Each step is read once, word by word, and runs of words are looked up among the names.
+    const longest = Math.max(...[...unlisted.keys()].map((phrase) => wordsOf(phrase).length));
+    const found = new Map<Id, number>();
+    r.steps.forEach((s, step) => {
+      const words = wordsOf(prose(s));
+      for (let at = 0; at < words.length; at++)
+        for (let length = longest; length > 0; length--) {
+          const id = unlisted.get(words.slice(at, at + length).join(' '));
+          if (!id) continue;
+          if (!found.has(id)) found.set(id, step + 1);
+          at += length - 1;
+          break;
+        }
+    });
+    return [...found].map(([ingredientId, step]) => ({ ingredientId, step }));
+  }),
   cookEarly: error('cookEarly', (r, ctx) =>
     perItem(r.items, (i) => {
       const food = ctx.ingredients.get(i.ingredientId);
@@ -468,6 +615,16 @@ export const RULES: Record<RecipeRuleName, Rule> = {
     return differences(r, row, ctx).map((field) => ({ field }));
   }),
 };
+
+/** Does the sentence put something into or over another bowl? */
+function intoBowl(sentence: string, ctx: RuleContext): boolean {
+  return (
+    has(sentence, ctx.words.mix) ||
+    /(?<![\p{L}])(?:stir|stirred|spoon|spooned)(?![\p{L}])[^.]*?(?<![\p{L}])(?:into|over)(?![\p{L}])(?!\s+(?:a |its own |their own )?(?:small )?bowl)/iu.test(
+      sentence,
+    )
+  );
+}
 
 /** Added fat per standard serving. */
 function addedFat(recipe: Recipe, ctx: RuleContext): number {

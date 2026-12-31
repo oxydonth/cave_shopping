@@ -27,8 +27,10 @@ const FOODS = [
   food('oil', 'Oil', 'Öl', 900, { aisle: 'oils' }),
   food('salt', 'Salt', 'Salz', 0, { aisle: 'spices' }),
   food('pulse', 'Pulse', 'Hülse', 300, { aisle: 'grains' }),
+  food('yolk', 'Yolk egg', 'Dotterei', 150, { aisle: 'dairy' }),
+  food('moss', 'Moss', 'Moos', 10),
   food('pebble', 'Pebble egg', 'Kieselei', 100, { gramsPerPiece: 50, pieceStep: 1, aisle: 'dairy' }),
-  food('cut', 'Cut', 'Stück', 150, { rawAnimal: true, aisle: 'meat', keepsDays: { closed: 2, opened: 1 } }),
+  food('cut', 'Shank', 'Haxe', 150, { rawAnimal: true, aisle: 'meat', keepsDays: { closed: 2, opened: 1 } }),
 ];
 const ingredients = new Map(FOODS.map((f) => [f.id, f]));
 const set = (...ids: Id[]) => new Set(ids);
@@ -38,6 +40,7 @@ const classes: Classes = {
   fat: set('oil'),
   rice: set('grain'),
   dryBeans: set('pulse'),
+  egg: set('yolk'),
 };
 
 const good: Recipe = {
@@ -102,7 +105,15 @@ const broken: Record<RecipeRuleName, Recipe[]> = {
   title: [change({ title: { en: '', de: ' ' } })],
   slots: [change({ slots: [] })],
   stepRefs: [step(0, 'Cut {leek}.'), step(0, 'Cut {root} and {root:0.5}.'), step(0, 'Cut {root:half}.')],
-  typedAmount: [step(0, 'Add 200 g of water.'), step(0, 'Add ½ tsp of spice.'), step(0, 'Add 2l water.')],
+  typedAmount: [
+    step(0, 'Add 200 g of water.'),
+    step(0, 'Add ½ tsp of spice.'),
+    step(0, 'Add 2l water.'),
+    step(0, 'Add two hundred grams of it.'),
+    step(0, 'Add two tablespoons of water.'),
+    step(0, 'Wash 3 roots.'),
+    step(0, 'Wash three small leaves of moss and two mosses.'),
+  ],
   unusedItem: [step(2, 'Add water and simmer until soft.')],
   stepShape: [change({ steps: good.steps.slice(0, 3) }), step(0, `{root} ${'x'.repeat(300)}`)],
   groups: [item('grain', { group: 'rice' }), item('leaf', { group: 'side' })],
@@ -112,6 +123,9 @@ const broken: Record<RecipeRuleName, Recipe[]> = {
   plateStep: [
     step(3, 'Strew {leaf} over everything.'),
     step(3, 'Put {leaf} in a bowl and stir in the juices.'),
+    also({ ingredientId: 'oil', grams: 0 }, 'Stir the leaf into the pot.'),
+    step(2, 'Simmer {grain} with {salt}. Spoon the leaf over it.'),
+    step(2, 'Simmer {grain} with {salt} and fold in the leaf.'),
   ],
   plateCore: [item('leaf', { grams: 5000 }), change({ items: [{ ...good.items[3]! }] })],
   plateNamed: [
@@ -124,7 +138,16 @@ const broken: Record<RecipeRuleName, Recipe[]> = {
   fatTooHigh: [item('oil', { grams: 33 })],
   dryBeans: [also({ ingredientId: 'pulse', grams: 100 }, 'Boil {pulse} hard.')],
   riceDays: [change({ leftovers: { days: 2, freezable: true } })],
-  doneness: [also({ ingredientId: 'cut', grams: 200 }, 'Fry {cut}.')],
+  doneness: [
+    also({ ingredientId: 'cut', grams: 200 }, 'Fry {cut}.'),
+    also({ ingredientId: 'cut', grams: 200 }, 'Fry {cut}; do not wait until no pink is left.'),
+    also({ ingredientId: 'cut', grams: 200 }, 'Fry {cut}. No need to wait until the juices run clear.'),
+  ],
+  eggSet: [
+    also({ ingredientId: 'yolk', grams: 100 }, 'Boil {yolk} for 5 minutes.'),
+    also({ ingredientId: 'yolk', grams: 100 }, 'Fry {yolk} and leave the middle runny.'),
+  ],
+  proseFood: [step(0, 'Wash the moss.')],
   cookEarly: [also({ ingredientId: 'cut', grams: 200 })],
   plateWeight: [item('root', { grams: 9000 })],
   extraField: [
@@ -135,6 +158,7 @@ const broken: Record<RecipeRuleName, Recipe[]> = {
   band: [item('oil', { grams: 40 })],
   table: [
     change({ minutes: { active: 10, total: 35 } }),
+    item('root', { grams: 401 }),
     change({ title: { ...good.title, en: 'Other' } }),
     item('leaf', { raw: undefined }),
     change({ slots: ['dinner'] }),
@@ -144,7 +168,7 @@ const broken: Record<RecipeRuleName, Recipe[]> = {
 };
 
 describe('rules', () => {
-  it('number 27', () => expect(Object.keys(RULES)).toHaveLength(27));
+  it('number 29', () => expect(Object.keys(RULES)).toHaveLength(29));
 
   it('report nothing on a good recipe', () => expect(checkRecipe(good, ctx)).toEqual([]));
 
@@ -159,9 +183,18 @@ describe('rules', () => {
     ]);
   });
 
+  it('allow set eggs, long boiling, cups of water and a sign that stands', () => {
+    const eggs = (text: string) => found(also({ ingredientId: 'yolk', grams: 100 }, text), 'eggSet');
+    expect(eggs('Boil {yolk} for 10 minutes.')).toEqual([]);
+    expect(eggs('Fry {yolk} until no longer runny, never soft-boiled.')).toEqual([]);
+    expect(found(step(0, 'Add one cup of water and fill two bowls.'), 'typedAmount')).toEqual([]);
+    const cut = also({ ingredientId: 'cut', grams: 200 }, 'Do not rush. Fry {cut} until no pink is left.');
+    expect(found(cut, 'doneness')).toEqual([]);
+  });
+
   it('change levels and run only what is asked', () => {
     const fat = item('oil', { grams: 40 });
-    expect(checkRecipe(fat, ctx).map((f) => f.rule)).toEqual(['fatTooHigh', 'band']);
+    expect(checkRecipe(fat, ctx).map((f) => f.rule)).toEqual(['fatTooHigh', 'band', 'table']);
     expect(
       checkRecipe(fat, ctx, { only: ['fatTooHigh'], levels: { fatTooHigh: 'warning' } }).map((f) => f.level),
     ).toEqual(['warning']);

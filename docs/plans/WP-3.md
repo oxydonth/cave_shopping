@@ -114,11 +114,11 @@ Writing rules:
 ```ts
 type RuleName = 'ids' | 'items' | 'title' | 'slots' | 'stepRefs' | 'typedAmount' | 'unusedItem' | 'stepShape' | 'groups' | 'pieces'
   | 'rawHeated' | 'rawMissing' | 'plateStep' | 'plateCore' | 'plateNamed' | 'plateTwice'
-  | 'fatMissing' | 'fatHigh' | 'fatTooHigh' | 'dryBeans' | 'riceDays' | 'doneness' | 'cookEarly' | 'plateWeight' | 'extraField' | 'band' | 'table';
+  | 'fatMissing' | 'fatHigh' | 'fatTooHigh' | 'dryBeans' | 'riceDays' | 'doneness' | 'eggSet' | 'proseFood' | 'cookEarly' | 'plateWeight' | 'extraField' | 'band' | 'table';
 type Level = 'error' | 'warning';
 interface Finding { recipeId: Id; rule: RuleName; level: Level; params: Record<string, string | number> }   // no sentences
-interface Words { heat: string[]; mix: string[]; serve: string[]; fat: string[]; soak: string[]; boil: string[]; done: string[]; units: string[]; with: string[] }
-interface Classes { canBeRaw: Set<Id>; seasoning: Set<Id>; fat: Set<Id>; rice: Set<Id>; dryBeans: Set<Id> }
+interface Words { heat: string[]; mix: string[]; serve: string[]; fat: string[]; soak: string[]; boil: string[]; done: string[]; units: string[]; with: string[]; numbers: string[]; measures: string[]; sizes: string[]; negations: string[]; runny: string[] }
+interface Classes { canBeRaw: Set<Id>; seasoning: Set<Id>; fat: Set<Id>; rice: Set<Id>; dryBeans: Set<Id>; egg: Set<Id> }
 interface RuleContext { ingredients: ReadonlyMap<Id, Ingredient>; words: Words; classes: Classes; expected?: Expected }
 interface Rule { level: Level; run(recipe: Recipe, ctx: RuleContext): Omit<Finding, 'level'>[] }
 export const RULES: Record<RuleName, Rule>;
@@ -132,12 +132,12 @@ WP12 picks rules with `only`, changes levels with `levels`, passes its own word 
 |---|---|---|
 | `ids`, `items`, `title`, `slots` | error | Unknown ingredient; no item, grams not above 0 or the same ingredient twice; no title in any language; no slot |
 | `stepRefs` | error | `{…}` names a food that is not an item, or the parts of one food add up to more than 1 |
-| `typedAmount` | error | A number followed by a word from `units` in a step. Minutes, °C, cm and "2 minutes" are fine |
+| `typedAmount` | error | A number followed by a word from `units`, or a number in digits or words followed by a measure or the name of a food. A cup of water in words is allowed. Minutes, °C, cm and "2 minutes" are fine |
 | `unusedItem` | error | An item outside `seasoning` that no step names |
 | `stepShape`, `groups` | error | Number or length of steps outside the rules above; only some of the items without `plate` have a `group`, or a `plate` item has one |
 | `rawHeated` | error | A step that names a `raw` item contains a `heat` word (fry, boil, simmer, bake, grill …). Authors therefore give raw items their own step |
 | `rawMissing` | error | An item from `canBeRaw` without `raw`, and no step that **names it** contains a `heat` word. A later step that heats something else does not count. If a sauce is stirred first and heated in the next step, the author names the item again there or lists the exception in `allowed` |
-| `plateStep` | error | No step names a `plate` item together with a `serve` word (serve, bowl, plate, on top, at the table), or a step that names it has a `mix` word (stir in, fold in, toss, mix) |
+| `plateStep` | error | No step names a `plate` item together with a `serve` word (serve, bowl, plate, on top, at the table), or a step that names it has a `mix` word (stir in, fold in, toss, mix); or a sentence that names it, also in words, mixes it or spoons or stirs it into or over something else than a bowl |
 | `plateCore` | error | A `plate` item gives more than 40% of the kcal, or every item is `plate` |
 | `plateNamed` | error | A word of a `plate` item's English or German name stands in that title before "with" or "mit" (`words.with`). Group words are left to the reviewer |
 | `plateTwice` | error | Two or more `plate` rows of the same ingredient in one dish. Built-in recipes already fail at `items`; the rule stands alone for WP12 |
@@ -147,7 +147,9 @@ WP12 picks rules with `only`, changes levels with `levels`, passes its own word 
 | `fatTooHigh` | error | More than 16 g |
 | `dryBeans` | error | Dry beans without `soak` and `boil` words and `prepAhead` of at least 5 hours |
 | `riceDays` | error | Cooked rice with `leftovers.days` over 1 |
-| `doneness`, `cookEarly` | error | A `rawAnimal` item and no `done` word (no pink, juice runs clear, flakes, falls apart); `cookEarly` false although a `rawAnimal` item outside the aisle `frozen` keeps 2 days or less |
+| `doneness`, `cookEarly` | error | A `rawAnimal` item and no `done` word (no pink, juice runs clear, flakes, falls apart), or a sign that is taken back ("no need to wait until …"); `cookEarly` false although a `rawAnimal` item outside the aisle `frozen` keeps 2 days or less |
+| `eggSet` | warning | An egg is called runny or soft-boiled, or a sentence boils it for under 8 minutes. A built-in recipe fails its test; an own recipe (WP12) only warns |
+| `proseFood` | warning | A step speaks of a food of the list that is not among the items |
 | `plateWeight` | warning | Cooked weight per serving above 760 g (lunch, dinner), 440 g (breakfast) or 320 g (snack), since WP4 caps plates at 850, 600 and 400 g |
 | `extraField` | error | Any field that is not in `Recipe`, such as typed calories |
 | `band`, `table` | error | Calculated kcal outside the band; titles, slots, minutes, leftovers, labels or marks differ from `expected` |
@@ -309,7 +311,7 @@ Faults found in WP10's trial come back as invented examples: correct the recipe,
 | Done when | Test |
 |---|---|
 | Calories are calculated, never typed in | `extraField` and `band` pass for all; doubling the oil in a sample breaks `band` |
-| Every rule can fail | For each of the 27 rules, one broken invented recipe is reported and one good one is not; `only` and `levels` work; without `expected` nothing crashes |
+| Every rule can fail | For each of the 29 rules, one broken invented recipe is reported and one good one is not; `only` and `levels` work; without `expected` nothing crashes |
 | Data is complete | 40, 27, 10 and 8; every row of the table has a file and the other way round; `fa` and `faLatin` for all Persian dishes, `yeralma-yumurta` included, no Arabic ك or ي; every id exists in WP2's list |
 | Labels work | WP4's `recipeLabels` equals the table; an added pork item in a sample is noticed |
 | Marks for the food selector are right | The marks equal the table. Broken samples: cucumber marked `plate` but stirred into the yoghurt; carrot marked `raw` in a step that fries it; radish without a mark that is only sliced, while a later step boils eggs; butter spread on bread without `raw`; bread at half the kcal marked `plate`; "Carrot salad with egg" with the carrot marked `plate`. The table of invented choices in section 1 is recalculated with `fitFor`: no number may fall, and for each fitting dish no avoided food in the avoided state remains |
