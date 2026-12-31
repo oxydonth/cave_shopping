@@ -83,7 +83,7 @@ export default {
     'Bring plenty of water with {salt:0.25} to the boil, add the drained rice and boil for 5 to 7 minutes, until soft outside but firm inside. Drain.',
     'Put {rapeseed-oil:0.5} in a non-stick pot, layer the rice with {parsley}, {coriander-leaf}, {dill}, {chives} and {garlic}, wrap the lid in a cloth and steam on the lowest heat for about 30 minutes.',
     'Crush {saffron}, soak it in hot water and pour it over a little of the rice.',
-    'Mix {wheat-flour} with {turmeric} and {salt:0.5} on a plate and turn the fish in it.',
+    'Mix {wheat-flour} with {turmeric} and {salt:0.5} on a plate and turn the fish in it. Throw away the rest and wash the plate and your hands.',
     'Fry the fish in {rapeseed-oil:0.5} over medium heat for 3 to 4 minutes a side, until it is opaque all through and flakes easily.',
     'Put {lemon} wedges in their own bowl at the table. Serve the fish with the herb rice and share the crust in the same way as the rice.',
     'Rice leftovers: never leave them in the pot. Spread them flat in a shallow box, into the fridge within 1 hour, eat within 24 hours and reheat only once, until steaming. Chill the fish within 2 hours and eat it the next day at the latest.',

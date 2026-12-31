@@ -61,7 +61,7 @@ export default {
     'Add {white-beans-can}, rinsed, and {black-pepper}, simmer for 3 minutes and blend until smooth; thin with water if needed.',
     'Toast {pumpkin-seeds} in a dry pan for 2 minutes and put them in a small bowl at the table.',
     'Put {sour-cream} in a small bowl and {mixed-rye-bread} on a plate; everyone takes what they like at the table.',
-    'Leftovers: fill shallow boxes and get them into the fridge within 2 hours, at 7 °C or colder. Until then or at the table, hot food stays at 60 °C or more. Reheat until steaming.',
+    'Leftovers: into shallow boxes and the fridge within 2 hours, at 7 °C or colder; hot food stays at 60 °C or more until then. Pack the sour cream apart and eat it cold; reheat only the rest, until steaming.',
   ],
   minutes: {
     active: 15,

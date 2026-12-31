@@ -64,7 +64,7 @@ export default {
     'Chop the chives finely. Stir {quark-low-fat}, {yoghurt-3-5}, {chives}, {rapeseed-oil}, {black-pepper} and {salt:0.5} until smooth.',
     'Cut {cucumber}, {radish} and {onion} into separate small bowls; everyone takes what they like at the table.',
     'Drain the potatoes and serve them with the herb quark. Peel them at the table.',
-    'Leftovers: fill shallow boxes and get them into the fridge within 2 hours, at 7 °C or colder. Until then or at the table, hot food stays at 60 °C or more. Reheat until steaming.',
+    'Leftovers: into shallow boxes and the fridge within 2 hours, at 7 °C or colder; hot food stays at 60 °C or more until then. Pack the quark and vegetables apart and eat it cold; reheat only the rest, until steaming.',
   ],
   minutes: {
     active: 15,

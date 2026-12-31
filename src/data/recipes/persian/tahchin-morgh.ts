@@ -81,7 +81,7 @@ export default {
     'Brush a lidded oven dish with {rapeseed-oil:0.5}. Press in the yoghurt rice, add the chicken, cover with the plain rice and press down.',
     'Bake covered for about 60 minutes, until the bottom is golden and the egg is set all the way through. Rest 5 minutes, then turn out.',
     'Fry {barberries} with a few drops of water for 1 minute and serve them in a small bowl at the table.',
-    'Slice {cucumber} and {tomato} into separate small bowls; everyone takes what they like. Share the crust in the same way as the rice.',
+    'Slice {cucumber} and {tomato} into separate small bowls; everyone takes what they like. Share the crust in the same way as the rice. Keep leftover cucumber and tomato apart in the fridge and eat it cold.',
     'Rice leftovers: never leave them in the pot. Spread them flat in a shallow box, into the fridge within 1 hour, eat within 24 hours and reheat only once, until steaming. To freeze, do it within that same hour.',
   ],
   minutes: {

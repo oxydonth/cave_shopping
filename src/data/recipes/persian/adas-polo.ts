@@ -85,7 +85,7 @@ export default {
     'Bring plenty of water with {salt:0.25} to the boil, add the drained rice and boil for 5 to 7 minutes, until soft outside but firm inside. Drain.',
     'Put {rapeseed-oil:0.4} in a non-stick pot, layer rice and lentils in it, drizzle {saffron} water (saffron crushed in hot water) on top, wrap the lid in a cloth and steam on the lowest heat for about 30 minutes.',
     'Fry {raisins} in {rapeseed-oil:0.2} for 1 minute until plump, and serve them in a small bowl at the table.',
-    'Spoon {yoghurt-3-5} into a bowl. Serve the rice with the mince and share the crust in the same way as the rice.',
+    'Spoon {yoghurt-3-5} into a bowl. Serve the rice with the mince and share the crust in the same way as the rice. Keep leftover yoghurt apart in the fridge and eat it cold.',
     'Rice leftovers: never leave them in the pot. Spread them flat in a shallow box, into the fridge within 1 hour, eat within 24 hours and reheat only once, until steaming. To freeze, do it within that same hour. Chill the mince within 2 hours too.',
   ],
   minutes: {

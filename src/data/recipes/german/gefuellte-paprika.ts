@@ -66,7 +66,7 @@ export default {
     'Fry {onion} in {rapeseed-oil} until soft, add {garlic}, {tomato-paste} and {sweet-paprika} for 1 minute, then take off the stove and cool a little.',
     'Knead the onion mixture with {beef-mince}, the rice, {black-pepper} and {salt:0.75}. Fill the peppers with it.',
     'Put {chopped-tomatoes} with {salt:0.25} in a deep oven dish, stand {bell-pepper} in it, cover and bake for about 45 minutes, until the centre has had 70 °C for 2 minutes, no pink is left and the juices run clear.',
-    'Put {yoghurt-3-5} in a small bowl at the table; everyone takes what they like.',
+    'Put {yoghurt-3-5} in a small bowl at the table; everyone takes what they like. Keep leftover yoghurt apart in the fridge and eat it cold.',
     'Rice leftovers: never leave them in the pot. Spread them flat in a shallow box, into the fridge within 1 hour, eat within 24 hours and reheat only once, until steaming. To freeze, do it within that same hour.',
   ],
   minutes: {

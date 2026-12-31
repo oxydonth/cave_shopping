@@ -72,7 +72,7 @@ export default {
     'Fry the patties, which hold {onion}, in {rapeseed-oil} in a wide non-stick pan over medium-low heat for 6 to 8 minutes a side, in batches, until the centre has had 70 °C for 2 minutes, no pink is left and the juices run clear.',
     'Slice {tomato} into its own bowl and {gherkins} into another; put {parsley} in a third. Everyone takes what they like.',
     'Serve the patties warm, with {flatbread} on a plate beside them.',
-    'Leftovers: fill shallow boxes and get them into the fridge within 2 hours, at 7 °C or colder. Until then or at the table, hot food stays at 60 °C or more. Reheat until steaming.',
+    'Leftovers: into shallow boxes and the fridge within 2 hours, at 7 °C or colder; hot food stays at 60 °C or more until then. Pack the tomato, gherkins and parsley apart and eat it cold; reheat only the rest, until steaming.',
   ],
   minutes: {
     active: 35,

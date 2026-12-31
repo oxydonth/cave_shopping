@@ -63,7 +63,7 @@ export default {
     'Melt {butter} in a pan. Stir {cornstarch} into a little of the cold milk, then pour it with the rest of the {milk-1-5} onto the butter and simmer for 2 minutes, stirring.',
     'Take the sauce off the stove, whisk in {mustard}, {salt:0.75}, {black-pepper} and the juice of {lemon}, and lay in the halved eggs.',
     'Put {lettuce} in a bowl at the table, with {rapeseed-oil} beside it in a small jug. Serve the eggs and sauce over the potatoes.',
-    'Leftovers: fill shallow boxes and get them into the fridge within 2 hours, at 7 °C or colder. Until then or at the table, hot food stays at 60 °C or more. Reheat until steaming.',
+    'Leftovers: into shallow boxes and the fridge within 2 hours, at 7 °C or colder; hot food stays at 60 °C or more until then. Pack the lettuce apart and eat it cold; reheat only the rest, until steaming.',
   ],
   minutes: {
     active: 20,

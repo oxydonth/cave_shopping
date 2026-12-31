@@ -67,7 +67,7 @@ export default {
     'Fry {spaetzle-fresh} in {butter:0.5} for about 5 minutes until hot, then layer them with the cheese in an oven dish, with {salt} and {black-pepper}.',
     'Bake for about 10 minutes, until the cheese has melted.',
     'Put {lettuce}, {cucumber} and {chives} in separate bowls. Shake {wine-vinegar} and {rapeseed-oil:0.7} with a spoonful of water in a jar and put it beside them; everyone dresses their own at the table.',
-    'Leftovers: fill shallow boxes and get them into the fridge within 2 hours, at 7 °C or colder. Until then or at the table, hot food stays at 60 °C or more. Reheat until steaming.',
+    'Leftovers: into shallow boxes and the fridge within 2 hours, at 7 °C or colder; hot food stays at 60 °C or more until then. Pack the salad and dressing apart and eat it cold; reheat only the rest, until steaming.',
   ],
   minutes: {
     active: 25,

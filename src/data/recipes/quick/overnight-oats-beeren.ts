@@ -43,7 +43,7 @@ export default {
   steps: [
     'Put {berries-frozen} in a small pan and boil, stirring, until the whole amount bubbles, then 3 minutes more, not in the microwave. Cool quickly in a shallow bowl set in cold water, cover and chill.',
     'Stir {rolled-oats}, {yoghurt-3-5}, {milk-1-5} and {honey} together in a box, close it and put it in the fridge overnight. No raw berries go in.',
-    'In the morning fill two bowls with the oats and spoon the cooled berries on top.',
+    'In the morning fill two bowls with the oats and put the cooled berries in their own bowl; everyone takes what they like.',
     'Put {pumpkin-seeds} in a small bowl; everyone takes what they like.',
     'Keep the oats and berries covered and apart in the fridge, at 7 °C or colder, for no more than 2 days.',
   ],

@@ -59,7 +59,7 @@ export default {
     'Add {spinach-frozen} and cook, stirring, until thawed and the water has gone. Season with {salt} and {black-pepper}.',
     'Make hollows, break in {egg}, cover and cook on low heat for about 6 minutes, until whites and yolks are set all the way through.',
     'Put {yoghurt-3-5} in a small bowl and {flatbread} on a plate at the table; everyone takes what they like.',
-    'Leftovers: fill shallow boxes and get them into the fridge within 2 hours, at 7 °C or colder. Until then or at the table, hot food stays at 60 °C or more. Reheat until steaming.',
+    'Leftovers: into shallow boxes and the fridge within 2 hours, at 7 °C or colder; hot food stays at 60 °C or more until then. Pack the yoghurt apart and eat it cold; reheat only the rest, until steaming.',
   ],
   minutes: {
     active: 15,

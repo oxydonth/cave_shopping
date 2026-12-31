@@ -64,7 +64,7 @@ export default {
     'Roll the dough out as thin as you can on baking paper. Spread {sour-cream} and {quark-low-fat}, stirred with {salt:0.25} and {black-pepper}, over it.',
     'Scatter {onion} and {bacon} on top and bake on the hot tray for 10 to 12 minutes, until the edges are brown and crisp.',
     'Put {lettuce} and {chives} in separate bowls. Shake {wine-vinegar}, {rapeseed-oil:0.4} and {salt:0.25} in a jar; everyone dresses their own at the table.',
-    'Leftovers: fill shallow boxes and get them into the fridge within 2 hours, at 7 °C or colder. Until then or at the table, hot food stays at 60 °C or more. Reheat until steaming.',
+    'Leftovers: into shallow boxes and the fridge within 2 hours, at 7 °C or colder; hot food stays at 60 °C or more until then. Pack the salad and dressing apart and eat it cold; reheat only the rest, until steaming.',
   ],
   minutes: {
     active: 25,

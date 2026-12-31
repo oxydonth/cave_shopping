@@ -68,7 +68,7 @@ export default {
     'Add {potato-waxy}, {chopped-tomatoes}, {black-pepper} and {salt} and simmer for 10 minutes.',
     'Add the drained rice and hot water to one finger width above it. Boil until the water has sunk into the rice.',
     'Cover with a cloth-wrapped lid and steam on the lowest heat for about 25 minutes, until the rice and potatoes are soft and the centre has had 70 °C for 2 minutes, no pink is left and the juices run clear.',
-    'Slice {cucumber} into its own bowl at the table; everyone takes what they like.',
+    'Slice {cucumber} into its own bowl at the table; everyone takes what they like. Keep leftover cucumber apart in the fridge and eat it cold.',
     'Rice leftovers: never leave them in the pot. Spread them flat in a shallow box, into the fridge within 1 hour, eat within 24 hours and reheat only once, until steaming. To freeze, do it within that same hour.',
   ],
   minutes: {

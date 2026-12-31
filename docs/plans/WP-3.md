@@ -93,7 +93,7 @@ Writing rules:
 | Cabbage and carrot in a dressed slaw, cucumber in the potato salad; butter spread on bread | `raw` only |
 | Frozen berries, boiled as in section 4 and spooned on top | `plate`, not `raw` |
 | Lemon in a dressing that is already mixed | `raw` only |
-| Marinade that is grilled with the meat; onion in hot potato-salad brine | none |
+| Marinade that is grilled with the meat; onion simmered in the potato-salad brine | none |
 | Carrot or celeriac fried, roasted or stewed | no `raw`; `plate` only if it is cooked and served separately |
 | Bread beside soup or stew; fried onions, fried barberries or oven chips put on top at the table; kashk simmered in its own small pan | `plate` |
 | Bread under a topping and the ham on it, capers in caper sauce, bacon baked onto dough | no `plate`: the dish is built on it |
@@ -231,7 +231,7 @@ The bands come from the draft grams and rounded food values, ±8%, dinners held 
 | `mast-o-khiar` | Yoghurt with cucumber and mint · Joghurt mit Gurke und Minze · ماست و خیار · Mast-o Khiar | S | yoghurt-3-5 360 **r**, cucumber 140 **r**, raisins 30 **rp**, dried-mint 1, salt 1 | 160–190 | 5/5 | 1 | L |
 | `khorma-gerdu` | Dates with walnuts · Datteln mit Walnüssen · خرما و گردو · Khorma-o Gerdu | S | dates 100 **r**, walnuts 30 **r** | 220–260 | 3/3 | 0 | N |
 | `gemuesesticks-kraeuterquark` | Vegetable sticks with herb quark · Gemüsesticks mit Kräuterquark | S | quark-low-fat 250 **r**, carrot 150 **r**, kohlrabi 100 **rp**, bell-pepper 80 **rp**, chives 10 **r**, rapeseed-oil 10, salt 1 | 170–200 | 10/10 | 1 | L |
-| `obst-nuesse` | Fruit with almonds · Obst mit Mandeln | S | apple 250 **rp**, orange 200 **rp**, almonds 30 **r** | 190–220 | 3/3 | 0 | N |
+| `obst-nuesse` | Fruit with almonds · Obst mit Mandeln | S | apple 250 **r**, orange 200 **rp**, almonds 30 **r** | 190–220 | 3/3 | 0 | N |
 | `apfel-erdnussmus` | Apple with peanut butter · Apfel mit Erdnussmus | S | apple 360 **r**, peanut-butter 40 | 200–240 | 3/3 | 0 | N |
 | `kakao-banane` | Banana cocoa milk · Bananen-Kakao | S | milk-1-5 400 **r**, banana 200 **r**, cocoa 15 | 190–230 | 5/5 | 0 | L |
 | `ei-rohkost` | Boiled eggs with raw vegetables · Gekochte Eier mit Rohkost | S | egg 220, cucumber 200 **rp**, radish 100 **rp**, mustard 10 **p**, salt 1, black-pepper 0.3 | 160–190 | 12/12 | 1 | E |

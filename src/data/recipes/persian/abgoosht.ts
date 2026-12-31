@@ -87,7 +87,7 @@ export default {
     'Ladle the broth into bowls. Lift out the solids, remove the limes and mash everything else coarsely.',
     'Put {flatbread} on a plate at the table, to tear into the broth and to wrap the mash in.',
     'Put {radish} and {mint} in separate small bowls; everyone takes what they like.',
-    'Leftovers: fill shallow boxes and get them into the fridge within 2 hours, at 7 °C or colder. Until then or at the table, hot food stays at 60 °C or more. Reheat until steaming.',
+    'Leftovers: into shallow boxes and the fridge within 2 hours, at 7 °C or colder; hot food stays at 60 °C or more until then. Pack the radish and mint apart and eat it cold; reheat only the rest, until steaming.',
   ],
   minutes: {
     active: 20,

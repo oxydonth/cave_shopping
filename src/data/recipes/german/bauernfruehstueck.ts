@@ -65,7 +65,7 @@ export default {
     'Add {onion} and {ham-cooked} and fry uncovered for 5 minutes until golden.',
     'Whisk {egg} with {milk-1-5}, {salt} and {black-pepper}, pour over, cover and cook on low heat until set all the way through.',
     'Put {tomato} and {chives} in separate small bowls and {gherkins} in another; everyone takes what they like at the table.',
-    'Leftovers: fill shallow boxes and get them into the fridge within 2 hours, at 7 °C or colder. Until then or at the table, hot food stays at 60 °C or more. Reheat until steaming.',
+    'Leftovers: into shallow boxes and the fridge within 2 hours, at 7 °C or colder; hot food stays at 60 °C or more until then. Pack the tomato, chives and gherkins apart and eat it cold; reheat only the rest, until steaming.',
   ],
   minutes: {
     active: 20,

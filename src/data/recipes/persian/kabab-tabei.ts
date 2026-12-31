@@ -63,7 +63,7 @@ export default {
     'Halve {tomato}, add to the pan with {onion:0.5} in rings and {salt:0.25}, and cook covered for about 8 minutes until the tomatoes are soft.',
     'Put {radish} and {parsley} in separate small bowls; everyone takes what they like.',
     'Serve the kebab and tomatoes with {flatbread} on a plate at the table.',
-    'Leftovers: fill shallow boxes and get them into the fridge within 2 hours, at 7 °C or colder. Until then or at the table, hot food stays at 60 °C or more. Reheat until steaming.',
+    'Leftovers: into shallow boxes and the fridge within 2 hours, at 7 °C or colder; hot food stays at 60 °C or more until then. Pack the radish and parsley apart and eat it cold; reheat only the rest, until steaming.',
   ],
   minutes: {
     active: 20,

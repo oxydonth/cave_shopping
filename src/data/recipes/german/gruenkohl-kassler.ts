@@ -50,7 +50,7 @@ export default {
   steps: [
     'Peel the potatoes, cut them into pieces and dice the onion.',
     'Fry {onion} in {rapeseed-oil} until soft, add {kale-frozen} and a cup of water and simmer covered for 25 minutes.',
-    'Lay {kassler} on the kale, sprinkle {rolled-oats} around it, cover and simmer for 20 minutes more, until the meat is hot right through.',
+    'Lay {kassler} on the kale, sprinkle {rolled-oats} around it, cover and simmer for 20 minutes more, until its middle has had 70 °C for 2 minutes. No thermometer: cut the thickest piece; it must steam and be as hot inside as outside. It stays pink, being cured.',
     'Meanwhile boil {potato-waxy} with {salt:0.5} for about 20 minutes until soft.',
     'Season the kale with {black-pepper} and {salt:0.5}. Put {mustard} in a small bowl at the table and serve the meat, sliced, with kale and potatoes.',
     'Leftovers: fill shallow boxes and get them into the fridge within 2 hours, at 7 °C or colder. Until then or at the table, hot food stays at 60 °C or more. Reheat until steaming.',

@@ -45,7 +45,7 @@ export default {
     'Put {berries-frozen} in a small pan and boil, stirring, until the whole amount bubbles, then 3 minutes more. Do not use the microwave. Cool quickly in a shallow bowl set in cold water; never serve them raw.',
     'Stir {quark-low-fat}, {milk-1-5} and {honey} until smooth and fill two bowls.',
     'Slice {banana} into a small bowl and put {pumpkin-seeds} in another; everyone takes what they like.',
-    'Spoon the cooled berries and the chosen toppings over the quark. Eat soon; if it is for tomorrow, keep quark and berries covered in the fridge.',
+    'Serve the cooled berries in their own bowl beside the quark; everyone takes what they like. Eat soon; if it is for tomorrow, keep quark and berries covered in the fridge.',
   ],
   minutes: {
     active: 10,

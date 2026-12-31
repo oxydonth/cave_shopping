@@ -81,7 +81,7 @@ export default {
     'Bring plenty of water with {salt:0.25} to the boil, add the drained rice and boil for 5 to 7 minutes, until soft outside but firm inside. Drain.',
     'Put {rapeseed-oil:0.5} in a non-stick pot, layer rice and bean mixture alternately, wrap the lid in a cloth and steam on the lowest heat for about 30 minutes.',
     'Cut {tomato} and {cucumber} into separate small bowls and put {lemon} wedges in another; everyone takes what they like.',
-    'Serve the rice with the bowls at the table and share the crust in the same way as the rice.',
+    'Serve the rice with the bowls at the table and share the crust in the same way as the rice. Keep leftover tomato, cucumber and lemon apart in the fridge and eat it cold.',
     'Rice leftovers: never leave them in the pot. Spread them flat in a shallow box, into the fridge within 1 hour, eat within 24 hours and reheat only once, until steaming. To freeze, do it within that same hour.',
   ],
   minutes: {

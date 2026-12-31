@@ -80,7 +80,7 @@ export default {
     'Boil {broad-beans-frozen} for 3 minutes, drain, and slip off the tough skins if you like. Note: broad beans are not for people with G6PD deficiency (favism).',
     'Put {rapeseed-oil:0.6} in a non-stick pot, layer the rice with the beans and {dill}, wrap the lid in a cloth and steam on the lowest heat for about 35 minutes.',
     'Crush {saffron}, soak it in hot water and pour it over a little of the steamed rice.',
-    'Spoon {yoghurt-3-5} into a bowl at the table. Serve the rice with the meat and its juices, and share the crust in the same way as the rice.',
+    'Spoon {yoghurt-3-5} into a bowl at the table. Serve the rice with the meat and its juices, and share the crust in the same way as the rice. Keep leftover yoghurt apart in the fridge and eat it cold.',
     'Rice leftovers: never leave them in the pot. Spread them flat in a shallow box, into the fridge within 1 hour, eat within 24 hours and reheat only once, until steaming. To freeze, do it within that same hour. Chill the meat within 2 hours too.',
   ],
   minutes: {

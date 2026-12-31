@@ -78,7 +78,7 @@ export default {
     'Simmer covered for about 20 minutes until soft. Mash about half in the pot and season with {black-pepper} and {nutmeg}.',
     'Meanwhile boil {egg} for 10 minutes, until set all the way through. Cool, peel, chop and put it in its own small bowl.',
     'Put {sour-cream} and {chives} in separate small bowls and {mixed-rye-bread} on a plate; everyone takes what they like at the table.',
-    'Leftovers: fill shallow boxes and get them into the fridge within 2 hours, at 7 °C or colder. Until then or at the table, hot food stays at 60 °C or more. Reheat until steaming.',
+    'Leftovers: into shallow boxes and the fridge within 2 hours, at 7 °C or colder; hot food stays at 60 °C or more until then. Pack the sour cream, chives and chopped egg apart and eat it cold; reheat only the rest, until steaming.',
   ],
   minutes: {
     active: 20,

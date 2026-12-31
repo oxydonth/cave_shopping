@@ -54,7 +54,7 @@ export default {
     'Add {onion}, {caraway}, {marjoram}, {salt} and {black-pepper} and fry uncovered for about 8 minutes until golden and soft.',
     'In a second pan fry {egg} in {rapeseed-oil:0.25}, covered, until set all the way through, and put them on a plate.',
     'Put {gherkins} in a small bowl. Serve the potatoes, and at the table everyone takes egg and gherkins as they like.',
-    'Leftovers: fill shallow boxes and get them into the fridge within 2 hours, at 7 °C or colder. Until then or at the table, hot food stays at 60 °C or more. Reheat until steaming.',
+    'Leftovers: into shallow boxes and the fridge within 2 hours, at 7 °C or colder; hot food stays at 60 °C or more until then. Pack the gherkins apart and eat it cold; reheat only the rest, until steaming.',
   ],
   minutes: {
     active: 25,

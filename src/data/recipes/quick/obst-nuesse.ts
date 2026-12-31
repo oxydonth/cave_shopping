@@ -13,7 +13,6 @@ export default {
       ingredientId: 'apple',
       grams: 250,
       raw: true,
-      plate: true,
     },
     {
       ingredientId: 'orange',
@@ -28,8 +27,9 @@ export default {
     },
   ],
   steps: [
-    'Cut {apple} into wedges and peel {orange}; put each in its own bowl so everyone can take what they like.',
-    'Share {almonds} between two small plates.',
+    'Cut {apple} into wedges and share them between two plates.',
+    'Peel {orange} and put it in its own bowl; everyone takes what they like.',
+    'Share {almonds} between the plates.',
   ],
   minutes: {
     active: 3,

@@ -1804,7 +1804,7 @@ export const expected: Expected = {
     title: { en: 'Fruit with almonds', de: 'Obst mit Mandeln' },
     slots: ['snack'],
     items: [
-      ['apple', 250, 'rp'],
+      ['apple', 250, 'r'],
       ['orange', 200, 'rp'],
       ['almonds', 30, 'r'],
     ],

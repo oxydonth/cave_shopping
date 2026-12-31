@@ -86,7 +86,7 @@ export default {
     'Bring plenty of water with {salt:0.25} to the boil, add the drained rice and boil for 5 to 7 minutes, until soft outside but firm inside. Drain.',
     'Put {rapeseed-oil:0.4} in a non-stick pot, add the rice in a heap, pour the saffron water over part of it, wrap the lid in a cloth and steam on the lowest heat for about 30 minutes.',
     'Just before serving, rinse {barberries} and fry them with {sugar} in {rapeseed-oil:0.2} on low heat for 1 minute only, then scatter them over the rice.',
-    'Slice {cucumber} into its own bowl at the table; everyone takes what they like. Share the rice crust in the same way as the rice, and serve the chicken with its sauce.',
+    'Slice {cucumber} into its own bowl at the table; everyone takes what they like. Share the rice crust in the same way as the rice, and serve the chicken with its sauce. Keep leftover cucumber apart in the fridge and eat it cold.',
     'Rice leftovers: never leave them in the pot. Spread them flat in a shallow box, into the fridge within 1 hour, eat within 24 hours and reheat only once, until steaming. To freeze, do it within that same hour. Chill the chicken within 2 hours too.',
   ],
   minutes: {
