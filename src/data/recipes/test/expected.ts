@@ -1838,4 +1838,7 @@ export const expected: Expected = {
 };
 
 /** Every warning and every exception to `rawMissing`, each with its reason. No other error can be allowed. */
-export const allowed: Record<Id, { rule: RecipeRuleName; reason: string }[]> = {};
+export const allowed: Record<Id, { rule: RecipeRuleName; reason: string }[]> = {
+  'ghormeh-sabzi': [{ rule: 'fatHigh', reason: 'The herbs are fried dark and the rice has its crust' }],
+  'frikadellen-kohlrabi': [{ rule: 'fatHigh', reason: 'Patties fried in oil and a butter sauce' }],
+};
