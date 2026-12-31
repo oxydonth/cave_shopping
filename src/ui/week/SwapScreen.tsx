@@ -2,15 +2,15 @@
 // one tap takes another dish.
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import type { Id, WeekPlan } from '../../domain/types.ts';
+import type { Id, Meal, WeekPlan } from '../../domain/types.ts';
 import { formatDate, formatKcal, formatMinutes } from '../../i18n/format.ts';
 import { t, tn } from '../../i18n/index.ts';
 import { Button, DishName, Row, Rows, Screen, StateView } from '../base/index.ts';
 import { diffDays, mealKey, SLOTS } from '../model/logic.ts';
 import { dishTitle, personName } from '../model/names.ts';
 import { planAt } from '../model/plans.ts';
-import { swapCandidates, type SwapCandidate, type Swaps } from '../model/swapCandidates.ts';
-import { batchById, members } from '../model/weekView.ts';
+import { swapCandidates, swapTarget, type SwapCandidate, type Swaps } from '../model/swapCandidates.ts';
+import { members } from '../model/weekView.ts';
 import { usePort, useSnapshot, useToday, type Snapshot } from '../port.ts';
 import { foodName, foodNames, inSentence } from './names.ts';
 import { rememberWeek } from './remember.ts';
@@ -45,14 +45,16 @@ function Others({ others, snapshot: s }: { others: Swaps['others']; snapshot: Sn
       </Button>
       {open && (
         <Rows label={t('ui.week.others')}>
-          {others.map(({ recipeId, because, overTime }) => (
+          {others.map(({ recipeId, because, overTime, keeps }) => (
             <Row
               key={recipeId}
               title={<DishName recipe={s.recipes.get(recipeId)!} />}
               detail={
-                overTime === undefined
-                  ? reason(because)
-                  : t('ui.week.tooLong', { time: formatMinutes(overTime) })
+                overTime !== undefined
+                  ? t('ui.week.tooLong', { time: formatMinutes(overTime) })
+                  : keeps !== undefined
+                    ? t('ui.week.keepsShort')
+                    : reason(because)
               }
             />
           ))}
@@ -77,11 +79,10 @@ export function SwapScreen() {
 
   const date = key?.split('|')[1];
   const plan = planAt(s, date ?? today);
-  const meal = plan?.meals.find((m) => mealKey(m) === key);
-  const batch = plan && meal?.batchId ? batchById(plan, meal.batchId) : undefined;
   // "Only for me": one person of several who eat the dish.
-  const eating = plan?.meals.filter((m) => m.batchId === batch?.id) ?? [];
-  const only = eaters?.length === 1 && eating.some((m) => m.personId !== eaters[0]) ? eaters[0] : undefined;
+  const all = plan && key ? swapTarget({ snapshot: s, plan, mealKey: key }) : null;
+  const only =
+    eaters?.length === 1 && all?.eating.some((m) => m.personId !== eaters[0]) ? eaters[0] : undefined;
 
   const take = async (plan: WeekPlan, recipeId: Id, date: string) => {
     // Once only, also if tapped twice.
@@ -176,14 +177,15 @@ export function SwapScreen() {
     );
   }
 
-  if (!plan || !meal) return frame(<StateView text={t('ui.week.tapDish')} />);
-  const old = batch && s.recipes.get(batch.recipeId);
-  if (!batch || !old || batch.cooked || meal.date < today)
-    return frame(<StateView text={t('ui.week.locked')} />);
+  if (!plan || !key || !all) return frame(<StateView text={t('ui.week.tapDish')} />);
+  const { batch, open } = all;
+  const old = s.recipes.get(batch.recipeId);
+  if (batch.cooked || date! < today) return frame(<StateView text={t('ui.week.locked')} />);
+  const slot = key.split('|')[2] as Meal['slot'];
   const { candidates, others } = swapCandidates({
     snapshot: s,
     plan,
-    mealKey: key!,
+    mealKey: key,
     today,
     ...(only && { only }),
     ...(until && { until }),
@@ -191,8 +193,17 @@ export function SwapScreen() {
   return frame(
     <>
       <div>
-        <h2 className={styles.instead}>{t('ui.week.instead', { dish: dishTitle(old) })}</h2>
-        <p className={styles.muted}>{t('ui.week.changes', { meals: mealsOf(plan, batch.id, only) })}</p>
+        <h2 className={styles.instead}>
+          {old ? t('ui.week.instead', { dish: dishTitle(old) }) : t('ui.week.choose')}
+        </h2>
+        <p className={styles.muted}>
+          {open
+            ? t('ui.week.mealWhen', {
+                day: formatDate(date!, 'weekday'),
+                slot: inSentence(t(`ui.week.${slot}`)),
+              })
+            : t('ui.week.changes', { meals: mealsOf(plan, batch.id, only) })}
+        </p>
       </div>
       {!candidates.length && <StateView text={t('ui.week.noSwaps')} />}
       <Rows>
@@ -201,7 +212,7 @@ export function SwapScreen() {
             key={c.recipeId}
             title={<DishName recipe={s.recipes.get(c.recipeId)!} />}
             detail={detail(c)}
-            onClick={() => void take(c.plan, c.recipeId, meal.date)}
+            onClick={() => void take(c.plan, c.recipeId, date!)}
           />
         ))}
       </Rows>

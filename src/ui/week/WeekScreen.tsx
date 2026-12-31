@@ -18,6 +18,8 @@ import { Day } from './Day.tsx';
 import { MealSheet } from './MealSheet.tsx';
 import { useWeekShown } from './remember.ts';
 import styles from './week.module.css';
+import { PlanNextCard, UsualCards } from './WeekCards.tsx';
+import { YesterdayCard } from './YesterdayCard.tsx';
 
 export function WeekScreen() {
   const port = usePort();
@@ -53,6 +55,9 @@ export function WeekScreen() {
     // An older "Undo" would only be in the way of the sheet.
     hideBar();
     setBuilding(true);
+  };
+  const planNext = () => {
+    show({ next: true, day: undefined, earlier: false });
   };
   const toggle = (date: string) => {
     show({ day: openDay === date ? null : date });
@@ -113,6 +118,9 @@ export function WeekScreen() {
     >
       <div ref={page} className={styles.stack}>
         <StatusArea />
+        <YesterdayCard />
+        {!shown.next && <PlanNextCard thisStart={thisStart} onPlan={planNext} />}
+        {plan && <UsualCards plan={plan} onUpdate={build} />}
         {cards.slice(0, 2)}
         {cards.length > 2 && (
           <details className={styles.details}>

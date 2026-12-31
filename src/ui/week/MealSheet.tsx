@@ -13,6 +13,7 @@ import { recipePath, swapPath } from '../paths.ts';
 import { usePort, useSnapshot, useToday, type AppPort } from '../port.ts';
 import { MarkCooked } from '../recipe/index.ts';
 import { dishOrState, useColour } from './Day.tsx';
+import { EveryDay } from './EveryDay.tsx';
 import { foodNames, inSentence } from './names.ts';
 import { savePlan } from './savePlan.ts';
 import styles from './week.module.css';
@@ -74,6 +75,10 @@ export function MealSheet({ mealKey: key, onClose }: { mealKey: string | null; o
         />
       )}
       {recipe && batch && !row.cooked && batch.cookDate <= today && <MarkCooked batchId={batch.id} />}
+      {open && <EveryDay row={row} />}
+      {open && !recipe && row.kind === 'batch' && (
+        <LinkButton to={swapPath({ mealKey: row.key })}>{t('ui.week.choose')}</LinkButton>
+      )}
       {extras && <SlotPanels place="MealExtras" props={{ recipeId: recipe.id, date }} />}
       {open && <EatOutMealActions planId={plan.id} mealKey={row.key} onDone={onClose} />}
     </Sheet>

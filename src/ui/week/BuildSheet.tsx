@@ -1,6 +1,7 @@
 // "Build a week" (WP-6): one sheet with a default for everything, then a preview;
 // the old plan stays until "Use this week".
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
 import type {
   DateStr,
   GuestMeal,
@@ -14,12 +15,13 @@ import type {
 import { rowId } from '../../sync/ids.ts';
 import { formatDate, formatKcal } from '../../i18n/format.ts';
 import { t } from '../../i18n/index.ts';
-import { Button, Card, DishName, Segments, Sheet, StateView, Stepper } from '../base/index.ts';
+import { Button, Card, DishName, LinkButton, Segments, Sheet, StateView, Stepper } from '../base/index.ts';
 import { mealsOut, withChoices } from '../model/buildChoices.ts';
 import { addDays, mealKey, shopOpen, weekStartOf } from '../model/logic.ts';
 import { planAt } from '../model/plans.ts';
-import { dayRows, dayTotals, members, weekDates } from '../model/weekView.ts';
-import { getBuilder, usePort, useSnapshot, useToday, type BuildResult } from '../port.ts';
+import { batchById, dayRows, dayTotals, members, weekDates } from '../model/weekView.ts';
+import { FOODS_PATH, swapPath } from '../paths.ts';
+import { getBuilder, usePort, useSnapshot, useToday, type BuildResult, type Snapshot } from '../port.ts';
 import { dishOrState, useColour } from './Day.tsx';
 import { problemText } from './problemText.ts';
 import { rememberWeek } from './remember.ts';
@@ -93,11 +95,42 @@ function PreviewDays({ plan, days }: { plan: WeekPlan; days: DateStr[] }) {
   ));
 }
 
-function ProblemCard({ problem }: { problem: Problem }) {
-  const s = useSnapshot((snapshot) => snapshot);
+interface Step {
+  label: string;
+  run?: () => void;
+  to?: string;
+}
+
+/** The meal a problem of the preview is about. */
+function mealOf(plan: WeekPlan, { date, slot, recipeId, personId, ingredientId }: Problem, s: Snapshot) {
+  return plan.meals.find((m) => {
+    const recipe = s.recipes.get(batchById(plan, m.batchId)?.recipeId ?? '');
+    if (m.date !== date || (slot && m.slot !== slot) || (personId && m.personId !== personId)) return false;
+    if (recipeId) return recipe?.id === recipeId;
+    return !ingredientId || !!recipe?.items.some((i) => i.ingredientId === ingredientId);
+  });
+}
+
+/** One sentence and the next steps, WP-6, section 4. */
+function ProblemCard({ text, steps }: { text: string; steps: Step[] }) {
   return (
     <Card>
-      <p>{problemText(problem, s)}</p>
+      <p>{text}</p>
+      {steps.length > 0 && (
+        <div className={styles.pair}>
+          {steps.map(({ label, run, to }) =>
+            to ? (
+              <LinkButton key={label} to={to}>
+                {label}
+              </LinkButton>
+            ) : (
+              <Button key={label} onClick={run}>
+                {label}
+              </Button>
+            ),
+          )}
+        </div>
+      )}
     </Card>
   );
 }
@@ -129,7 +162,8 @@ export function BuildSheet({
   const [outSlot, setOutSlot] = useState<Slot>('dinner');
   const [seed, setSeed] = useState(1);
   const [preview, setPreview] = useState<Preview | 'busy' | 'failed' | null>(null);
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<false | { then: string | undefined }>(false);
+  const navigate = useNavigate();
   const running = useRef<AbortController | null>(null);
   // Closing the sheet stops the planning.
   useEffect(() => () => running.current?.abort(), []);
@@ -182,10 +216,11 @@ export function BuildSheet({
   const built = ready && ('plan' in ready.result ? ready.result.plan : ready.result.closest);
   const problems: Problem[] = ready && 'closest' in ready.result ? ready.result.problems : [];
 
-  const use = async () => {
+  /** `then`: the meal whose dish is chosen right after. */
+  const apply = async (then?: string) => {
     if (!ready || !built) return;
     // Only replacing the week in use is asked about.
-    if (plan && weekStart <= today && !asking) return setAsking(true);
+    if (plan && weekStart <= today && !asking) return setAsking({ then });
     const stored = freezer?.weekStart === weekStart && freezer.grams === 0;
     const puts: Write[] =
       choices.freezerFull === stored
@@ -200,7 +235,36 @@ export function BuildSheet({
     onClose();
     rememberWeek(port, { day: undefined, earlier: false });
     await savePlan(port, built, t('ui.week.used'), puts);
+    if (then) void navigate(swapPath({ mealKey: then }));
   };
+
+  const stepsFor = (problem: Problem): Step[] => {
+    const { code, date, slot, personId } = problem;
+    const meal = built ? mealOf(built, problem, s) : undefined;
+    const swap: Step[] = meal
+      ? [{ label: t('ui.week.useAndSwap'), run: () => void apply(mealKey(meal)) }]
+      : [];
+    if (code === 'missingMeal' && date && slot) {
+      const who = personId ? [personId] : people.map((p) => p.id);
+      const eatOut = () => {
+        const out = new Set([...choices.out, ...who.map((id) => mealKey({ personId: id, date, slot }))]);
+        change({ out });
+        void build(seed, { ...choices, out });
+      };
+      return [...swap, { label: t('ui.week.eatOutThen'), run: eatOut }];
+    }
+    if (code === 'overTime') return [...swap, { label: t('ui.week.changeLimit'), to: '/settings' }];
+    if (code === 'tooFewDishes' || code === 'noRecipeForSlot') {
+      return [{ label: t('ui.week.changeFoods'), to: FOODS_PATH }];
+    }
+    if (/^(day|week)(Over|Under)$|^protein|^target/.test(code)) {
+      return [{ label: t('ui.week.changeTargets'), to: '/settings' }];
+    }
+    // Food that will not keep: nothing has to be done, another dish can be chosen.
+    return code === 'buyOnDay' ? swap : [];
+  };
+  // The same sentence once, such as bread that is eaten every day.
+  const notes = new Map(problems.map((p) => [problemText(p, s), p]));
 
   // The shops are closed on the usual day: say why the trip moved.
   const usual = addDays(weekStartOf(weekStart, s.settings.shoppingWeekday), -1);
@@ -214,7 +278,7 @@ export function BuildSheet({
       onClose={onClose}
       footer={
         ready ? (
-          <Button variant="main" onClick={() => void use()}>
+          <Button variant="main" onClick={() => void apply(asking ? asking.then : undefined)}>
             {t(asking ? 'ui.week.replace' : 'ui.week.use')}
           </Button>
         ) : (
@@ -233,8 +297,8 @@ export function BuildSheet({
         <>
           {asking && <p role="alert">{t('ui.week.replaces')}</p>}
           {problems.length > 0 && <p>{t('ui.week.closest')}</p>}
-          {problems.map((problem, n) => (
-            <ProblemCard key={n} problem={problem} />
+          {[...notes].map(([text, problem]) => (
+            <ProblemCard key={text} text={text} steps={stepsFor(problem)} />
           ))}
           {moved && (
             <p>

@@ -1,9 +1,18 @@
 // Step 2b owns this: the dishes that can take the place of one dish of a plan (WP-6,
 // "Swap"). Step 2g takes the first.
-import type { DateStr, Id, WeekPlan } from '../../domain/types.ts';
+import type { Batch, DateStr, Id, Meal, Recipe, Slot, WeekPlan } from '../../domain/types.ts';
 import type { Snapshot } from '../port.ts';
 import { planningStock, rankByStock } from './inventory.ts';
-import { createPortioner, dishId, fitFor, mealKey, mealNutrition, weekday, type Fit } from './logic.ts';
+import {
+  createPortioner,
+  diffDays,
+  dishId,
+  fitFor,
+  mealKey,
+  mealNutrition,
+  weekday,
+  type Fit,
+} from './logic.ts';
 
 export interface SwapInput {
   snapshot: Snapshot;
@@ -31,30 +40,88 @@ export interface SwapCandidate {
 }
 export interface Swaps {
   candidates: SwapCandidate[];
-  /** For "Show the other dishes". `overTime`: minutes, over the limit of that day. */
-  others: { recipeId: Id; because: Fit['because']; overTime?: number }[];
+  /**
+   * For "Show the other dishes". `overTime`: minutes, over the limit of that day;
+   * `keeps`: days it keeps, too few for one of the meals.
+   */
+  others: { recipeId: Id; because: Fit['because']; overTime?: number; keeps?: number }[];
 }
 
 export const SWAPS_SHOWN = 8;
 
+/** A dinner dish also serves as a later lunch (WP-4). */
+const serves = (recipe: Recipe, slot: Slot, after: boolean) =>
+  recipe.slots.includes(slot) || (after && slot === 'lunch' && recipe.slots.includes('dinner'));
+
+/**
+ * The meals that get the new dish: those of the batch. A meal without a dish (open,
+ * eaten out or skipped) gets a batch of its own, with all who are open there too.
+ */
+export function swapTarget({
+  snapshot: s,
+  plan,
+  mealKey: key,
+  only,
+}: Pick<SwapInput, 'snapshot' | 'plan' | 'mealKey' | 'only'>): {
+  batch: Batch;
+  eating: Meal[];
+  open: boolean;
+} | null {
+  const [personId, date, slot] = key.split('|') as [Id, DateStr, Slot];
+  const meal = plan.meals.find((m) => mealKey(m) === key);
+  const found = meal?.kind === 'batch' ? plan.batches.findLast((b) => b.id === meal.batchId) : undefined;
+  if (found) {
+    const eating = plan.meals.filter((m) => m.batchId === found.id && (!only || m.personId === only));
+    return eating.length ? { batch: found, eating, open: false } : null;
+  }
+  if (!date || !slot || !s.people.some((p) => p.id === personId)) return null;
+  const there = plan.meals.filter((m) => m.date === date && m.slot === slot);
+  const hasDish = (m: Meal) => plan.batches.some((b) => b.id === m.batchId);
+  const who =
+    meal && meal.kind !== 'batch'
+      ? [personId]
+      : s.people
+          .map((p) => p.id)
+          .filter((id) => !there.some((m) => m.personId === id && (m.kind !== 'batch' || hasDish(m))));
+  if (!who.length) return null;
+  const batch: Batch = {
+    id: `${plan.id}-${date}-${slot}-${who.join('-')}`,
+    recipeId: '',
+    scale: who.length / 2,
+    cookDate: date,
+  };
+  const eating = who.map((id): Meal => {
+    const share = 1 / who.length;
+    return { personId: id, date, slot, kind: 'batch', batchId: batch.id, share };
+  });
+  return { batch, eating, open: true };
+}
+
 export function swapCandidates(input: SwapInput): Swaps {
   const { snapshot: s, plan, mealKey: key, today, only, until, recipeId } = input;
-  const meal = plan.meals.find((m) => mealKey(m) === key);
-  const batch = plan.batches.find((b) => b.id === meal?.batchId);
-  if (!meal || !batch) return { candidates: [], others: [] };
+  const target = swapTarget(input);
+  if (!target) return { candidates: [], others: [] };
+  const { batch, eating, open } = target;
+  const meal = eating.find((m) => mealKey(m) === key) ?? eating[0]!;
   if (until !== undefined && meal.date > until) return { candidates: [], others: [] };
-  const eating = plan.meals.filter((m) => m.batchId === batch.id && (!only || m.personId === only));
   const eaters = s.planningPeople.filter((p) => eating.some((m) => m.personId === p.id));
   const now = s.recipes.get(batch.recipeId);
   const limit = s.settings.timeLimits[weekday(batch.cookDate)];
   const others: Swaps['others'] = [];
+  const days = Math.max(0, ...eating.map((m) => diffDays(batch.cookDate, m.date)));
   const fits = [...s.recipes.values()].flatMap((recipe) => {
     if (recipeId !== undefined && recipe.id !== recipeId) return [];
     if (recipe.retired || (now && dishId(recipe) === dishId(now))) return [];
+    // A breakfast is not offered for a dinner.
+    if (!eating.every((m) => serves(recipe, m.slot, m.date > batch.cookDate))) return [];
     const by = eaters.map((p) => ({ personId: p.id, ...fitFor(recipe, p, s.ingredients) }));
     const because = by.flatMap((f) => f.because);
     if (because.length) {
       others.push({ recipeId: recipe.id, because });
+      return [];
+    }
+    if (days > recipe.leftovers.days) {
+      others.push({ recipeId: recipe.id, because: [], keeps: recipe.leftovers.days });
       return [];
     }
     if (limit !== undefined && recipe.minutes.total > limit) {
@@ -94,18 +161,25 @@ export function swapCandidates(input: SwapInput): Swaps {
     // Only one version of a dish.
     if (dishes.has(dishId(recipe))) return [];
     dishes.add(dishId(recipe));
+    const moved = eating.map((m) => {
+      const without = option.without.find((w) => w.personId === m.personId)?.ingredientIds;
+      const next: Meal = { ...m, batchId: own, without: without ?? [] };
+      if (!without) delete next.without;
+      return next;
+    });
+    const fresh = { ...batch, id: own, recipeId: recipe.id };
+    const replaced = new Map(moved.map((m) => [mealKey(m), m]));
     const changed: WeekPlan = {
       ...plan,
       batches: only
-        ? [...plan.batches, { ...batch, id: own, recipeId: recipe.id, scale: batch.scale / 2 }]
-        : plan.batches.map((b) => (b.id === batch.id ? { ...b, recipeId: recipe.id } : b)),
-      meals: plan.meals.map((m) => {
-        if (!eating.includes(m)) return m;
-        const without = option.without.find((w) => w.personId === m.personId)?.ingredientIds;
-        const swapped = { ...m, batchId: own, without: without ?? [] };
-        if (!without) delete (swapped as { without?: Id[] }).without;
-        return swapped;
-      }),
+        ? [...plan.batches, { ...fresh, scale: batch.scale / 2 }]
+        : open
+          ? [...plan.batches, fresh]
+          : plan.batches.map((b) => (b.id === batch.id ? fresh : b)),
+      meals: [
+        ...plan.meals.map((m) => replaced.get(mealKey(m)) ?? m),
+        ...moved.filter((n) => !plan.meals.some((m) => mealKey(m) === mealKey(n))),
+      ],
     };
     const solved = portioner.solve(changed, { from: today });
     // A dish that breaks something is not offered.
