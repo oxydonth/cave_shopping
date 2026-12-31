@@ -22,6 +22,7 @@ import * as amounts from '../../logic/nutrition.ts';
 export { addDays, diffDays, weekday, weekStartOf } from '../../domain/dates.ts';
 export type { EatOutContext, EatOutOption } from '../../logic/eatOut.ts';
 export { allowedFor, recipeLabels } from '../../logic/fit.ts';
+export { isKnown, unknownDishes, type UnknownDish } from '../../logic/fixed.ts';
 export { REGIONS, shopOpen, shoppingDayFor } from '../../logic/holidays.ts';
 export { BUFFER_MAX, LABELS, plannedKcal, SLOTS } from '../../logic/limits.ts';
 export { batchItems, dishId, guestKey, isByPlanner, mealKey, nutrition } from '../../logic/nutrition.ts';

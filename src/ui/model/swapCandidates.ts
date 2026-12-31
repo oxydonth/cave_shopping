@@ -8,6 +8,7 @@ import {
   diffDays,
   dishId,
   fitFor,
+  isKnown,
   mealKey,
   mealNutrition,
   weekday,
@@ -181,9 +182,12 @@ export function swapCandidates(input: SwapInput): Swaps {
     today,
     cookDate: batch.cookDate,
   });
+  const unknown = new Set(plan.batches.filter((b) => !isKnown(s, b.recipeId)).map((b) => b.id));
   const day = (p: WeekPlan, personId: Id) =>
     p.meals
       .filter((m) => m.date === meal.date && m.personId === personId)
+      // An unknown dish stays as it is, so it is no part of the change.
+      .filter((m) => !unknown.has(m.batchId ?? ''))
       .reduce((a, m) => a + mealNutrition(p, mealKey(m), s.recipes, s.ingredients, s.people).kcal, 0);
   const own = only ? `${batch.id}-${only}` : batch.id;
   const portioner = createPortioner(s.planningPeople, s.recipes, s.ingredients);

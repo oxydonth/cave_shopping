@@ -18,7 +18,7 @@ import { rowId } from '../../sync/ids.ts';
 import type { Tx } from '../../sync/index.ts';
 import type { SyncData } from '../contract.ts';
 import type { ShopChoice } from '../port.ts';
-import { allocate, stockAfterShopping, toPacks } from './logic.ts';
+import { allocate, stockAfterShopping, toPacks, unknownDishes, type UnknownDish } from './logic.ts';
 
 type Recipes = ReadonlyMap<Id, Recipe>;
 type Ingredients = ReadonlyMap<Id, Ingredient>;
@@ -29,6 +29,11 @@ type Allocated = Need & { takenOverGrams?: number };
 export interface ListChanges {
   put: ListItem[];
   remove: Id[];
+  /**
+   * Dishes still to be cooked that this phone does not know, if there are any: the list may lack their
+   * food. Rows that another phone wrote for them stay.
+   */
+  unknown?: UnknownDish[];
 }
 
 /** Less than this is not missing: the rest of adding fractions of grams. */
@@ -82,7 +87,8 @@ function samePacks(a: ListItem['packs'], b: ListItem['packs']): boolean {
 /**
  * The rows of one plan, on both lists. `open` holds the other plans that still have
  * uncooked dishes; `rows` is the whole list, so that ticked food is not asked for again.
- * Rows typed by hand and ticked or finished rows are never touched.
+ * Rows typed by hand and ticked or finished rows are never touched. Beside a dish that this
+ * phone does not know no row goes or asks for less: it may be there for that dish.
  */
 export function deriveList(
   plan: WeekPlan,
@@ -95,6 +101,7 @@ export function deriveList(
   choice: ShopChoice | null,
 ): ListChanges {
   const all = [...open.filter((p) => p.id !== plan.id), plan];
+  const unknown = unknownDishes(all, recipes, ingredients, today);
   const needsOf = (of: WeekPlan): Allocated[] =>
     allocate(of, stock, recipes, ingredients, today, { open: all.filter((p) => p.id !== of.id) }).needs;
 
@@ -126,7 +133,9 @@ export function deriveList(
       (p) =>
         p.shoppingDay < plan.shoppingDay &&
         !p.batches.some(
-          (b) => b.cooked && recipes.get(b.recipeId)?.items.some((i) => i.ingredientId === need.ingredientId),
+          (b) =>
+            b.cooked &&
+            (recipes.get(b.recipeId)?.items.some((i) => i.ingredientId === need.ingredientId) ?? true),
         ),
     );
     const spare = older.reduce((sum, p) => sum + inTrolley(rows, p.id, 'week', need.ingredientId), 0);
@@ -135,7 +144,7 @@ export function deriveList(
 
   const own = rows.filter((r) => r.weekPlanId === plan.id && r.source === 'plan' && r.ingredientId !== null);
   const keys = new Set([...wanted.keys(), ...own.map((r) => key(r.list, r.ingredientId!))]);
-  const changes: ListChanges = { put: [], remove: [] };
+  const changes: ListChanges = { put: [], remove: [], ...(unknown.length > 0 && { unknown }) };
 
   for (const at of keys) {
     const [list, ingredientId] = at.split('|') as [ListName, Id];
@@ -150,6 +159,10 @@ export function deriveList(
           ? fromOlder(need)
           : gramsOf(takenAlong(rows, plan.id, ingredientId).flatMap(packsOf)));
       rest = need.grams - covered;
+    }
+    if (unknown.length > 0 && unticked.length > 0) {
+      const asked = unticked.reduce((sum, r) => sum + (r.neededGrams ?? gramsOf(r.packs)), 0);
+      if (rest <= asked + NEARLY) continue;
     }
     if (!need || rest <= NEARLY) {
       changes.remove.push(...unticked.map((r) => r.id));
@@ -242,6 +255,8 @@ export function deriveAll(
     changes.put.push(...found.put);
     changes.remove.push(...found.remove);
   }
+  const unknown = unknownDishes(open, recipes, ingredients, today);
+  if (unknown.length > 0) changes.unknown = unknown;
   const openIds = new Set(open.map((p) => p.id));
   for (const row of data.list) {
     if (row.source === 'plan' && isOpen(row) && !openIds.has(row.weekPlanId ?? ''))
