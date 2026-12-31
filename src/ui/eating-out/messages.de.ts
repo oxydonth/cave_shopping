@@ -1,7 +1,7 @@
 // German for this folder's keys.
 export default {
   'ui.eatingOut.button': 'Auswärts',
-  'ui.eatingOut.title': 'Auswärts essen am {day}',
+  'ui.eatingOut.title': 'Auswärts am {day}',
   'ui.eatingOut.what': 'Was passiert',
   'ui.eatingOut.skipRow': 'Auslassen',
   'ui.eatingOut.evening': 'Abends',
@@ -14,7 +14,7 @@ export default {
   'ui.eatingOut.out': 'Auswärts essen: {name}',
   'ui.eatingOut.skip': 'Auslassen: {name}',
   'ui.eatingOut.change': 'Ändern',
-  'ui.eatingOut.changeTitle': 'Auswärts essen am {day}',
+  'ui.eatingOut.changeTitle': 'Auswärts am {day}',
   'ui.eatingOut.skipTitle': 'Auslassen am {day}',
   'ui.eatingOut.choices': 'Was ihr tun könnt',
   'ui.eatingOut.now': 'Gewählt',

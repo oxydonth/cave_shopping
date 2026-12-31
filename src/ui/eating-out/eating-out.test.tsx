@@ -254,6 +254,7 @@ describe('the bar', () => {
       fixed('drop', [
         { code: 'missingMeal', severity: 'error', date: '2027-01-08', slot: 'dinner' },
         { code: 'dayUnder', severity: 'warning', date: '2027-01-08', personId: 'person-a', actual: 900 },
+        { code: 'cookDaysOver', severity: 'warning', actual: 6, limit: 5 },
       ]),
     );
     const { port, user } = open('week', await listed());
@@ -262,6 +263,8 @@ describe('the bar', () => {
     expect(bar()).toMatch(/Choose a dish or eat out/);
     await user.click(inBar('Change'));
     expect(dialog().getByText(/Robin.*900/)).toBeTruthy();
+    // What is about the choice of dishes is not about a day that misses its target.
+    expect(dialog().queryByText(/you asked for/)).toBeNull();
   });
 
   it('shows a meal that was left without a dish: choose one, or eat out', async () => {

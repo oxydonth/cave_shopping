@@ -56,7 +56,7 @@
 /* Large text or a narrow phone: the meal on its own line, the people below it. */
 @container (max-width: 22em) {
   .grid tbody tr {
-    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(4em, 1fr));
   }
 
   .grid tbody th {

@@ -13,7 +13,7 @@ export default {
   'ui.eatingOut.out': 'Eat out: {name}',
   'ui.eatingOut.skip': 'Skip: {name}',
   'ui.eatingOut.change': 'Change',
-  'ui.eatingOut.changeTitle': 'Eating out on {day}',
+  'ui.eatingOut.changeTitle': 'Eat out on {day}',
   'ui.eatingOut.skipTitle': 'Skipping on {day}',
   'ui.eatingOut.choices': 'What to do',
   'ui.eatingOut.now': 'Chosen',

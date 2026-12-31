@@ -63,9 +63,14 @@ function happened(s: Snapshot, { before, request }: Done, option: EatOutOption):
   return batch.cooked ? tn('ui.eatingOut.leftOver', portions, { dish }) : t('ui.eatingOut.dropped', { dish });
 }
 
+/** Not a comma: names such as "potatoes, floury" have their own. */
+const BETWEEN = '; ';
 /** Food that lasts longer than this needs no date. */
 const SOON_DAYS = 14;
 const MOST = 4;
+
+/** Said with the dish, or about the choice of dishes, which a meal out does not change. */
+const NOT_OFF: readonly string[] = ['missingMeal', 'repeated', 'cookDaysOver'];
 
 const few = (lines: string[]): string[] =>
   lines.length > MOST
@@ -121,16 +126,16 @@ export function effects(s: Snapshot, today: DateStr, done: Done, option: EatOutO
   const [was, is] = [new Set(wanted(done.before)), new Set(wanted(option.plan))];
   const gone = [...was].filter((id) => !is.has(id));
   const added = [...is].filter((id) => !was.has(id));
-  const named = (ids: Id[]) => few(ids.map(name)).join(', ');
+  const named = (ids: Id[]) => few(ids.map(name)).join(BETWEEN);
 
-  const off = option.problems.filter((p) => p.code !== 'missingMeal').map((p) => problemText(p, s));
+  const off = option.problems.filter((p) => !NOT_OFF.includes(p.code)).map((p) => problemText(p, s));
 
   return [
     ...(frozen.size
-      ? [t('ui.eatingOut.freezeToday', { food: [...frozen].map(([id, g]) => amount(id, g)).join(', ') })]
+      ? [t('ui.eatingOut.freezeToday', { food: [...frozen].map(([id, g]) => amount(id, g)).join(BETWEEN) })]
       : []),
     ...portions,
-    ...(atHome.length ? [t('ui.eatingOut.atHome', { food: atHome.join(', ') })] : []),
+    ...(atHome.length ? [t('ui.eatingOut.atHome', { food: atHome.join(BETWEEN) })] : []),
     ...(gone.length ? [t('ui.eatingOut.notToBuy', { food: named(gone) })] : []),
     ...(added.length ? [t('ui.eatingOut.alsoBuy', { food: named(added) })] : []),
     ...few([...new Set(off)]),
