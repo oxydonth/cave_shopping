@@ -342,15 +342,17 @@ describe('the card on the screen', () => {
     await shop(under);
     const user = userEvent.setup();
     const props = { weekStart: WEEK };
-    render(
-      <SlotsContext value={[stockSlot]}>
-        <PortProvider port={under.port} today={under.day}>
-          <SlotPanels place="WeekCard" props={props} />
-          <SlotPanels place="ListHeader" props={props} />
-          <BarOutlet />
-        </PortProvider>
-      </SlotsContext>,
-    );
+    const show = (today: DateStr) =>
+      render(
+        <SlotsContext value={[stockSlot]}>
+          <PortProvider port={under.port} today={today}>
+            <SlotPanels place="WeekCard" props={props} />
+            <SlotPanels place="ListHeader" props={props} />
+            <BarOutlet />
+          </PortProvider>
+        </SlotsContext>,
+      );
+    show(SHOPPING);
     // Words put into a text are set apart for right-to-left reading.
     const text = /^Freeze today: .beef mince, up to 20\s% fat, [\d,.]+\sg., for .Thursday.$/;
     expect(screen.getAllByText(text)).toHaveLength(2);
@@ -363,5 +365,9 @@ describe('the card on the screen', () => {
     await act(() => user.click(screen.getByRole('button', { name: 'Undo' })));
     expect(under.port.getSnapshot().stock).toEqual(was);
     expect(screen.getAllByText(text)).toHaveLength(2);
+    // The next day it stands on the week only: the list is for shopping.
+    cleanup();
+    show(WEEK);
+    expect(screen.getAllByText(/^Use or freeze today: .beef mince.*for .Thursday/)).toHaveLength(1);
   });
 });

@@ -22,6 +22,13 @@ export const useHasFreezeLines = (): boolean => {
   return useSnapshot((s) => freezeLines(s, today).length > 0);
 };
 
+/** Above the list only once something was put away today: before that the rows are what counts. */
+export const useFreezeAfterShopping = (): boolean => {
+  const today = useToday();
+  const bought = useSnapshot((s) => s.list.some((row) => row.finished?.on === today));
+  return useHasFreezeLines() && bought;
+};
+
 export function FreezeCard() {
   const port = usePort();
   const today = useToday();
