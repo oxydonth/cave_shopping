@@ -245,7 +245,7 @@ for (const phone of PHONES) {
     await at('settings/account/sign-out', 'offline');
     await click(button('Sign out', 'Abmelden'));
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-      say('Not everything is sent yet', 'Noch ist nicht alles gesendet'),
+      say('Really sign out?', 'Wirklich abmelden?'),
     );
     await look('sign-out');
 

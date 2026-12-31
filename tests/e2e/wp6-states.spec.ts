@@ -1,9 +1,16 @@
 // privacy: sample-data. Robin and Kim and all their numbers are invented.
 // The states of WP-6, section 4, and dishes this phone does not know, on small phones.
 // `SHOTS=<folder>` also writes screenshots.
+import { appendFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
+import { serve } from '../../tools/build/serve.mjs';
 import { expect, test } from './fixtures.ts';
 import { click, faults, open, shot, type Lang } from './looks.ts';
+import { copyOfBuild, installed, ready } from './release/helpers.ts';
+
+const build = fileURLToPath(new URL('../../dist-e2e/', import.meta.url));
 
 const PHONES: { name: string; width: number; height: number; lang?: Lang; text?: number; dark?: true }[] = [
   { name: '320', width: 320, height: 568 },
@@ -103,6 +110,24 @@ for (const phone of PHONES) {
       await look(page, 'unknown-list');
     });
 
+    test('signing out and deleting say what is only here', async ({ page }) => {
+      test.setTimeout(60_000);
+      const out = say('Sign out', 'Abmelden');
+      for (const state of ['reset', 'wipeUnknown', 'manyStates', 'upgrade', 'rejected', 'signInAgain']) {
+        await at(page, 'settings/account/sign-out', state);
+        await look(page, `sign-out-${state}`);
+        await click(page.getByRole('button', { name: out, exact: true }));
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+          say('Really sign out?', 'Wirklich abmelden?'),
+        );
+        await look(page, `sign-out-sure-${state}`);
+        await at(page, 'settings/account/delete', state);
+        await look(page, `delete-${state}`);
+      }
+      await at(page, 'status', 'brokenPlan');
+      await look(page, 'brokenPlan');
+    });
+
     test('questions within the page, and the app that is too old', async ({ page }) => {
       test.setTimeout(60_000);
       await at(page, 'week', 'upgradeSignedOut');
@@ -162,12 +187,51 @@ test('a double tap on "Erase this phone" erases nothing', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Erase now' })).toBeVisible();
 });
 
-test('"Update now" loads the app again', async ({ page }) => {
-  await open(page, 'status', { scenario: 'upgrade' });
-  await page.evaluate(() => ((window as unknown as { old: boolean }).old = true));
-  await click(page.getByRole('button', { name: 'Update now' }));
-  await expect
-    .poll(() => page.evaluate(() => (window as unknown as { old?: boolean }).old).catch(() => true))
-    .toBe(undefined);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('How things stand');
+test.describe('"Update now"', () => {
+  const marked = (page: Page) =>
+    page.evaluate(() => (window as unknown as { old?: boolean }).old).catch(() => true);
+
+  /** The app as installed on a phone, on a page that this visit is known by. */
+  async function start(page: Page, url: string) {
+    await installed(page, url);
+    await page.goto(`${url}/?today=2027-01-06&scenario=upgrade#/status`);
+    await ready(page);
+    await page.evaluate(() => ((window as unknown as { old: boolean }).old = true));
+  }
+
+  test('says that there is no newer app, or that nobody can tell', async ({ page }) => {
+    const server = await serve({ dir: copyOfBuild(build) });
+    let open = true;
+    try {
+      await start(page, server.url);
+      const button = page.getByRole('button', { name: 'Update now' });
+      const before = (await button.boundingBox())!.y;
+      await click(button);
+      await expect(page.getByText('There is no newer version yet.')).toBeVisible();
+      expect((await button.boundingBox())!.y).toBe(before);
+      expect(await marked(page)).toBe(true);
+      await server.close();
+      open = false;
+      await click(button);
+      await expect(page.getByText('could not be loaded now')).toBeVisible();
+      expect(await marked(page)).toBe(true);
+    } finally {
+      if (open) await server.close();
+    }
+  });
+
+  test('lets a newer app in that nobody had looked for yet', async ({ page }) => {
+    const served = copyOfBuild(build);
+    const server = await serve({ dir: served });
+    try {
+      await start(page, server.url);
+      appendFileSync(path.join(served, 'sw.js'), '\n// The next release.\n');
+      await click(page.getByRole('button', { name: 'Update now' }));
+      await expect.poll(() => marked(page)).toBe(undefined);
+      await ready(page);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('How things stand');
+    } finally {
+      await server.close();
+    }
+  });
 });
