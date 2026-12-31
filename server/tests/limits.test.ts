@@ -8,9 +8,9 @@ import { request } from 'node:http';
 import { connect, createServer, type AddressInfo, type Server, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createStaticHandler, listFiles } from '../../tools/build/static.ts';
-import { openDatabase } from '../app/database.ts';
+import { openDatabase, QUERY_TIMEOUT } from '../app/database.ts';
 import { appServer, LIMITS } from '../app/server.ts';
 import { SEND_TIMEOUT } from '../app/service.ts';
 import {
@@ -305,6 +305,42 @@ describe('a database with no room', () => {
     const replies = await Promise.all([signIn(s, phone('one')), signIn(s, phone('two'))]);
     for (const reply of replies) {
       expect([reply.status, reply.body]).toEqual([503, { error: 'unavailable' }]);
+    }
+  });
+
+  it('is given up where it says nothing, and every place is free again', async () => {
+    let asked = 0;
+    // Lets in, and never answers.
+    const port = await listening((socket) => {
+      let started = false;
+      socket.on('data', () => {
+        if (started) return void asked++;
+        started = true;
+        socket.write(Buffer.concat([message('R', number(4, 0)), message('Z', 'I')]));
+      });
+    });
+    const database = openDatabase({ host: '127.0.0.1', port });
+    open.push(() => database.close());
+    const s = await serve({ database });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const queries = async (count: number) => {
+        while (asked < count) await new Promise((done) => setImmediate(done));
+      };
+      // As many as one network account may have at work.
+      const waiting = [1, 2, 3, 4].map(() => signIn(s, phone('one')));
+      await queries(4);
+      expect((await signIn(s, phone('one'))).body).toEqual({ error: 'busy' });
+      await vi.advanceTimersByTimeAsync(QUERY_TIMEOUT);
+      for (const reply of await Promise.all(waiting)) {
+        expect([reply.status, reply.body]).toEqual([503, { error: 'unavailable' }]);
+      }
+      const next = signIn(s, phone('one'));
+      await queries(5);
+      await vi.advanceTimersByTimeAsync(QUERY_TIMEOUT);
+      expect((await next).body).toEqual({ error: 'unavailable' });
+    } finally {
+      vi.useRealTimers();
     }
   });
 

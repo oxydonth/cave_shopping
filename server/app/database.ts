@@ -16,12 +16,19 @@ export interface Database {
   close(): Promise<void>;
 }
 
+/**
+ * How long an answer is waited for. A database that says nothing never ends a
+ * statement itself, so this is longer than `statement_timeout`.
+ */
+export const QUERY_TIMEOUT = 35_000;
+
 /** What is not given here comes from the PG* variables. */
 export function openDatabase(config: pg.PoolConfig): Database {
   const pool = new pg.Pool({
     max: 5,
     connectionTimeoutMillis: 5_000,
     statement_timeout: 30_000,
+    query_timeout: QUERY_TIMEOUT,
     lock_timeout: 15_000,
     ...config,
   });
@@ -35,19 +42,35 @@ export function openDatabase(config: pg.PoolConfig): Database {
       throw error;
     });
     let broken = false;
+    async function ask(sql: string, params?: unknown[]) {
+      try {
+        return await client.query(sql, params);
+      } catch (error) {
+        // Without a code of its own the connection is gone or silent: it is
+        // "not reached", and nothing more is sent on it.
+        const failed = error as Error & { code?: string };
+        if (failed.code === undefined) {
+          failed.code = '08006';
+          broken = true;
+        }
+        throw failed;
+      }
+    }
     try {
       return await fn(async (inside) => {
         try {
-          await client.query('begin');
+          await ask('begin');
           const result = await inside(
-            async <R>(sql: string, params?: unknown[]) => (await client.query(sql, params)).rows as R[],
+            async <R>(sql: string, params?: unknown[]) => (await ask(sql, params)).rows as R[],
           );
-          await client.query('commit');
+          await ask('commit');
           return result;
         } catch (error) {
-          await client.query('rollback').catch(() => {
-            broken = true;
-          });
+          if (!broken) {
+            await client.query('rollback').catch(() => {
+              broken = true;
+            });
+          }
           throw error;
         }
       });
