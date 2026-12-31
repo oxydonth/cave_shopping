@@ -299,6 +299,7 @@ const rows: Sampled = {
       restartOn: null,
       declinedOn: '2027-01-04',
       checkedKg: 60.5,
+      checkedOn: '2027-01-04',
       hiddenTooFastUntil: '2027-02-01',
       hiddenFallingUntil: '2027-02-02',
       hiddenUnplannedUntil: '2027-02-03',

@@ -268,6 +268,7 @@ export interface Rows {
     restartOn: DateStr | null;
     declinedOn: DateStr | null;
     checkedKg: number | null;
+    checkedOn: DateStr | null;
     hiddenTooFastUntil: DateStr | null;
     hiddenFallingUntil: DateStr | null;
     hiddenUnplannedUntil: DateStr | null;
@@ -555,7 +556,7 @@ export const TABLES: { [T in TableName]: TableDef<T> } = {
       adviceOn: ['adviceOn'],
       height: ['heightCm'],
       restart: ['restartOn'],
-      declined: ['declinedOn', 'checkedKg'],
+      declined: ['declinedOn', 'checkedKg', 'checkedOn'],
       hiddenTooFast: ['hiddenTooFastUntil'],
       hiddenFalling: ['hiddenFallingUntil'],
       hiddenUnplanned: ['hiddenUnplannedUntil'],
