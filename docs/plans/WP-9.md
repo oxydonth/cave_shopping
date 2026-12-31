@@ -171,7 +171,7 @@ With portions shifted at random by up to 5%, the fast winner broke a rule in 2 o
 In `src/optimiser`: `limits.ts`, `quotes.ts` (`collectQuotes`), `packs.ts` (`coverWithQuotes`, tables, freezer use), `model.ts` (slots, fast amounts, score), `search.ts`, `shops.ts` (order of work, ties, pairs), `exact.ts`, `explain.ts`, `reprice.ts`, `index.ts` (`optimise`), `worker.ts`, `client.ts`. The types below live in `src/domain/types.ts` (WP1). No new dependency.
 
 ```ts
-interface OptimiseInput extends WeekInput { today: DateStr; tripDay: DateStr | null; current?: WeekPlan;
+interface OptimiseInput extends WeekInput { tripDay: DateStr | null; current?: WeekPlan;
   chains: string[]; onlyChain?: string; usualChain: string | null; useUsualPrices?: boolean;
   stockUpTrip?: Id[]; carried?: Need[];           // speciality items agreed for this time; `later` food of the plan before
   quotes: PriceQuote[]; offers: Offer[]; coverage: OfferCoverage[]; notSold: { chain: string; ingredientId: Id }[];
