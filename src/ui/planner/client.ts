@@ -68,23 +68,47 @@ export function planWeek(input: WeekInput, signal: AbortSignal): Promise<BuildRe
   });
 }
 
+/** A meal out is worked out in far less; a worker that says nothing this long never will. */
+const PATIENCE_MS = 20_000;
+
+function newEater(): Worker {
+  const fresh = newWorker();
+  // Also while nobody waits for an answer: one that did not load would never give one.
+  fresh.onerror = (event) => {
+    event.preventDefault();
+    fresh.terminate();
+    if (eater === fresh) eater = null;
+  };
+  return fresh;
+}
+
 /** Starts the worker of `planEatOut` ahead of the first meal out. */
 export function prepareEatOut(): void {
-  if (typeof Worker !== 'undefined') eater ??= newWorker();
+  if (typeof Worker !== 'undefined') eater ??= newEater();
 }
 
 /** `eatOut` in a worker. One call at a time, as the worker has one `onmessage`. */
 export function planEatOut(args: EatOutArgs): Promise<EatOutAnswer> {
   return new Promise((resolve, reject) => {
-    const running = (eater ??= newWorker());
+    const running = (eater ??= newEater());
+    const idle = running.onerror;
+    const done = () => {
+      clearTimeout(patience);
+      running.onerror = idle;
+      running.onmessage = running.onmessageerror = null;
+    };
     const fail = (reason: Error) => {
+      done();
       running.terminate();
       if (eater === running) eater = null;
       reject(reason);
     };
+    const patience = setTimeout(() => fail(new Error('The planner did not answer')), PATIENCE_MS);
     running.onmessage = ({ data }: MessageEvent<PlanReply>) => {
-      if ('options' in data) resolve(data);
-      else fail(new Error('error' in data ? data.error : 'The planner sent something else'));
+      if (!('options' in data))
+        return fail(new Error('error' in data ? data.error : 'The planner sent something else'));
+      done();
+      resolve(data);
     };
     running.onerror = (event) => {
       event.preventDefault();

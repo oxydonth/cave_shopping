@@ -111,4 +111,27 @@ describe('the planner', () => {
     await expect(stopped).rejects.toThrow('stopped');
     expect(running()).toHaveLength(0);
   });
+
+  it('drops a meal-out worker that did not load while nobody was asking', async () => {
+    const { planEatOut, prepareEatOut } = await load();
+    prepareEatOut();
+    FakeWorker.all[0]!.onerror!({ preventDefault: () => {} });
+    const asked = planEatOut([] as unknown as Parameters<typeof planEatOut>[0]);
+    expect(FakeWorker.all).toHaveLength(2);
+    FakeWorker.all[1]!.onmessage!({ data: { options: [] } });
+    await expect(asked).resolves.toEqual({ options: [] });
+  });
+
+  it('gives up on a meal-out worker that says nothing, and starts another', async () => {
+    vi.useFakeTimers();
+    const { planEatOut } = await load();
+    const args = [] as unknown as Parameters<typeof planEatOut>[0];
+    const silent = expect(planEatOut(args)).rejects.toThrow('did not answer');
+    await vi.advanceTimersByTimeAsync(20_000);
+    await silent;
+    expect(running()).toHaveLength(0);
+    void planEatOut(args);
+    expect(running()).toHaveLength(1);
+    vi.useRealTimers();
+  });
 });
