@@ -35,6 +35,7 @@ describe('parsePack', () => {
     ['je 10-St.-Packg.', pieces(10)],
     ['6 - 8 St.', pieces(6)],
     ['2 Paar', pieces(4)],
+    ['8 - 16-St.-Packg.', pieces(8)],
     ['Paar', pieces(2)],
     ['Stück', pieces(1)],
     ['je Stück', pieces(1)],
@@ -91,6 +92,13 @@ describe('resolvePack', () => {
       agreed: false,
     });
     expect(resolve('Becher', 300, per('g', 6), 2).pack).toEqual(g(250));
+    // under 50 g to the gram, under 20 g not at all
+    expect(resolve('Packung', 31, per('g', 10)).pack).toEqual(g(31));
+    expect(resolve('Packung', 48, per('g', 10)).pack).toEqual(g(48));
+    expect(resolve('Packung', 20, per('g', 10)).pack).toEqual(g(20));
+    expect(resolve('Packung', 19, per('g', 10)).pack).toBeNull();
+    expect(resolve('Packung', 3, per('g', 10)).pack).toBeNull();
+    expect(resolve('Packung', 53, per('g', 10)).pack).toEqual(g(55));
     expect(resolvePack({ text: 'Becher', priceCents: 99, packCount: 1, base: null }).pack).toBeNull();
     expect(resolve('je Netz', 199).pack).toBeNull();
   });

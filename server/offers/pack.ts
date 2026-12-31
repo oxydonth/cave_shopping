@@ -13,13 +13,25 @@ export interface Base {
 } // euros per kg or litre
 
 const NUMBER = String.raw`\d+(?:[.,]\d+)*`;
-const RANGE = String.raw`(?:\s*-\s*${NUMBER})?`; // "150 - 180 g": the smaller size counts
+// Between the two numbers of a range: "150-180", "150 bis 180", "500/750". Dashes are unified before.
+const TO = String.raw`(?:\s*-\s*|\s+bis\s+|\s*/\s*)`;
+const RANGE = String.raw`(?:(${TO})(${NUMBER}))?`;
+const TIMES = String.raw`(?:(\d+)\s*[x×*]\s*)?`;
+// what may stand before the size: "Ka. 20 x", "Packg. =", "4 St. =", "10 - 12 St. ="
+const LEAD = String.raw`(?:(?:packg\.|ka\.|becher)\s*(?:=\s*)?|\d+(?:\s*-\s*\d+)?[\s-]*st\.?\s*=\s*)?`;
+const BOX =
+  '(?:pet-)?(?:großpackg\\.?|großpackung|packg\\.?|packung|pack|fl\\.|flasche|dose|becher|glas|beutel|netz|' +
+  'schale|stück|tafel|riegel|tube|bund|fass|kanister|sack|roller|karton|tüte|box|eimer|kiste|rolle)';
+const BOXES = String.raw`(?:${BOX}(?:\s*/\s*-?${BOX})?)`;
+// The whole text has to be read. A word or number that is left over may change the
+// size ("4 Becher je 125 g", "6er-Pack à 0,33 l"), so then there is no answer.
 const MEASURE = new RegExp(
-  String.raw`(?:(\d+)\s*x\s*)?(${NUMBER})${RANGE}[\s-]*(kg|g|ml|cl|l|liter)(?![\p{L}])`,
+  String.raw`^${LEAD}${TIMES}(${NUMBER})${RANGE}[\s-]*(kg|g|ml|cl|l|liter)(?:[\s-]*${BOXES})?$`,
   'iu',
 );
 const PIECES = new RegExp(
-  String.raw`(?:(\d+)\s*x\s*)?(\d+)${RANGE}[\s-]*(er(?=-)|st(?![\p{L}])|stück|paar(?![\p{L}]))`,
+  String.raw`^(?:(?:packg\.|ka\.)\s*)?${TIMES}(\d+)${RANGE}[\s-]*` +
+    String.raw`(er(?:[\s-]*${BOXES})?|(?:st\.?|stück)(?:[\s-]*${BOXES})?|paar)$`,
   'iu',
 );
 const UNITS = {
@@ -37,13 +49,26 @@ function toNumber(text: string, unit: string): number {
   return Number(plain.replace(',', '.'));
 }
 
+// one kind of space, also for no-break spaces, and one kind of dash
+const tidy = (text: string) =>
+  text
+    .replace(/\s+/g, ' ')
+    .replace(/[\u2010-\u2015\u2212]/g, '-')
+    .trim();
+
 function split(text: string): { rest: string; per: boolean; example: boolean } {
-  let rest = text.replace(/\s+/g, ' ').trim();
+  let rest = tidy(text);
   const per = /^je /i.test(rest);
   if (per) rest = rest.slice(3);
   const example = /^z\. ?b\. ?/i.exec(rest);
   if (example) rest = rest.slice(example[0].length);
   return { rest: rest.split(/ oder /i)[0]!.trim(), per, example: example !== null };
+}
+
+// The smaller size of a range counts. "1/2" is a half and not one to two.
+function isRange(sign: string, first: number, second: number): boolean {
+  if (!(second >= first)) return false;
+  return sign.trim() !== '/' || !(Number.isInteger(first) && Number.isInteger(second) && first < 10);
 }
 
 const pack = (amount: number, unit: Pack['unit'], loose = false): Pack | null =>
@@ -56,14 +81,16 @@ export function parsePack(text: string): Pack | null {
   if (per && /^100 ?g$/i.test(rest)) return pack(100, 'g', true);
   const measure = MEASURE.exec(rest);
   if (measure) {
-    const [, times = '1', amount = '', written = ''] = measure;
+    const [, times = '1', amount = '', sign, second = '', written = ''] = measure;
     const [unit, factor] = UNITS[written.toLowerCase() as keyof typeof UNITS];
+    if (sign && !isRange(sign, toNumber(amount, written), toNumber(second, written))) return null;
     // "z. B. 500 g": every piece weighs something else
     return pack(Number(times) * toNumber(amount, written) * factor, unit, example);
   }
   const pieces = PIECES.exec(rest);
   if (pieces) {
-    const [, times = '1', count = '', word = ''] = pieces;
+    const [, times = '1', count = '', sign, second = '', word = ''] = pieces;
+    if (sign && !isRange(sign, Number(count), Number(second))) return null;
     return pack(Number(times) * Number(count) * (/paar/i.test(word) ? 2 : 1), 'piece');
   }
   if (/^stück$/i.test(rest)) return pack(1, 'piece');
@@ -71,9 +98,17 @@ export function parsePack(text: string): Pack | null {
   return null;
 }
 
+const PRICE = String.raw`(\d+(?:[.,]\d+)?)`;
+// The price or range must end at a bracket or with the text: what follows it could be
+// a second value in a spelling not known here.
+const BASE = new RegExp(
+  String.raw`(?<![\d.,])1 ?(kg|l|liter) ?= ?${PRICE}(?: ?(?:-|bis|/) ?${PRICE})? ?(?:€|eur)? ?(?=\)|\*|$)`,
+  'i',
+);
+
 /** "(1 kg = 5.98)" or "(1 l = 1.20 - 1.60)", in euros. */
 export function parseBase(text: string): Base | null {
-  const match = /(?<![\d.,])1 ?(kg|l|liter) ?= ?(\d+(?:[.,]\d+)?)(?: ?- ?(\d+(?:[.,]\d+)?))?/i.exec(text);
+  const match = BASE.exec(tidy(text));
   if (!match) return null;
   const [, unit = '', first = '', second = first] = match;
   const low = Number(first.replace(',', '.'));
@@ -110,12 +145,18 @@ export function resolvePack({ text, priceCents, packCount, base, drainedGrams }:
     }
     if (/^(packung|packg\.?|becher)$/i.test(rest)) {
       const amount = (priceCents / 100 / base.high / packCount) * 1000;
-      return { pack: pack(Math.round(amount / 5) * 5, base.unit), compared: false, agreed: false };
+      return { pack: computed(amount, base.unit), compared: false, agreed: false };
     }
   }
   if (!found || !base || found.unit !== base.unit) return { pack: found, compared: false, agreed: false };
   const agreed = agrees(found, priceCents, packCount, base);
   return { pack: agreed ? found : null, compared: true, agreed };
+}
+
+// A price per kilogram is rounded to cents, so a small pack cannot be worked out well.
+function computed(amount: number, unit: Base['unit']): Pack | null {
+  if (!(amount >= 20)) return null;
+  return pack(amount < 50 ? Math.round(amount) : Math.round(amount / 5) * 5, unit);
 }
 
 function agrees({ amount }: Pack, priceCents: number, packCount: number, base: Base): boolean {
