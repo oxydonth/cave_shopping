@@ -10,7 +10,7 @@ import { hideBar } from '../base/index.ts';
 import { TAP_MS } from '../base/tapGuard.ts';
 import { createFakePort, FAKE_TODAY, type FakePort } from '../fake/index.tsx';
 import { affectedMeals } from '../model/affected.ts';
-import { recipeLabels } from '../model/logic.ts';
+import { addDays, mealKey, recipeLabels } from '../model/logic.ts';
 import { PortProvider } from '../port.ts';
 import slot from '../slot.tsx';
 
@@ -20,9 +20,9 @@ afterEach(() => {
   hideBar();
 });
 
-function show(port: FakePort, path: string) {
+function show(port: FakePort, path: string, today = FAKE_TODAY) {
   render(
-    <PortProvider port={port} today={FAKE_TODAY}>
+    <PortProvider port={port} today={today}>
       <RouterProvider router={createMemoryRouter(slot.routes, { initialEntries: [path] })} />
     </PortProvider>,
   );
@@ -77,7 +77,7 @@ describe('the affected meals', () => {
     await port.dispatch({ opId: 'x', kind: 'setAvoid', personId, set, clear: [] });
     const now = port.getSnapshot();
     const hit = affectedMeals(now, FAKE_TODAY).filter((a) => a.meal.personId === personId);
-    expect(hit.some((a) => a.leaveOut.includes(plate.food) || a.because.length > 0)).toBe(true);
+    expect(hit.find((a) => a.key === mealKey(plate.meal))?.leaveOut).toEqual([plate.food]);
     const without = now.plans.map((p) => ({
       ...p,
       meals: p.meals.map((m) =>
@@ -150,6 +150,32 @@ describe('gluten ticked in a running week', () => {
     cleanup();
     show(port, `/cook/${batch.id}`);
     expect(text()).not.toContain('Careful');
+  });
+
+  it('is said of a dish of yesterday that nobody has cooked yet, but not of a cooked one', async () => {
+    const port = createFakePort();
+    const { plans, recipes, ingredients } = port.getSnapshot();
+    const hasGluten = (id: string) => recipeLabels(recipes.get(id)!, ingredients).includes('gluten');
+    const batch = plans[0]!.batches.find((b) => !b.cooked && hasGluten(b.recipeId))!;
+    // The day after the last meal from that pot.
+    const last = plans[0]!.meals.flatMap((m) => (m.batchId === batch.id ? [m.date] : [])).sort();
+    const later = addDays(last.at(-1)!, 1);
+    await rule(port, 'gluten');
+    const paths = [`/recipe/${batch.recipeId}?batch=${batch.id}`, `/cook/${batch.id}`, `/weigh/${batch.id}`];
+    for (const path of paths) {
+      show(port, path, later);
+      expect(text(), path).toContain(CAREFUL);
+      cleanup();
+    }
+    // Nothing to swap or plan any more: the week does not ask for it.
+    const now = port.getSnapshot();
+    expect(affectedMeals(now, later).filter((a) => a.batch.id === batch.id)).toEqual([]);
+    const cooked = now.plans.map((plan) => ({
+      ...plan,
+      batches: plan.batches.map((b) => (b.id === batch.id ? { ...b, cooked: true } : b)),
+    }));
+    const left = affectedMeals({ ...now, plans: cooked }, later, true);
+    expect(left.filter((a) => a.batch.id === batch.id)).toEqual([]);
   });
 
   it('leads to the week when the bar is tapped after leaving the settings', async () => {

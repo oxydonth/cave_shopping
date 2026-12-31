@@ -30,7 +30,7 @@ const sentences = (s: Snapshot, affected: AffectedMeal[]) => [
 /** For one pot, or for the meals of one row. Nothing while everybody may eat it. */
 export function NotFor({ batchId, meals }: { batchId?: Id | undefined; meals?: readonly string[] }) {
   const s = useSnapshot((snapshot) => snapshot);
-  const affected = useAffected().filter((a) => a.batch.id === batchId || meals?.includes(a.key));
+  const affected = useAffected(true).filter((a) => a.batch.id === batchId || meals?.includes(a.key));
   return sentences(s, affected).map((text) => (
     <strong key={text} className={styles.careful}>
       {text}

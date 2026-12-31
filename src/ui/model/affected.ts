@@ -18,16 +18,19 @@ export interface AffectedMeal {
   leaveOut: Id[];
 }
 
+/** `late`: also those of past days whose pot is not cooked yet, as somebody can still cook it. */
 export function affectedMeals(
   s: Pick<Snapshot, 'plans' | 'planInfo' | 'people' | 'recipes' | 'ingredients'>,
   today: DateStr,
+  late = false,
 ): AffectedMeal[] {
   const found = s.plans.flatMap((plan) =>
     plan.meals.flatMap((meal): AffectedMeal[] => {
       const batch = meal.kind === 'batch' ? batchById(plan, meal.batchId) : undefined;
       const recipe = batch && s.recipes.get(batch.recipeId);
       const person = s.people.find((p) => p.id === meal.personId);
-      if (!recipe || !person || meal.date < today || planAt(s, meal.date) !== plan) return [];
+      if (!recipe || !person || planAt(s, meal.date) !== plan) return [];
+      if (meal.date < today && !(late && !batch.cooked)) return [];
       // As the pot is cooked: lactose-free yoghurt instead of yoghurt.
       const inPot = (id: Id) => batch.swaps?.[id] ?? id;
       const items = recipe.items.map((row) => ({ ...row, ingredientId: inPot(row.ingredientId) }));
@@ -45,13 +48,13 @@ export function affectedMeals(
 }
 
 /** Of the plans on the screen, but always by the newest rules, also those of the other phone. */
-export function useAffected(): AffectedMeal[] {
+export function useAffected(late = false): AffectedMeal[] {
   const port = usePort();
   const today = useToday();
   const { plans, planInfo, recipes, ingredients } = useSnapshot((s) => s);
   const { people } = useSyncExternalStore(port.subscribe, port.getSnapshot);
   return useMemo(
-    () => affectedMeals({ plans, planInfo, recipes, ingredients, people }, today),
-    [plans, planInfo, recipes, ingredients, people, today],
+    () => affectedMeals({ plans, planInfo, recipes, ingredients, people }, today, late),
+    [plans, planInfo, recipes, ingredients, people, today, late],
   );
 }
