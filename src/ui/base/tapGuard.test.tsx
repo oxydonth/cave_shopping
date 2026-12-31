@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The second of two quick taps in one place counts only on the same, unchanged control.
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installTapGuard, TAP_MS, TAP_PX } from './tapGuard.ts';
@@ -116,6 +116,52 @@ describe('the tap guard', () => {
     expect(box.checked).toBe(false);
     expect(taps()).toEqual(['box', 'box']);
     expect(tap('Other')).toBe(false);
+  });
+
+  it('takes no tap on what appeared by itself, until it has been there a moment', async () => {
+    function Slow() {
+      const [built, setBuilt] = useState(false);
+      return (
+        <>
+          <button onClick={() => setTimeout(() => setBuilt(true), 900)}>Build</button>
+          {built && (
+            <section>
+              <button onClick={() => counted('use')}>Use</button>
+            </section>
+          )}
+        </>
+      );
+    }
+    render(<Slow />);
+    tap('Build', { wait: TAP_MS });
+    await act(async () => void (await vi.advanceTimersByTimeAsync(900)));
+    expect(tap('Use', { x: 300, wait: 60 })).toBe(false);
+    expect(tap('Use', { x: 300, wait: TAP_MS - 61 })).toBe(false);
+    tap('Use', { x: 300, wait: 2 });
+    expect(taps()).toEqual(['use']);
+  });
+
+  it('takes a tap at once on what a tap or a key brought up, and on the first page', async () => {
+    function Quick() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button onClick={() => setOpen(!open)}>Open</button>
+          {open && <button onClick={() => counted('inside')}>Inside</button>}
+        </>
+      );
+    }
+    render(<Quick />);
+    await act(async () => {});
+    tap('Open', { wait: TAP_MS });
+    await act(async () => {});
+    tap('Inside', { x: 300, wait: 60 });
+    tap('Open', { wait: TAP_MS });
+    await act(async () => {});
+    tap('Open', { wait: TAP_MS, detail: 0 });
+    await act(async () => {});
+    tap('Inside', { x: 300, wait: 60 });
+    expect(taps()).toEqual(['inside', 'inside']);
   });
 
   it('never stops the keyboard or a screen reader', () => {
