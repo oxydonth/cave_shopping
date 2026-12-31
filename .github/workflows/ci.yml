@@ -86,6 +86,10 @@ jobs:
         run: echo "$GITHUB_JOB took $(($(date +%s) - JOB_START)) s" >> "$GITHUB_STEP_SUMMARY"
 
   e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -111,11 +115,11 @@ jobs:
       - if: steps.changed.outputs.run == 'true'
         run: npm run build && npm run build:e2e
       - if: steps.changed.outputs.run == 'true'
-        run: npm run test:e2e -- --project=release-chromium --project=app-chromium
+        run: npm run test:e2e -- --project=release-chromium --project=app-chromium --shard=${{ matrix.shard }}/2
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() && steps.changed.outputs.run == 'true' }}
         with:
-          name: test-results-e2e
+          name: test-results-e2e-${{ matrix.shard }}
           path: test-results
           if-no-files-found: ignore
       - name: Note the duration
@@ -125,6 +129,10 @@ jobs:
   # WebKit is slower to install and run, so it waits for main and releases.
   e2e-webkit:
     if: github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -137,13 +145,15 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # A download that hangs once took all 12 minutes.
+      - run: printf 'Acquire::http::Timeout "20";\nAcquire::Retries "3";\n' | sudo tee /etc/apt/apt.conf.d/99-ci
       - run: npx playwright install --with-deps webkit
       - run: npm run build:e2e && npm run build
-      - run: npm run test:e2e -- --project=app-webkit
+      - run: npm run test:e2e -- --project=app-webkit --shard=${{ matrix.shard }}/2
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: test-results-e2e-webkit
+          name: test-results-e2e-webkit-${{ matrix.shard }}
           path: test-results
           if-no-files-found: ignore
       - name: Note the duration

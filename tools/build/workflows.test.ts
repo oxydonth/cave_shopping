@@ -15,6 +15,7 @@ interface Job {
   needs?: string | string[];
   if?: string;
   'timeout-minutes'?: number | string;
+  strategy?: { matrix: Record<string, unknown[]> };
 }
 interface Workflow {
   jobs: Record<string, Job>;
@@ -79,6 +80,15 @@ describe('ci.yml jobs', () => {
       db: 8,
     });
     expect(ci.jobs['e2e-webkit']!.if).toBe("github.event_name != 'pull_request'");
+  });
+
+  it.each(['e2e', 'e2e-webkit'])('runs every part of %s, each once', (name) => {
+    const { strategy, steps } = ci.jobs[name]!;
+    const parts = strategy!.matrix['shard'] as number[];
+    expect(parts).toEqual(parts.map((_, n) => n + 1));
+    const tests = steps!.filter((step) => step.run?.includes('test:e2e'));
+    expect(tests).toHaveLength(1);
+    expect(tests[0]!.run).toMatch(new RegExp(` --shard=\\$\\{\\{ matrix\\.shard \\}\\}/${parts.length}$`));
   });
 
   it.each(['e2e', 'screens', 'db'])('always starts %s and guards its later steps', (name) => {
