@@ -167,7 +167,10 @@ export default {
   'ui.settings.waitLeft': 'You can try again in {time} minutes.',
   'ui.settings.signOut': 'Sign out',
   'ui.settings.signOutText':
-    'Your data is removed from this phone and stays on the home server. Only the language stays set. To use the app here again, you sign in again.',
+    'Your data is removed from this phone and stays on the home server. Only the app and its language stay. To use it here again, you sign in again.',
+  'ui.settings.notErased': 'This did not work: the entries are still on this phone.',
+  'ui.settings.notErasedHelp':
+    'Close the app wherever else it is open on this phone, then try again. If that does not help, delete the app’s data in the settings of the phone.',
   'ui.settings.signOutUnsent.one': '{count} change has not been sent yet and would be lost.',
   'ui.settings.signOutUnsent.other': '{count} changes have not been sent yet and would be lost.',
   'ui.settings.signOutUnsentSome': 'Some changes have not been sent yet and would be lost.',

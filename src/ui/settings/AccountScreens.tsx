@@ -7,6 +7,7 @@ import { START_PATH } from '../paths.ts';
 import { usePort, useSnapshot, type Reply } from '../port.ts';
 import { SETTINGS_PATH } from './paths.ts';
 import { forgetHere } from './leave.ts';
+import { NotErased } from './NotErased.tsx';
 import { PasswordField, RefusalNote, useRefusal } from './Reply.tsx';
 import styles from './settings.module.css';
 import { useCopy } from './useCopy.ts';
@@ -86,13 +87,19 @@ export function SignOutScreen() {
   const port = usePort();
   const navigate = useNavigate();
   const unsent = useSnapshot((s) => s.sync.unsent);
-  const [state, setState] = useState<'open' | 'busy' | 'unsent'>('open');
+  const [state, setState] = useState<'open' | 'busy' | 'unsent' | 'notErased'>('open');
   const { refusal, refuse, left, waiting } = useRefusal();
 
   const signOut = async (discardUnsent: boolean) => {
     refuse(null);
     setState('busy');
-    const reply = await ask(() => port.signOut({ discardUnsent }));
+    let reply: Reply;
+    try {
+      reply = await port.signOut({ discardUnsent });
+    } catch {
+      // Never the network, which a sign-out does not wait for: the entries could not be erased.
+      return setState('notErased');
+    }
     if (reply === 'ok') {
       forgetHere();
       await navigate(START_PATH);
@@ -141,6 +148,7 @@ export function SignOutScreen() {
       <div className={styles.stack}>
         <p>{t('ui.settings.signOutText')}</p>
         <p role="status">{state === 'busy' && t('ui.settings.signOutBusy')}</p>
+        {state === 'notErased' && <NotErased />}
         <RefusalNote refusal={refusal} left={left} wrong={t('ui.settings.notSaved')} />
       </div>
     </Screen>
@@ -157,6 +165,7 @@ export function DeleteScreen() {
   const [own, setOwn] = useState('');
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [notErased, setNotErased] = useState(false);
   const { refusal, refuse, left, waiting } = useRefusal();
 
   // "Undo" of an earlier change must not stand beside a step that has none.
@@ -166,8 +175,16 @@ export function DeleteScreen() {
     setTried(true);
     if (own === '' || busy || waiting) return;
     setBusy(true);
-    const reply = await ask(() => port.deleteAll(own));
+    setNotErased(false);
+    let reply: Reply | null = null;
+    try {
+      reply = await port.deleteAll(own);
+    } catch {
+      // Without the server it answers "offline": what breaks off is erasing this phone.
+      setNotErased(true);
+    }
     setBusy(false);
+    if (reply === null) return;
     if (reply === 'ok') {
       forgetHere();
       await navigate(START_PATH);
@@ -209,6 +226,7 @@ export function DeleteScreen() {
             onChange={setOwn}
             error={tried && own === '' ? t('ui.settings.passwordMissing') : undefined}
           />
+          {notErased && <NotErased />}
           <RefusalNote refusal={refusal} left={left} wrong={t('ui.settings.passwordWrong')} />
         </form>
       ) : (

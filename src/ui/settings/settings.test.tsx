@@ -298,6 +298,8 @@ describe('data and account', () => {
   const leftovers = () => {
     localStorage.setItem('cave.cooking.plan-1-6-dinner', '{"recipeId":"ash","done":[0]}');
     localStorage.setItem('cave_shopping:start', '["foods"]');
+    localStorage.setItem('cave_shopping:config', '{"format":1,"release":"1"}');
+    localStorage.setItem('cave_shopping:lang', 'en');
     showBar({ message: 'Saved.', undo: 'x' });
   };
   const kept = () => Object.keys(localStorage).filter((key) => key !== 'cave_shopping:lang');
@@ -324,7 +326,7 @@ describe('data and account', () => {
     expect(lose.parentElement!.contains(screen.getByRole('link', { name: 'Stay signed in' }))).toBe(false);
     expect(text()).toContain('3 changes have not been sent yet and would be lost.');
     expect(port.getSnapshot().sync.account).toBe('in');
-    expect(kept()).toHaveLength(2);
+    expect(kept()).toHaveLength(3);
     signOut.mockImplementation(real);
     await userEvent.click(lose);
     expect(signOut).toHaveBeenLastCalledWith({ discardUnsent: true });
@@ -334,7 +336,7 @@ describe('data and account', () => {
   it('forgets by itself what the store does not hold, before any other page helps', () => {
     leftovers();
     forgetHere();
-    expect(kept()).toEqual([]);
+    expect(Object.keys(localStorage)).toEqual(['cave_shopping:lang']);
   });
 
   it('leaves nothing on this phone after signing out', async () => {
@@ -345,6 +347,29 @@ describe('data and account', () => {
     await onPage('Welcome');
     expect(kept()).toEqual([]);
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  });
+
+  it('says that the entries are still here when signing out or deleting breaks off', async () => {
+    const port = createFakePort();
+    vi.spyOn(port, 'signOut').mockRejectedValueOnce(new Error('held'));
+    show(port, '/account/sign-out');
+    leftovers();
+    await press('Sign out');
+    expect(screen.getByRole('alert').textContent).toContain('the entries are still on this phone');
+    expect(text()).not.toContain('This needs the home server');
+    expect(kept()).toHaveLength(3);
+    await press('Sign out');
+    await onPage('Welcome');
+    cleanup();
+    const other = createFakePort();
+    vi.spyOn(other, 'deleteAll').mockRejectedValueOnce(new Error('held'));
+    show(other, '/account/delete');
+    await press('Go on to deleting');
+    await onPage('Really delete everything?');
+    await userEvent.type(screen.getByLabelText('Your own password'), ['any', 'word'].join('-'));
+    await press('Delete all data now');
+    expect(screen.getByRole('alert').textContent).toContain('the entries are still on this phone');
+    expect(text()).not.toContain('This needs the home server');
   });
 
   it('shows no "Undo" beside deleting', async () => {

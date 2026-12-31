@@ -173,7 +173,10 @@ export default {
   'ui.settings.waitLeft': 'In {time} Minuten kannst du es wieder versuchen.',
   'ui.settings.signOut': 'Abmelden',
   'ui.settings.signOutText':
-    'Deine Daten werden von diesem Handy entfernt; auf dem Server zu Hause bleiben sie. Nur die Sprache bleibt eingestellt. Um die App hier wieder zu nutzen, meldest du dich neu an.',
+    'Deine Daten werden von diesem Handy entfernt; auf dem Server zu Hause bleiben sie. Nur die App und ihre Sprache bleiben. Um sie hier wieder zu nutzen, meldest du dich neu an.',
+  'ui.settings.notErased': 'Das hat nicht geklappt: Die Einträge sind noch auf diesem Handy.',
+  'ui.settings.notErasedHelp':
+    'Schließe die App überall, wo sie auf diesem Handy noch offen ist, und versuche es noch einmal. Hilft das nicht, lösche die Daten der App in den Einstellungen des Handys.',
   'ui.settings.signOutUnsent.one': '{count} Änderung wurde noch nicht gesendet und ginge verloren.',
   'ui.settings.signOutUnsent.other': '{count} Änderungen wurden noch nicht gesendet und gingen verloren.',
   'ui.settings.signOutUnsentSome': 'Einige Änderungen wurden noch nicht gesendet und gingen verloren.',
