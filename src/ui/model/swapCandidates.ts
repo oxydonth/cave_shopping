@@ -174,6 +174,8 @@ export function swapCandidates(input: SwapInput): Swaps {
       return next;
     });
     const fresh = { ...batch, id: own, recipeId: recipe.id };
+    // What another dish used in the pot does not carry over.
+    delete fresh.swaps;
     const replaced = new Map(moved.map((m) => [mealKey(m), m]));
     const changed: WeekPlan = {
       ...plan,

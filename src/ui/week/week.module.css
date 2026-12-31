@@ -249,3 +249,8 @@
 .narrow > div > span:first-child {
   flex-basis: 5rem;
 }
+
+/* "Week" and the switch share one line: every line counts on a small phone. */
+header:has(.weekSwitch) h1 {
+  flex-basis: auto;
+}

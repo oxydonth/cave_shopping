@@ -89,16 +89,18 @@ export function WeekScreen() {
     <Screen
       title={t('ui.week')}
       end={
-        <Segments
-          label={t('ui.week.which')}
-          hideLabel
-          options={[
-            { value: 'this', label: t('ui.week.this') },
-            { value: 'next', label: t('ui.week.next') },
-          ]}
-          value={shown.next ? 'next' : 'this'}
-          onChange={(value) => show({ next: value === 'next', day: undefined, earlier: false })}
-        />
+        <div className={styles.weekSwitch}>
+          <Segments
+            label={t('ui.week.which')}
+            hideLabel
+            options={[
+              { value: 'this', label: t('ui.week.this') },
+              { value: 'next', label: t('ui.week.next') },
+            ]}
+            value={shown.next ? 'next' : 'this'}
+            onChange={(value) => show({ next: value === 'next', day: undefined, earlier: false })}
+          />
+        </div>
       }
       actions={
         action?.kind === 'build' ? (
