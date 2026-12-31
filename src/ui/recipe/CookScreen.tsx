@@ -6,7 +6,7 @@ import { t, tn } from '../../i18n/index.ts';
 import { Button, Card, LinkButton, ProductName, Screen, StateView } from '../base/index.ts';
 import { amountsKey } from '../model/recipeView.ts';
 import { recipePath, weighPath } from '../paths.ts';
-import { amountText, useSteps } from './Amounts.tsx';
+import { amountText, stepsOf } from './Amounts.tsx';
 import { readCooking, writeCooking } from './cookStore.ts';
 import { MarkCooked } from './MarkCooked.tsx';
 import { DishTitle } from './DishTitle.tsx';
@@ -22,7 +22,7 @@ export function CookScreen() {
 
 function Cooking({ batchId }: { batchId: string }) {
   const { s, recipe, items, batch, meals } = useDish(null, batchId);
-  const steps = useSteps(recipe, items, s.ingredients);
+  const steps = stepsOf(recipe, items, s.ingredients);
   const wake = useWakeLock();
   const key = recipe ? amountsKey(recipe, items) : '';
   const [stored] = useState(() => readCooking(batchId));

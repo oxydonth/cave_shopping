@@ -6,7 +6,7 @@ import { t, tn } from '../../i18n/index.ts';
 import { Card, LinkButton, Screen, StateView } from '../base/index.ts';
 import { personName } from '../model/names.ts';
 import { cookPath, weighPath } from '../paths.ts';
-import { useSteps } from './Amounts.tsx';
+import { stepsOf } from './Amounts.tsx';
 import { Ingredients, nameList } from './Ingredients.tsx';
 import { DishTitle } from './DishTitle.tsx';
 import styles from './recipe.module.css';
@@ -16,7 +16,7 @@ export function RecipeScreen() {
   const { id = '' } = useParams();
   const batchId = new URLSearchParams(useLocation().search).get('batch');
   const { s, recipe, items, batch, meals, guests } = useDish(id, batchId);
-  const steps = useSteps(recipe, items, s.ingredients);
+  const steps = stepsOf(recipe, items, s.ingredients);
   if (!recipe) {
     return (
       <Screen title={t('ui.recipe.title')} back="/week">

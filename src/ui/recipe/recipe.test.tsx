@@ -12,7 +12,7 @@ import { createFakePort, FAKE_TODAY, type FakePort } from '../fake/index.tsx';
 import { itemsForBatch } from '../model/logic.ts';
 import { PortProvider, type AppPort, type Snapshot } from '../port.ts';
 import slot from '../slot.tsx';
-import { amountText } from './Amounts.tsx';
+import { amountText, stepsOf } from './Amounts.tsx';
 import { MarkCooked } from './MarkCooked.tsx';
 
 afterEach(() => {
@@ -185,4 +185,11 @@ describe('mark as cooked, also in the meal sheet', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Mark as cooked' }));
     expect(text()).toContain('How was it? 2027-01-05');
   });
+});
+
+it('keeps the amount in a step when a food was swapped for another version', () => {
+  const recipe = recipes.get('ghormeh-sabzi')!;
+  const swapped = [{ ingredientId: 'leek', insteadOf: 'onion', grams: 150 }];
+  render(<p>{stepsOf(recipe, swapped, ingredients)[1]}</p>);
+  expect(text()).toMatch(/Fry Leek \(\u2068?150\sg/);
 });

@@ -19,8 +19,11 @@ export const pieceText = (pieces: number): string =>
 const nameOf = (ingredient: Ingredient | undefined, id: Id) =>
   ingredient ? (getLang() === 'de' ? ingredient.name.de : ingredient.name.en) : id;
 
+/** A swapped food (a lactose-free version) still answers to the recipe's placeholder. */
+const ownId = (item: CookItem & { insteadOf?: Id }) => item.insteadOf ?? item.ingredientId;
+
 /** The steps of a dish, each with its amounts written where the food is named. */
-export function useSteps(
+export function stepsOf(
   recipe: Recipe | undefined,
   items: readonly CookItem[],
   ingredients: ReadonlyMap<Id, Ingredient>,
@@ -28,14 +31,17 @@ export function useSteps(
   if (!recipe) return [];
   const names = stepNames(
     new Map(
-      recipe.items.map((i) => [i.ingredientId, nameOf(ingredients.get(i.ingredientId), i.ingredientId)]),
+      recipe.items.map(({ ingredientId }) => {
+        const used = items.find((item) => ownId(item) === ingredientId)?.ingredientId ?? ingredientId;
+        return [ingredientId, nameOf(ingredients.get(used), used)];
+      }),
     ),
   );
   const lang = getLang() === 'de' ? 'de' : 'en';
   return recipe.steps.map((step) =>
     stepParts(step).map((part, n) => {
       if (typeof part === 'string') return part;
-      const same = items.filter((item) => item.ingredientId === part.ingredientId);
+      const same = items.filter((item) => ownId(item) === part.ingredientId);
       const grams = same.reduce((sum, item) => sum + item.grams, 0) * part.factor;
       const pieces = same.reduce((sum, item) => sum + (item.pieces ?? 0), 0) * part.factor;
       return (
