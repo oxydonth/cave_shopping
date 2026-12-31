@@ -272,7 +272,7 @@ export async function createEngine(options: EngineOptions) {
     );
     for (const { table, id, row, dirty } of [...contents.records.values()]) {
       if (dirty || !isPrivate(table)) continue;
-      const others = me !== null && row.personId !== me && !shared.has(`${table}/${String(row.personId)}`);
+      const others = row.personId !== me && !shared.has(`${table}/${String(row.personId)}`);
       if (others || !meta().keepsWeight) draft.remove(table, id);
     }
     dropStaleUndo(draft);

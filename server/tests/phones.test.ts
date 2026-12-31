@@ -1014,6 +1014,21 @@ describe('weight on a phone', () => {
     expect(weights(b, personB)).toBeGreaterThan(0);
   });
 
+  it('of someone who stopped sharing goes also where nobody is chosen', async () => {
+    const s = await serve();
+    const [a, b] = await pair(s);
+    const share = (on: boolean) => call(s, b.from, '/api/share', { body: { table: 'weight_entries', on } });
+    await share(true);
+    await a.engine.sync();
+    expect(weights(a, personB)).toBeGreaterThan(0);
+    await asOwner(s.w.db, () => s.w.db.query("select private.unclaim('person-a')"));
+    await a.engine.sync();
+    expect(a.engine.snapshot().me).toBeNull();
+    await share(false);
+    await a.engine.sync();
+    expect(held(a, 'weight_entries')).toEqual([]);
+  });
+
   it('is not kept if the phone is told so, after unsent entries are sent', async () => {
     const s = await serve();
     const [a] = await pair(s);
