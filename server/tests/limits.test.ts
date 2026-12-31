@@ -419,8 +419,14 @@ const number = (bytes: 2 | 4, value: number): Buffer => {
   return made;
 };
 
-/** Enough of a database for the check the service makes when it starts. */
-function pretend(said: (statement: string) => void) {
+/**
+ * Enough of a database for the check the service makes when it starts. `other`
+ * gets what comes after it, which by itself ends the connection.
+ */
+function pretend(
+  said: (statement: string) => void,
+  other: (socket: Socket) => void = (socket) => void socket.end(),
+) {
   return (socket: Socket) => {
     let started = false;
     const ready = message('Z', 'I');
@@ -430,7 +436,7 @@ function pretend(said: (statement: string) => void) {
         socket.write(Buffer.concat([message('R', number(4, 0)), ready]));
         return;
       }
-      if (data[0] !== 'Q'.charCodeAt(0)) return void socket.end();
+      if (data[0] !== 'Q'.charCodeAt(0)) return other(socket);
       const statement = data.subarray(5, -1).toString();
       const answer: Buffer[] = [];
       if (statement.includes('has_database_privilege')) {
@@ -446,10 +452,10 @@ function pretend(said: (statement: string) => void) {
 }
 
 /** The service as it is started in its container, beside a pretended database. */
-async function started(options: string[] = []) {
+async function started(options: string[] = [], other?: (socket: Socket) => void) {
   let checked!: () => void;
   const ready = new Promise<void>((done) => (checked = done));
-  const port = await listening(pretend((statement) => statement === 'commit' && checked()));
+  const port = await listening(pretend((statement) => statement === 'commit' && checked(), other));
   const root = mkdtempSync(path.join(tmpdir(), 'app-'));
   open.push(async () => rmSync(root, { recursive: true, force: true }));
   mkdirSync(path.join(root, 'app'));
@@ -567,6 +573,24 @@ describe('the program', () => {
     const { program, ended } = await started();
     const told = Date.now();
     program.kill('SIGTERM');
+    expect(await ended).toBe(0);
+    expect(Date.now() - told).toBeLessThan(4_000);
+  }, 30_000);
+
+  it('ends as soon as a request at work is over, though nobody is left to answer', async () => {
+    let asked!: (database: Socket) => void;
+    const atWork = new Promise<Socket>((done) => (asked = done));
+    const { program, socket, ended } = await started([], (database) => asked(database));
+    const headers = { 'tailscale-user-login': 'one', cookie: `__Host-caveshop=${'A'.repeat(43)}` };
+    const sent = request({ socketPath: socket, path: '/api/me', headers, agent: false });
+    sent.on('error', () => {});
+    sent.end();
+    const database = await atWork;
+    const told = Date.now();
+    program.kill('SIGTERM');
+    // The database lets go only after the request's connection is gone.
+    await new Promise((done) => setTimeout(done, 500));
+    database.end();
     expect(await ended).toBe(0);
     expect(Date.now() - told).toBeLessThan(4_000);
   }, 30_000);

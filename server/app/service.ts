@@ -120,6 +120,8 @@ export function createService(options: Options) {
   /** Cuts off who does not take the answer in time. */
   function inTime(response: ServerResponse): void {
     const late = setTimeout(() => response.destroy(), options.sendTimeout ?? SEND_TIMEOUT);
+    // A response already closed never says so again: the timer must not hold the program.
+    late.unref();
     response.once('close', () => clearTimeout(late));
   }
 
