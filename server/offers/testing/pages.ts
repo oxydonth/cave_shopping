@@ -126,9 +126,15 @@ function aldiEntry(p: AldiProduct) {
         basePrice,
         validFromLocalDate: validFrom,
         validUntilLocalDate: validUntil,
+        // the label stands inside the crossed-out price
         ...(strikePrice === undefined
           ? {}
-          : { strikePrice: { strikePriceValue: strikePrice }, strikePriceLabel }),
+          : {
+              strikePrice: {
+                strikePriceValue: strikePrice,
+                ...(strikePriceLabel === undefined ? {} : { strikePriceLabel }),
+              },
+            }),
       },
     ],
   };
