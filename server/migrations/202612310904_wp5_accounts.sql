@@ -5,7 +5,7 @@
 
 -- Counts the try before anything is compared; returns the seconds to wait.
 create function private.attempt_begin(p_name text, p_network bytea) returns int
-language plpgsql security definer set search_path = '' as $$
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
   hashed bytea := sha256(convert_to(p_name, 'UTF8'));
   a private.attempts;
@@ -37,7 +37,7 @@ end $$;
 
 -- One comparison for each counted try, so that parallel guesses gain nothing.
 create function private.check_key(p_user uuid, p_name text, p_network bytea, p_key bytea) returns boolean
-language plpgsql security definer set search_path = '' as $$
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
   hashed bytea := sha256(convert_to(p_name, 'UTF8'));
 begin
@@ -53,7 +53,7 @@ end $$;
 
 -- `salt` is null for an unknown name; the service invents one and goes on alike.
 create function private.signin_start(p_name text, p_network bytea) returns table (wait_s int, salt bytea)
-language plpgsql security definer set search_path = '' as $$
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
   wait int := private.attempt_begin(p_name, p_network);
 begin
@@ -63,7 +63,7 @@ end $$;
 create function private.signin_finish(
   p_name text, p_network bytea, p_key bytea, p_token_hash bytea, p_old_hash bytea, p_confirm boolean default false
 ) returns text
-language plpgsql security definer set search_path = '' as $$
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
   a private.accounts;
 begin
@@ -87,7 +87,7 @@ end $$;
 
 -- Before the password of the signed-in person is checked again.
 create function private.password_start() returns table (wait_s int, salt bytea)
-language plpgsql security definer set search_path = '' as $$
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
   a private.accounts;
   wait int;
@@ -100,7 +100,7 @@ end $$;
 
 -- A right answer counts for the running transaction only.
 create function private.password_confirm(p_key bytea) returns boolean
-language plpgsql security definer set search_path = '' as $$
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
   a private.accounts;
 begin
@@ -112,7 +112,7 @@ end $$;
 
 create function private.password_change(p_key bytea, p_salt bytea, p_key_hash bytea, p_token_hash bytea)
 returns boolean
-language plpgsql security definer set search_path = '' as $$
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
   me uuid := private.current_user_id();
 begin
@@ -125,7 +125,7 @@ begin
 end $$;
 
 create function private.signout() returns void
-language plpgsql security definer set search_path = '' as $$
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 begin
   delete from private.sessions where token_hash = private.session_hash() and user_id = private.current_user_id();
   perform pg_catalog.pg_notify('caveshop', 'sessions');
@@ -133,7 +133,7 @@ end $$;
 
 create function private.session_info()
 returns table (user_id uuid, name text, household_id uuid, person_id uuid, renewed boolean)
-language plpgsql security definer set search_path = '' as $$
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 #variable_conflict use_column
 declare
   me uuid := private.current_user_id();
@@ -158,7 +158,7 @@ to caveshop_app;
 -- Wiping -----------------------------------------------------------------------
 
 create function private.password_confirmed() returns boolean
-language sql security definer set search_path = '' as $$
+language sql security definer set search_path = pg_catalog, pg_temp as $$
   select exists (
     select 1 from private.sessions
     where token_hash = private.session_hash() and user_id = private.current_user_id()
@@ -168,7 +168,7 @@ $$;
 
 -- Every synced row of one household, children first. No grant: internal.
 create function private.erase_household(p_household uuid) returns void
-language plpgsql set search_path = '' as $$
+language plpgsql set search_path = pg_catalog, pg_temp as $$
 declare
   t record;
 begin
@@ -181,7 +181,7 @@ end $$;
 
 -- "Delete all data". Accounts stay.
 create function private.wipe_household() returns boolean
-language plpgsql security definer set search_path = '' as $$
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
   h uuid := private.my_household();
 begin
@@ -197,7 +197,7 @@ end $$;
 
 -- Answers `wipeUnknown`: the phone knows of wipes made after the server's copy.
 create function private.settle_wipe(p_wipes uuid[], p_keep_deleted boolean) returns boolean
-language plpgsql security definer set search_path = '' as $$
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
   h uuid := private.my_household();
 begin
@@ -229,7 +229,7 @@ grant execute on function private.wipe_household(), private.settle_wipe(uuid[], 
 -- The server's owner only: no grants -------------------------------------------
 
 create function private.create_household(p_names text[], p_salts bytea[], p_hashes bytea[]) returns uuid
-language plpgsql set search_path = '' as $$
+language plpgsql set search_path = pg_catalog, pg_temp as $$
 declare
   h uuid;
 begin
@@ -247,7 +247,7 @@ end $$;
 
 -- A new password; ends the sessions and the network binding.
 create function private.reset_account(p_name text, p_salt bytea, p_key_hash bytea) returns boolean
-language plpgsql set search_path = '' as $$
+language plpgsql set search_path = pg_catalog, pg_temp as $$
 declare
   u uuid;
 begin
@@ -263,7 +263,7 @@ end $$;
 -- Corrects a wrong "I am …": that person's private rows and shares go, the link
 -- is cleared and remembered, so that the wrong phone erases its copy.
 create function private.unclaim(p_name text) returns boolean
-language plpgsql set search_path = '' as $$
+language plpgsql set search_path = pg_catalog, pg_temp as $$
 declare
   m private.members;
   t record;
@@ -284,7 +284,7 @@ begin
 end $$;
 
 create function private.list_epochs() returns jsonb
-language sql stable set search_path = '' as $$
+language sql stable set search_path = pg_catalog, pg_temp as $$
   select coalesce(
     jsonb_agg(jsonb_build_object('household_id', household_id, 'epoch', epoch, 'kind', kind, 'at', at) order by n),
     '[]')
@@ -294,7 +294,7 @@ $$;
 -- Run on a restored copy before the service starts, with list_epochs() of the
 -- database it replaces.
 create function private.after_restore(p_old jsonb default '[]') returns void
-language plpgsql set search_path = '' as $$
+language plpgsql set search_path = pg_catalog, pg_temp as $$
 begin
   delete from private.sessions;
   delete from private.attempts;

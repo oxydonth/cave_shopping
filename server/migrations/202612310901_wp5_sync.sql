@@ -2,7 +2,7 @@
 -- private.build_pull whenever a table is added.
 
 create function private.context(p_epoch uuid, p_client int, p_wipes uuid[]) returns jsonb
-language plpgsql stable security definer set search_path = '' as $$
+language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
 declare
   h uuid := private.my_household();
   wipes uuid[] := coalesce(array_remove(p_wipes, null), '{}');
@@ -46,7 +46,7 @@ end $$;
 -- or half an emoji refuses that row only.
 create function public.push(p_epoch uuid, p_client int, p_rows json, p_wipes uuid[] default '{}')
 returns jsonb
-language plpgsql security invoker set search_path = '' as $$
+language plpgsql security invoker set search_path = pg_catalog, pg_temp as $$
 declare
   start_seq bigint;
   head jsonb;
@@ -67,6 +67,14 @@ begin
   -- emptied in between.
   start_seq := private.lock_household();
   head := private.context(p_epoch, p_client, p_wipes);
+  -- A phone that has not heard of a wipe writes nothing, not even one that has
+  -- lost its epoch or never had one.
+  if head ->> 'status' = 'ok' and exists (
+    select 1 from jsonb_array_elements_text(head -> 'wipes') w
+    where w.value::uuid <> all (coalesce(array_remove(p_wipes, null), '{}'))
+  ) then
+    head := head || '{"status": "reset"}';
+  end if;
   if head ->> 'status' <> 'ok' then return head; end if;
   h := (head ->> 'household_id')::uuid;
 
@@ -131,18 +139,18 @@ begin
     end if;
   end loop;
 
-  -- The signal says only who should look.
+  -- The signal says only who should look. Person ids repeat in every household.
   if to_household then
     perform pg_catalog.pg_notify('caveshop', 'household:' || h);
   elsif to_person then
-    perform pg_catalog.pg_notify('caveshop', 'person:' || (head ->> 'person_id'));
+    perform pg_catalog.pg_notify('caveshop', 'person:' || h || ':' || (head ->> 'person_id'));
   end if;
   return head || jsonb_build_object('rows', done, 'rejected', rejected);
 end $$;
 
 -- Once per account, and only for an existing, free person.
 create function private.claim_person(p_person uuid) returns boolean
-language plpgsql security definer set search_path = '' as $$
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
   h uuid := private.my_household();
 begin
@@ -160,7 +168,7 @@ end $$;
 
 -- Only for the caller's own person and for tables whose rows can be shared.
 create function private.set_share(p_table text, p_on boolean) returns boolean
-language plpgsql security definer set search_path = '' as $$
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
   h uuid := private.my_household();
   me uuid;

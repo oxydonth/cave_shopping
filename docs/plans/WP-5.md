@@ -82,7 +82,7 @@ Merge groups are separated by `;`. *Fixed* columns never change after insert. Ev
 | `caveshop_offers` | Only `offer_job_config()`, `begin_offer_run`, `replace_offers` |
 | `caveshop_backup` | Read everything (`BYPASSRLS`, `pg_read_all_data`), write nothing |
 
-First migration: `alter default privileges revoke execute on functions from public`; `public` is taken from the role `PUBLIC`. Definer functions are only in `private`, and all functions set `search_path = ''`.
+First migration: `alter default privileges revoke execute on functions from public`; `public` is taken from the role `PUBLIC`. Definer functions are only in `private`, and all functions set `search_path = pg_catalog, pg_temp`, so that no temporary object is found first. `roles.sql` also takes the right to temporary objects from `PUBLIC`; copying or restoring a database does not keep that.
 
 **The person.** For each request the service opens a transaction, sets `caveshop.session` and `caveshop.network` (hex hashes) with `set_config(…, true)`, then `set local role authenticated`. `private.current_user_id()` returns a user only if the session exists, has not expired and its account has this network hash. `my_household()` and `my_person()` build on it. Local settings end with the transaction, so a reused connection is nobody.
 
@@ -133,12 +133,12 @@ First migration: `alter default privileges revoke execute on functions from publ
 1. **Lock the household's `sync_clock` row, then read session and epoch.** `wipe_household`, `set_share` and `replace_offers` take the same lock first, so a push cannot land in a household just emptied.
 2. At most 2,000 rows. The body arrives as `json`, not `jsonb`; each row is converted on its own, so a NUL character or half an emoji refuses only that row (`22P05`, `22P02`).
 3. Parents first, table names only from the registry, each row in its own subtransaction. Errors of classes 22, 23 and 42 refuse that row, all others abort the call. Codes besides: `read_only`, `unknown_table`.
-4. Last a `pg_notify`: `household:<id>`, or `person:<id>` if only unshared owner rows changed.
+4. Last a `pg_notify`: `household:<id>`, or `person:<household>:<person>` if only unshared owner rows changed (person ids repeat in every household).
 
 | `status` | When | The phone |
 |---|---|---|
 | `ok` | | goes on |
-| `reset` | epoch not the current one, and the server knows a wipe that is not in `p_wipes` | stops, offers export or erase; cannot bring data back. Erasing also clears `cave_shopping:barcode:*` |
+| `reset` | epoch not the current one, and the server knows a wipe that is not in `p_wipes`; for `push` the missing wipe alone is enough, also without an epoch, so a phone pulls before its first push | stops, offers export or erase; cannot bring data back. Erasing also clears `cave_shopping:barcode:*` |
 | `wipeUnknown` | otherwise, if the server does not know a wipe from `p_wipes` | sends and takes nothing, keeps all entries, **asks** (below) |
 | `restored` | otherwise, epoch not the current one | keeps its rows, sets the cursor to 0, marks everything it may write as unsent and sends it again |
 | `upgrade` | app below the server's minimum | keeps unsent rows, asks for an update |

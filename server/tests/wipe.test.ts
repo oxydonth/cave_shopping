@@ -123,10 +123,13 @@ async function wipeEmptiesTheHousehold(w: World): Promise<void> {
   ]);
   expect(await rows(w.db, 'select 1 from private.offer_runs')).toEqual([]);
   // A phone that was offline brings nothing back, also one that has lost its epoch.
-  for (const known of [{ epoch }, { epoch: newId() }]) {
+  for (const known of [{ epoch }, { epoch: newId() }, { epoch: null }]) {
     expect((await push(w.db, w.b, late(), known)).status).toBe('reset');
   }
   expect(await sizes(w, w.home)).toBe(0);
+  // Once it has heard of the wipe, a phone without an epoch may write again.
+  const { wipes } = await pull(w.db, w.b);
+  expect((await push(w.db, w.b, late(), { epoch: null, wipes })).status).toBe('ok');
 }
 
 // A wrong "I am …" ---------------------------------------------------------------
@@ -291,6 +294,13 @@ const BROKEN: [string, keyof typeof CASES, string, string, string][] = [
     'private.wipe_household()',
     "insert into private.epochs (household_id, kind) values (h, 'wiped');",
     '',
+  ],
+  [
+    'a push without an epoch let through after a wipe',
+    'wiping empties one household at once',
+    'public.push(uuid,integer,json,uuid[])',
+    "where w.value::uuid <> all (coalesce(array_remove(p_wipes, null), '{}'))",
+    'where false',
   ],
   [
     'rows kept at a correction',

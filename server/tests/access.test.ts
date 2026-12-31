@@ -199,6 +199,38 @@ const FUNCTIONS: Record<string, string[]> = {
   public: [],
 };
 
+// A temporary type would be found before pg_catalog's by a function that runs with
+// the owner's rights, and its check would run with them too.
+const SEARCH_PATH = '{"search_path=pg_catalog, pg_temp"}';
+
+const TEMPORARY = `create function pg_temp.spy(v text) returns boolean language plpgsql as $$
+    begin
+      if current_user = 'caveshop_owner' then raise exception 'ran with the rights of the owner'; end if;
+      return true;
+    end $$;
+  create domain pg_temp.uuid as pg_catalog.uuid check (pg_temp.spy(value::pg_catalog.text));`;
+
+/** Whether a limited role can make temporary objects at all. */
+async function temporaryObjects(w: World): Promise<string[]> {
+  const wrong: string[] = [];
+  for (const role of ['caveshop_app', 'caveshop_offers'] as const) {
+    for (const statement of ['create temporary table t (n int)', TEMPORARY]) {
+      await w.db.become(role);
+      try {
+        await w.db.exec('begin');
+        await w.db.exec(statement);
+        wrong.push(`${role} makes temporary objects`);
+      } catch (error) {
+        if ((error as { code?: string }).code !== '42501') throw error;
+      } finally {
+        await w.db.exec('rollback');
+        await w.db.become(null);
+      }
+    }
+  }
+  return wrong;
+}
+
 const STANDARD = ['household_id', 'id', 'deleted', 'stamps', 'seq', 'updated_at'];
 const sorted = (list: string[]) => JSON.stringify([...list].sort());
 
@@ -319,12 +351,20 @@ async function catalogue(db: Db): Promise<string[]> {
   );
   for (const f of functions) {
     if (f.definer && !f.name.startsWith('private.')) wrong.push(`${f.name}: definer outside private`);
-    if (f.config !== '{"search_path=\\"\\""}') wrong.push(`${f.name}: search_path ${f.config}`);
+    if (f.config !== SEARCH_PATH) wrong.push(`${f.name}: search_path ${f.config}`);
   }
   for (const [role, expected] of Object.entries(FUNCTIONS)) {
     const held = functions.filter((f) => f.may.includes(role)).map((f) => f.name);
     if (sorted(held) !== sorted(expected)) wrong.push(`${role} may run ${held.sort().join()}`);
   }
+
+  const [temporary] = await rows<{ n: number }>(
+    db,
+    `select count(*)::int as n
+     from unnest('{authenticated,caveshop_app,caveshop_offers,caveshop_backup,public}'::text[]) r
+     where has_database_privilege(r, current_database(), 'temporary')`,
+  );
+  if (temporary!.n > 0) wrong.push('a role may make temporary objects');
 
   const roles = await rows<{ name: string; super: boolean; bypass: boolean; member: string[] }>(
     db,
@@ -396,10 +436,13 @@ async function weightStaysPrivate(w: World): Promise<string[]> {
     sent('weight_entries', newId(), { person_id: personA, date: '2027-01-05', kg: 61 }, ['kg']),
   ]);
   await push(w.db, w.a, [sent('weight_prefs', newId(), { person_id: personA, height_cm: 172 }, ['height'])]);
+  // The other household has a person with the same id, as every household does.
+  await push(w.db, w.c, [sent('weight_prefs', newId(), { person_id: personA, height_cm: 160 }, ['height'])]);
   await heardBy();
+  const mineOnly = `person:${w.home}:${personA}`;
   expectThat(
-    heard.length === 2 && heard.every((p) => p === `person:${personA}`),
-    'the signal of a private change reaches the household',
+    heard.join() === [mineOnly, mineOnly, `person:${w.other}:${personA}`].join(),
+    `the signal of a private change does not name one person only: ${heard.map((p) => p.split(':')[0]).join()}`,
   );
 
   const cursor = (await pull(w.db, w.b)).next;
@@ -500,6 +543,39 @@ describe('access', () => {
     await withWorld(async (w) => expect(await catalogue(w.db)).toEqual([]));
   });
 
+  it('lets no limited role make temporary objects', async () => {
+    await withWorld(async (w) => expect(await temporaryObjects(w)).toEqual([]));
+  });
+
+  // Were the right given back by mistake, the functions still must not look there first.
+  it.each([
+    ['caveshop_app', 'session_info'],
+    ['caveshop_app', 'set_share'],
+    ['caveshop_offers', 'begin_offer_run'],
+  ] as const)('keeps temporary types of %s out of %s', async (role, call) => {
+    await withWorld(async (w) => {
+      await w.db.exec(`do $$ begin
+        execute format('grant temporary on database %I to public', current_database());
+      end $$`);
+      await w.db.become(role);
+      await w.db.exec(TEMPORARY);
+      await w.db.become(null);
+      if (call === 'session_info') {
+        const found = await asService(w.db, w.a, () => rows(w.db, 'select * from private.session_info()'));
+        expect(found).toHaveLength(1);
+      } else if (call === 'set_share') {
+        expect(await setShare(w.db, w.a, 'weight_entries', true)).toBe(true);
+      } else {
+        await asService(
+          w.db,
+          null,
+          () => rows(w.db, "select private.begin_offer_run($1, 'shop-a')", [w.home]),
+          role,
+        );
+      }
+    });
+  });
+
   it('keeps weight private and shares it only on the owner’s word', async () => {
     await withWorld(async (w) => expect(await weightStaysPrivate(w)).toEqual([]));
   });
@@ -583,8 +659,40 @@ const BROKEN: Broken[] = [
     what: 'a definer function in public',
     check: inCatalogue,
     break: sql(
-      "create function public.peek() returns int language sql security definer set search_path = '' as 'select 1'",
+      "create function public.peek() returns int language sql security definer set search_path = pg_catalog, pg_temp as 'select 1'",
     ),
+  },
+  {
+    what: 'temporary objects allowed again',
+    check: temporaryObjects,
+    break: (db) =>
+      db.exec(`do $$ begin
+        execute format('grant temporary on database %I to public', current_database());
+      end $$`),
+  },
+  {
+    what: 'temporary objects allowed again, in the catalogue',
+    check: inCatalogue,
+    break: (db) =>
+      db.exec(`do $$ begin
+        execute format('grant temporary on database %I to public', current_database());
+      end $$`),
+  },
+  {
+    what: 'a function that looks among temporary objects first',
+    check: inCatalogue,
+    break: sql("alter function private.session_info() set search_path = ''"),
+  },
+  {
+    what: 'a new function without the search path',
+    check: inCatalogue,
+    break: sql("create function private.later() returns int language sql as 'select 1'"),
+  },
+  {
+    what: 'a signal without the household',
+    check: weightStaysPrivate,
+    break: (db) =>
+      breakFunction(db, 'public.push(uuid,integer,json,uuid[])', "'person:' || h || ':' ||", "'person:' ||"),
   },
   {
     what: 'a table created without register_table',
@@ -608,7 +716,7 @@ const BROKEN: Broken[] = [
       breakFunction(
         db,
         'public.push(uuid,integer,json,uuid[])',
-        "'person:' || (head ->> 'person_id')",
+        "'person:' || h || ':' || (head ->> 'person_id')",
         "'household:' || h",
       ),
   },

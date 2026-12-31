@@ -141,12 +141,24 @@ export async function oneAtATime<T>(fn: () => Promise<T>): Promise<T> {
 
 const newName = () => `caveshop_test_${randomBytes(8).toString('hex')}`;
 
-async function serverDatabase(template?: string): Promise<Db> {
+/** A new database, empty or a copy of `template`. */
+async function createDatabase(template?: string): Promise<string> {
   const name = newName();
   await administer(`create database ${name}${template ? ` template ${template}` : ''}`);
   made.add(name);
-  return onDatabase(name, true);
+  // Who may do what with a database is not copied with it: as in the template.
+  if (template) {
+    await administer(`do $$ begin
+      if not has_database_privilege('public', '${template}', 'temporary') then
+        revoke temporary on database ${name} from public;
+      end if;
+    end $$`);
+  }
+  return name;
 }
+
+const serverDatabase = async (template?: string): Promise<Db> =>
+  onDatabase(await createDatabase(template), true);
 
 async function onDatabase(name: string, owned: boolean): Promise<Db> {
   let superuser = await connect(name);
@@ -195,9 +207,7 @@ async function onDatabase(name: string, owned: boolean): Promise<Db> {
     dump: async () => {
       // A database is copied only while nobody is connected to it.
       await disconnect();
-      const copy = newName();
-      await administer(`create database ${copy} template ${name}`);
-      made.add(copy);
+      const copy = await createDatabase(name);
       client = superuser = await connect(name);
       return { open: () => serverDatabase(copy) };
     },

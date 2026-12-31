@@ -11,7 +11,7 @@ create table private.offer_runs (
 );
 
 create function private.utc_text(p_at timestamptz) returns text
-language sql stable set search_path = '' as $$
+language sql stable set search_path = pg_catalog, pg_temp as $$
   select to_char(p_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
 $$;
 
@@ -20,7 +20,7 @@ returns table (
   household_id uuid, chain text, enabled boolean, reader text, branch_code text, resumed_at text,
   state text, reason text, last_try text, robots_at text, failures int, food_counts int[]
 )
-language sql stable security definer set search_path = '' as $$
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   select c.household_id, c.slug, coalesce(c.enabled, false), c.reader, c.branch_code, c.resumed_at,
     coalesce(s.state, 'never'), s.reason, s.last_try, s.robots_at, coalesce(s.failures, 0),
     array(
@@ -39,7 +39,7 @@ $$;
 -- Records the try before the first request: a run that is killed stays visible
 -- and is not repeated the same day.
 create function private.begin_offer_run(p_household uuid, p_chain text) returns boolean
-language plpgsql security definer set search_path = '' as $$
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
   started text := private.utc_text(now());
 begin
@@ -66,7 +66,7 @@ begin
 end $$;
 
 create function private.replace_offers(p_household uuid, p_chain text, p_run jsonb) returns void
-language plpgsql security definer set search_path = '' as $$
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
   good boolean := coalesce(p_run ->> 'state', '') = 'ok';
   ran text := coalesce(p_run ->> 'at', private.utc_text(now()));

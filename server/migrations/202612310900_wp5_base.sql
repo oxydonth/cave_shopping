@@ -96,17 +96,17 @@ create table private.synced_tables (
 
 -- The service sets both for one transaction, as hex.
 create function private.session_hash() returns bytea
-language sql stable set search_path = '' as $$
+language sql stable set search_path = pg_catalog, pg_temp as $$
   select decode(nullif(current_setting('caveshop.session', true), ''), 'hex')
 $$;
 
 create function private.network_hash() returns bytea
-language sql stable set search_path = '' as $$
+language sql stable set search_path = pg_catalog, pg_temp as $$
   select decode(nullif(current_setting('caveshop.network', true), ''), 'hex')
 $$;
 
 create function private.current_user_id() returns uuid
-language sql stable security definer set search_path = '' as $$
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   select s.user_id
   from private.sessions s
   join private.accounts a on a.id = s.user_id
@@ -116,18 +116,18 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 create function private.my_household() returns uuid
-language sql stable security definer set search_path = '' as $$
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   select household_id from private.members where user_id = private.current_user_id()
 $$;
 
 create function private.my_person() returns uuid
-language sql stable security definer set search_path = '' as $$
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   select person_id from private.members where user_id = private.current_user_id()
 $$;
 
 -- Who of the caller's household shares a table with the other person.
 create function private.shared_people(p_table text) returns uuid[]
-language plpgsql stable security definer set search_path = '' as $$
+language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
 begin
   return coalesce((
     select array_agg(s.person_id)
@@ -140,13 +140,13 @@ end $$;
 -- Numbers ---------------------------------------------------------------------
 
 create function private.next_seq(p_household uuid) returns bigint
-language sql security definer set search_path = '' as $$
+language sql security definer set search_path = pg_catalog, pg_temp as $$
   update private.sync_clock set seq = seq + 1 where household_id = p_household returning seq
 $$;
 
 -- Holds the household until the transaction ends; returns the last number given.
 create function private.lock_household() returns bigint
-language plpgsql security definer set search_path = '' as $$
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 begin
   return (
     select c.seq from private.sync_clock c
@@ -158,7 +158,7 @@ end $$;
 -- The merge rule --------------------------------------------------------------
 
 create function private.merge_row() returns trigger
-language plpgsql security definer set search_path = '' as $$
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
   groups jsonb;
   g text;
@@ -226,7 +226,7 @@ end $$;
 
 -- Tables written by the server only.
 create function private.take_seq() returns trigger
-language plpgsql security definer set search_path = '' as $$
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 begin
   new.updated_at := now();
   new.seq := private.next_seq(new.household_id);
@@ -236,7 +236,7 @@ end $$;
 -- Tables and columns ----------------------------------------------------------
 
 create function private.build_upsert(p_table text) returns void
-language plpgsql set search_path = '' as $$
+language plpgsql set search_path = pg_catalog, pg_temp as $$
 declare
   cols text;
   sets text;
@@ -263,7 +263,7 @@ end $$;
 
 -- `pull` is one statement over every table: several could see different states.
 create function private.build_pull() returns void
-language plpgsql set search_path = '' as $build$
+language plpgsql set search_path = pg_catalog, pg_temp as $build$
 declare parts text;
 begin
   select string_agg(format(
@@ -274,7 +274,7 @@ begin
 
   execute $head$
     create or replace function public.pull(p_since bigint, p_epoch uuid, p_client int, p_wipes uuid[] default '{}')
-    returns jsonb language plpgsql stable security invoker set search_path = '' as $pull$
+    returns jsonb language plpgsql stable security invoker set search_path = pg_catalog, pg_temp as $pull$
     declare
       head jsonb := private.context(p_epoch, p_client, p_wipes);
       since bigint := coalesce(p_since, 0);
@@ -311,7 +311,7 @@ create function private.register_table(
   read text default 'household',
   writer text default 'people'
 ) returns void
-language plpgsql set search_path = '' as $$
+language plpgsql set search_path = pg_catalog, pg_temp as $$
 #variable_conflict use_variable
 declare
   t text := format('public.%I', name);
@@ -404,7 +404,7 @@ end $$;
 -- The only way to add a column: nullable and a merge group of its own, so that an
 -- app that does not know it can never clear it.
 create function private.add_column(p_table text, p_column text, p_type regtype, p_group text) returns void
-language plpgsql set search_path = '' as $$
+language plpgsql set search_path = pg_catalog, pg_temp as $$
 begin
   if not exists (select 1 from private.synced_tables where name = p_table) then
     raise exception 'unknown table %', p_table;
@@ -420,7 +420,7 @@ begin
 end $$;
 
 create function private.registry() returns setof private.synced_tables
-language sql stable security definer set search_path = '' as $$
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   select * from private.synced_tables order by position
 $$;
 
