@@ -105,6 +105,85 @@ describe('a week that has begun', () => {
     // The search itself knows that it is over, not only the last check.
     expect(tries / count).toBeLessThan(12);
   });
+  /** From day `n` on, with breakfast eaten and marked as cooked, or not yet marked. */
+  const afterBreakfast = (input: WeekInput, plan: WeekPlan, n: number, cooked: boolean): WeekInput => {
+    const later = midweek(input, plan, n);
+    const meals = plan.meals.filter((meal) => meal.date === day(n) && meal.slot === 'breakfast');
+    const batches = plan.batches.filter((batch) => meals.some((meal) => meal.batchId === batch.id));
+    const { keep } = later;
+    return {
+      ...later,
+      keep: {
+        batches: [...keep.batches, ...batches.map((batch) => ({ ...batch, ...(cooked && { cooked }) }))],
+        meals: [...keep.meals, ...meals],
+      },
+    };
+  };
+  it('goes on after a dislike of what was eaten today, but not of what is still to come', () => {
+    let hits = 0;
+    let count = 0;
+    for (let seed = 1; seed <= runs(50); seed++) {
+      const input = weekInput(seed, two(), real);
+      const plan = found(input);
+      const n = 1 + (seed % 5);
+      const own = plan.meals.find(
+        (meal) => meal.personId === 'person-a' && meal.date === day(n) && meal.slot === 'breakfast',
+      )!;
+      const { items } = recipes.get(plan.batches.find((batch) => batch.id === own.batchId)!.recipeId)!;
+      const inPot = items.find((row) => !row.plate);
+      if (!inPot) continue;
+      const people = two({
+        avoids: [{ what: { ingredientId: inPot.ingredientId }, when: 'always' }],
+      });
+      count++;
+      const eaten = { ...afterBreakfast(input, plan, n, true), people };
+      const result = buildWeek(eaten);
+      if ('plan' in result) {
+        hits++;
+        expect(check(result.plan, eaten).filter((problem) => problem.severity === 'error')).toEqual([]);
+        expect(result.plan.meals).toContainEqual(own);
+      }
+      const { problems } = failed({ ...afterBreakfast(input, plan, n, false), people });
+      expect(problems).toContainEqual(
+        expect.objectContaining({ code: 'avoided', severity: 'error', date: day(n), slot: 'breakfast' }),
+      );
+    }
+    expect(count).toBeGreaterThan(5);
+    expect(hits / count).toBeGreaterThan(0.7);
+  });
+  it('leaves a new dislike off the plate of kept leftovers', () => {
+    let count = 0;
+    for (let seed = 1; seed <= runs(150); seed++) {
+      const input = weekInput(seed, two(), real);
+      const plan = found(input);
+      const later = midweek(input, plan, 1 + (seed % 5));
+      const ids = new Set(later.keep.batches.map((batch) => batch.id));
+      const meals = plan.meals.filter((meal) => meal.date < later.today || ids.has(meal.batchId!));
+      const itemsOf = (batchId: Id) =>
+        recipes.get(plan.batches.find((batch) => batch.id === batchId)!.recipeId)!.items;
+      for (const own of meals.filter((meal) => meal.date >= later.today)) {
+        const items = itemsOf(own.batchId!);
+        const garnish = items.find((row) => row.plate)?.ingredientId;
+        if (!garnish || items.some((row) => row.ingredientId === garnish && !row.plate)) continue;
+        const avoids: Person['avoids'] = [{ what: { ingredientId: garnish }, when: 'always' }];
+        const people = own.personId === 'person-a' ? two({ avoids }) : two({}, { avoids });
+        if (
+          !fitFor(
+            recipes.get(plan.batches.find(({ id }) => id === own.batchId)!.recipeId)!,
+            people.find(({ id }) => id === own.personId)!,
+            ingredients,
+          ).fits
+        )
+          continue;
+        count++;
+        const result = buildWeek({ ...later, people, keep: { ...later.keep, meals } });
+        const next = 'plan' in result ? result.plan : result.closest;
+        expect('plan' in result, `seed ${seed} ${garnish}`).toBe(true);
+        expect(next.meals).toContainEqual({ ...own, without: [garnish] });
+      }
+    }
+    expect(count).toBeGreaterThan(3);
+  });
   it('gives no short days because of leftovers', { timeout: 60_000 }, () => {
     let short = 0;
     for (let seed = 1; seed <= runs(150); seed++) {

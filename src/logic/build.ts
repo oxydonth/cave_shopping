@@ -12,6 +12,7 @@ import { nameBatches } from './week/ids.ts';
 import { openKitchen, type Kitchen } from './week/kitchen.ts';
 import { proveImpossible } from './week/prove.ts';
 import { createJudge, openBroken, repairWeek, type Opened, type Repaired } from './week/repair.ts';
+import { withTastes } from './week/tastes.ts';
 
 export type BuildResult =
   | { plan: WeekPlan }
@@ -46,7 +47,8 @@ export function buildWeek(input: WeekInput): BuildResult {
 }
 
 /** With the number of solves, for tests. */
-export function search(input: WeekInput): { result: BuildResult; solves: number } {
+export function search(given: WeekInput): { result: BuildResult; solves: number } {
+  const input = withTastes(given);
   const guests = input.guests
     .filter((guest) => !isGuests(guest.servings))
     .map(({ date, slot, servings }): Problem => ({

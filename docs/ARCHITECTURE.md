@@ -294,7 +294,7 @@ plateGrams(netGrams, shares: { mealKey: string; share: number }[]): Record<strin
 // Repetition limits (WP4, limits.ts; buildWeek, solve, validateWeek and WP9's fast score use the same ones): a dinner recipe has one
 // batch a week; any other recipe is eaten by one person on at most 4 days a week, however many batches that takes; a person's `usual` dish in its slot never counts as repeated. A batch covers a
 // second day only if leftovers.days allows it, otherwise each day has its own batch. People who eat the same on a day share a batch.
-// Meal.without is filled from fitFor by buildWeek, eatOut and solve, except for meals in `keep`. Meal key: person|date|slot
+// Meal.without is filled from fitFor by buildWeek, eatOut and solve, except for meals in `keep`; buildWeek and eatOut fill it there too, unless the meal has been eaten. Meal key: person|date|slot
 Sync (WP5, src/sync) and AppPort (WP6, src/ui/port.ts, built on Sync; its deriveList recalculates the list after every plan, stock, people or
 // settings change, own or remote; nobody else merges lists): lookupBarcode(code) (reply types: WP-15), exportOwn() (weight and own private data only), setShare(on), keepWeightHere(on) (this phone only), snapshot (joined maps, lots, moves), changes with an operation id (several rows in one undoable step), status (also `full`: the server takes nothing more, changes stay on the phone), notices from `/api/me` (backup too old, server restored), conflicts, "finish shopping" and "mark cooked" that count once
 // two plans for one week are both kept and shown as a conflict; choosePlan resolves it. Nothing is refused while offline.

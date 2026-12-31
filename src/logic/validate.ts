@@ -358,7 +358,7 @@ function checkBatch(
 
     const person = personById.get(meal.personId)!;
     const fit = fitOf(recipe, person);
-    const isPast = fixed.past(meal.date);
+    const isPast = fixed.eaten(meal, batch);
     if (!isPast) problems.push(...checkWithout(meal, recipe, fit, at));
     // Softened only for what has been eaten: a label may be an allergy, and avoided food must not reach
     // the plate.
