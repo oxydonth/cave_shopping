@@ -1,7 +1,18 @@
 import type { ReactNode } from 'react';
+import { Navigate, useLocation } from 'react-router';
 import { Placeholder } from '../app/Placeholder.tsx';
 import type { MessageKey } from '../i18n/index.ts';
-import { useHasPort } from './port.ts';
+import { START_PATH } from './paths.ts';
+import { useHasPort, useSnapshot } from './port.ts';
+
+/** Signed out, or "I am…" still open: to the first start. A lapsed sign-in stays. */
+function Started({ children }: { children: ReactNode }) {
+  const missing = useSnapshot(
+    ({ sync, me }) => sync.account !== 'signInAgain' && (sync.account === 'out' || me === null),
+  );
+  const { pathname } = useLocation();
+  return missing && pathname !== START_PATH ? <Navigate to={START_PATH} replace /> : children;
+}
 
 /** Every route is wrapped in this: the release build has no port yet. */
 export function PortGate({
@@ -14,7 +25,7 @@ export function PortGate({
   without?: ReactNode;
   children: ReactNode;
 }) {
-  if (useHasPort()) return children;
+  if (useHasPort()) return <Started>{children}</Started>;
   return (
     <>
       <Placeholder titleKey={titleKey} />

@@ -30,3 +30,18 @@ describe.each(paths)('%s', (path) => {
     expect(screen.getByText('Nothing here yet.')).toBeTruthy();
   });
 });
+
+describe('the way to the first start', () => {
+  it.each([
+    ['firstStart', 'Welcome'],
+    ['secondPhone', 'Welcome'],
+    ['signInAgain', 'List'],
+  ] as const)('%s', (scenario, title) => {
+    render(
+      <PortProvider port={createFakePort(scenario)} today={FAKE_TODAY}>
+        {open('list')}
+      </PortProvider>,
+    );
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(title);
+  });
+});

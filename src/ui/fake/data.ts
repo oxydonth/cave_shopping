@@ -92,6 +92,13 @@ const FOODS: Food[] = [
     { family: 'chickpeas', closed: 700 },
   ],
   ['tomatoes', 'Tomaten (Dose)', 'Tomatoes (tin)', 'cans', 25, 1, 400, { family: 'tomato', closed: 700 }],
+  // The foods of WP2's `VINEGAR`, for the question that alcohol brings.
+  ['wine-vinegar', 'Weinessig', 'Wine vinegar', 'oils', 25, 0, 750, { closed: 365 }],
+  ['mustard', 'Senf', 'Mustard', 'oils', 110, 6, 200, { closed: 365 }],
+  ['mayonnaise', 'Mayonnaise', 'Mayonnaise', 'oils', 750, 1, 250, { labels: ['egg'], closed: 180 }],
+  ['gherkins', 'Gewürzgurken', 'Gherkins', 'cans', 32, 1, 360, { closed: 700 }],
+  ['capers', 'Kapern', 'Capers', 'cans', 22, 2, 60, { closed: 700 }],
+  ['red-cabbage-jar', 'Rotkohl im Glas', 'Red cabbage (jar)', 'cans', 56, 1, 680, { closed: 700 }],
   ['walnuts', 'Walnüsse', 'Walnuts', 'nuts', 650, 15, 200, { labels: ['nuts'], closed: 180 }],
   ['oil', 'Rapsöl', 'Rapeseed oil', 'oils', 880, 0, 1000, { closed: 365 }],
   ['barberry', 'Berberitzen', 'Barberries', 'speciality', 280, 4, 100, { stockUp: true, closed: 365 }],

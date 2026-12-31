@@ -21,10 +21,10 @@ const problemsOf = (port: ReturnType<typeof createFakePort>) => {
 };
 
 describe('the invented data', () => {
-  it('has 8 dishes and 26 foods, two with groups and one with a plate item at least', () => {
+  it('has 8 dishes and 32 foods, two with groups and one with a plate item at least', () => {
     const s = createFakePort().getSnapshot();
     expect(s.recipes.size).toBe(8);
-    expect(s.ingredients.size).toBe(26);
+    expect(s.ingredients.size).toBe(32);
     const dishes = [...s.recipes.values()];
     expect(dishes.filter((r) => r.items.some((i) => i.group)).length).toBeGreaterThanOrEqual(2);
     expect(dishes.some((r) => r.items.some((i) => i.plate))).toBe(true);

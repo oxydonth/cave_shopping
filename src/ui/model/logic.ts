@@ -22,8 +22,8 @@ import * as amounts from '../../logic/nutrition.ts';
 export { addDays, diffDays, weekday, weekStartOf } from '../../domain/dates.ts';
 export type { EatOutContext, EatOutOption } from '../../logic/eatOut.ts';
 export { allowedFor, recipeLabels } from '../../logic/fit.ts';
-export { shopOpen, shoppingDayFor } from '../../logic/holidays.ts';
-export { SLOTS } from '../../logic/limits.ts';
+export { REGIONS, shopOpen, shoppingDayFor } from '../../logic/holidays.ts';
+export { BUFFER_MAX, LABELS, plannedKcal, SLOTS } from '../../logic/limits.ts';
 export { batchItems, dishId, guestKey, mealKey, nutrition } from '../../logic/nutrition.ts';
 export type { BatchItem, Nutrients } from '../../logic/nutrition.ts';
 export { toPacks, type PacksFor } from '../../logic/packs.ts';
@@ -44,7 +44,7 @@ export {
   type Allocation,
   type StockUse,
 } from '../../logic/stock.ts';
-export { validateWeek, type ValidateOptions } from '../../logic/validate.ts';
+export { checkPeople, validateWeek, type ValidateOptions } from '../../logic/validate.ts';
 
 // ---------------------------------------------------------------- lactose-free
 

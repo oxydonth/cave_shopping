@@ -51,7 +51,7 @@ Each interface package has a folder with `slot.tsx` (default export: an `AppSlot
 
 ## WP6 screens
 
-Each step of [WP-6](plans/WP-6.md) owns folders under `src/ui`. A folder has `messages.ts` (keys `ui.<folder>.*`), `routes.tsx` (every element inside `<PortGate>`; none in `status` and `eating-out`), and `index.ts` for what other folders may import. All are wired already: nobody edits `slot.tsx` or `messages.ts` one level up.
+Each step of [WP-6](plans/WP-6.md) owns folders under `src/ui`. A folder has `messages.ts` (keys `ui.<folder>.*`), `messages.de.ts` (German), `routes.tsx` (every element inside `<PortGate>`, which sends to the first start while signed out or "I am…" is open; none in `status` and `eating-out`), and `index.ts` for what other folders may import. All are wired already: nobody edits `slot.tsx` or `messages.ts` one level up.
 
 | Step | Folders | Other shared files it owns | Gives other folders (`index.ts`) |
 |---|---|---|---|
