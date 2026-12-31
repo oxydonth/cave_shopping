@@ -59,9 +59,9 @@ export interface ValidateOptions {
   stock?: StockItem[];
   /**
    * Other plans with uncooked batches. Without them the check cannot know that this trip also brings
-   * the older week's last dinner, and what of the stock is reserved.
+   * the older week's last dinner, and what of the stock is reserved. `[]` if there is no other plan.
    */
-  open?: readonly WeekPlan[];
+  open: readonly WeekPlan[];
   /** Needed with `open`. Default: the day of the trip, or `from` if that is later. */
   today?: DateStr;
   /** Without it there is no limit. */
@@ -151,7 +151,7 @@ export function validateWeek(
   people: Person[],
   recipes: Recipes,
   ingredients: Ingredients,
-  opts: ValidateOptions = {},
+  opts: ValidateOptions,
 ): Problem[] {
   return [
     ...checkOptions(opts),
@@ -350,16 +350,17 @@ function checkBatch(
     if (!isPast) problems.push(...checkWithout(meal, recipe, fit, at));
     // Softened only for what has been eaten: a label may be an allergy, and avoided food must not reach
     // the plate.
+    const forTaste = isPast ? 'warning' : 'error';
     if (!fit.fits) {
       const foods = fit.because.filter((reason) => reason.ingredientId !== undefined);
       const isExcluded = fit.because.length === 0 || foods.length < fit.because.length;
-      if (isExcluded) problems.push({ code: 'excluded', severity: isPast ? 'warning' : 'error', ...at });
+      if (isExcluded) problems.push({ code: 'excluded', severity: forTaste, ...at });
       for (const { ingredientId } of foods)
-        problems.push({ code: 'avoided', severity: 'error', ...at, ingredientId: ingredientId! });
+        problems.push({ code: 'avoided', severity: forTaste, ...at, ingredientId: ingredientId! });
     } else
       for (const ingredientId of fit.without)
         if (!meal.without?.includes(ingredientId))
-          problems.push({ code: 'avoided', severity: 'error', ...at, ingredientId });
+          problems.push({ code: 'avoided', severity: forTaste, ...at, ingredientId });
   }
 
   const limit = timeLimits?.[weekday(batch.cookDate)];
@@ -821,7 +822,7 @@ function checkFreshness(
   const start = tripDay !== null && tripDay < plan.shoppingDay ? tripDay : plan.shoppingDay;
   const { byIngredient, shoppingDay, space, wantedSpace } = decide({
     plan: checked,
-    open: opts.open ?? [],
+    open: opts.open,
     stock: opts.stock ?? [],
     recipes,
     ingredients,

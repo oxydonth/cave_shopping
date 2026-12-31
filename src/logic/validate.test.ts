@@ -37,7 +37,7 @@ interface Valid {
   plan: WeekPlan;
   people: Person[];
   recipes: Map<Id, Recipe>;
-  opts: ValidateOptions;
+  opts: Partial<ValidateOptions>;
 }
 function valid(): Valid {
   const kcal = { breakfast: 600, lunch: 500, dinner: 800, snack: 200 };
@@ -57,7 +57,8 @@ function valid(): Valid {
 const batchOf = (one: Valid, id: Id) => one.plan.batches.find((batch) => batch.id === id)!;
 const mealOf = (one: Valid, id: Id) => one.plan.meals.find((meal) => meal.batchId === id)!;
 const eat = (one: Valid, id: Id, servings: number) => (batchOf(one, id).scale = servings / 2);
-const check = ({ plan, people, recipes, opts }: Valid) => validateWeek(plan, people, recipes, FOODS, opts);
+const check = ({ plan, people, recipes, opts }: Valid) =>
+  validateWeek(plan, people, recipes, FOODS, { open: [], ...opts });
 const summary = (problems: Problem[]) => [
   ...new Set(problems.map(({ code, severity }) => `${code} ${severity}`)),
 ];
@@ -409,7 +410,7 @@ describe('numbers that are none', () => {
   it.each(cases)('are named: %s', (_, damage, ingredients = FOODS) => {
     const one = valid();
     damage(one);
-    const problems = validateWeek(one.plan, one.people, one.recipes, ingredients, one.opts);
+    const problems = validateWeek(one.plan, one.people, one.recipes, ingredients, { open: [], ...one.opts });
     expect(summary(problems)).toEqual(['badInput error']);
   });
   it('are named for guests', () => {
@@ -439,7 +440,9 @@ describe('repetition', () => {
       days.map((n) => batch(`b${n}`, 'porridge', shares.length === 1 ? 0.5 : 1.25, n)),
       days.flatMap((n) => persons.map((one, at) => meal(one.id, n, 'breakfast', `b${n}`, shares[at]!))),
     );
-    return validateWeek(plan, persons, recipes, FOODS).filter((problem) => problem.code === 'repeated');
+    return validateWeek(plan, persons, recipes, FOODS, { open: [] }).filter(
+      (problem) => problem.code === 'repeated',
+    );
   };
   const usual: Partial<Person> = { usual: { breakfast: { recipeId: 'porridge', servings: 1 } } };
 
@@ -458,7 +461,9 @@ describe('repetition', () => {
       [batch('x', 'porridge', 0.5, 0), batch('y', 'porridge-own', 0.5, 0)],
       [meal('person-a', 0, 'breakfast', 'x', 1), meal('person-b', 0, 'breakfast', 'y', 1)],
     );
-    const found = validateWeek(plan, people, recipes, FOODS).filter((problem) => problem.code === 'repeated');
+    const found = validateWeek(plan, people, recipes, FOODS, { open: [] }).filter(
+      (problem) => problem.code === 'repeated',
+    );
     expect(found).toMatchObject([{ actual: 2, limit: 1, batchId: 'y' }]);
   });
   it('one pot serves a person three times at most, and once a day', () => {
@@ -472,6 +477,7 @@ describe('repetition', () => {
         [eater()],
         pot,
         FOODS,
+        { open: [] },
       ).filter((problem) => problem.code === 'repeated');
     expect(
       found([
@@ -624,7 +630,7 @@ describe('freshness and freezer', () => {
     expect(found(1000, [oldPlan])[0]).not.toHaveProperty('batchId');
   });
 
-  const found = (change: (one: Valid) => void, opts: ValidateOptions = {}) => {
+  const found = (change: (one: Valid) => void, opts: Partial<ValidateOptions> = {}) => {
     const one = valid();
     change(one);
     one.opts = opts;
@@ -683,10 +689,25 @@ describe('freshness and freezer', () => {
 });
 
 describe('what was fixed before', () => {
+  it('so is avoided food, in the pot or on the plate', () => {
+    const one = valid();
+    addTo(one, 3, ['radish', 20, 'rp']);
+    addTo(one, 5, ['carrot', 20]);
+    const avoids = (ingredientId: Id) => [eater({ avoids: [{ what: { ingredientId }, when: 'always' }] })];
+    const found = (ingredientId: Id, from: string) => {
+      one.people = avoids(ingredientId);
+      one.opts = { from };
+      return summary(check(one).filter((problem) => problem.code === 'avoided'));
+    };
+    expect(found('radish', day(4))).toEqual(['avoided warning']);
+    expect(found('radish', day(3))).toEqual(['avoided error']);
+    expect(found('carrot', day(6))).toEqual(['avoided warning']);
+    expect(found('carrot', day(5))).toEqual(['avoided error']);
+  });
   it('excluded food is a warning only once it has been eaten', () => {
     const one = valid();
     one.people = [eater({ excludedRecipes: ['dinner-3'] })];
-    const found = (opts: ValidateOptions) => {
+    const found = (opts: Partial<ValidateOptions>) => {
       one.opts = opts;
       return summary(check(one));
     };
@@ -710,8 +731,8 @@ describe('what was fixed before', () => {
 });
 
 it('has nothing to say about nobody, and only open meals about an empty week', () => {
-  expect(validateWeek(week([], []), [], recipeMap(), FOODS)).toEqual([]);
-  const open = validateWeek(week([], []), [eater()], recipeMap(), FOODS);
+  expect(validateWeek(week([], []), [], recipeMap(), FOODS, { open: [] })).toEqual([]);
+  const open = validateWeek(week([], []), [eater()], recipeMap(), FOODS, { open: [] });
   expect(open).toHaveLength(28);
   expect(summary(open)).toEqual(['missingMeal error']);
 });

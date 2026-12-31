@@ -252,10 +252,10 @@ deriveSwaps(plan, people, recipes, ingredients, today): { plan: WeekPlan; ask: {
                                // Due today or earlier: stored swaps stay, `ask` names foods whose version would be new; no answer = ordinary.
                                // Runs whenever the port calculates its snapshot; buildWeek, eatOut and WP9 call swapsFor for dishes they place
 notFor(recipe, swaps, person, ingredients): Id[];                                 // foods really in this pot that the person must not get; [] = fine
-validateWeek(plan, people, recipes, ingredients, opts?: { tripDay?: DateStr | null; stock?: StockItem[]; freezerGrams?: number;
-  open?: WeekPlan[]; today?: DateStr; keep?: Keep; from?: DateStr; timeLimits?: WeekInput['timeLimits']; cookDays?: number; meatDinners?: WeekInput['meatDinners'] }): Problem[];
+validateWeek(plan, people, recipes, ingredients, opts: { tripDay?: DateStr | null; stock?: StockItem[]; freezerGrams?: number;
+  open: WeekPlan[]; today?: DateStr; keep?: Keep; from?: DateStr; timeLimits?: WeekInput['timeLimits']; cookDays?: number; meatDinners?: WeekInput['meatDinners'] }): Problem[];
                                // later trip: fresh from that day; null = no trip, all must be covered; stock = what is at home counts
-                               // open, today: as in WeekInput; needed as soon as another plan has uncooked batches, or the freezer
+                               // open, today: as in WeekInput; open is required ([] if there is no other plan), or the freezer
                                // limit is checked without that week's last dinner
                                // keep, from: as for setPortions; what only they cause is a warning. timeLimits, cookDays: checked only if given
 buildWeek(input: WeekInput): { plan: WeekPlan } | { impossible: Problem[]; proven: boolean; closest: WeekPlan; problems: Problem[] };
