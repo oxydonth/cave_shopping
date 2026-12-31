@@ -5,5 +5,12 @@
     "types": ["node"]
   },
   "files": null,
-  "include": ["server", "tools/**/*.ts", "deploy", "tests", "*.config.ts"]
+  "include": [
+    "server",
+    "tools/**/*.ts",
+    "src/data/recipes/tools/new-recipe.ts",
+    "deploy",
+    "tests",
+    "*.config.ts"
+  ]
 }
