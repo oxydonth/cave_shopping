@@ -1,24 +1,18 @@
-import type { AppSlot } from '../app/slot-types.ts';
+// Each folder lists its routes in its own routes.tsx.
 import { listIcon, settingsIcon, weekIcon } from '../app/icons.tsx';
-import { Placeholder } from '../app/Placeholder.tsx';
-import { attribution } from '../data/ingredients/attribution.ts';
+import type { AppSlot } from '../app/slot-types.ts';
+import './base/tokens.css';
+import { routes as foods } from './foods/routes.tsx';
+import { routes as list } from './list/routes.tsx';
+import { routes as recipe } from './recipe/routes.tsx';
+import { routes as settings } from './settings/routes.tsx';
+import { routes as start } from './start/routes.tsx';
+import { routes as week } from './week/routes.tsx';
+import { routes as weigh } from './weigh/routes.tsx';
 
 const slot: AppSlot = {
   id: 'ui',
-  routes: [
-    { path: 'week', element: <Placeholder titleKey="ui.week" /> },
-    { path: 'list', element: <Placeholder titleKey="ui.list" /> },
-    {
-      path: 'settings',
-      // Until WP6's About screen: the licence of the food values wants its source named.
-      element: (
-        <>
-          <Placeholder titleKey="ui.settings" />
-          <p>{attribution}</p>
-        </>
-      ),
-    },
-  ],
+  routes: [...week, ...list, ...recipe, ...weigh, ...settings, ...foods, ...start],
   nav: [
     { to: '/week', labelKey: 'ui.week', icon: weekIcon, order: 10, place: 'tab' },
     { to: '/list', labelKey: 'ui.list', icon: listIcon, order: 20, place: 'tab' },

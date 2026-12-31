@@ -1,0 +1,147 @@
+// The only way screens see data. Real port: src/ui/real (later); fake: src/ui/fake.
+import { createContext, createElement, useContext, useSyncExternalStore, type ReactNode } from 'react';
+import { todayBerlin } from '../app/today.ts';
+import type {
+  Avoid,
+  CookLog,
+  DateStr,
+  Id,
+  Ingredient,
+  Label,
+  ListItem,
+  LookupReply,
+  Person,
+  PersonProfile,
+  Pot,
+  Problem,
+  Recipe,
+  Settings,
+  StockAction,
+  StockItem,
+  WeekInput,
+  WeekPlan,
+  Write,
+} from '../domain/types.ts';
+import type {
+  Allocation,
+  BuildResult,
+  CookUses,
+  Reply,
+  SignInReply,
+  SyncData,
+  SyncState,
+} from './contract.ts';
+
+export type * from './contract.ts';
+
+export type PlanningPerson = Person & { readonly planningOnly: true };
+
+export interface Snapshot extends SyncData {
+  planningPeople: PlanningPerson[];
+  recipes: ReadonlyMap<Id, Recipe>;
+  ingredients: ReadonlyMap<Id, Ingredient>;
+  problems: Record<Id, Problem[]>; // by plan
+  stock: StockItem[];
+  allocation: Allocation;
+  sync: SyncState;
+}
+
+export type Change = { opId: Id } & (
+  | { kind: 'savePerson'; id: Id; patch: Partial<Person> & { planningOnly?: never } }
+  | { kind: 'saveProfile'; id: Id; patch: Partial<PersonProfile> }
+  | { kind: 'savePot'; id: Id; patch: Partial<Pot> }
+  | { kind: 'saveSettings'; patch: Partial<Settings> }
+  | { kind: 'deletePot'; id: Id }
+  | { kind: 'savePlan'; plan: WeekPlan; chains: string[]; puts?: Write[] }
+  | { kind: 'choosePlan'; planId: Id }
+  | { kind: 'setAvoid'; personId: Id; set: Avoid[]; clear: Avoid['what'][]; label?: Label }
+  | { kind: 'setLabel'; personId: Id; label: Label; on: boolean }
+  | { kind: 'checkItem'; itemId: Id; packs: ListItem['packs'] | null } // null = untick
+  | { kind: 'saveItems'; add: ListItem[]; remove: Id[] } // manual rows only
+  | {
+      kind: 'finishShopping';
+      items: { id: Id; chain: string | null }[];
+      on: DateStr;
+      actions: StockAction[];
+    }
+  | { kind: 'cookBatch'; batches: CookUses; logs: CookLog[]; skip?: string[] } // skip = meal keys
+  | { kind: 'rows'; puts: Write[]; plan?: WeekPlan; silent?: true }
+  | { kind: 'undo'; of: Id }
+);
+
+/** `dispatch` of an undo rejects with this if something changed since. */
+export class UndoRefused extends Error {
+  readonly reason: 'changedSince' | 'unknown';
+  constructor(reason: 'changedSince' | 'unknown') {
+    super(reason);
+    this.reason = reason;
+  }
+}
+
+export interface AppPort {
+  getSnapshot(): Snapshot;
+  subscribe(cb: () => void): () => void;
+  dispatch(change: Change): Promise<void>;
+  build(input: WeekInput, signal: AbortSignal): Promise<BuildResult>;
+  /** Tables that changed on the other phone or the server. */
+  onSynced(cb: (tables: ReadonlySet<string>) => void): () => void;
+  signIn(name: string, password: string, confirm?: true): Promise<SignInReply>;
+  claimPerson(id: Id): Promise<boolean>;
+  changePassword(current: string, next: string): Promise<Reply>;
+  signOut(o: { discardUnsent: boolean }): Promise<Reply>;
+  setShare(on: boolean): Promise<boolean>;
+  keepWeightHere(on: boolean): Promise<void>;
+  exportAll(): Promise<File>;
+  exportOwn(): Promise<File>;
+  deleteAll(password: string): Promise<Reply>;
+  settleWipe(password: string, keep: 'deleted' | 'old'): Promise<Reply>;
+  lookupBarcode(code: string): Promise<LookupReply | { status: 'offline' }>;
+}
+
+export type ShopChoice = (
+  planId: Id,
+  ingredientId: Id,
+  grams: number,
+) => { chain: string; packs: ListItem['packs'] } | null;
+
+let shopChoice: ShopChoice | null = null;
+let builder: ((input: WeekInput) => void) | null = null;
+/** Set by WP10. */
+export const setShopChoice = (fn: ShopChoice | null): void => void (shopChoice = fn);
+export const getShopChoice = (): ShopChoice | null => shopChoice;
+/** Set by WP10: "Build" then opens its comparison for this input. */
+export const setBuilder = (fn: ((input: WeekInput) => void) | null): void => void (builder = fn);
+export const getBuilder = () => builder;
+
+/** An id for an operation, a plan, a row. */
+export const newId = (): Id => crypto.randomUUID();
+
+interface PortValue {
+  port: AppPort;
+  today?: DateStr;
+}
+const PortContext = createContext<PortValue | null>(null);
+
+export function PortProvider({ port, today, children }: PortValue & { children: ReactNode }) {
+  return createElement(PortContext, { value: { port, today } }, children);
+}
+
+/** `false` in a build without a port: the release, until the real port exists. */
+export const useHasPort = (): boolean => useContext(PortContext) !== null;
+
+export function usePort(): AppPort {
+  const value = useContext(PortContext);
+  if (!value) throw new Error('No PortProvider around this component');
+  return value.port;
+}
+
+/** Today in Europe/Berlin; the fake port may fix another day. */
+export function useToday(): DateStr {
+  return useContext(PortContext)?.today ?? todayBerlin();
+}
+
+/** The snapshot keeps its identity until something changes, so the selector may build new values. */
+export function useSnapshot<T>(selector: (snapshot: Snapshot) => T): T {
+  const port = usePort();
+  return selector(useSyncExternalStore(port.subscribe, port.getSnapshot));
+}

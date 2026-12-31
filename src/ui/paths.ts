@@ -1,0 +1,27 @@
+// The routes of WP6, so that folders can link to each other without imports.
+import type { DateStr, Id } from '../domain/types.ts';
+
+export interface SwapOptions {
+  mealKey?: string;
+  recipeId?: Id;
+  eaters?: Id[];
+  until?: DateStr;
+}
+
+const query = (entries: Record<string, string | undefined>) => {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(entries)) if (value) params.set(key, value);
+  const text = params.toString();
+  return text ? `?${text}` : '';
+};
+
+/** The plan's `openSwap(o)`: `navigate(swapPath(o))`. */
+export const swapPath = ({ mealKey, recipeId, eaters, until }: SwapOptions = {}) =>
+  `/week/swap${query({ meal: mealKey, recipe: recipeId, eaters: eaters?.join(','), until })}`;
+
+export const recipePath = (recipeId: Id, batchId?: Id) =>
+  `/recipe/${encodeURIComponent(recipeId)}${query({ batch: batchId })}`;
+export const cookPath = (batchId: Id) => `/cook/${encodeURIComponent(batchId)}`;
+export const weighPath = (batchId: Id) => `/weigh/${encodeURIComponent(batchId)}`;
+export const FOODS_PATH = '/settings/foods';
+export const START_PATH = '/start';

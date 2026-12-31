@@ -1,0 +1,113 @@
+/* Enamel kitchenware: docs/plans/WP-6.md, section 4. base/tokens.test.ts holds the contrasts. */
+@import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
+
+html:root {
+  --ground: light-dark(#f1f4f3, #10182a);
+  --surface: light-dark(#ffffff, #1a2438);
+  --sunken: light-dark(#e3e9e8, #0b1120);
+  --ink: light-dark(#17233a, #e9eef2);
+  --muted: light-dark(#4f5b6b, #a9b5c3);
+  --line: light-dark(#76828f, #738196);
+  --action: light-dark(#1f4e8c, #8fb8f0);
+  --on-action: light-dark(#ffffff, #10182a);
+  --good: light-dark(#2f6b3a, #8ccb93);
+  --warn: light-dark(#8a5200, #edb45c);
+  --bad: light-dark(#a3233a, #f39aa6);
+  --person-a: light-dark(#1f6f78, #7ccad1);
+  --person-b: light-dark(#7a3e78, #d9a3d6);
+  --accent: var(--action); /* WP1's shell */
+
+  --text-small: 0.875rem;
+  --text: 1rem;
+  --text-row: 1.125rem;
+  --text-heading: 1.375rem;
+  --text-step: 1.5rem;
+  --text-plate: 2.5rem;
+
+  /* In px: large text must not shrink what fits on the screen. */
+  --target: 48px;
+  --row: 56px;
+  --gap: 8px;
+  --radius: 12px;
+  --motion: 150ms;
+
+  font-family: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--ground);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:root {
+    --motion: 0ms;
+  }
+}
+
+/* The shell as a column: the tabs take their real height and nothing lies under them. */
+html body {
+  color: var(--ink);
+  background: var(--ground);
+  overflow-wrap: break-word;
+}
+
+html #root {
+  display: flex;
+  flex-direction: column;
+  block-size: 100dvh;
+}
+
+html main {
+  flex: 1;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding-block: env(safe-area-inset-top) 0;
+  padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+}
+
+html button,
+html select,
+html input {
+  font: inherit;
+  min-block-size: var(--target);
+}
+
+html a {
+  color: var(--action);
+}
+
+html :focus-visible {
+  outline: 3px solid var(--action);
+  outline-offset: 2px;
+}
+
+html .bar {
+  position: static;
+  background: var(--surface);
+  border-color: var(--line);
+}
+
+html .bar a {
+  min-inline-size: var(--target);
+  min-block-size: var(--row);
+  justify-content: center;
+  color: var(--ink);
+}
+
+html .bar a[aria-current='page'] {
+  color: var(--action);
+}
+
+html .more a {
+  min-block-size: var(--row);
+  align-items: center;
+}
+
+.hidden-label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
