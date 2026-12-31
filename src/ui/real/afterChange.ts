@@ -62,28 +62,28 @@ function asked(plan: WeekPlan, batch: Batch): number {
 }
 
 /**
- * This pot worked out anew, by itself: whatever else its eaters have on those days counts as a
- * usual meal. So the result depends on no other pot's amounts, and on no day.
+ * This pot worked out anew, every other pot, meal and guest left as it is: the days are filled up
+ * around what is really eaten on them. No `from`, so the result depends on no day.
  */
-function solveAlone(plan: WeekPlan, batch: Batch, portioner: Portioner): WeekPlan {
-  const mine = eatingFrom(plan, batch.id);
-  const days = new Set(mine.map((meal) => `${meal.personId}|${meal.date}`));
-  const beside = plan.meals
-    .filter((meal) => !mine.includes(meal) && days.has(`${meal.personId}|${meal.date}`))
-    .map((meal): Meal => {
-      if (meal.kind !== 'batch') return meal;
-      const { personId, date, slot } = meal;
-      return { personId, date, slot, kind: 'eatenOut' };
-    });
-  const guests = plan.guests.filter((guest) => guest.batchId === batch.id);
-  return portioner.solve({ ...plan, batches: [batch], meals: [...mine, ...beside], guests }).plan;
+function solveAround(plan: WeekPlan, batch: Batch, portioner: Portioner): WeekPlan {
+  const keep = {
+    batches: plan.batches.filter((other) => other.id !== batch.id),
+    meals: plan.meals.filter((meal) => meal.kind === 'batch' && meal.batchId !== batch.id),
+  };
+  return portioner.solve(plan, { keep }).plan;
 }
+
+const inCookingOrder = (a: Batch, b: Batch): number =>
+  a.cookDate.localeCompare(b.cookDate) || a.id.localeCompare(b.id);
 
 /**
  * The plans as they are shown and cooked. A pot that is not cooked and of which more is asked than
  * it holds, as after both phones added guests, gets new amounts. They follow from the stored rows
  * alone, so both phones show the same, on every day, without writing it: the app's own change never
  * beats what a person saved. Cooking the pot stores them, and so does a screen that saves the week.
+ *
+ * Of several such pots each is worked out after those cooked before it: cooking them in that order
+ * stores what was there already, so the amounts of the next one stay.
  *
  * A meal with no share at all marks a pot that a screen left so on purpose: guests who joined
  * a dish that was cooked already without being marked.
@@ -97,12 +97,12 @@ export function portioned(
   const changed = new Map<Id, WeekPlan>();
   for (const stored of currentPlans(data)) {
     let plan = stored;
-    for (const batch of stored.batches) {
+    for (const batch of [...stored.batches].sort(inCookingOrder)) {
       if (batch.cooked || !(asked(stored, batch) > TOO_MUCH)) continue;
       if (eatingFrom(stored, batch.id).some((meal) => meal.share === 0)) continue;
       portioner ??= createPortioner(people, recipes, ingredients);
-      const solved = solveAlone(stored, batch, portioner);
-      const made = solved.batches[0]!;
+      const solved = solveAround(plan, batch, portioner);
+      const made = solved.batches.find((one) => one.id === batch.id)!;
       // Of an unknown dish nothing can be worked out.
       if (!(asked(solved, made) <= TOO_MUCH)) continue;
       const meals = new Map(eatingFrom(solved, batch.id).map((meal) => [mealKey(meal), meal]));
