@@ -9,7 +9,7 @@ import { appServer, type LIMITS } from '../app/server.ts';
 import { createService, type Options } from '../app/service.ts';
 import type { Status } from '../app/status.ts';
 import { databaseFor } from './app-database.ts';
-import { asOwner } from './harness.ts';
+import { asOwner, createHousehold, rows } from './harness.ts';
 import { prepare, world, type Prepared, type World } from './world.ts';
 
 export const ORIGIN = 'https://app.example.test';
@@ -20,19 +20,57 @@ export const passwordOf = (name: string) => ['a', 'password', 'for', name].join(
 
 let prepared: Prepared;
 
+/** As `caveshop accounts` does it, with the password that `passwordOf` tells. */
+async function setPassword(db: World['db'], name: string): Promise<void> {
+  const salt = randomBytes(16);
+  const hash = createHash('sha256')
+    .update(await scryptKey(passwordOf(name), salt))
+    .digest();
+  await asOwner(db, () => db.query('select private.reset_account($1, $2, $3)', [name, salt, hash]));
+}
+
 /** The sample household, whose accounts get passwords that the service can check. */
 export async function prepareServed(): Promise<void> {
   const first = await prepare();
   const db = await first.image.open();
-  for (const name of ['person-a', 'person-b', 'person-c']) {
-    const salt = randomBytes(16);
-    const hash = createHash('sha256')
-      .update(await scryptKey(passwordOf(name), salt))
-      .digest();
-    await asOwner(db, () => db.query('select private.reset_account($1, $2, $3)', [name, salt, hash]));
-  }
+  for (const name of ['person-a', 'person-b', 'person-c']) await setPassword(db, name);
   prepared = { ...first, image: await db.dump() };
   await db.close();
+}
+
+/** A further household, with nothing in it, that signs in with `passwordOf`. */
+export async function emptyHousehold(s: Served, names: string[]): Promise<void> {
+  await createHousehold(s.w.db, names);
+  for (const name of names) await setPassword(s.w.db, name);
+}
+
+/** A copy of the server's database as it is now. */
+export async function copy(s: Served) {
+  await s.stop();
+  const image = await s.w.db.dump();
+  await s.restart();
+  return image;
+}
+
+/**
+ * `caveshop restore`: the copy takes the database's place. Without `carried`, as
+ * if the epochs of the replaced database were forgotten.
+ */
+export async function restore(
+  s: Served,
+  image: Awaited<ReturnType<typeof copy>>,
+  carried = true,
+): Promise<void> {
+  const [old] = await asOwner(s.w.db, () =>
+    rows<{ r: unknown }>(s.w.db, 'select private.list_epochs() as r'),
+  );
+  const db = await image.open();
+  open.push(() => db.close());
+  await asOwner(db, () =>
+    db.query('select private.after_restore($1)', [JSON.stringify(carried ? old!.r : [])]),
+  );
+  s.w = { ...s.w, db };
+  await s.restart();
 }
 
 // The server and its phones ------------------------------------------------------
@@ -130,6 +168,34 @@ export interface Phone {
   cookie: string | null;
 }
 export const phone = (login: string): Phone => ({ login, cookie: null });
+
+/** As the browser's `EventSource`, with the cookie of one phone of the served app. */
+export function eventSource(s: Served, from: Phone): typeof EventSource {
+  return class {
+    onopen: (() => void) | null = null;
+    onmessage: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    private readonly asked;
+    constructor(path: string) {
+      const headers = { 'tailscale-user-login': from.login, cookie: `__Host-caveshop=${from.cookie}` };
+      const options = { host: '127.0.0.1', port: s.port, path, headers, agent: false };
+      this.asked = request(options, (response) => {
+        response.on('error', () => {});
+        response.on('close', () => this.onerror?.());
+        if (response.statusCode !== 200) return void response.resume();
+        this.onopen?.();
+        response.on('data', (part) => {
+          if (String(part).includes('data:')) this.onmessage?.();
+        });
+      });
+      this.asked.on('error', () => this.onerror?.());
+      this.asked.end();
+    }
+    close() {
+      this.asked.destroy();
+    }
+  } as unknown as typeof EventSource;
+}
 
 export interface Reply {
   status: number;

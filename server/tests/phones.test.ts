@@ -2,7 +2,6 @@
 // Two phones with the real engine and store, against the real service and SQL.
 import 'fake-indexeddb/auto';
 import { openDB } from 'idb';
-import { request } from 'node:http';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   createEngine,
@@ -25,10 +24,13 @@ import { asOwner, rows } from './harness.ts';
 import {
   call,
   closeServed,
+  copy,
+  eventSource,
   open,
   passwordOf,
   phone as networkPhone,
   prepareServed,
+  restore,
   serve,
   type Phone,
   type Served,
@@ -176,34 +178,6 @@ const pair = async (s: Served, over: Partial<EngineOptions> = {}) =>
   [await device(s, 'person-a', over), await device(s, 'person-b', over)] as const;
 
 // The live stream -----------------------------------------------------------------
-
-/** As the browser's `EventSource`, with the cookie of one phone of the served app. */
-function eventSource(s: Served, from: Phone): typeof EventSource {
-  return class {
-    onopen: (() => void) | null = null;
-    onmessage: (() => void) | null = null;
-    onerror: (() => void) | null = null;
-    private readonly asked;
-    constructor(path: string) {
-      const headers = { 'tailscale-user-login': from.login, cookie: `__Host-caveshop=${from.cookie}` };
-      const options = { host: '127.0.0.1', port: s.port, path, headers, agent: false };
-      this.asked = request(options, (response) => {
-        response.on('error', () => {});
-        response.on('close', () => this.onerror?.());
-        if (response.statusCode !== 200) return void response.resume();
-        this.onopen?.();
-        response.on('data', (part) => {
-          if (String(part).includes('data:')) this.onmessage?.();
-        });
-      });
-      this.asked.on('error', () => this.onerror?.());
-      this.asked.end();
-    }
-    close() {
-      this.asked.destroy();
-    }
-  } as unknown as typeof EventSource;
-}
 
 describe('a phone and the live stream', () => {
   it('hears at once of what the other phone did', async () => {
@@ -1396,31 +1370,6 @@ describe('what the server does not take', () => {
 });
 
 // Restored copies and wipes -------------------------------------------------------------
-
-/** A copy of the server's database as it is now. */
-async function copy(s: Served) {
-  await s.stop();
-  const image = await s.w.db.dump();
-  await s.restart();
-  return image;
-}
-
-/**
- * `caveshop restore`: the copy takes the database's place. Without `carried`, as
- * if the epochs of the replaced database were forgotten.
- */
-async function restore(s: Served, image: Awaited<ReturnType<typeof copy>>, carried = true): Promise<void> {
-  const [old] = await asOwner(s.w.db, () =>
-    rows<{ r: unknown }>(s.w.db, 'select private.list_epochs() as r'),
-  );
-  const db = await image.open();
-  open.push(() => db.close());
-  await asOwner(db, () =>
-    db.query('select private.after_restore($1)', [JSON.stringify(carried ? old!.r : [])]),
-  );
-  s.w = { ...s.w, db };
-  await s.restart();
-}
 
 const wipe = async (s: Served, d: Device) =>
   expect((await call(s, d.from, '/api/wipe', { body: { password: passwordOf('person-a') } })).body).toEqual({
