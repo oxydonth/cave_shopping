@@ -11,7 +11,7 @@ import { forgetHere } from './leave.ts';
 import { whatIsLeft } from './left.ts';
 import { NotErased } from './NotErased.tsx';
 import { Copies, Facts, Help } from './OnlyHere.tsx';
-import { PasswordField, RefusalNote, useRefusal } from './Reply.tsx';
+import { newPasswordError, PasswordField, RefusalNote, useRefusal } from './Reply.tsx';
 import styles from './settings.module.css';
 import { useCopy } from './useCopy.ts';
 
@@ -36,7 +36,7 @@ export function PasswordScreen() {
 
   const submit = async () => {
     setTried(true);
-    if (current === '' || next === '' || busy || waiting) return;
+    if (current === '' || newPasswordError(next) || busy || waiting) return;
     setBusy(true);
     const reply = await ask(() => port.changePassword(current, next));
     setBusy(false);
@@ -78,7 +78,7 @@ export function PasswordScreen() {
           autoComplete="new-password"
           value={next}
           onChange={setNext}
-          error={tried && next === '' ? t('ui.settings.passwordMissing') : undefined}
+          error={tried ? newPasswordError(next) : undefined}
         />
         <RefusalNote refusal={refusal} left={left} wrong={t('ui.settings.passwordWrong')} />
       </form>

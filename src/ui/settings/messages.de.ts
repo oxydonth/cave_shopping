@@ -153,14 +153,15 @@ export default {
   'ui.settings.timesDays.other': 'Grenze an {count} Tagen',
 
   'ui.settings.lastSync': 'Abgeglichen: {day}, {time}',
-  'ui.settings.neverSynced': 'Noch nicht abgeglichen',
   'ui.settings.signInAgain': 'Bitte neu anmelden',
   'ui.settings.password': 'Passwort',
   'ui.settings.passwordChange': 'Passwort ändern',
   'ui.settings.passwordNow': 'Bisheriges Passwort',
   'ui.settings.passwordNew': 'Neues Passwort',
   'ui.settings.passwordNewHint':
-    'Mehrere Wörter hintereinander merkt man sich leicht, und sie sind schwer zu erraten.',
+    'Mindestens 12 Zeichen. Mehrere Wörter hintereinander merkt man sich leicht, und sie sind schwer zu erraten.',
+  'ui.settings.passwordShort': 'Das neue Passwort braucht mindestens 12 Zeichen.',
+  'ui.settings.passwordLong': 'Das neue Passwort darf höchstens 200 Zeichen haben.',
   'ui.settings.passwordOwn': 'Dein eigenes Passwort',
   'ui.settings.passwordMissing': 'Bitte das Passwort eingeben.',
   'ui.settings.passwordWrong': 'Dieses Passwort stimmt nicht.',

@@ -5,7 +5,15 @@ import { Button, Field } from '../base/index.ts';
 import type { Reply, SignInReply } from '../port.ts';
 import styles from './settings.module.css';
 
-type Refusal = Exclude<Reply | SignInReply, 'ok' | 'unsent' | 'confirmPhone'>;
+type Refusal = Exclude<Reply | SignInReply, 'ok' | 'unsent' | 'confirmPhone'> | 'tooShort';
+
+/** What is wrong with a password to be set, counted as the server does. */
+export function newPasswordError(text: string): string | undefined {
+  if (text === '') return t('ui.settings.passwordMissing');
+  const { length } = [...text.normalize('NFKC')];
+  if (length < 12) return t('ui.settings.passwordShort');
+  return length > 200 ? t('ui.settings.passwordLong') : undefined;
+}
 
 /** A call that needs the server; `null` while nothing was refused. */
 export function useRefusal() {
@@ -56,8 +64,7 @@ export function RefusalNote({
   }
   const texts = {
     wrong,
-    // Until the screen has a sentence of its own for it.
-    tooShort: wrong,
+    tooShort: t('ui.settings.passwordShort'),
     offline: t('ui.settings.needsServer'),
     otherPhone: t('ui.settings.otherPhone'),
   };

@@ -149,13 +149,15 @@ export default {
   'ui.settings.timesDays.other': 'a limit on {count} days',
 
   'ui.settings.lastSync': 'Synced {day}, {time}',
-  'ui.settings.neverSynced': 'Not synced yet',
   'ui.settings.signInAgain': 'Please sign in again',
   'ui.settings.password': 'Password',
   'ui.settings.passwordChange': 'Change password',
   'ui.settings.passwordNow': 'Password until now',
   'ui.settings.passwordNew': 'New password',
-  'ui.settings.passwordNewHint': 'Several words in a row are easy to remember and hard to guess.',
+  'ui.settings.passwordNewHint':
+    'At least 12 characters. Several words in a row are easy to remember and hard to guess.',
+  'ui.settings.passwordShort': 'The new password needs at least 12 characters.',
+  'ui.settings.passwordLong': 'The new password may have at most 200 characters.',
   'ui.settings.passwordOwn': 'Your own password',
   'ui.settings.passwordMissing': 'Please enter the password.',
   'ui.settings.passwordWrong': 'This password is not right.',

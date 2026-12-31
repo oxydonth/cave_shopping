@@ -283,12 +283,32 @@ describe('data and account', () => {
     expect(text()).toContain('Your password was changed.');
   });
 
+  it('says how long a new password must be, before and instead of sending it', async () => {
+    const port = createFakePort();
+    const change = vi.spyOn(port, 'changePassword');
+    show(port, '/account/password');
+    expect(text()).toContain('At least 12 characters.');
+    await userEvent.type(screen.getByLabelText('Password until now'), word);
+    const field = screen.getByLabelText('New password');
+    // Counted as the server does: one sign, though JavaScript counts two.
+    await userEvent.type(field, '🥕'.repeat(11));
+    await press('Change password');
+    expect(text()).toContain('The new password needs at least 12 characters.');
+    await userEvent.clear(field);
+    await userEvent.type(field, 'x'.repeat(201));
+    expect(text()).toContain('at most 200');
+    expect(change).not.toHaveBeenCalled();
+    await userEvent.type(field, '{Backspace}');
+    await press('Change password');
+    expect(change).toHaveBeenCalledTimes(1);
+  });
+
   it('counts down a pause and lets go on afterwards', async () => {
     const port = createFakePort();
     port.replies.changePassword = { waitSeconds: 1 };
     show(port, '/account/password');
     await userEvent.type(screen.getByLabelText('Password until now'), word);
-    await userEvent.type(screen.getByLabelText('New password'), word);
+    await userEvent.type(screen.getByLabelText('New password'), `${word}-long`);
     await press('Change password');
     const button = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Change password' });
     expect(button().disabled).toBe(true);
@@ -436,8 +456,6 @@ describe('data and account', () => {
     await press('Save a copy of all data');
     await waitFor(() => expect(click).toHaveBeenCalled());
     expect(url).toHaveBeenCalledTimes(1);
-    act(() => port.set({ sync: { lastSync: null } }));
-    expect(text()).toContain('Not synced yet');
   });
 });
 
