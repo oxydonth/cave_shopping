@@ -56,6 +56,8 @@ export function RefusalNote({
   }
   const texts = {
     wrong,
+    // Until the screen has a sentence of its own for it.
+    tooShort: wrong,
     offline: t('ui.settings.needsServer'),
     otherPhone: t('ui.settings.otherPhone'),
   };

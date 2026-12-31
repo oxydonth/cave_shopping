@@ -273,13 +273,13 @@ describe('data and account', () => {
     await press('Change password');
     expect(change).not.toHaveBeenCalled();
     await userEvent.type(screen.getByLabelText('Password until now'), word);
-    await userEvent.type(screen.getByLabelText('New password'), `${word}-2`);
+    await userEvent.type(screen.getByLabelText('New password'), `${word}-longer`);
     port.replies.changePassword = 'wrong';
     await press('Change password');
     expect(text()).toContain('This password is not right.');
     port.replies.changePassword = 'ok';
     await press('Change password');
-    expect(change).toHaveBeenLastCalledWith(word, `${word}-2`);
+    expect(change).toHaveBeenLastCalledWith(word, `${word}-longer`);
     expect(text()).toContain('Your password was changed.');
   });
 

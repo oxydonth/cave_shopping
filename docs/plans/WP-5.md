@@ -170,7 +170,7 @@ interface Sync {
   onSynced(cb: (tables: ReadonlySet<TableName>) => void): Unsubscribe;
   edit(opId: Id, fn: (tx: Tx) => void, o?: { silent?: true }): Promise<void>;   // stored here, all or nothing, one undo step
   undo(opId: Id): Promise<{ ok: true } | { ok: false; reason: 'changedSince' | 'unknown' }>;
-  signIn(name, password, confirm?: true): Promise<SignInReply>; changePassword(current, next): Promise<Reply>;
+  signIn(name, password, confirm?: true): Promise<SignInReply>; changePassword(current, next): Promise<Reply>;   // `tooShort`: new password under 12
   signOut(o: { discardUnsent: boolean }): Promise<Reply>;      // refuses if entries are unsent and this is false; rejects with `NotErased`
   claimPerson(id): Promise<boolean>; setShare(on: boolean): Promise<boolean>; keepWeightHere(on: boolean): Promise<void>;   // the first two reject without a server
   exportAll(): Promise<File>; exportOwn(): Promise<File>; deleteAll(password): Promise<Reply>;

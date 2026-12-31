@@ -230,6 +230,7 @@ async function story(sync: Sync, settle: () => Promise<unknown>): Promise<unknow
     tx.put('settings', rowId('settings', { key: 'onlineLookup' }), { key: 'onlineLookup', value: true });
   });
   await note('looked up', await sync.lookupBarcode('4000000000006'));
+  await note('a password too short', await sync.changePassword(password, 'short'));
   await note('a password change without the password', await sync.changePassword('', next));
   await note('a password change', await sync.changePassword(password, next));
   await note('settled without the password', await sync.settleWipe('', 'deleted'));
@@ -255,6 +256,7 @@ async function story(sync: Sync, settle: () => Promise<unknown>): Promise<unknow
     await sync.signOut({ discardUnsent: false }),
     await sync.lookupBarcode('4000000000006'),
   ]);
+  await note('a short password when signed out', await sync.changePassword(next, 'short'));
   await note('exports when signed out', await exported());
   return log;
 }
@@ -296,7 +298,7 @@ describe('a phone without its server', () => {
     expect(await (await again.sync.exportAll()).text()).toContain('without a server');
     await expect(again.sync.claimPerson(personA)).rejects.toThrow('not reached');
     await expect(again.sync.setShare(true)).rejects.toThrow('not reached');
-    expect(await again.sync.changePassword('the old', 'the next')).toBe('offline');
+    expect(await again.sync.changePassword('the old', passwordOf('the next'))).toBe('offline');
     expect(await again.sync.deleteAll('the password')).toBe('offline');
     again.net.online = true;
     await again.sync.sync();
@@ -311,7 +313,7 @@ describe('a phone without its server', () => {
     a.net.portal = true;
     await a.sync.sync();
     expect(a.sync.state()).toMatchObject({ account: 'in', server: 'offline', unsent: 1 });
-    expect(await a.sync.changePassword('the old', 'the next')).toBe('offline');
+    expect(await a.sync.changePassword('the old', passwordOf('the next'))).toBe('offline');
     expect(pots(a)).toEqual([...had, 'behind a portal']);
   });
 
@@ -602,6 +604,31 @@ describe('the live stream of openSync', () => {
     await addPot(b, 'from the other phone');
     await b.sync.sync();
     await vi.waitFor(() => expect(pots(a)).toContain('from the other phone'), { timeout: 5_000 });
+  });
+});
+
+describe('a new password', () => {
+  it('that is too short is told apart from a wrong one, and no try is counted', async () => {
+    const s = await serve();
+    const a = await signedIn(s);
+    a.net.asked.length = 0;
+    const eleven = 'é'.repeat(11);
+    for (let i = 0; i < 6; i++) {
+      expect(await a.sync.changePassword(passwordOf('person-a'), eleven)).toBe('tooShort');
+    }
+    // Signs of two units each count once.
+    expect(await a.sync.changePassword(passwordOf('person-a'), '\u{1f511}'.repeat(11))).toBe('tooShort');
+    expect(a.net.asked).toEqual([]);
+    // Twelve, as the server counts them: each of these six is two.
+    expect(await a.sync.changePassword(passwordOf('person-a'), '\ufb01'.repeat(6))).toBe('ok');
+  });
+
+  it('is wrong where the server takes the request for none', async () => {
+    const s = await serve();
+    const a = await signedIn(s);
+    expect(await a.sync.changePassword(passwordOf('person-a'), 'x'.repeat(201))).toBe('wrong');
+    const out = await app(s, 'person-a', { from: phone('login of person-a') });
+    expect(await signIn(out, 'x'.repeat(101), passwordOf('person-a'))).toBe('wrong');
   });
 });
 

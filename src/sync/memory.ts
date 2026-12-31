@@ -162,6 +162,7 @@ export function openMemorySync(sample: Sample = {}): MemorySync {
       return 'ok';
     },
     async changePassword(current, next) {
+      if (account !== 'out' && [...next.normalize('NFKC')].length < 12) return 'tooShort';
       return account === 'in' && current !== '' && next !== '' ? 'ok' : 'wrong';
     },
     async signOut() {

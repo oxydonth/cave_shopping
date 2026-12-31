@@ -40,8 +40,8 @@ export interface SyncState {
 
 export type SignInReply =
   'ok' | 'wrong' | 'confirmPhone' | 'otherPhone' | { waitSeconds: number } | 'offline';
-/** `unsent`: signing out would lose entries. */
-export type Reply = 'ok' | 'wrong' | 'unsent' | { waitSeconds: number } | 'offline';
+/** `unsent`: signing out would lose entries. `tooShort`: a new password under 12 characters. */
+export type Reply = 'ok' | 'wrong' | 'unsent' | 'tooShort' | { waitSeconds: number } | 'offline';
 export type UndoReply = { ok: true } | { ok: false; reason: 'changedSince' | 'unknown' };
 
 export interface Sync {

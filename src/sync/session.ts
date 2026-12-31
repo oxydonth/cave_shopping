@@ -38,6 +38,8 @@ export interface OpenSync extends Sync {
 const SEND_FIRST = 10 * 1000;
 /** A sign-in waits for the sign-out before it, so this is short. */
 const SIGN_OUT_LIMIT = 10 * 1000;
+/** The shortest password that can be set, as the server has it. */
+const MIN_PASSWORD = 12;
 /** The queue of codes to look up (WP-15). */
 const CODES = 'cave_shopping:barcode:';
 
@@ -184,6 +186,8 @@ export async function openSync(cfg: SyncConfig, env: SyncEnv = {}): Promise<Open
     },
 
     async changePassword(current, next) {
+      // As the server counts it, which would only say that the request is wrong.
+      if (account() !== 'out' && [...next.normalize('NFKC')].length < MIN_PASSWORD) return 'tooShort';
       return confirmed('/api/password', { current, next });
     },
 
