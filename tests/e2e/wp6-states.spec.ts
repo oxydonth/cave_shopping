@@ -128,6 +128,43 @@ for (const phone of PHONES) {
       await look(page, 'brokenPlan');
     });
 
+    test('meals without a dish are fixed where they are told of', async ({ page }) => {
+      test.setTimeout(60_000);
+      const title = say('1 meal needs a new dish', '1 Mahlzeit braucht ein neues Gericht');
+      for (const route of ['list', 'status', 'week']) {
+        // Another address of the same page would keep the week as it was fixed before.
+        await page.goto('about:blank');
+        await at(page, route, 'brokenPlan');
+        await expect(page.getByRole('heading', { name: title })).toBeVisible();
+        await look(page, `gaps-${route}`);
+        await click(page.getByRole('button', { name: say('Fix', 'Beheben'), exact: true }));
+        await expect(page.getByText(say('The week fits again.', 'Die Woche passt wieder.'))).toBeVisible();
+        await expect(page.getByRole('heading', { name: title })).toHaveCount(0);
+        await look(page, `gaps-fixed-${route}`);
+      }
+    });
+
+    test('the first load is waited for, and a short password is told of', async ({ page }) => {
+      const heading = page.getByRole('heading', { level: 1 });
+      for (const route of ['week', 'list', 'settings', 'start/ready']) {
+        await at(page, route, 'arriving');
+        await expect(heading).toHaveText(say('One moment', 'Einen Moment'));
+      }
+      await look(page, 'arriving');
+      await at(page, 'week', 'arrivingFull');
+      await expect(heading).toHaveText(say('How things stand', 'Stand der Dinge'));
+      await look(page, 'arriving-full');
+      await at(page, 'settings/account/password', 'week');
+      const [now, next] = [page.locator('input').nth(0), page.locator('input').nth(1)];
+      await now.fill(['any', 'word'].join('-'));
+      await next.fill('x'.repeat(11));
+      await click(page.getByRole('button', { name: say('Change password', 'Passwort ändern') }));
+      await expect(
+        page.getByText(say('needs at least 12 characters', 'braucht mindestens 12 Zeichen')),
+      ).toBeVisible();
+      await look(page, 'password-short');
+    });
+
     test('questions within the page, and the app that is too old', async ({ page }) => {
       test.setTimeout(60_000);
       await at(page, 'week', 'upgradeSignedOut');

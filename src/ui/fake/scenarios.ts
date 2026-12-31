@@ -97,6 +97,15 @@ const SCENARIOS = {
     Object.assign(s, { me: null, signedIn: false, people: 'none', household: false, plans: [], stock: [] });
     s.sync.lastSync = null;
   },
+  /** Signed in, and the first load is under way: who this is has come, the weeks have not. */
+  arriving: (s) => {
+    s.plans = [];
+    Object.assign(s.sync, { server: 'syncing', lastSync: null });
+  },
+  arrivingFull: (s) => {
+    s.plans = [];
+    Object.assign(s.sync, { server: 'storageFull', lastSync: null });
+  },
   /** Signed in, people there, "I am…" still open. */
   secondPhone: (s) => {
     s.me = null;

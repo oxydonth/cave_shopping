@@ -179,4 +179,19 @@ describe('meals without a dish', () => {
     await click(await screen.findByRole('button', { name: /Show/ }));
     expect(text()).toContain(TITLE);
   });
+
+  it('wait behind "Show" on the list also if none of its rows changes', async () => {
+    const { port } = open('/list', createFakePort('week'));
+    const plan = planOf(port);
+    const isFriday = (m: { date: string; slot: string }) => m.date === '2027-01-08' && m.slot === 'dinner';
+    // One pot as large as before, for one person: the same shopping.
+    const meals = plan.meals.flatMap((m) =>
+      !isFriday(m) ? [m] : m.personId === 'person-a' ? [{ ...m, share: 1 }] : [],
+    );
+    await act(() => port.remote({ opId: 'r2', kind: 'savePlan', plan: { ...plan, meals }, chains: [] }));
+    expect(text()).not.toContain('needs a new dish');
+    await click(await screen.findByRole('button', { name: /1 change.*Show/ }));
+    expect(text()).toContain(TITLE);
+    expect(plain(card().getByRole('listitem').textContent)).toContain('Kim');
+  });
 });
