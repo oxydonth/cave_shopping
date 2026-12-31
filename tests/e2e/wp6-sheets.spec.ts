@@ -50,6 +50,23 @@ async function open(page: Page, hash: string, scenario = 'week') {
 }
 
 for (const phone of PHONES) {
+  test(`guests: no bar, and plus stays under the finger, ${phone.width} px`, async ({ page }) => {
+    await page.setViewportSize(phone);
+    await open(page, '#/week');
+    await today(page)
+      .getByRole('button', { name: /^Dinner/ })
+      .click();
+    await settle(page);
+    const sheet = page.getByRole('dialog');
+    const more = sheet.getByRole('button', { name: /More: .*Guests/ });
+    const before = await places(page);
+    await more.click();
+    await expect(sheet.locator('output')).toHaveText('1');
+    await settle(page);
+    await expect(bar(page)).toHaveCount(0);
+    expect(await places(page)).toEqual(before);
+  });
+
   test(`the bar of "Add" moves nothing in its sheet, ${phone.width} px`, async ({ page }) => {
     await page.setViewportSize(phone);
     await open(page, '#/list');

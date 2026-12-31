@@ -39,7 +39,6 @@ export default {
   'ui.week.recipe': 'Rezept',
   'ui.week.swap': 'Tauschen',
   'ui.week.guests': 'Gäste',
-  'ui.week.guestsSet': 'Gäste gespeichert.',
   'ui.week.everyDay': 'Täglich für {name}',
   'ui.week.everyDayStop': 'Nicht mehr täglich für {name}',
   'ui.week.everyDaySet': '{name} isst jetzt täglich: {dish}.',

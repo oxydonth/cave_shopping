@@ -19,7 +19,7 @@ import { foodNames, inSentence } from './names.ts';
 import { savePlan } from './savePlan.ts';
 import styles from './week.module.css';
 
-/** Guests eat of the dish of one meal, on top of the household. */
+/** Guests eat of the dish of one meal, on top of the household. No bar: "minus" takes it back. */
 function setGuests(port: AppPort, plan: WeekPlan, row: DayRow, today: string, servings: number) {
   const { date, slot } = row.people[0]!.meal;
   const batchId = row.batch!.id;
@@ -27,7 +27,7 @@ function setGuests(port: AppPort, plan: WeekPlan, row: DayRow, today: string, se
   const next = { ...plan, guests: servings ? [...others, { date, slot, batchId, servings }] : others };
   const s = port.getSnapshot();
   const solved = createPortioner(s.planningPeople, s.recipes, s.ingredients).solve(next, { from: today });
-  return savePlan(port, solved.plan, t('ui.week.guestsSet'));
+  return savePlan(port, solved.plan);
 }
 
 export function MealSheet({ mealKey: key, onClose }: { mealKey: string | null; onClose: () => void }) {

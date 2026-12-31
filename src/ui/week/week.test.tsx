@@ -73,7 +73,9 @@ describe('the week', () => {
     await user.click(sheet.getByRole('button', { name: /More: .*Guests/ }));
     const batchId = thisWeek(port).meals.find((m) => m.date === FAKE_TODAY && m.slot === 'dinner')!.batchId;
     expect(thisWeek(port).guests).toEqual([{ date: FAKE_TODAY, slot: 'dinner', batchId, servings: 2 }]);
-    await user.click(sheet.getByRole('button', { name: 'Undo' }));
+    // No bar for a stepper: "minus" takes it back.
+    expect(sheet.queryByRole('button', { name: 'Undo' })).toBeNull();
+    await user.click(sheet.getByRole('button', { name: /Less: .*Guests/ }));
     expect(thisWeek(port).guests.map((g) => g.servings)).toEqual([1]);
   });
 

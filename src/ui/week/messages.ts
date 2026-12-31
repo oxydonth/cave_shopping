@@ -38,7 +38,6 @@ export default {
   'ui.week.recipe': 'Recipe',
   'ui.week.swap': 'Swap',
   'ui.week.guests': 'Guests',
-  'ui.week.guestsSet': 'Guests saved.',
   'ui.week.everyDay': 'Every day for {name}',
   'ui.week.everyDayStop': 'Stop every day for {name}',
   'ui.week.everyDaySet': '{name} now eats {dish} every day.',
