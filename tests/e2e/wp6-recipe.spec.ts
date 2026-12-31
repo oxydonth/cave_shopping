@@ -99,6 +99,7 @@ test('from the amounts to the plates and "cooked"', async ({ page }) => {
   await expect(page.getByText(/^Cooked on/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Mark as cooked' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+  await shot(page, 'marked', true);
 });
 
 test('the screen stays on while cooking, and a refusal is said', async ({ page }) => {

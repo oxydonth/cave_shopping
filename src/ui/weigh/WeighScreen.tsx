@@ -38,7 +38,10 @@ function Weighing({ batchId }: { batchId: string }) {
   const today = useToday();
   const s = useSnapshot((snapshot) => snapshot);
   const wake = useWakeLock();
-  const [drafts, setDrafts] = useState<Record<string, PotDraft>>(() => readCooking(batchId).pots ?? {});
+  // Once cooked, the saved weights count, not what this phone had typed before.
+  const [drafts, setDrafts] = useState<Record<string, PotDraft>>(() =>
+    findBatch(port.getSnapshot().plans, batchId)?.batch.cooked ? {} : (readCooking(batchId).pots ?? {}),
+  );
 
   const found = findBatch(s.plans, batchId);
   const recipe = found && s.recipes.get(found.batch.recipeId);
@@ -112,6 +115,8 @@ function Weighing({ batchId }: { batchId: string }) {
         patch: { batchId, group: p.group, cookedOn, netG: p.net, potId: p.draft.potId },
       })),
     });
+    // Shown from the saved weights again, also after Undo.
+    setDrafts({});
     showBar({ message: t('ui.weigh.saved'), undo: opId });
   };
 
@@ -128,7 +133,7 @@ function Weighing({ batchId }: { batchId: string }) {
             </Button>
           )
         ) : (
-          <MarkCooked batchId={batchId} logs={weighed} variant="main" disabled={blocked} />
+          <MarkCooked batchId={batchId} logs={weighed} variant="main" disabled={blocked} cookedNow />
         )
       }
     >

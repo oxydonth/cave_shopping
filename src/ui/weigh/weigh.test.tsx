@@ -124,4 +124,51 @@ describe('weighing', () => {
     });
     expect(screen.queryByRole('button', { name: 'Save weights' })).toBeNull();
   });
+
+  /** Kim goes without the barberries, and two guests eat too. */
+  const withGuests = async (port: FakePort) => {
+    const plan = port.getSnapshot().plans[0]!;
+    await port.remote({
+      opId: 'guests',
+      kind: 'savePlan',
+      plan: {
+        ...plan,
+        meals: plan.meals.map((m) =>
+          m.batchId === BATCH && m.personId === 'person-b' ? { ...m, without: ['barberry'] } : m,
+        ),
+        guests: [{ date: '2027-01-09', slot: 'dinner', batchId: BATCH, servings: 2 }],
+      },
+      chains: [],
+    });
+  };
+
+  it('says who goes without, and lists the guests', async () => {
+    const port = createFakePort();
+    await withGuests(port);
+    show(port);
+    expect(text()).toContain('+ Berberitzen –, without');
+    expect(text()).toContain('Guests, Saturday dinner: 2 servings');
+  });
+
+  it('lets the saved weights win over an old draft of this phone', async () => {
+    const port = createFakePort();
+    show(port);
+    await weigh('Rice', 'pot-small', '1620');
+    cleanup();
+    // The other phone weighs and marks it.
+    await port.remote({
+      opId: 'other',
+      kind: 'cookBatch',
+      batches: [{ batchId: BATCH, uses: [] }],
+      logs: [{ batchId: BATCH, group: 'rice', cookedOn: FAKE_TODAY, netGrams: 500, potId: 'pot-large' }],
+    });
+    show(port);
+    expect(text()).toContain('500 g of food');
+    expect(screen.queryByRole('button', { name: 'Save weights' })).toBeNull();
+  });
+
+  it('has one heading and says so for a batch that is gone', () => {
+    show(createFakePort(), 'no-such-batch');
+    expect(text()).toContain('This dish is not there.');
+  });
 });

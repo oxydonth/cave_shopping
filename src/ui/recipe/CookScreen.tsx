@@ -105,7 +105,7 @@ function Cooking({ batchId }: { batchId: string }) {
           ))}
         </Card>
       )}
-      <MarkCooked batchId={batchId} />
+      <MarkCooked batchId={batchId} cookedNow />
     </Screen>
   );
 }

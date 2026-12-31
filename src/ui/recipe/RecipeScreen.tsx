@@ -47,13 +47,15 @@ export function RecipeScreen() {
           })}
         </p>
         <p>
-          {batch
-            ? t('ui.recipe.forPlan', {
-                day: formatDate(batch.cookDate, 'weekday'),
-                who: nameList(eaters),
-                plates: tn('ui.recipe.plates', meals.length),
-              })
-            : t('ui.recipe.forTwo')}
+          {batch && meals.length === 0
+            ? t('ui.recipe.forDay', { day: formatDate(batch.cookDate, 'weekday') })
+            : batch
+              ? t('ui.recipe.forPlan', {
+                  day: formatDate(batch.cookDate, 'weekday'),
+                  who: nameList(eaters),
+                  plates: tn('ui.recipe.plates', meals.length),
+                })
+              : t('ui.recipe.forTwo')}
         </p>
         {servings > 0 && <p>{tn('ui.recipe.guests', servings)}</p>}
         {batchId && !batch && <p>{t('ui.recipe.notPlanned')}</p>}

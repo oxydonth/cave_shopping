@@ -12,6 +12,7 @@ export default {
   'ui.recipe.notPlanned': 'This meal is no longer planned.',
   'ui.recipe.times': 'Active {active} · ready after {total}',
   'ui.recipe.forPlan': 'For {day}: {who}, {plates}',
+  'ui.recipe.forDay': 'For {day}',
   'ui.recipe.forTwo': 'For 2 servings',
   'ui.recipe.plates.one': '{count} plate',
   'ui.recipe.plates.other': '{count} plates',

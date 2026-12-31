@@ -20,12 +20,15 @@ export function MarkCooked({
   logs,
   variant,
   disabled,
+  cookedNow,
 }: {
   batchId: Id;
   /** The weighed pots; without them one log that only says the day. */
   logs?: Pick<CookLog, 'group' | 'netGrams' | 'potId'>[];
   variant?: ButtonVariant;
   disabled?: boolean;
+  /** Set by the cooking pages. Elsewhere a dish of a past day was cooked on that day. */
+  cookedNow?: boolean;
 }) {
   const port = usePort();
   const today = useToday();
@@ -53,6 +56,9 @@ export function MarkCooked({
     const others = s.plans.filter((p) => p.id !== found.plan.id);
     const batches = cookUses(found.plan, [batchId], others, s.stock, s.recipes, s.ingredients, today);
     const weighed = logs?.length ? logs : [{ group: null, netGrams: null, potId: null }];
+    // Marked late, the planned day counts: a kept portion must not look newer than it is.
+    const planned = found.batch.cookDate;
+    const cookedOn = !cookedNow && diffDays(planned, today) > 0 ? planned : today;
     const opId = newId();
     setBusy(true);
     try {
@@ -60,7 +66,7 @@ export function MarkCooked({
         opId,
         kind: 'cookBatch',
         batches,
-        logs: weighed.map((log) => ({ ...log, batchId, cookedOn: today })),
+        logs: weighed.map((log) => ({ ...log, batchId, cookedOn })),
       });
       showBar({ message: t('ui.recipe.markedCooked'), undo: opId });
     } catch {

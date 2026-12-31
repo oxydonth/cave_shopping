@@ -62,53 +62,55 @@ export function Plates({
   const all = [...meals.map((m) => m.share ?? 0), ...guests.map((g) => g.share)].reduce((a, b) => a + b, 0);
   const fit = all > 1 ? 1 / all : 1;
   const rest = 1 - all * fit;
-  if (!day) return <p>{t('ui.weigh.noPlates')}</p>;
 
   return (
     <>
-      <section className={styles.section}>
-        <h2>{t('ui.weigh.plates', { day: formatDate(day, 'weekday') })}</h2>
-        <ul className={styles.plates}>
-          {today.map((meal) => {
-            const { parts, total, short } = portion((meal.share ?? 0) * fit, pots);
-            const own = today.filter((m) => m.personId === meal.personId).length > 1;
-            const key = mealKey(meal);
-            return (
-              <li key={key} className={`${styles.plate} ${meal.personId === me ? styles.mine : ''}`}>
-                <h3>
-                  {personName(profiles, meal.personId)}
-                  {own && <span className={styles.slot}> · {slotName(meal.slot)}</span>}
-                </h3>
-                {(total !== null || pots.length === 1) && <p className={styles.big}>{short}</p>}
-                {pots.length > 1 && (
-                  <ul className={styles.parts}>
-                    {parts.map((part) => (
-                      <li key={part.group}>
-                        <span>{groupName(part.group)}</span> <span>{part.text}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {garnishes.length > 0 && (
-                  <ul className={styles.parts}>
-                    {garnishes.map((item) => {
-                      const grams = item.plate?.find((p) => p.mealKey === key)?.grams;
-                      return (
-                        <li key={item.ingredientId}>
-                          <span>
-                            + <ProductName ingredient={ingredients.get(item.ingredientId)} />
-                          </span>{' '}
-                          <span>{grams === undefined ? t('ui.weigh.without') : amountText(grams)}</span>
+      {!day && <p>{t('ui.weigh.noPlates')}</p>}
+      {day && (
+        <section className={styles.section}>
+          <h2>{t('ui.weigh.plates', { day: formatDate(day, 'weekday') })}</h2>
+          <ul className={styles.plates}>
+            {today.map((meal) => {
+              const { parts, total, short } = portion((meal.share ?? 0) * fit, pots);
+              const own = today.filter((m) => m.personId === meal.personId).length > 1;
+              const key = mealKey(meal);
+              return (
+                <li key={key} className={`${styles.plate} ${meal.personId === me ? styles.mine : ''}`}>
+                  <h3>
+                    {personName(profiles, meal.personId)}
+                    {own && <span className={styles.slot}> · {slotName(meal.slot)}</span>}
+                  </h3>
+                  {(total !== null || pots.length === 1) && <p className={styles.big}>{short}</p>}
+                  {pots.length > 1 && (
+                    <ul className={styles.parts}>
+                      {parts.map((part) => (
+                        <li key={part.group}>
+                          <span>{groupName(part.group)}</span> <span>{part.text}</span>
                         </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+                      ))}
+                    </ul>
+                  )}
+                  {garnishes.length > 0 && (
+                    <ul className={styles.parts}>
+                      {garnishes.map((item) => {
+                        const grams = item.plate?.find((p) => p.mealKey === key)?.grams;
+                        return (
+                          <li key={item.ingredientId}>
+                            <span>
+                              + <ProductName ingredient={ingredients.get(item.ingredientId)} />
+                            </span>{' '}
+                            <span>{grams === undefined ? t('ui.weigh.without') : amountText(grams)}</span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
       {(later.length > 0 || guests.length > 0 || rest > 0.005) && (
         <section className={styles.section}>
           <h2>{t('ui.weigh.later')}</h2>

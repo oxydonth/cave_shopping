@@ -1,15 +1,19 @@
 // The recipe and cooking pages, also with every built-in recipe.
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { afterEach, describe, expect, it } from 'vitest';
+import { SlotsContext } from '../../app/slot-context.ts';
+import type { AppSlot } from '../../app/slot-types.ts';
 import { ingredients } from '../../data/ingredients/index.ts';
 import { recipes } from '../../data/recipes/index.ts';
 import { createFakePort, FAKE_TODAY, type FakePort } from '../fake/index.tsx';
 import { itemsForBatch } from '../model/logic.ts';
 import { PortProvider, type AppPort, type Snapshot } from '../port.ts';
 import slot from '../slot.tsx';
+import { amountText } from './Amounts.tsx';
+import { MarkCooked } from './MarkCooked.tsx';
 
 afterEach(() => {
   cleanup();
@@ -70,8 +74,12 @@ describe('every built-in recipe', () => {
       cleanup();
     }
     show(port, `/recipe/${id}?batch=${BATCH}`);
+    // Every amount of the recipe page is the one of `itemsForBatch`.
     for (const item of items) {
-      expect(screen.getAllByText(s.ingredients.get(item.ingredientId)!.name.de).length).toBeGreaterThan(0);
+      const rows = screen
+        .getAllByText(s.ingredients.get(item.ingredientId)!.name.de)
+        .map((name) => name.closest('li')!.textContent);
+      expect(rows.join()).toContain(amountText(item.grams));
     }
   });
 });
@@ -125,5 +133,56 @@ describe('cooking', () => {
     });
     expect(screen.queryByRole('button', { name: 'Mark as cooked' })).toBeNull();
     expect(text()).toContain('Cooked on');
+  });
+
+  it('counts once when the other phone was first', async () => {
+    const port = createFakePort();
+    show(port, `/cook/${BATCH}`);
+    await act(() =>
+      port.remote({
+        opId: 'other',
+        kind: 'cookBatch',
+        batches: [{ batchId: BATCH, uses: [] }],
+        logs: [{ batchId: BATCH, group: null, cookedOn: FAKE_TODAY, netGrams: null, potId: null }],
+      }),
+    );
+    expect(screen.queryByRole('button', { name: 'Mark as cooked' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Show portions' })).toBeTruthy();
+    cleanup();
+    show(port, `/recipe/adas-polo?batch=${BATCH}`);
+    expect(screen.getByRole('link', { name: 'Show portions' }).getAttribute('href')).toBe(`/weigh/${BATCH}`);
+  });
+});
+
+describe('mark as cooked, also in the meal sheet', () => {
+  const panels: AppSlot[] = [
+    {
+      id: 'progress',
+      routes: [],
+      nav: [],
+      panels: { MealExtras: [{ Component: ({ date }) => <p>How was it? {date}</p> }] },
+    },
+  ];
+  const button = (port: FakePort, batchId: string) =>
+    render(
+      <SlotsContext value={panels}>
+        <PortProvider port={port} today={FAKE_TODAY}>
+          <MarkCooked batchId={batchId} />
+        </PortProvider>
+      </SlotsContext>,
+    );
+
+  it('asks how it was right after, and for three days', async () => {
+    const port = createFakePort('yesterday');
+    // Sunday's dinner, marked on Wednesday: it counts for Sunday, too long ago to ask.
+    button(port, 'plan-1-0-dinner');
+    await userEvent.click(screen.getByRole('button', { name: 'Mark as cooked' }));
+    expect(port.changes[0]).toMatchObject({ logs: [{ cookedOn: '2027-01-03' }] });
+    expect(text()).toContain('Cooked on');
+    expect(text()).not.toContain('How was it?');
+    cleanup();
+    button(port, 'plan-1-2-dinner');
+    await userEvent.click(screen.getByRole('button', { name: 'Mark as cooked' }));
+    expect(text()).toContain('How was it? 2027-01-05');
   });
 });
