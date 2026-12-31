@@ -1,0 +1,143 @@
+// Invented pages in the shape of the shops' pages, for tests. Every brand,
+// article, number and date is made up; nothing here was copied from a shop.
+
+export interface KauflandOffer {
+  offerId: string;
+  klNr: string;
+  title: string; // the brand, or the product where there is none
+  subtitle?: string;
+  price: number; // euros
+  unit: string;
+  basePrice?: string;
+  formattedOldPrice?: string;
+  detailDescription?: string;
+  salesFrom: string;
+  salesTo: string;
+  loyaltyFormattedPrice?: string;
+  loyaltyFormattedOldPrice?: string;
+  loyaltyBasePrice?: string;
+  bbyMessage?: string[];
+}
+export interface KauflandSection {
+  name: string;
+  offers: KauflandOffer[];
+}
+
+export function kauflandOffer(changes: Partial<KauflandOffer> = {}): KauflandOffer {
+  return {
+    offerId: 'TEST-1',
+    klNr: '00000001',
+    title: 'Musterhof',
+    subtitle: 'Testjoghurt',
+    price: 1,
+    unit: 'je 500-g-Becher',
+    basePrice: '(1 kg = 2.00)',
+    salesFrom: '2030-03-04',
+    salesTo: '2030-03-09',
+    ...changes,
+  };
+}
+
+/** `filler` adds that many characters of markup, for checks of the page size. */
+export function kauflandPage(sections: KauflandSection[], filler = 0): string {
+  const data = { component: 'OfferTemplate', props: { offerData: { cycles: [{ categories: sections }] } } };
+  return page(
+    `<script>window.SSR = window.SSR || {}; window.SSR['00000000-0000-0000-0000-000000000000'] = ${embed(data)}</script>`,
+    filler,
+  );
+}
+
+/** The branch list: article numbers with their days, without prices. */
+export function branchList(offers: KauflandOffer[]): string {
+  return JSON.stringify(offers.map((o) => ({ dateFrom: o.salesFrom, dateTo: o.salesTo, klNr: o.klNr })));
+}
+
+export interface AldiProduct {
+  objectID: string;
+  brandName: string;
+  name: string;
+  salesUnit: string;
+  price: number; // euros
+  strikePrice?: number;
+  strikePriceLabel?: string;
+  basePrice?: { basePriceValue: number; basePriceScale: string }[];
+  validFrom: string;
+  validUntil: string;
+  shortDescription?: string;
+  longDescription?: string;
+  isAvailable?: boolean;
+  isRecall?: boolean;
+  isFreezing?: boolean;
+  isDrainedWeight?: boolean;
+  drainedWeightValue?: number;
+  drainedWeightUnit?: string;
+}
+export interface AldiDay {
+  startDate: string;
+  endDate: string;
+  sections: { title: string; products: AldiProduct[] }[];
+}
+
+export function aldiProduct(changes: Partial<AldiProduct> = {}): AldiProduct {
+  return {
+    objectID: '10000000001',
+    brandName: 'Beispielgut',
+    name: 'Testquark',
+    salesUnit: '500-g-Becher',
+    price: 1,
+    basePrice: [{ basePriceValue: 2, basePriceScale: 'kg' }],
+    validFrom: '2030-03-04',
+    validUntil: '2030-03-09',
+    ...changes,
+  };
+}
+
+export function aldiPage(week: 'current' | 'next', days: AldiDay[], filler = 0): string {
+  const products = days.flatMap((day) => day.sections.flatMap((section) => section.products));
+  const res = {
+    algoliaDataMap: Object.fromEntries(products.map((product) => [product.objectID, aldiEntry(product)])),
+    categories: days.map(({ startDate, endDate, sections }) => ({
+      title: `Aktion ${startDate}`,
+      startDate, // a day has the dates, its blocks do not
+      endDate,
+      content: sections.map((section) => ({
+        title: section.title,
+        type: 'category',
+        productIds: section.products.map((product) => product.objectID),
+      })),
+    })),
+  };
+  const apiData = JSON.stringify([['OFFER_GET', { req: { locale: 'de', week }, res }]]);
+  const data = { props: { pageProps: { apiData } } };
+  return page(`<script id="__NEXT_DATA__" type="application/json">${embed(data)}</script>`, filler);
+}
+
+function aldiEntry(p: AldiProduct) {
+  const { price, strikePrice, strikePriceLabel, basePrice, validFrom, validUntil, ...rest } = p;
+  return {
+    isAvailable: true,
+    isRecall: false,
+    isFreezing: false,
+    ...rest,
+    currentPrice: { priceValue: price, basePrice },
+    promotionPrices: [
+      {
+        priceValue: price,
+        basePrice,
+        validFromLocalDate: validFrom,
+        validUntilLocalDate: validUntil,
+        ...(strikePrice === undefined
+          ? {}
+          : { strikePrice: { strikePriceValue: strikePrice }, strikePriceLabel }),
+      },
+    ],
+  };
+}
+
+// "</script>" inside a text must not end the block
+const embed = (data: unknown) => JSON.stringify(data).replace(/</g, '\\u003c');
+
+const page = (script: string, filler: number) =>
+  `<!doctype html><html lang="de"><head><title>Testangebote</title></head><body>${'<div></div>'.repeat(
+    Math.ceil(filler / 11),
+  )}${script}</body></html>`;
