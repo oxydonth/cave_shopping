@@ -1,0 +1,3159 @@
+{
+  "attribution": "Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0 – Deutsche Nährstoffdatenbank. DOI 10.25826/Data20251217-134202-0 (https://doi.org/10.25826/Data20251217-134202-0). CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changed: selection of foods, energy recalculated.",
+  "ingredients": [
+    {
+      "id": "onion",
+      "name": { "de": "Zwiebel", "en": "Onion" },
+      "source": { "kind": "bls", "ref": "G480100" },
+      "per100g": { "kcal": 33.576, "protein": 1.156, "fat": 0.15, "carbs": 6.01, "fibre": 1.4, "alcohol": 0 },
+      "edibleShare": 0.9,
+      "gramsPerPiece": 100,
+      "packs": [
+        { "grams": 1000, "label": "Netz" },
+        { "grams": 500, "label": "Netz" },
+        { "grams": 100, "label": "lose" }
+      ],
+      "keepsDays": { "closed": 60, "opened": 7 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": [],
+      "family": "onion"
+    },
+    {
+      "id": "red-onion",
+      "name": { "de": "Rote Zwiebel", "en": "Red onion" },
+      "source": { "kind": "bls", "ref": "G480100" },
+      "per100g": { "kcal": 33.576, "protein": 1.156, "fat": 0.15, "carbs": 6.01, "fibre": 1.4, "alcohol": 0 },
+      "edibleShare": 0.9,
+      "gramsPerPiece": 100,
+      "packs": [
+        { "grams": 500, "label": "Netz" },
+        { "grams": 100, "label": "lose" }
+      ],
+      "keepsDays": { "closed": 45, "opened": 7 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": [],
+      "family": "onion"
+    },
+    {
+      "id": "spring-onion",
+      "name": { "de": "Frühlingszwiebel", "en": "Spring onion" },
+      "source": { "kind": "bls", "ref": "G482100" },
+      "per100g": { "kcal": 27.176, "protein": 1.9, "fat": 0.19, "carbs": 3, "fibre": 2.6, "alcohol": 0 },
+      "edibleShare": 0.85,
+      "packs": [{ "grams": 130, "label": "Bund" }],
+      "keepsDays": { "closed": 7, "opened": 4 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": [],
+      "family": "onion"
+    },
+    {
+      "id": "leek",
+      "name": { "de": "Lauch", "en": "Leek" },
+      "source": { "kind": "bls", "ref": "G470100" },
+      "per100g": { "kcal": 35.876, "protein": 2.14, "fat": 0.25, "carbs": 5, "fibre": 2.2, "alcohol": 0 },
+      "edibleShare": 0.65,
+      "gramsPerPiece": 250,
+      "packs": [
+        { "grams": 250, "label": "lose" },
+        { "grams": 500, "label": "Bund" }
+      ],
+      "keepsDays": { "closed": 14, "opened": 5 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "garlic",
+      "name": { "de": "Knoblauch", "en": "Garlic" },
+      "source": { "kind": "bls", "ref": "G490100" },
+      "per100g": { "kcal": 97.24, "protein": 6.05, "fat": 0.42, "carbs": 3, "fibre": 28.297, "alcohol": 0 },
+      "edibleShare": 0.85,
+      "gramsPerPiece": 50,
+      "packs": [
+        { "grams": 150, "label": "Netz, 3 Knollen" },
+        { "grams": 50, "label": "lose" }
+      ],
+      "keepsDays": { "closed": 90, "opened": 21 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "potato-waxy",
+      "name": { "de": "Kartoffeln, festkochend", "en": "Potatoes, waxy" },
+      "source": { "kind": "bls", "ref": "K110100" },
+      "per100g": { "kcal": 83.1, "protein": 1.94, "fat": 0.1, "carbs": 17.9, "fibre": 1.42, "alcohol": 0 },
+      "edibleShare": 0.85,
+      "gramsPerPiece": 100,
+      "cookedFactor": 1,
+      "packs": [
+        { "grams": 2500, "label": "Netz" },
+        { "grams": 1000, "label": "Netz" },
+        { "grams": 100, "label": "lose" }
+      ],
+      "keepsDays": { "closed": 30, "opened": 14 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": [],
+      "family": "potato"
+    },
+    {
+      "id": "potato-floury",
+      "name": { "de": "Kartoffeln, mehligkochend", "en": "Potatoes, floury" },
+      "source": { "kind": "bls", "ref": "K110100" },
+      "per100g": { "kcal": 83.1, "protein": 1.94, "fat": 0.1, "carbs": 17.9, "fibre": 1.42, "alcohol": 0 },
+      "edibleShare": 0.85,
+      "gramsPerPiece": 120,
+      "cookedFactor": 1,
+      "packs": [
+        { "grams": 2500, "label": "Netz" },
+        { "grams": 1000, "label": "Netz" },
+        { "grams": 120, "label": "lose" }
+      ],
+      "keepsDays": { "closed": 30, "opened": 14 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": [],
+      "family": "potato"
+    },
+    {
+      "id": "carrot",
+      "name": { "de": "Möhre", "en": "Carrot" },
+      "source": { "kind": "bls", "ref": "G620100" },
+      "per100g": { "kcal": 39.928, "protein": 0.84, "fat": 0.4, "carbs": 6.471, "fibre": 2.9, "alcohol": 0 },
+      "edibleShare": 0.85,
+      "gramsPerPiece": 90,
+      "packs": [
+        { "grams": 1000, "label": "Beutel" },
+        { "grams": 90, "label": "lose" }
+      ],
+      "keepsDays": { "closed": 30, "opened": 10 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "celeriac",
+      "name": { "de": "Knollensellerie", "en": "Celeriac" },
+      "source": { "kind": "bls", "ref": "G660100" },
+      "per100g": { "kcal": 29.594, "protein": 1.55, "fat": 0.33, "carbs": 2.77, "fibre": 4.2, "alcohol": 0 },
+      "edibleShare": 0.75,
+      "gramsPerPiece": 700,
+      "packs": [{ "grams": 700, "label": "lose" }],
+      "keepsDays": { "closed": 60, "opened": 7 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": [],
+      "family": "celery"
+    },
+    {
+      "id": "celery",
+      "name": { "de": "Staudensellerie", "en": "Celery" },
+      "source": { "kind": "bls", "ref": "G220100" },
+      "per100g": { "kcal": 16.63, "protein": 1.2, "fat": 0.1, "carbs": 1.5, "fibre": 2.553, "alcohol": 0 },
+      "edibleShare": 0.75,
+      "packs": [{ "grams": 500, "label": "Staude" }],
+      "keepsDays": { "closed": 14, "opened": 7 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": [],
+      "family": "celery"
+    },
+    {
+      "id": "kohlrabi",
+      "name": { "de": "Kohlrabi", "en": "Kohlrabi" },
+      "source": { "kind": "bls", "ref": "G331100" },
+      "per100g": { "kcal": 28.438, "protein": 1.94, "fat": 0.16, "carbs": 3.88, "fibre": 1.5, "alcohol": 0 },
+      "edibleShare": 0.7,
+      "gramsPerPiece": 400,
+      "packs": [{ "grams": 400, "label": "lose" }],
+      "keepsDays": { "closed": 14, "opened": 4 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "white-cabbage",
+      "name": { "de": "Weißkohl", "en": "White cabbage" },
+      "source": { "kind": "bls", "ref": "G342100" },
+      "per100g": { "kcal": 31.765, "protein": 1.382, "fat": 0.19, "carbs": 4.54, "fibre": 3, "alcohol": 0 },
+      "edibleShare": 0.8,
+      "gramsPerPiece": 1500,
+      "packs": [{ "grams": 1500, "label": "lose" }],
+      "keepsDays": { "closed": 60, "opened": 7 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "red-cabbage",
+      "name": { "de": "Rotkohl, frisch", "en": "Red cabbage, fresh" },
+      "source": { "kind": "bls", "ref": "G341100" },
+      "per100g": {
+        "kcal": 28.325,
+        "protein": 1.563,
+        "fat": 0.18,
+        "carbs": 3.732,
+        "fibre": 2.5,
+        "alcohol": 0
+      },
+      "edibleShare": 0.8,
+      "gramsPerPiece": 1400,
+      "packs": [{ "grams": 1400, "label": "lose" }],
+      "keepsDays": { "closed": 60, "opened": 7 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": [],
+      "family": "red-cabbage"
+    },
+    {
+      "id": "savoy-cabbage",
+      "name": { "de": "Wirsing", "en": "Savoy cabbage" },
+      "source": { "kind": "bls", "ref": "G343100" },
+      "per100g": { "kcal": 36.589, "protein": 2.779, "fat": 0.32, "carbs": 4.1, "fibre": 2.8, "alcohol": 0 },
+      "edibleShare": 0.75,
+      "gramsPerPiece": 1000,
+      "packs": [{ "grams": 1000, "label": "lose" }],
+      "keepsDays": { "closed": 21, "opened": 5 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "cauliflower",
+      "name": { "de": "Blumenkohl", "en": "Cauliflower" },
+      "source": { "kind": "bls", "ref": "G311100" },
+      "per100g": { "kcal": 35.374, "protein": 2.424, "fat": 0.28, "carbs": 5.33, "fibre": 2.9, "alcohol": 0 },
+      "edibleShare": 0.6,
+      "gramsPerPiece": 1000,
+      "cookedFactor": 1,
+      "packs": [{ "grams": 1000, "label": "lose" }],
+      "keepsDays": { "closed": 10, "opened": 4 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "broccoli",
+      "name": { "de": "Brokkoli", "en": "Broccoli" },
+      "source": { "kind": "bls", "ref": "G312100" },
+      "per100g": { "kcal": 35.408, "protein": 3.622, "fat": 0.5967, "carbs": 2.3, "fibre": 3, "alcohol": 0 },
+      "edibleShare": 0.65,
+      "gramsPerPiece": 500,
+      "cookedFactor": 1.11,
+      "packs": [{ "grams": 500, "label": "Stück" }],
+      "keepsDays": { "closed": 6, "opened": 3 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "brussels-sprouts",
+      "name": { "de": "Rosenkohl", "en": "Brussels sprouts" },
+      "source": { "kind": "bls", "ref": "G332100" },
+      "per100g": { "kcal": 40.313, "protein": 4.45, "fat": 0.34, "carbs": 2.26, "fibre": 4.4, "alcohol": 0 },
+      "edibleShare": 0.8,
+      "packs": [{ "grams": 500, "label": "Netz" }],
+      "keepsDays": { "closed": 7, "opened": 4 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "spinach",
+      "name": { "de": "Spinat, frisch", "en": "Spinach, fresh" },
+      "source": { "kind": "bls", "ref": "G211100" },
+      "per100g": { "kcal": 18.474, "protein": 2.067, "fat": 0.3, "carbs": 0.93, "fibre": 1.8, "alcohol": 0 },
+      "edibleShare": 0.85,
+      "cookedFactor": 0.84,
+      "packs": [
+        { "grams": 250, "label": "Beutel" },
+        { "grams": 500, "label": "Beutel" }
+      ],
+      "keepsDays": { "closed": 4, "opened": 2, "frozen": 180 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": [],
+      "family": "spinach"
+    },
+    {
+      "id": "lettuce",
+      "name": { "de": "Kopfsalat", "en": "Lettuce" },
+      "source": { "kind": "bls", "ref": "G105100" },
+      "per100g": { "kcal": 18.168, "protein": 1.5, "fat": 0.22, "carbs": 1.7, "fibre": 1.4, "alcohol": 0 },
+      "edibleShare": 0.75,
+      "gramsPerPiece": 350,
+      "packs": [{ "grams": 350, "label": "lose" }],
+      "keepsDays": { "closed": 6, "opened": 3 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "cucumber",
+      "name": { "de": "Salatgurke", "en": "Cucumber" },
+      "source": { "kind": "bls", "ref": "G520100" },
+      "per100g": { "kcal": 16.508, "protein": 1.062, "fat": 0.2, "carbs": 1.97, "fibre": 0.9, "alcohol": 0 },
+      "edibleShare": 0.95,
+      "gramsPerPiece": 400,
+      "packs": [{ "grams": 400, "label": "lose" }],
+      "keepsDays": { "closed": 10, "opened": 4 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "tomato",
+      "name": { "de": "Tomate", "en": "Tomato" },
+      "source": { "kind": "bls", "ref": "G561100" },
+      "per100g": { "kcal": 21.551, "protein": 0.95, "fat": 0.11, "carbs": 3.25, "fibre": 1.3, "alcohol": 0 },
+      "edibleShare": 0.95,
+      "gramsPerPiece": 100,
+      "packs": [
+        { "grams": 500, "label": "Packung" },
+        { "grams": 100, "label": "lose" }
+      ],
+      "keepsDays": { "closed": 8, "opened": 3 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": [],
+      "family": "tomato"
+    },
+    {
+      "id": "cherry-tomato",
+      "name": { "de": "Kirschtomaten", "en": "Cherry tomatoes" },
+      "source": { "kind": "bls", "ref": "G561100" },
+      "per100g": { "kcal": 21.551, "protein": 0.95, "fat": 0.11, "carbs": 3.25, "fibre": 1.3, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 250, "label": "Schale" },
+        { "grams": 500, "label": "Schale" }
+      ],
+      "keepsDays": { "closed": 8, "opened": 4 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": [],
+      "family": "tomato"
+    },
+    {
+      "id": "bell-pepper",
+      "name": { "de": "Paprikaschote", "en": "Bell pepper" },
+      "source": { "kind": "bls", "ref": "G543100" },
+      "per100g": { "kcal": 36.02, "protein": 1.025, "fat": 0.2, "carbs": 6.19, "fibre": 2.2, "alcohol": 0 },
+      "edibleShare": 0.8,
+      "gramsPerPiece": 170,
+      "packs": [
+        { "grams": 500, "label": "Beutel, 3 Stück" },
+        { "grams": 170, "label": "lose" }
+      ],
+      "keepsDays": { "closed": 10, "opened": 4 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "chilli",
+      "name": { "de": "Chilischote, frisch", "en": "Chilli, fresh" },
+      "source": { "kind": "bls", "ref": "G554100" },
+      "per100g": { "kcal": 40.16, "protein": 1.87, "fat": 0.44, "carbs": 6.19, "fibre": 1.5, "alcohol": 0 },
+      "edibleShare": 0.85,
+      "gramsPerPiece": 12,
+      "packs": [
+        { "grams": 50, "label": "Beutel" },
+        { "grams": 12, "label": "lose" }
+      ],
+      "keepsDays": { "closed": 14, "opened": 7, "frozen": 180 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": [],
+      "family": "chilli"
+    },
+    {
+      "id": "courgette",
+      "name": { "de": "Zucchini", "en": "Courgette" },
+      "source": { "kind": "bls", "ref": "G582100" },
+      "per100g": { "kcal": 21.983, "protein": 1.3, "fat": 0.287, "carbs": 3, "fibre": 1.1, "alcohol": 0 },
+      "edibleShare": 0.9,
+      "gramsPerPiece": 250,
+      "packs": [
+        { "grams": 250, "label": "lose" },
+        { "grams": 500, "label": "Netz" }
+      ],
+      "keepsDays": { "closed": 10, "opened": 4 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "aubergine",
+      "name": { "de": "Aubergine", "en": "Aubergine" },
+      "source": { "kind": "bls", "ref": "G510100" },
+      "per100g": { "kcal": 19.144, "protein": 0.57, "fat": 0.18, "carbs": 3.02, "fibre": 1.4, "alcohol": 0 },
+      "edibleShare": 0.85,
+      "gramsPerPiece": 300,
+      "packs": [{ "grams": 300, "label": "lose" }],
+      "keepsDays": { "closed": 10, "opened": 4 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "hokkaido-squash",
+      "name": { "de": "Hokkaido-Kürbis", "en": "Hokkaido squash" },
+      "source": { "kind": "bls", "ref": "G581000" },
+      "per100g": { "kcal": 30.139, "protein": 1.4, "fat": 0.2, "carbs": 5.298, "fibre": 0.78, "alcohol": 0 },
+      "edibleShare": 0.8,
+      "gramsPerPiece": 1200,
+      "packs": [{ "grams": 1200, "label": "lose" }],
+      "keepsDays": { "closed": 60, "opened": 5 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "green-beans",
+      "name": { "de": "Grüne Bohnen, frisch", "en": "Green beans, fresh" },
+      "source": { "kind": "bls", "ref": "G710100" },
+      "per100g": { "kcal": 28.044, "protein": 2.238, "fat": 0.24, "carbs": 3.4, "fibre": 1.89, "alcohol": 0 },
+      "edibleShare": 0.95,
+      "cookedFactor": 0.93,
+      "packs": [{ "grams": 500, "label": "Beutel" }],
+      "keepsDays": { "closed": 6, "opened": 3, "frozen": 180 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": [],
+      "family": "green-beans"
+    },
+    {
+      "id": "mushrooms",
+      "name": { "de": "Champignons", "en": "Mushrooms" },
+      "source": { "kind": "bls", "ref": "K701100" },
+      "per100g": { "kcal": 28.512, "protein": 3.66, "fat": 0.274, "carbs": 2.9, "fibre": 1.9, "alcohol": 0 },
+      "edibleShare": 0.95,
+      "packs": [
+        { "grams": 250, "label": "Schale" },
+        { "grams": 400, "label": "Schale" }
+      ],
+      "keepsDays": { "closed": 6, "opened": 3 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "radish",
+      "name": { "de": "Radieschen", "en": "Radishes" },
+      "source": { "kind": "bls", "ref": "G691100" },
+      "per100g": { "kcal": 18.418, "protein": 1.05, "fat": 0.14, "carbs": 2.31, "fibre": 1.5, "alcohol": 0 },
+      "edibleShare": 0.6,
+      "packs": [{ "grams": 200, "label": "Bund" }],
+      "keepsDays": { "closed": 7, "opened": 3 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "beetroot",
+      "name": { "de": "Rote Bete", "en": "Beetroot" },
+      "source": { "kind": "bls", "ref": "G613100" },
+      "per100g": { "kcal": 43.392, "protein": 2.063, "fat": 0.1, "carbs": 7.22, "fibre": 2.5, "alcohol": 0 },
+      "edibleShare": 0.8,
+      "gramsPerPiece": 150,
+      "packs": [
+        { "grams": 500, "label": "Beutel" },
+        { "grams": 150, "label": "lose" }
+      ],
+      "keepsDays": { "closed": 30, "opened": 7 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "white-asparagus",
+      "name": { "de": "Spargel, weiß", "en": "White asparagus" },
+      "source": { "kind": "bls", "ref": "G450100" },
+      "per100g": { "kcal": 28.3, "protein": 1.96, "fat": 0.156, "carbs": 3.98, "fibre": 1.4, "alcohol": 0 },
+      "edibleShare": 0.75,
+      "packs": [
+        { "grams": 500, "label": "Bund" },
+        { "grams": 1000, "label": "Bund" }
+      ],
+      "keepsDays": { "closed": 4, "opened": 2 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "parsley",
+      "name": { "de": "Petersilie", "en": "Parsley" },
+      "source": { "kind": "bls", "ref": "G250100" },
+      "per100g": {
+        "kcal": 33.332,
+        "protein": 4.088,
+        "fat": 0.36,
+        "carbs": 1.31,
+        "fibre": 4.25,
+        "alcohol": 0
+      },
+      "edibleShare": 0.75,
+      "packs": [{ "grams": 40, "label": "Bund" }],
+      "keepsDays": { "closed": 7, "opened": 4, "frozen": 180 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "coriander-leaf",
+      "name": { "de": "Koriandergrün", "en": "Coriander leaves" },
+      "source": { "kind": "bls", "ref": "G250100" },
+      "per100g": {
+        "kcal": 33.332,
+        "protein": 4.088,
+        "fat": 0.36,
+        "carbs": 1.31,
+        "fibre": 4.25,
+        "alcohol": 0
+      },
+      "edibleShare": 0.8,
+      "packs": [{ "grams": 20, "label": "Bund" }],
+      "keepsDays": { "closed": 5, "opened": 3, "frozen": 180 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "dill",
+      "name": { "de": "Dill", "en": "Dill" },
+      "source": { "kind": "bls", "ref": "G250100" },
+      "per100g": {
+        "kcal": 33.332,
+        "protein": 4.088,
+        "fat": 0.36,
+        "carbs": 1.31,
+        "fibre": 4.25,
+        "alcohol": 0
+      },
+      "edibleShare": 0.75,
+      "packs": [{ "grams": 25, "label": "Bund" }],
+      "keepsDays": { "closed": 5, "opened": 3, "frozen": 180 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": [],
+      "family": "dill"
+    },
+    {
+      "id": "mint",
+      "name": { "de": "Minze, frisch", "en": "Mint, fresh" },
+      "source": { "kind": "other", "ref": "estimate" },
+      "per100g": { "kcal": 43.3, "protein": 3.5, "fat": 0.7, "carbs": 2.5, "fibre": 6.5, "alcohol": 0 },
+      "edibleShare": 0.65,
+      "packs": [{ "grams": 20, "label": "Bund" }],
+      "keepsDays": { "closed": 5, "opened": 3, "frozen": 180 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": [],
+      "family": "mint"
+    },
+    {
+      "id": "chives",
+      "name": { "de": "Schnittlauch", "en": "Chives" },
+      "source": { "kind": "bls", "ref": "G081100" },
+      "per100g": { "kcal": 29.197, "protein": 2.6, "fat": 0.74, "carbs": 1.54, "fibre": 2.6, "alcohol": 0 },
+      "edibleShare": 0.95,
+      "packs": [{ "grams": 25, "label": "Bund" }],
+      "keepsDays": { "closed": 5, "opened": 3, "frozen": 180 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "basil",
+      "name": { "de": "Basilikum, frisch", "en": "Basil, fresh" },
+      "source": { "kind": "bls", "ref": "G061000" },
+      "per100g": { "kcal": 22.8, "protein": 3.15, "fat": 0.64, "carbs": 0.31, "fibre": 1.6, "alcohol": 0 },
+      "edibleShare": 0.7,
+      "packs": [{ "grams": 15, "label": "Topf" }],
+      "keepsDays": { "closed": 7, "opened": 3 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "apple",
+      "name": { "de": "Apfel", "en": "Apple" },
+      "source": { "kind": "bls", "ref": "F110100" },
+      "per100g": {
+        "kcal": 58.084,
+        "protein": 0.424,
+        "fat": 0.5,
+        "carbs": 11.7,
+        "fibre": 2.275,
+        "alcohol": 0.019
+      },
+      "edibleShare": 0.9,
+      "gramsPerPiece": 160,
+      "packs": [
+        { "grams": 1000, "label": "Beutel" },
+        { "grams": 160, "label": "lose" }
+      ],
+      "keepsDays": { "closed": 30, "opened": 5 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": [],
+      "family": "apple"
+    },
+    {
+      "id": "banana",
+      "name": { "de": "Banane", "en": "Banana" },
+      "source": { "kind": "bls", "ref": "F503100" },
+      "per100g": {
+        "kcal": 79.193,
+        "protein": 1.319,
+        "fat": 0.4,
+        "carbs": 15.89,
+        "fibre": 2,
+        "alcohol": 0.15
+      },
+      "edibleShare": 0.65,
+      "gramsPerPiece": 180,
+      "packs": [{ "grams": 180, "label": "lose" }],
+      "keepsDays": { "closed": 6, "opened": 2 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "lemon",
+      "name": { "de": "Zitrone", "en": "Lemon" },
+      "source": { "kind": "bls", "ref": "F601100" },
+      "per100g": {
+        "kcal": 39.797,
+        "protein": 0.7,
+        "fat": 0.4,
+        "carbs": 3.16,
+        "fibre": 1.29,
+        "alcohol": 0.021
+      },
+      "edibleShare": 0.65,
+      "gramsPerPiece": 120,
+      "packs": [
+        { "grams": 500, "label": "Netz" },
+        { "grams": 120, "label": "lose" }
+      ],
+      "keepsDays": { "closed": 21, "opened": 5 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "orange",
+      "name": { "de": "Orange", "en": "Orange" },
+      "source": { "kind": "bls", "ref": "F603100" },
+      "per100g": { "kcal": 48.987, "protein": 1, "fat": 0.2, "carbs": 8.85, "fibre": 2.2, "alcohol": 0.021 },
+      "edibleShare": 0.7,
+      "gramsPerPiece": 220,
+      "packs": [
+        { "grams": 1500, "label": "Netz" },
+        { "grams": 220, "label": "lose" }
+      ],
+      "keepsDays": { "closed": 21, "opened": 5 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "pomegranate",
+      "name": { "de": "Granatapfel", "en": "Pomegranate" },
+      "source": { "kind": "bls", "ref": "F506100" },
+      "per100g": { "kcal": 78.88, "protein": 0.7, "fat": 0.6, "carbs": 16.1, "fibre": 2.24, "alcohol": 0 },
+      "edibleShare": 0.6,
+      "gramsPerPiece": 300,
+      "packs": [{ "grams": 300, "label": "lose" }],
+      "keepsDays": { "closed": 30, "opened": 5 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "mixed-rye-bread",
+      "name": { "de": "Roggenmischbrot", "en": "Mixed rye bread" },
+      "source": { "kind": "bls", "ref": "B271000" },
+      "per100g": { "kcal": 218.29, "protein": 7.38, "fat": 0.97, "carbs": 41.96, "fibre": 6.1, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 500, "label": "Laib" },
+        { "grams": 750, "label": "Laib" },
+        { "grams": 1000, "label": "Laib" }
+      ],
+      "keepsDays": { "closed": 5, "opened": 4, "frozen": 60 },
+      "aisle": "bakery",
+      "stockUp": false,
+      "labels": ["gluten", "lactose"]
+    },
+    {
+      "id": "wholemeal-bread",
+      "name": { "de": "Vollkornbrot (ohne Milch)", "en": "Wholemeal bread (without milk)" },
+      "source": { "kind": "bls", "ref": "B101000" },
+      "per100g": { "kcal": 209.81, "protein": 7.16, "fat": 1.01, "carbs": 38, "fibre": 10.04, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 500, "label": "Packung" },
+        { "grams": 750, "label": "Laib" }
+      ],
+      "keepsDays": { "closed": 7, "opened": 5, "frozen": 60 },
+      "aisle": "bakery",
+      "stockUp": false,
+      "labels": ["gluten"]
+    },
+    {
+      "id": "toast-bread",
+      "name": { "de": "Toastbrot, Weizen", "en": "Wheat toast bread" },
+      "source": { "kind": "bls", "ref": "B314000" },
+      "per100g": {
+        "kcal": 261.224,
+        "protein": 8.29,
+        "fat": 3.59,
+        "carbs": 46.8,
+        "fibre": 3.947,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "packs": [{ "grams": 500, "label": "Packung" }],
+      "keepsDays": { "closed": 8, "opened": 5, "frozen": 60 },
+      "aisle": "bakery",
+      "stockUp": false,
+      "labels": ["gluten", "lactose", "alcohol"]
+    },
+    {
+      "id": "wheat-roll",
+      "name": { "de": "Weizenbrötchen (ohne Milch)", "en": "Wheat roll (without milk)" },
+      "source": { "kind": "bls", "ref": "B511000" },
+      "per100g": {
+        "kcal": 279.73,
+        "protein": 10.09,
+        "fat": 1.81,
+        "carbs": 53.97,
+        "fibre": 3.6,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "gramsPerPiece": 60,
+      "pieceStep": 0.5,
+      "packs": [
+        { "grams": 60, "label": "lose" },
+        { "grams": 300, "label": "Beutel, 6 Aufbackbrötchen" }
+      ],
+      "keepsDays": { "closed": 2, "opened": 2, "frozen": 60 },
+      "aisle": "bakery",
+      "stockUp": false,
+      "labels": ["gluten"]
+    },
+    {
+      "id": "flatbread",
+      "name": { "de": "Fladenbrot", "en": "Flatbread" },
+      "source": { "kind": "bls", "ref": "B782100" },
+      "per100g": { "kcal": 248.18, "protein": 8.2, "fat": 2.3, "carbs": 47, "fibre": 3.34, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 500, "label": "Stück" }],
+      "keepsDays": { "closed": 2, "opened": 2, "frozen": 60 },
+      "aisle": "bakery",
+      "stockUp": false,
+      "labels": ["gluten", "lactose", "egg"],
+      "family": "flatbread"
+    },
+    {
+      "id": "lavash",
+      "name": { "de": "Lavasch, dünnes Fladenbrot", "en": "Lavash, thin flatbread" },
+      "source": { "kind": "bls", "ref": "B782100" },
+      "per100g": { "kcal": 248.18, "protein": 8.2, "fat": 2.3, "carbs": 47, "fibre": 3.34, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 300, "label": "Packung" }],
+      "keepsDays": { "closed": 7, "opened": 4, "frozen": 60 },
+      "aisle": "bakery",
+      "stockUp": false,
+      "labels": ["gluten", "lactose"],
+      "family": "flatbread"
+    },
+    {
+      "id": "beef-mince",
+      "name": { "de": "Rinderhackfleisch, bis 20 % Fett", "en": "Beef mince, up to 20 % fat" },
+      "source": { "kind": "bls", "ref": "U010100" },
+      "per100g": { "kcal": 223.918, "protein": 19.102, "fat": 16.39, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 500, "label": "Packung" },
+        { "grams": 250, "label": "Packung" }
+      ],
+      "keepsDays": { "closed": 1, "opened": 1, "frozen": 60 },
+      "aisle": "meat",
+      "stockUp": false,
+      "labels": ["meat"],
+      "rawAnimal": true,
+      "family": "beef"
+    },
+    {
+      "id": "mixed-mince",
+      "name": { "de": "Hackfleisch, halb Rind, halb Schwein", "en": "Mince, half beef, half pork" },
+      "source": { "kind": "bls", "ref": "U040100" },
+      "per100g": { "kcal": 249.67, "protein": 18.43, "fat": 19.55, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 500, "label": "Packung" },
+        { "grams": 1000, "label": "Packung" }
+      ],
+      "keepsDays": { "closed": 1, "opened": 1, "frozen": 60 },
+      "aisle": "meat",
+      "stockUp": false,
+      "labels": ["pork", "meat"],
+      "rawAnimal": true,
+      "family": "beef"
+    },
+    {
+      "id": "lamb-mince",
+      "name": { "de": "Lammhackfleisch", "en": "Lamb mince" },
+      "source": { "kind": "bls", "ref": "U886100" },
+      "per100g": { "kcal": 234, "protein": 18, "fat": 18, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 400, "label": "Packung" }],
+      "keepsDays": { "closed": 1, "opened": 1, "frozen": 60 },
+      "aisle": "meat",
+      "stockUp": false,
+      "labels": ["meat"],
+      "rawAnimal": true,
+      "family": "lamb"
+    },
+    {
+      "id": "beef-stewing",
+      "name": { "de": "Rindergulasch, mageres Schmorfleisch", "en": "Stewing beef, lean" },
+      "source": { "kind": "bls", "ref": "U151100" },
+      "per100g": { "kcal": 128.5, "protein": 20.2, "fat": 5.3, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 500, "label": "Packung" }],
+      "keepsDays": { "closed": 3, "opened": 2, "frozen": 180 },
+      "aisle": "meat",
+      "stockUp": false,
+      "labels": ["meat"],
+      "rawAnimal": true,
+      "family": "beef"
+    },
+    {
+      "id": "beef-roulade",
+      "name": { "de": "Rinderroulade, Fleischscheiben", "en": "Beef roulade slices" },
+      "source": { "kind": "bls", "ref": "U163100" },
+      "per100g": { "kcal": 124.183, "protein": 20.86, "fat": 4.527, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 600, "label": "Packung, 4 Scheiben" }],
+      "keepsDays": { "closed": 3, "opened": 2, "frozen": 180 },
+      "aisle": "meat",
+      "stockUp": false,
+      "labels": ["meat"],
+      "rawAnimal": true,
+      "family": "beef"
+    },
+    {
+      "id": "lamb-shoulder",
+      "name": { "de": "Lammschulter, ohne Knochen", "en": "Lamb shoulder, boneless" },
+      "source": { "kind": "bls", "ref": "U837100" },
+      "per100g": { "kcal": 191.4, "protein": 18.6, "fat": 13, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 1000, "label": "Stück" },
+        { "grams": 500, "label": "Stück" }
+      ],
+      "keepsDays": { "closed": 3, "opened": 2, "frozen": 180 },
+      "aisle": "meat",
+      "stockUp": false,
+      "labels": ["meat"],
+      "rawAnimal": true,
+      "family": "lamb"
+    },
+    {
+      "id": "lamb-shank",
+      "name": { "de": "Lammhaxe, mit Knochen", "en": "Lamb shank, bone in" },
+      "source": { "kind": "bls", "ref": "U892100" },
+      "per100g": { "kcal": 179.6, "protein": 18.8, "fat": 11.6, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 0.7,
+      "packs": [{ "grams": 800, "label": "Packung, 2 Stück" }],
+      "keepsDays": { "closed": 3, "opened": 2, "frozen": 180 },
+      "aisle": "meat",
+      "stockUp": false,
+      "labels": ["meat"],
+      "rawAnimal": true,
+      "family": "lamb"
+    },
+    {
+      "id": "pork-shoulder",
+      "name": { "de": "Schweineschulter, ohne Knochen", "en": "Pork shoulder, boneless" },
+      "source": { "kind": "bls", "ref": "U665100" },
+      "per100g": { "kcal": 134.51, "protein": 20.51, "fat": 5.83, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 1000, "label": "Stück" },
+        { "grams": 500, "label": "Stück" }
+      ],
+      "keepsDays": { "closed": 3, "opened": 2, "frozen": 180 },
+      "aisle": "meat",
+      "stockUp": false,
+      "labels": ["pork", "meat"],
+      "rawAnimal": true
+    },
+    {
+      "id": "pork-loin",
+      "name": { "de": "Schweinelachs, ohne Knochen", "en": "Pork loin, boneless" },
+      "source": { "kind": "bls", "ref": "U578100" },
+      "per100g": { "kcal": 115.39, "protein": 23.56, "fat": 2.35, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 600, "label": "Packung" },
+        { "grams": 1000, "label": "Stück" }
+      ],
+      "keepsDays": { "closed": 3, "opened": 2, "frozen": 180 },
+      "aisle": "meat",
+      "stockUp": false,
+      "labels": ["pork", "meat"],
+      "rawAnimal": true
+    },
+    {
+      "id": "pork-neck",
+      "name": { "de": "Schweinenacken, ohne Knochen", "en": "Pork neck, boneless" },
+      "source": { "kind": "bls", "ref": "U632100" },
+      "per100g": { "kcal": 174.94, "protein": 19.21, "fat": 10.9, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 600, "label": "Packung" },
+        { "grams": 1000, "label": "Stück" }
+      ],
+      "keepsDays": { "closed": 3, "opened": 2, "frozen": 180 },
+      "aisle": "meat",
+      "stockUp": false,
+      "labels": ["pork", "meat"],
+      "rawAnimal": true
+    },
+    {
+      "id": "kassler",
+      "name": { "de": "Kasseler, ohne Knochen", "en": "Kassler smoked pork, boneless" },
+      "source": { "kind": "bls", "ref": "W512000" },
+      "per100g": { "kcal": 131.408, "protein": 17.07, "fat": 6.82, "carbs": 0.437, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 400, "label": "Packung" },
+        { "grams": 600, "label": "Packung" }
+      ],
+      "keepsDays": { "closed": 14, "opened": 3, "frozen": 60 },
+      "aisle": "meat",
+      "stockUp": false,
+      "labels": ["pork", "meat", "gluten", "lactose"]
+    },
+    {
+      "id": "bacon",
+      "name": { "de": "Bauchspeck, geräuchert, gewürfelt", "en": "Smoked bacon, diced" },
+      "source": { "kind": "bls", "ref": "W411300" },
+      "per100g": {
+        "kcal": 304.268,
+        "protein": 16.58,
+        "fat": 26.22,
+        "carbs": 0.492,
+        "fibre": 0,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 250, "label": "Packung, 2 x 125 g" },
+        { "grams": 125, "label": "Packung" }
+      ],
+      "keepsDays": { "closed": 21, "opened": 5, "frozen": 60 },
+      "aisle": "meat",
+      "stockUp": false,
+      "labels": ["pork", "meat", "gluten", "lactose"]
+    },
+    {
+      "id": "ham-cooked",
+      "name": { "de": "Kochschinken", "en": "Cooked ham" },
+      "source": { "kind": "bls", "ref": "W424000" },
+      "per100g": { "kcal": 130.079, "protein": 22.5, "fat": 3.7, "carbs": 0.74, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 200, "label": "Packung" },
+        { "grams": 100, "label": "Packung" }
+      ],
+      "keepsDays": { "closed": 14, "opened": 2, "frozen": 60 },
+      "aisle": "meat",
+      "stockUp": false,
+      "labels": ["pork", "meat", "gluten", "lactose"]
+    },
+    {
+      "id": "bratwurst",
+      "name": { "de": "Bratwurst, gebrüht", "en": "Bratwurst, scalded" },
+      "source": { "kind": "bls", "ref": "W222100" },
+      "per100g": { "kcal": 291.62, "protein": 15.2, "fat": 25.6, "carbs": 0.08, "fibre": 0.05, "alcohol": 0 },
+      "edibleShare": 1,
+      "gramsPerPiece": 100,
+      "pieceStep": 1,
+      "packs": [
+        { "grams": 400, "label": "Packung, 4 Stück" },
+        { "grams": 500, "label": "Packung" }
+      ],
+      "keepsDays": { "closed": 14, "opened": 2, "frozen": 60 },
+      "aisle": "meat",
+      "stockUp": false,
+      "labels": ["pork", "meat", "gluten", "lactose", "egg"]
+    },
+    {
+      "id": "wiener-sausage",
+      "name": {
+        "de": "Wiener Würstchen (ohne Milch und Gluten)",
+        "en": "Wiener sausages (without milk or gluten)"
+      },
+      "source": { "kind": "bls", "ref": "W211200" },
+      "per100g": { "kcal": 289.122, "protein": 12.9, "fat": 26.15, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "gramsPerPiece": 50,
+      "pieceStep": 1,
+      "packs": [
+        { "grams": 300, "label": "Packung, 6 Stück" },
+        { "grams": 380, "label": "Glas, abgetropft" }
+      ],
+      "keepsDays": { "closed": 14, "opened": 2, "frozen": 60 },
+      "aisle": "meat",
+      "stockUp": false,
+      "labels": ["pork", "meat"]
+    },
+    {
+      "id": "chicken-breast",
+      "name": { "de": "Hähnchenbrustfilet, natur", "en": "Chicken breast fillet, plain" },
+      "source": { "kind": "bls", "ref": "V416100" },
+      "per100g": { "kcal": 109.29, "protein": 23.25, "fat": 1.81, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "cookedFactor": 0.8,
+      "packs": [
+        { "grams": 400, "label": "Packung" },
+        { "grams": 600, "label": "Packung" }
+      ],
+      "keepsDays": { "closed": 2, "opened": 2, "frozen": 180 },
+      "aisle": "meat",
+      "stockUp": false,
+      "labels": ["meat"],
+      "rawAnimal": true,
+      "family": "chicken"
+    },
+    {
+      "id": "chicken-breast-sliced",
+      "name": { "de": "Hähnchenbrust-Aufschnitt, gegart", "en": "Sliced chicken breast, cooked" },
+      "source": { "kind": "bls", "ref": "W561000" },
+      "per100g": { "kcal": 106.75, "protein": 23.02, "fat": 1.63, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 100, "label": "Packung" },
+        { "grams": 150, "label": "Packung" }
+      ],
+      "keepsDays": { "closed": 14, "opened": 2, "frozen": 60 },
+      "aisle": "meat",
+      "stockUp": false,
+      "labels": ["meat", "gluten", "lactose"],
+      "family": "chicken"
+    },
+    {
+      "id": "chicken-thigh",
+      "name": {
+        "de": "Hähnchenoberschenkelfilet, ohne Haut und Knochen",
+        "en": "Chicken thigh fillet, without skin and bone"
+      },
+      "source": { "kind": "bls", "ref": "V413000" },
+      "per100g": { "kcal": 131.2, "protein": 20.2, "fat": 5.6, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 500, "label": "Packung" }],
+      "keepsDays": { "closed": 2, "opened": 2, "frozen": 180 },
+      "aisle": "meat",
+      "stockUp": false,
+      "labels": ["meat"],
+      "rawAnimal": true,
+      "family": "chicken"
+    },
+    {
+      "id": "chicken-whole",
+      "name": { "de": "Hähnchen, ganz, mit Haut", "en": "Chicken, whole, with skin" },
+      "source": { "kind": "bls", "ref": "V414100" },
+      "per100g": { "kcal": 186.25, "protein": 18.37, "fat": 12.53, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 0.65,
+      "gramsPerPiece": 1300,
+      "pieceStep": 1,
+      "packs": [
+        { "grams": 1300, "label": "lose" },
+        { "grams": 1200, "label": "Packung" }
+      ],
+      "keepsDays": { "closed": 2, "opened": 2, "frozen": 180 },
+      "aisle": "meat",
+      "stockUp": false,
+      "labels": ["meat"],
+      "rawAnimal": true,
+      "family": "chicken"
+    },
+    {
+      "id": "turkey-breast",
+      "name": { "de": "Putenbrustfilet, natur", "en": "Turkey breast fillet, plain" },
+      "source": { "kind": "bls", "ref": "V486100" },
+      "per100g": { "kcal": 105.31, "protein": 24.1, "fat": 0.99, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 400, "label": "Packung" },
+        { "grams": 600, "label": "Packung" }
+      ],
+      "keepsDays": { "closed": 2, "opened": 2, "frozen": 180 },
+      "aisle": "meat",
+      "stockUp": false,
+      "labels": ["meat"],
+      "rawAnimal": true
+    },
+    {
+      "id": "salmon-fillet",
+      "name": { "de": "Lachsfilet, mit Haut", "en": "Salmon fillet, skin on" },
+      "source": { "kind": "bls", "ref": "T410100" },
+      "per100g": { "kcal": 180.4, "protein": 19.9, "fat": 11.2, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 0.9,
+      "cookedFactor": 0.8,
+      "packs": [
+        { "grams": 250, "label": "Packung, 2 Stück" },
+        { "grams": 500, "label": "Packung" }
+      ],
+      "keepsDays": { "closed": 1, "opened": 1, "frozen": 60 },
+      "aisle": "fish",
+      "stockUp": false,
+      "labels": ["fish"],
+      "rawAnimal": true,
+      "family": "salmon"
+    },
+    {
+      "id": "trout",
+      "name": { "de": "Forelle, ganz, ausgenommen", "en": "Trout, whole, gutted" },
+      "source": { "kind": "bls", "ref": "T422112" },
+      "per100g": { "kcal": 135.51, "protein": 18.96, "fat": 6.47, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 0.55,
+      "gramsPerPiece": 300,
+      "pieceStep": 1,
+      "packs": [
+        { "grams": 300, "label": "lose" },
+        { "grams": 600, "label": "Packung, 2 Stück" }
+      ],
+      "keepsDays": { "closed": 1, "opened": 1, "frozen": 60 },
+      "aisle": "fish",
+      "stockUp": false,
+      "labels": ["fish"],
+      "rawAnimal": true
+    },
+    {
+      "id": "smoked-salmon",
+      "name": { "de": "Räucherlachs", "en": "Smoked salmon" },
+      "source": { "kind": "bls", "ref": "T410600" },
+      "per100g": { "kcal": 170.39, "protein": 21.25, "fat": 9.2, "carbs": 0.16, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 100, "label": "Packung" },
+        { "grams": 200, "label": "Packung" }
+      ],
+      "keepsDays": { "closed": 10, "opened": 2, "frozen": 60 },
+      "aisle": "fish",
+      "stockUp": false,
+      "labels": ["fish"],
+      "family": "salmon"
+    },
+    {
+      "id": "egg",
+      "name": { "de": "Ei, Größe M", "en": "Egg, size M" },
+      "source": { "kind": "bls", "ref": "E111100" },
+      "per100g": { "kcal": 135.06, "protein": 13.175, "fat": 9, "carbs": 0.34, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 0.9,
+      "gramsPerPiece": 61,
+      "pieceStep": 1,
+      "packs": [
+        { "grams": 610, "label": "Schachtel, 10 Stück" },
+        { "grams": 366, "label": "Schachtel, 6 Stück" }
+      ],
+      "keepsDays": { "closed": 21, "opened": 14 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["egg"]
+    },
+    {
+      "id": "milk-1-5",
+      "name": { "de": "Milch, 1,5 % Fett", "en": "Milk, 1.5 % fat" },
+      "source": { "kind": "bls", "ref": "M111200" },
+      "per100g": { "kcal": 43.503, "protein": 3.49, "fat": 1.54, "carbs": 3.86, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "gramsPerMl": 1.03,
+      "packs": [{ "grams": 1030, "label": "Packung, 1 l" }],
+      "keepsDays": { "closed": 7, "opened": 3 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["lactose"],
+      "family": "milk"
+    },
+    {
+      "id": "milk-3-5",
+      "name": { "de": "Vollmilch, 3,5 % Fett", "en": "Whole milk, 3.5 % fat" },
+      "source": { "kind": "bls", "ref": "M111300" },
+      "per100g": { "kcal": 61.907, "protein": 3.55, "fat": 3.49, "carbs": 4.03, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "gramsPerMl": 1.03,
+      "packs": [{ "grams": 1030, "label": "Packung, 1 l" }],
+      "keepsDays": { "closed": 7, "opened": 3 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["lactose"],
+      "family": "milk"
+    },
+    {
+      "id": "oat-drink",
+      "name": { "de": "Haferdrink, ungesüßt", "en": "Oat drink, unsweetened" },
+      "source": { "kind": "bls", "ref": "C660000" },
+      "per100g": { "kcal": 28.95, "protein": 0.74, "fat": 1.01, "carbs": 4, "fibre": 0.45, "alcohol": 0 },
+      "edibleShare": 1,
+      "gramsPerMl": 1.03,
+      "packs": [{ "grams": 1030, "label": "Packung, 1 l" }],
+      "keepsDays": { "closed": 90, "opened": 5 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["gluten"]
+    },
+    {
+      "id": "yoghurt-1-5",
+      "name": { "de": "Joghurt, 1,5 % Fett", "en": "Yoghurt, 1.5 % fat" },
+      "source": { "kind": "bls", "ref": "M141200" },
+      "per100g": { "kcal": 62.414, "protein": 5.035, "fat": 1.6, "carbs": 6.046, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 500, "label": "Becher" },
+        { "grams": 150, "label": "Becher" }
+      ],
+      "keepsDays": { "closed": 14, "opened": 4 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["lactose"],
+      "family": "yoghurt"
+    },
+    {
+      "id": "yoghurt-3-5",
+      "name": { "de": "Joghurt, 3,5 % Fett", "en": "Yoghurt, 3.5 % fat" },
+      "source": { "kind": "bls", "ref": "M141300" },
+      "per100g": { "kcal": 66.793, "protein": 3.98, "fat": 3.46, "carbs": 4.13, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 500, "label": "Becher" },
+        { "grams": 150, "label": "Becher" }
+      ],
+      "keepsDays": { "closed": 14, "opened": 4 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["lactose"],
+      "family": "yoghurt"
+    },
+    {
+      "id": "greek-yoghurt",
+      "name": { "de": "Griechischer Joghurt, 10 % Fett", "en": "Greek yoghurt, 10 % fat" },
+      "source": { "kind": "bls", "ref": "M141500" },
+      "per100g": { "kcal": 124.2, "protein": 3.3, "fat": 10, "carbs": 4.5, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 500, "label": "Becher" },
+        { "grams": 150, "label": "Becher" }
+      ],
+      "keepsDays": { "closed": 14, "opened": 4 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["lactose"],
+      "family": "yoghurt"
+    },
+    {
+      "id": "quark-low-fat",
+      "name": { "de": "Magerquark", "en": "Low-fat quark" },
+      "source": { "kind": "bls", "ref": "M713100" },
+      "per100g": { "kcal": 66.407, "protein": 11.85, "fat": 0.18, "carbs": 3.68, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 500, "label": "Becher" },
+        { "grams": 250, "label": "Becher" }
+      ],
+      "keepsDays": { "closed": 14, "opened": 4 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["lactose"]
+    },
+    {
+      "id": "cream",
+      "name": { "de": "Schlagsahne, 30 % Fett", "en": "Whipping cream, 30 % fat" },
+      "source": { "kind": "bls", "ref": "M173800" },
+      "per100g": { "kcal": 308.066, "protein": 2.312, "fat": 31.7, "carbs": 3.27, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "gramsPerMl": 1,
+      "packs": [{ "grams": 200, "label": "Becher" }],
+      "keepsDays": { "closed": 14, "opened": 3 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["lactose"]
+    },
+    {
+      "id": "sour-cream",
+      "name": { "de": "Saure Sahne, 10 % Fett", "en": "Sour cream, 10 % fat" },
+      "source": { "kind": "bls", "ref": "M172500" },
+      "per100g": { "kcal": 119.385, "protein": 3.1, "fat": 10, "carbs": 4.1, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 200, "label": "Becher" }],
+      "keepsDays": { "closed": 14, "opened": 4 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["lactose"]
+    },
+    {
+      "id": "creme-fraiche",
+      "name": { "de": "Crème fraîche, 30 % Fett", "en": "Crème fraîche, 30 % fat" },
+      "source": { "kind": "bls", "ref": "M176800" },
+      "per100g": { "kcal": 264.96, "protein": 2.4, "fat": 27.03, "carbs": 2.55, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 200, "label": "Becher" },
+        { "grams": 150, "label": "Becher" }
+      ],
+      "keepsDays": { "closed": 21, "opened": 5 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["lactose"]
+    },
+    {
+      "id": "butter",
+      "name": { "de": "Butter", "en": "Butter" },
+      "source": { "kind": "bls", "ref": "Q630000" },
+      "per100g": { "kcal": 747.333, "protein": 0.59, "fat": 82.5, "carbs": 0.6, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 250, "label": "Stück" }],
+      "keepsDays": { "closed": 45, "opened": 21, "frozen": 180 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["lactose"]
+    },
+    {
+      "id": "gouda",
+      "name": { "de": "Gouda, jung, 48 % Fett i. Tr.", "en": "Gouda, young, 48 % fat in dry matter" },
+      "source": { "kind": "bls", "ref": "M402600" },
+      "per100g": { "kcal": 378.627, "protein": 22.47, "fat": 31.58, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 250, "label": "Scheiben" },
+        { "grams": 400, "label": "Stück" }
+      ],
+      "keepsDays": { "closed": 30, "opened": 7 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["lactose", "egg"]
+    },
+    {
+      "id": "emmental",
+      "name": { "de": "Emmentaler, 45 % Fett i. Tr.", "en": "Emmental, 45 % fat in dry matter" },
+      "source": { "kind": "bls", "ref": "M304600" },
+      "per100g": { "kcal": 374.039, "protein": 27.5, "fat": 29.15, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 250, "label": "Scheiben" },
+        { "grams": 200, "label": "Stück" }
+      ],
+      "keepsDays": { "closed": 30, "opened": 7 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["lactose", "egg"]
+    },
+    {
+      "id": "parmesan",
+      "name": { "de": "Parmigiano Reggiano (ohne Ei)", "en": "Parmigiano Reggiano (without egg)" },
+      "source": { "kind": "bls", "ref": "M306400" },
+      "per100g": { "kcal": 391.447, "protein": 35.6, "fat": 27.43, "carbs": 0.056, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 150, "label": "Stück" },
+        { "grams": 100, "label": "Beutel, gerieben" }
+      ],
+      "keepsDays": { "closed": 90, "opened": 21 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["lactose"]
+    },
+    {
+      "id": "feta",
+      "name": { "de": "Feta, aus Schaf- und Ziegenmilch", "en": "Feta, from sheep and goat milk" },
+      "source": { "kind": "bls", "ref": "M012200" },
+      "per100g": { "kcal": 283.73, "protein": 15.68, "fat": 24.09, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 180, "label": "Packung, abgetropft" },
+        { "grams": 200, "label": "Packung, abgetropft" }
+      ],
+      "keepsDays": { "closed": 60, "opened": 5 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["lactose"]
+    },
+    {
+      "id": "mozzarella",
+      "name": { "de": "Mozzarella, Vollfettstufe", "en": "Mozzarella, full fat" },
+      "source": { "kind": "bls", "ref": "M032100" },
+      "per100g": { "kcal": 258.56, "protein": 17.12, "fat": 20.99, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 125, "label": "Packung, abgetropft" }],
+      "keepsDays": { "closed": 14, "opened": 3 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["lactose"]
+    },
+    {
+      "id": "cream-cheese",
+      "name": { "de": "Frischkäse, Doppelrahmstufe", "en": "Cream cheese, full fat" },
+      "source": { "kind": "bls", "ref": "M710800" },
+      "per100g": { "kcal": 252.261, "protein": 6.6, "fat": 23.25, "carbs": 3.69, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 200, "label": "Becher" },
+        { "grams": 175, "label": "Becher" }
+      ],
+      "keepsDays": { "closed": 30, "opened": 7 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["lactose"]
+    },
+    {
+      "id": "spaetzle-fresh",
+      "name": { "de": "Spätzle, frisch", "en": "Fresh spaetzle" },
+      "source": { "kind": "bls", "ref": "E438032" },
+      "per100g": {
+        "kcal": 172.49,
+        "protein": 7.26,
+        "fat": 2.29,
+        "carbs": 29.64,
+        "fibre": 2.14,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 400, "label": "Packung" },
+        { "grams": 500, "label": "Packung" }
+      ],
+      "keepsDays": { "closed": 21, "opened": 3 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["gluten", "lactose", "egg"]
+    },
+    {
+      "id": "potato-dumpling-dough",
+      "name": { "de": "Kartoffelkloßteig", "en": "Potato dumpling dough" },
+      "source": { "kind": "bls", "ref": "K241200" },
+      "per100g": {
+        "kcal": 116.25,
+        "protein": 4.09,
+        "fat": 1.09,
+        "carbs": 21.53,
+        "fibre": 1.98,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "packs": [{ "grams": 750, "label": "Beutel" }],
+      "keepsDays": { "closed": 21, "opened": 2 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["gluten", "lactose", "egg"]
+    },
+    {
+      "id": "basmati-rice",
+      "name": { "de": "Basmatireis", "en": "Basmati rice" },
+      "source": { "kind": "bls", "ref": "C352000" },
+      "per100g": {
+        "kcal": 350.704,
+        "protein": 7.931,
+        "fat": 0.62,
+        "carbs": 77.1,
+        "fibre": 2.5,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "cookedFactor": 2.98,
+      "packs": [
+        { "grams": 1000, "label": "Packung" },
+        { "grams": 500, "label": "Packung" }
+      ],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "grains",
+      "stockUp": false,
+      "labels": [],
+      "family": "rice"
+    },
+    {
+      "id": "parboiled-rice",
+      "name": { "de": "Reis, parboiled", "en": "Parboiled rice" },
+      "source": { "kind": "bls", "ref": "C359000" },
+      "per100g": { "kcal": 332.97, "protein": 8.125, "fat": 1.03, "carbs": 72.1, "fibre": 1.4, "alcohol": 0 },
+      "edibleShare": 1,
+      "cookedFactor": 2.9,
+      "packs": [
+        { "grams": 1000, "label": "Packung" },
+        { "grams": 500, "label": "Packung" }
+      ],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "grains",
+      "stockUp": false,
+      "labels": [],
+      "family": "rice"
+    },
+    {
+      "id": "round-rice",
+      "name": { "de": "Rundkornreis (Milchreis)", "en": "Round-grain rice" },
+      "source": { "kind": "bls", "ref": "C352000" },
+      "per100g": {
+        "kcal": 350.704,
+        "protein": 7.931,
+        "fat": 0.62,
+        "carbs": 77.1,
+        "fibre": 2.5,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "cookedFactor": 3.19,
+      "packs": [
+        { "grams": 1000, "label": "Packung" },
+        { "grams": 500, "label": "Packung" }
+      ],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "grains",
+      "stockUp": false,
+      "labels": [],
+      "family": "rice"
+    },
+    {
+      "id": "spaghetti",
+      "name": { "de": "Spaghetti", "en": "Spaghetti" },
+      "source": { "kind": "bls", "ref": "E401000" },
+      "per100g": {
+        "kcal": 346.144,
+        "protein": 12.4,
+        "fat": 1.6,
+        "carbs": 68.833,
+        "fibre": 3.406,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "cookedFactor": 2.1,
+      "packs": [
+        { "grams": 500, "label": "Packung" },
+        { "grams": 1000, "label": "Packung" }
+      ],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "grains",
+      "stockUp": false,
+      "labels": ["gluten", "egg"],
+      "family": "pasta"
+    },
+    {
+      "id": "short-pasta",
+      "name": {
+        "de": "Kurze Nudeln, z. B. Penne (ohne Ei)",
+        "en": "Short pasta such as penne (without egg)"
+      },
+      "source": { "kind": "bls", "ref": "E401000" },
+      "per100g": {
+        "kcal": 346.144,
+        "protein": 12.4,
+        "fat": 1.6,
+        "carbs": 68.833,
+        "fibre": 3.406,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "cookedFactor": 2.1,
+      "packs": [{ "grams": 500, "label": "Packung" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "grains",
+      "stockUp": false,
+      "labels": ["gluten"],
+      "family": "pasta"
+    },
+    {
+      "id": "egg-noodles",
+      "name": { "de": "Eiernudeln", "en": "Egg noodles" },
+      "source": { "kind": "bls", "ref": "E432000" },
+      "per100g": { "kcal": 341.932, "protein": 13.2, "fat": 2, "carbs": 66.093, "fibre": 3.38, "alcohol": 0 },
+      "edibleShare": 1,
+      "cookedFactor": 2.6,
+      "packs": [
+        { "grams": 500, "label": "Packung" },
+        { "grams": 250, "label": "Packung" }
+      ],
+      "keepsDays": { "closed": 365, "opened": 180 },
+      "aisle": "grains",
+      "stockUp": false,
+      "labels": ["gluten", "egg"],
+      "family": "pasta"
+    },
+    {
+      "id": "pearl-barley",
+      "name": { "de": "Perlgraupen", "en": "Pearl barley" },
+      "source": { "kind": "bls", "ref": "C148000" },
+      "per100g": {
+        "kcal": 313.436,
+        "protein": 10.399,
+        "fat": 1.36,
+        "carbs": 62.6,
+        "fibre": 4.6,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "cookedFactor": 2.5,
+      "packs": [{ "grams": 500, "label": "Packung" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "grains",
+      "stockUp": false,
+      "labels": ["gluten"]
+    },
+    {
+      "id": "brown-lentils-dry",
+      "name": { "de": "Braune Linsen, getrocknet", "en": "Brown lentils, dried" },
+      "source": { "kind": "bls", "ref": "H725100" },
+      "per100g": {
+        "kcal": 323.128,
+        "protein": 23.357,
+        "fat": 1.7,
+        "carbs": 44.8,
+        "fibre": 17.6,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "cookedFactor": 2.73,
+      "packs": [{ "grams": 500, "label": "Packung" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "grains",
+      "stockUp": false,
+      "labels": [],
+      "family": "lentils"
+    },
+    {
+      "id": "red-lentils-dry",
+      "name": { "de": "Rote Linsen, getrocknet", "en": "Red lentils, dried" },
+      "source": { "kind": "bls", "ref": "H730000" },
+      "per100g": { "kcal": 334.13, "protein": 25.6, "fat": 2.17, "carbs": 48.8, "fibre": 8.5, "alcohol": 0 },
+      "edibleShare": 1,
+      "cookedFactor": 2.73,
+      "packs": [{ "grams": 500, "label": "Packung" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "grains",
+      "stockUp": false,
+      "labels": [],
+      "family": "lentils"
+    },
+    {
+      "id": "yellow-split-peas-dry",
+      "name": { "de": "Gelbe Schälerbsen, getrocknet", "en": "Yellow split peas, dried" },
+      "source": { "kind": "bls", "ref": "G760400" },
+      "per100g": {
+        "kcal": 311.112,
+        "protein": 23.023,
+        "fat": 1.44,
+        "carbs": 40.5,
+        "fibre": 22.03,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "cookedFactor": 2.45,
+      "packs": [{ "grams": 500, "label": "Packung" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "grains",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "chickpeas-dry",
+      "name": { "de": "Kichererbsen, getrocknet", "en": "Chickpeas, dried" },
+      "source": { "kind": "bls", "ref": "G770400" },
+      "per100g": {
+        "kcal": 316.987,
+        "protein": 18.583,
+        "fat": 5.915,
+        "carbs": 39.6,
+        "fibre": 15.51,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "cookedFactor": 2.5,
+      "packs": [{ "grams": 500, "label": "Packung" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "grains",
+      "stockUp": false,
+      "labels": [],
+      "family": "chickpeas"
+    },
+    {
+      "id": "kidney-beans-dry",
+      "name": { "de": "Kidneybohnen, getrocknet", "en": "Kidney beans, dried" },
+      "source": { "kind": "bls", "ref": "H742100" },
+      "per100g": { "kcal": 309.67, "protein": 22.8, "fat": 0.83, "carbs": 40.3, "fibre": 24.9, "alcohol": 0 },
+      "edibleShare": 1,
+      "cookedFactor": 2.5,
+      "packs": [{ "grams": 500, "label": "Packung" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "grains",
+      "stockUp": false,
+      "labels": [],
+      "family": "kidney-beans"
+    },
+    {
+      "id": "white-beans-dry",
+      "name": { "de": "Weiße Bohnen, getrocknet", "en": "White beans, dried" },
+      "source": { "kind": "bls", "ref": "H739400" },
+      "per100g": {
+        "kcal": 334.358,
+        "protein": 22.6185,
+        "fat": 1.6,
+        "carbs": 45.751,
+        "fibre": 23.24,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "cookedFactor": 2.5,
+      "packs": [{ "grams": 500, "label": "Packung" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "grains",
+      "stockUp": false,
+      "labels": [],
+      "family": "white-beans"
+    },
+    {
+      "id": "mung-beans-dry",
+      "name": { "de": "Mungbohnen, getrocknet", "en": "Mung beans, dried" },
+      "source": { "kind": "bls", "ref": "H770100" },
+      "per100g": { "kcal": 291.95, "protein": 23.9, "fat": 1.15, "carbs": 38.7, "fibre": 15.6, "alcohol": 0 },
+      "edibleShare": 1,
+      "cookedFactor": 2.5,
+      "packs": [{ "grams": 500, "label": "Packung" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "grains",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "pinto-beans-dry",
+      "name": { "de": "Wachtelbohnen (Pinto), getrocknet", "en": "Pinto beans, dried" },
+      "source": { "kind": "bls", "ref": "H739400" },
+      "per100g": {
+        "kcal": 334.358,
+        "protein": 22.6185,
+        "fat": 1.6,
+        "carbs": 45.751,
+        "fibre": 23.24,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "cookedFactor": 2.5,
+      "packs": [{ "grams": 500, "label": "Packung" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "grains",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "chickpeas-can",
+      "name": { "de": "Kichererbsen, Dose, abgetropft", "en": "Chickpeas, canned, drained" },
+      "source": { "kind": "bls", "ref": "H720902" },
+      "per100g": { "kcal": 135.9, "protein": 7.5, "fat": 2.7, "carbs": 15.5, "fibre": 9.8, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 240, "label": "Dose, 240 g abgetropft" }],
+      "keepsDays": { "closed": 730, "opened": 3 },
+      "aisle": "cans",
+      "stockUp": false,
+      "labels": [],
+      "family": "chickpeas"
+    },
+    {
+      "id": "kidney-beans-can",
+      "name": { "de": "Kidneybohnen, Dose, abgetropft", "en": "Kidney beans, canned, drained" },
+      "source": { "kind": "bls", "ref": "H742902" },
+      "per100g": { "kcal": 125.86, "protein": 8.5, "fat": 1, "carbs": 15.1, "fibre": 11.23, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 255, "label": "Dose, 255 g abgetropft" }],
+      "keepsDays": { "closed": 730, "opened": 3 },
+      "aisle": "cans",
+      "stockUp": false,
+      "labels": [],
+      "family": "kidney-beans"
+    },
+    {
+      "id": "sweetcorn-can",
+      "name": { "de": "Gemüsemais, Dose, abgetropft", "en": "Sweetcorn, canned, drained" },
+      "source": { "kind": "bls", "ref": "G570902" },
+      "per100g": {
+        "kcal": 79.141,
+        "protein": 2.71,
+        "fat": 1.94,
+        "carbs": 10.84,
+        "fibre": 3.59,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 285, "label": "Dose, 285 g abgetropft" },
+        { "grams": 140, "label": "Dose, 140 g abgetropft" }
+      ],
+      "keepsDays": { "closed": 730, "opened": 3 },
+      "aisle": "cans",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "chopped-tomatoes",
+      "name": { "de": "Gehackte Tomaten", "en": "Chopped tomatoes" },
+      "source": { "kind": "bls", "ref": "G568900" },
+      "per100g": { "kcal": 23.461, "protein": 1.2, "fat": 0.3, "carbs": 3.25, "fibre": 0.9, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 400, "label": "Dose" }],
+      "keepsDays": { "closed": 730, "opened": 3 },
+      "aisle": "cans",
+      "stockUp": false,
+      "labels": [],
+      "family": "tomato"
+    },
+    {
+      "id": "passata",
+      "name": { "de": "Passierte Tomaten", "en": "Passata" },
+      "source": { "kind": "bls", "ref": "R161200" },
+      "per100g": { "kcal": 28.555, "protein": 1.18, "fat": 0.1, "carbs": 3.94, "fibre": 1.81, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 500, "label": "Packung" },
+        { "grams": 690, "label": "Flasche" }
+      ],
+      "keepsDays": { "closed": 365, "opened": 4 },
+      "aisle": "cans",
+      "stockUp": false,
+      "labels": [],
+      "family": "tomato"
+    },
+    {
+      "id": "tomato-paste",
+      "name": { "de": "Tomatenmark", "en": "Tomato paste" },
+      "source": { "kind": "bls", "ref": "R160000" },
+      "per100g": { "kcal": 81.155, "protein": 3.4, "fat": 0.2, "carbs": 13.2, "fibre": 4.7, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 200, "label": "Tube" },
+        { "grams": 140, "label": "Dose" }
+      ],
+      "keepsDays": { "closed": 365, "opened": 5 },
+      "aisle": "cans",
+      "stockUp": false,
+      "labels": [],
+      "family": "tomato"
+    },
+    {
+      "id": "sauerkraut",
+      "name": { "de": "Sauerkraut (ohne Wein)", "en": "Sauerkraut (without wine)" },
+      "source": { "kind": "bls", "ref": "G345902" },
+      "per100g": {
+        "kcal": 34.133,
+        "protein": 1.15,
+        "fat": 0.41,
+        "carbs": 2.37,
+        "fibre": 3.95,
+        "alcohol": 0.32
+      },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 520, "label": "Dose, 520 g abgetropft" },
+        { "grams": 500, "label": "Beutel, abgetropft" }
+      ],
+      "keepsDays": { "closed": 365, "opened": 7 },
+      "aisle": "cans",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "red-cabbage-jar",
+      "name": { "de": "Rotkohl im Glas (ohne Wein)", "en": "Red cabbage in a jar (without wine)" },
+      "source": { "kind": "bls", "ref": "G341900" },
+      "per100g": { "kcal": 56.202, "protein": 1.3, "fat": 0.15, "carbs": 10.29, "fibre": 3.21, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 680, "label": "Glas" }],
+      "keepsDays": { "closed": 730, "opened": 5 },
+      "aisle": "cans",
+      "stockUp": false,
+      "labels": ["pork", "meat"],
+      "family": "red-cabbage"
+    },
+    {
+      "id": "gherkins",
+      "name": { "de": "Gewürzgurken, abgetropft", "en": "Gherkins, drained" },
+      "source": { "kind": "bls", "ref": "G520802" },
+      "per100g": { "kcal": 32.378, "protein": 0.9, "fat": 0, "carbs": 5.52, "fibre": 0.88, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 360, "label": "Glas, 360 g abgetropft" }],
+      "keepsDays": { "closed": 730, "opened": 30 },
+      "aisle": "cans",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "olives",
+      "name": { "de": "Oliven ohne Stein, abgetropft", "en": "Olives, pitted, drained" },
+      "source": { "kind": "bls", "ref": "H510802" },
+      "per100g": { "kcal": 131.51, "protein": 1.21, "fat": 13.55, "carbs": 0, "fibre": 2.36, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 160, "label": "Glas, 160 g abgetropft" }],
+      "keepsDays": { "closed": 730, "opened": 30 },
+      "aisle": "cans",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "sour-cherries-jar",
+      "name": { "de": "Sauerkirschen im Glas, abgetropft", "en": "Sour cherries in a jar, drained" },
+      "source": { "kind": "bls", "ref": "F212902" },
+      "per100g": { "kcal": 51.95, "protein": 0.84, "fat": 0.21, "carbs": 11.06, "fibre": 1.08, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 350, "label": "Glas, 350 g abgetropft" }],
+      "keepsDays": { "closed": 730, "opened": 5 },
+      "aisle": "cans",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "tuna-can",
+      "name": { "de": "Thunfisch in eigenem Saft", "en": "Tuna in its own juice" },
+      "source": { "kind": "bls", "ref": "T121902" },
+      "per100g": { "kcal": 95.17, "protein": 22.87, "fat": 0.41, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 140, "label": "Dose, 140 g abgetropft" },
+        { "grams": 150, "label": "Dose, 150 g abgetropft" }
+      ],
+      "keepsDays": { "closed": 730, "opened": 2 },
+      "aisle": "cans",
+      "stockUp": false,
+      "labels": ["fish"]
+    },
+    {
+      "id": "white-beans-can",
+      "name": { "de": "Weiße Bohnen, Dose, abgetropft", "en": "White beans, canned, drained" },
+      "source": { "kind": "bls", "ref": "H740902" },
+      "per100g": {
+        "kcal": 126.678,
+        "protein": 9.0383,
+        "fat": 0.597,
+        "carbs": 17.72,
+        "fibre": 7.136,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "packs": [{ "grams": 250, "label": "Dose, 250 g abgetropft" }],
+      "keepsDays": { "closed": 730, "opened": 3 },
+      "aisle": "cans",
+      "stockUp": false,
+      "labels": [],
+      "family": "white-beans"
+    },
+    {
+      "id": "capers",
+      "name": { "de": "Kapern, abgetropft", "en": "Capers, drained" },
+      "source": { "kind": "bls", "ref": "G012902" },
+      "per100g": { "kcal": 22.043, "protein": 2.12, "fat": 0.42, "carbs": 0, "fibre": 2.4, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 60, "label": "Glas, 60 g abgetropft" }],
+      "keepsDays": { "closed": 730, "opened": 90 },
+      "aisle": "cans",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "apple-sauce",
+      "name": { "de": "Apfelmark, ungesüßt", "en": "Apple sauce, unsweetened" },
+      "source": { "kind": "bls", "ref": "F923900" },
+      "per100g": {
+        "kcal": 63.427,
+        "protein": 0.4,
+        "fat": 0.27,
+        "carbs": 14.07,
+        "fibre": 1.14,
+        "alcohol": 0.019
+      },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 700, "label": "Glas" },
+        { "grams": 360, "label": "Glas" }
+      ],
+      "keepsDays": { "closed": 730, "opened": 5 },
+      "aisle": "cans",
+      "stockUp": false,
+      "labels": [],
+      "family": "apple"
+    },
+    {
+      "id": "wheat-flour",
+      "name": { "de": "Weizenmehl, Type 405", "en": "Wheat flour, type 405" },
+      "source": { "kind": "bls", "ref": "C214100" },
+      "per100g": {
+        "kcal": 347.89,
+        "protein": 10.46,
+        "fat": 0.93,
+        "carbs": 71.77,
+        "fibre": 5.3,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "packs": [{ "grams": 1000, "label": "Packung" }],
+      "keepsDays": { "closed": 365, "opened": 180 },
+      "aisle": "baking",
+      "stockUp": false,
+      "labels": ["gluten"]
+    },
+    {
+      "id": "semolina",
+      "name": { "de": "Weichweizengrieß", "en": "Soft wheat semolina" },
+      "source": { "kind": "bls", "ref": "C218000" },
+      "per100g": {
+        "kcal": 354.8,
+        "protein": 10.72,
+        "fat": 0.88,
+        "carbs": 73.97,
+        "fibre": 4.06,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "packs": [{ "grams": 500, "label": "Packung" }],
+      "keepsDays": { "closed": 365, "opened": 180 },
+      "aisle": "baking",
+      "stockUp": false,
+      "labels": ["gluten"]
+    },
+    {
+      "id": "cornstarch",
+      "name": { "de": "Speisestärke (Mais)", "en": "Cornflour (maize starch)" },
+      "source": { "kind": "bls", "ref": "C446000" },
+      "per100g": { "kcal": 348.044, "protein": 0.431, "fat": 0.08, "carbs": 85.9, "fibre": 1, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 400, "label": "Packung" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "baking",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "breadcrumbs",
+      "name": { "de": "Paniermehl", "en": "Breadcrumbs" },
+      "source": { "kind": "bls", "ref": "B821000" },
+      "per100g": {
+        "kcal": 363.593,
+        "protein": 11.6,
+        "fat": 3.97,
+        "carbs": 67.48,
+        "fibre": 5.34,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "packs": [{ "grams": 400, "label": "Packung" }],
+      "keepsDays": { "closed": 180, "opened": 90 },
+      "aisle": "baking",
+      "stockUp": false,
+      "labels": ["gluten", "lactose"]
+    },
+    {
+      "id": "sugar",
+      "name": { "de": "Zucker", "en": "Sugar" },
+      "source": { "kind": "bls", "ref": "S111000" },
+      "per100g": { "kcal": 400, "protein": 0, "fat": 0, "carbs": 100, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 1000, "label": "Packung" },
+        { "grams": 500, "label": "Packung" }
+      ],
+      "keepsDays": { "closed": 730, "opened": 730 },
+      "aisle": "baking",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "vanilla-sugar",
+      "name": { "de": "Vanillezucker", "en": "Vanilla sugar" },
+      "source": { "kind": "bls", "ref": "S114000" },
+      "per100g": { "kcal": 400, "protein": 0, "fat": 0, "carbs": 100, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 80, "label": "Packung, 10 Beutel" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "baking",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "baking-powder",
+      "name": { "de": "Backpulver (ohne Gluten)", "en": "Baking powder (without gluten)" },
+      "source": { "kind": "bls", "ref": "R421100" },
+      "per100g": { "kcal": 87.876, "protein": 0.09, "fat": 0.124, "carbs": 21.6, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 90, "label": "Packung, 6 Beutel" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "baking",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "dry-yeast",
+      "name": { "de": "Trockenhefe", "en": "Dried yeast" },
+      "source": { "kind": "bls", "ref": "R458000" },
+      "per100g": { "kcal": 333.89, "protein": 40.4, "fat": 7.61, "carbs": 14.3, "fibre": 23.3, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 21, "label": "Packung, 3 Beutel" }],
+      "keepsDays": { "closed": 365, "opened": 60 },
+      "aisle": "baking",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "cocoa",
+      "name": { "de": "Backkakao, ungesüßt (ohne Milch)", "en": "Cocoa powder, unsweetened (without milk)" },
+      "source": { "kind": "bls", "ref": "S711000" },
+      "per100g": {
+        "kcal": 364.88,
+        "protein": 22.61,
+        "fat": 19.8,
+        "carbs": 10.9,
+        "fibre": 26.32,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 250, "label": "Packung" },
+        { "grams": 125, "label": "Packung" }
+      ],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "baking",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "rolled-oats",
+      "name": { "de": "Haferflocken", "en": "Rolled oats" },
+      "source": { "kind": "bls", "ref": "C133000" },
+      "per100g": {
+        "kcal": 347.896,
+        "protein": 13.22,
+        "fat": 6.65,
+        "carbs": 53.3,
+        "fibre": 10.983,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "packs": [{ "grams": 500, "label": "Packung" }],
+      "keepsDays": { "closed": 365, "opened": 90 },
+      "aisle": "breakfast",
+      "stockUp": false,
+      "labels": ["gluten"]
+    },
+    {
+      "id": "honey",
+      "name": { "de": "Honig", "en": "Honey" },
+      "source": { "kind": "bls", "ref": "S121000" },
+      "per100g": { "kcal": 315.748, "protein": 0.38, "fat": 0, "carbs": 78.557, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 500, "label": "Glas" },
+        { "grams": 250, "label": "Glas" }
+      ],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "breakfast",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "jam",
+      "name": { "de": "Konfitüre", "en": "Jam" },
+      "source": { "kind": "bls", "ref": "S132000" },
+      "per100g": { "kcal": 234.534, "protein": 0.4, "fat": 0.2, "carbs": 56.3, "fibre": 1.1, "alcohol": 0.2 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 340, "label": "Glas" },
+        { "grams": 450, "label": "Glas" }
+      ],
+      "keepsDays": { "closed": 365, "opened": 60 },
+      "aisle": "breakfast",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "peanut-butter",
+      "name": { "de": "Erdnussmus, 100 % Erdnüsse", "en": "Peanut butter, 100 % peanuts" },
+      "source": { "kind": "bls", "ref": "H110800" },
+      "per100g": { "kcal": 619.7, "protein": 29, "fat": 49.7, "carbs": 9.9, "fibre": 8.4, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 350, "label": "Glas" }],
+      "keepsDays": { "closed": 365, "opened": 90 },
+      "aisle": "breakfast",
+      "stockUp": false,
+      "labels": ["nuts"]
+    },
+    {
+      "id": "walnuts",
+      "name": { "de": "Walnusskerne", "en": "Walnut kernels" },
+      "source": { "kind": "bls", "ref": "H120100" },
+      "per100g": { "kcal": 720.88, "protein": 16.07, "fat": 70.6, "carbs": 3, "fibre": 4.6, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 200, "label": "Beutel" },
+        { "grams": 150, "label": "Beutel" }
+      ],
+      "keepsDays": { "closed": 180, "opened": 60 },
+      "aisle": "nuts",
+      "stockUp": false,
+      "labels": ["nuts"]
+    },
+    {
+      "id": "almonds",
+      "name": { "de": "Mandeln, ganz", "en": "Almonds, whole" },
+      "source": { "kind": "bls", "ref": "H210100" },
+      "per100g": {
+        "kcal": 544.221,
+        "protein": 22.333,
+        "fat": 46.6,
+        "carbs": 3.87,
+        "fibre": 10,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "packs": [{ "grams": 200, "label": "Beutel" }],
+      "keepsDays": { "closed": 365, "opened": 90 },
+      "aisle": "nuts",
+      "stockUp": false,
+      "labels": ["nuts"],
+      "family": "almonds"
+    },
+    {
+      "id": "sesame",
+      "name": { "de": "Sesamsaat", "en": "Sesame seeds" },
+      "source": { "kind": "bls", "ref": "H420100" },
+      "per100g": {
+        "kcal": 565.224,
+        "protein": 20.896,
+        "fat": 50.4,
+        "carbs": 1.42,
+        "fibre": 11.18,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "packs": [{ "grams": 200, "label": "Beutel" }],
+      "keepsDays": { "closed": 365, "opened": 120 },
+      "aisle": "nuts",
+      "stockUp": false,
+      "labels": [],
+      "family": "sesame"
+    },
+    {
+      "id": "raisins",
+      "name": { "de": "Rosinen", "en": "Raisins" },
+      "source": { "kind": "bls", "ref": "F840100" },
+      "per100g": { "kcal": 288.151, "protein": 2.7, "fat": 1, "carbs": 61.8, "fibre": 5.4, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 250, "label": "Beutel" }],
+      "keepsDays": { "closed": 365, "opened": 120 },
+      "aisle": "nuts",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "dates",
+      "name": { "de": "Datteln, getrocknet, ohne Stein", "en": "Dates, dried, pitted" },
+      "source": { "kind": "other", "ref": "estimate from BLS F504400" },
+      "per100g": { "kcal": 311.7, "protein": 2.3, "fat": 0.3, "carbs": 70, "fibre": 9.9, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 200, "label": "Packung" }],
+      "keepsDays": { "closed": 365, "opened": 120 },
+      "aisle": "nuts",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "dried-apricots",
+      "name": { "de": "Getrocknete Aprikosen", "en": "Dried apricots" },
+      "source": { "kind": "bls", "ref": "F201400" },
+      "per100g": { "kcal": 216.465, "protein": 2.66, "fat": 0.23, "carbs": 44, "fibre": 6.04, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 200, "label": "Beutel" }],
+      "keepsDays": { "closed": 365, "opened": 90 },
+      "aisle": "nuts",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "prunes",
+      "name": { "de": "Trockenpflaumen, ohne Stein", "en": "Prunes, pitted" },
+      "source": { "kind": "bls", "ref": "F220400" },
+      "per100g": { "kcal": 204.611, "protein": 2.29, "fat": 0, "carbs": 44.2, "fibre": 6.12, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 250, "label": "Beutel" },
+        { "grams": 200, "label": "Beutel" }
+      ],
+      "keepsDays": { "closed": 365, "opened": 90 },
+      "aisle": "nuts",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "pumpkin-seeds",
+      "name": { "de": "Kürbiskerne", "en": "Pumpkin seeds" },
+      "source": { "kind": "bls", "ref": "H310100" },
+      "per100g": {
+        "kcal": 587.58,
+        "protein": 35.49,
+        "fat": 46.34,
+        "carbs": 2.81,
+        "fibre": 8.66,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 150, "label": "Beutel" },
+        { "grams": 200, "label": "Beutel" }
+      ],
+      "keepsDays": { "closed": 365, "opened": 90 },
+      "aisle": "nuts",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "rapeseed-oil",
+      "name": { "de": "Rapsöl", "en": "Rapeseed oil" },
+      "source": { "kind": "bls", "ref": "Q180000" },
+      "per100g": { "kcal": 900, "protein": 0, "fat": 100, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "gramsPerMl": 0.92,
+      "packs": [
+        { "grams": 920, "label": "Flasche, 1 l" },
+        { "grams": 690, "label": "Flasche, 750 ml" }
+      ],
+      "keepsDays": { "closed": 365, "opened": 90 },
+      "aisle": "oils",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "olive-oil",
+      "name": { "de": "Olivenöl", "en": "Olive oil" },
+      "source": { "kind": "bls", "ref": "Q120000" },
+      "per100g": { "kcal": 899.1, "protein": 0, "fat": 99.9, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "gramsPerMl": 0.92,
+      "packs": [
+        { "grams": 690, "label": "Flasche, 750 ml" },
+        { "grams": 460, "label": "Flasche, 500 ml" }
+      ],
+      "keepsDays": { "closed": 540, "opened": 90 },
+      "aisle": "oils",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "sunflower-oil",
+      "name": { "de": "Sonnenblumenöl", "en": "Sunflower oil" },
+      "source": { "kind": "bls", "ref": "Q320000" },
+      "per100g": { "kcal": 900, "protein": 0, "fat": 100, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "gramsPerMl": 0.92,
+      "packs": [{ "grams": 920, "label": "Flasche, 1 l" }],
+      "keepsDays": { "closed": 365, "opened": 90 },
+      "aisle": "oils",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "ghee",
+      "name": { "de": "Butterschmalz (Ghee)", "en": "Ghee (clarified butter)" },
+      "source": { "kind": "bls", "ref": "Q683000" },
+      "per100g": { "kcal": 896.756, "protein": 0.25, "fat": 99.5, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 250, "label": "Stück" },
+        { "grams": 400, "label": "Glas" }
+      ],
+      "keepsDays": { "closed": 365, "opened": 90 },
+      "aisle": "oils",
+      "stockUp": false,
+      "labels": ["lactose"]
+    },
+    {
+      "id": "wine-vinegar",
+      "name": { "de": "Weinessig", "en": "Wine vinegar" },
+      "source": { "kind": "bls", "ref": "R121000" },
+      "per100g": { "kcal": 25.081, "protein": 0, "fat": 0, "carbs": 0, "fibre": 0, "alcohol": 0.103 },
+      "edibleShare": 1,
+      "gramsPerMl": 1.01,
+      "packs": [{ "grams": 750, "label": "Flasche" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "oils",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "mustard",
+      "name": { "de": "Senf, mittelscharf (ohne Wein)", "en": "Mustard, medium hot (without wine)" },
+      "source": { "kind": "bls", "ref": "R132000" },
+      "per100g": { "kcal": 110.666, "protein": 5.51, "fat": 6.96, "carbs": 2.94, "fibre": 4.5, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 200, "label": "Glas" },
+        { "grams": 250, "label": "Tube" }
+      ],
+      "keepsDays": { "closed": 365, "opened": 90 },
+      "aisle": "oils",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "mayonnaise",
+      "name": { "de": "Mayonnaise, 80 % Fett (ohne Milch)", "en": "Mayonnaise, 80 % fat (without milk)" },
+      "source": { "kind": "bls", "ref": "Q991000" },
+      "per100g": { "kcal": 749.52, "protein": 1.49, "fat": 81.2, "carbs": 2.3, "fibre": 0.64, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 250, "label": "Glas" },
+        { "grams": 500, "label": "Glas" }
+      ],
+      "keepsDays": { "closed": 180, "opened": 60 },
+      "aisle": "oils",
+      "stockUp": false,
+      "labels": ["egg"]
+    },
+    {
+      "id": "tahini",
+      "name": { "de": "Tahin (Sesammus)", "en": "Tahini (sesame paste)" },
+      "source": { "kind": "bls", "ref": "Q901000" },
+      "per100g": { "kcal": 595.2, "protein": 18, "fat": 56, "carbs": 0.7, "fibre": 8.2, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 250, "label": "Glas" }],
+      "keepsDays": { "closed": 365, "opened": 90 },
+      "aisle": "oils",
+      "stockUp": false,
+      "labels": [],
+      "family": "sesame"
+    },
+    {
+      "id": "vegetable-broth-powder",
+      "name": { "de": "Gemüsebrühe, Pulver", "en": "Vegetable stock powder" },
+      "source": { "kind": "bls", "ref": "R821000" },
+      "per100g": { "kcal": 195.339, "protein": 5.82, "fat": 5.8, "carbs": 27.91, "fibre": 2.9, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 150, "label": "Dose" },
+        { "grams": 250, "label": "Dose" }
+      ],
+      "keepsDays": { "closed": 365, "opened": 180 },
+      "aisle": "oils",
+      "stockUp": false,
+      "labels": ["gluten", "lactose"]
+    },
+    {
+      "id": "salt",
+      "name": { "de": "Salz", "en": "Salt" },
+      "source": { "kind": "bls", "ref": "R111000" },
+      "per100g": { "kcal": 0, "protein": 0, "fat": 0, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 500, "label": "Packung" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "spices",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "black-pepper",
+      "name": { "de": "Pfeffer, schwarz", "en": "Black pepper" },
+      "source": { "kind": "bls", "ref": "R258100" },
+      "per100g": {
+        "kcal": 303.89,
+        "protein": 10.92,
+        "fat": 2.77,
+        "carbs": 46.07,
+        "fibre": 25.5,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 50, "label": "Streuer" },
+        { "grams": 100, "label": "Beutel" }
+      ],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "spices",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "sweet-paprika",
+      "name": { "de": "Paprikapulver, edelsüß", "en": "Paprika powder, sweet" },
+      "source": { "kind": "other", "ref": "estimate" },
+      "per100g": { "kcal": 323, "protein": 14, "fat": 13, "carbs": 20, "fibre": 35, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 50, "label": "Dose" },
+        { "grams": 100, "label": "Beutel" }
+      ],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "spices",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "chilli-flakes",
+      "name": { "de": "Chiliflocken", "en": "Chilli flakes" },
+      "source": { "kind": "other", "ref": "estimate" },
+      "per100g": { "kcal": 334, "protein": 12, "fat": 14, "carbs": 25, "fibre": 30, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 40, "label": "Streuer" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "spices",
+      "stockUp": false,
+      "labels": [],
+      "family": "chilli"
+    },
+    {
+      "id": "caraway",
+      "name": { "de": "Kümmel, ganz", "en": "Caraway seeds" },
+      "source": { "kind": "other", "ref": "estimate" },
+      "per100g": { "kcal": 334.5, "protein": 20, "fat": 14.5, "carbs": 12, "fibre": 38, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 40, "label": "Beutel" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "spices",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "cumin",
+      "name": { "de": "Kreuzkümmel", "en": "Cumin" },
+      "source": { "kind": "other", "ref": "estimate" },
+      "per100g": { "kcal": 424, "protein": 18, "fat": 22, "carbs": 33, "fibre": 11, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 40, "label": "Dose" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "spices",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "cinnamon",
+      "name": { "de": "Zimt, gemahlen", "en": "Cinnamon, ground" },
+      "source": { "kind": "other", "ref": "estimate" },
+      "per100g": { "kcal": 244.8, "protein": 4, "fat": 1.2, "carbs": 28, "fibre": 53, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 50, "label": "Dose" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "spices",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "turmeric",
+      "name": { "de": "Kurkuma, gemahlen", "en": "Turmeric, ground" },
+      "source": { "kind": "other", "ref": "estimate" },
+      "per100g": { "kcal": 289.7, "protein": 9.5, "fat": 3.3, "carbs": 44, "fibre": 23, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 40, "label": "Dose" },
+        { "grams": 100, "label": "Beutel" }
+      ],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "spices",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "nutmeg",
+      "name": { "de": "Muskatnuss", "en": "Nutmeg" },
+      "source": { "kind": "other", "ref": "estimate" },
+      "per100g": { "kcal": 504, "protein": 6, "fat": 36, "carbs": 28.5, "fibre": 21, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 20, "label": "Glas" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "spices",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "bay-leaf",
+      "name": { "de": "Lorbeerblätter", "en": "Bay leaves" },
+      "source": { "kind": "other", "ref": "estimate" },
+      "per100g": { "kcal": 350.5, "protein": 7.5, "fat": 8.5, "carbs": 48, "fibre": 26, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 10, "label": "Beutel" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "spices",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "marjoram",
+      "name": { "de": "Majoran, getrocknet", "en": "Marjoram, dried" },
+      "source": { "kind": "other", "ref": "estimate" },
+      "per100g": { "kcal": 273, "protein": 12.5, "fat": 7, "carbs": 20, "fibre": 40, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 15, "label": "Beutel" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "spices",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "thyme",
+      "name": { "de": "Thymian, getrocknet", "en": "Thyme, dried" },
+      "source": { "kind": "other", "ref": "estimate" },
+      "per100g": { "kcal": 285.5, "protein": 9, "fat": 7.5, "carbs": 27, "fibre": 37, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 15, "label": "Beutel" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "spices",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "oregano",
+      "name": { "de": "Oregano, getrocknet", "en": "Oregano, dried" },
+      "source": { "kind": "other", "ref": "estimate" },
+      "per100g": { "kcal": 264.5, "protein": 9, "fat": 4.5, "carbs": 26, "fibre": 42, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 15, "label": "Beutel" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "spices",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "juniper",
+      "name": { "de": "Wacholderbeeren", "en": "Juniper berries" },
+      "source": { "kind": "other", "ref": "estimate" },
+      "per100g": { "kcal": 326, "protein": 4, "fat": 16, "carbs": 30, "fibre": 23, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 25, "label": "Beutel" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "spices",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "peas-frozen",
+      "name": { "de": "Erbsen, tiefgefroren", "en": "Peas, frozen" },
+      "source": { "kind": "bls", "ref": "G760200" },
+      "per100g": { "kcal": 77.334, "protein": 4.9, "fat": 0.7, "carbs": 10, "fibre": 5.3, "alcohol": 0 },
+      "edibleShare": 1,
+      "cookedFactor": 0.89,
+      "packs": [
+        { "grams": 450, "label": "Beutel" },
+        { "grams": 750, "label": "Beutel" }
+      ],
+      "keepsDays": { "closed": 365, "opened": 90 },
+      "aisle": "frozen",
+      "stockUp": false,
+      "labels": ["lactose"]
+    },
+    {
+      "id": "spinach-frozen",
+      "name": { "de": "Blattspinat, tiefgefroren", "en": "Leaf spinach, frozen" },
+      "source": { "kind": "bls", "ref": "G211200" },
+      "per100g": {
+        "kcal": 20.011,
+        "protein": 2.313,
+        "fat": 0.316,
+        "carbs": 0.98,
+        "fibre": 1.9,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 450, "label": "Beutel" },
+        { "grams": 750, "label": "Beutel" }
+      ],
+      "keepsDays": { "closed": 365, "opened": 90 },
+      "aisle": "frozen",
+      "stockUp": false,
+      "labels": ["lactose"],
+      "family": "spinach"
+    },
+    {
+      "id": "broad-beans-frozen",
+      "name": { "de": "Dicke Bohnen, tiefgefroren", "en": "Broad beans, frozen" },
+      "source": { "kind": "bls", "ref": "G730200" },
+      "per100g": { "kcal": 69.5, "protein": 6, "fat": 0.7, "carbs": 6.6, "fibre": 6.4, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 750, "label": "Beutel" },
+        { "grams": 450, "label": "Beutel" }
+      ],
+      "keepsDays": { "closed": 365, "opened": 90 },
+      "aisle": "frozen",
+      "stockUp": false,
+      "labels": ["lactose"],
+      "family": "broad-beans"
+    },
+    {
+      "id": "kale-frozen",
+      "name": { "de": "Grünkohl, tiefgefroren", "en": "Kale, frozen" },
+      "source": { "kind": "bls", "ref": "G322200" },
+      "per100g": {
+        "kcal": 59.005,
+        "protein": 4.622,
+        "fat": 0.744,
+        "carbs": 3.69,
+        "fibre": 9.322,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 600, "label": "Beutel" },
+        { "grams": 450, "label": "Beutel" }
+      ],
+      "keepsDays": { "closed": 365, "opened": 90 },
+      "aisle": "frozen",
+      "stockUp": false,
+      "labels": ["pork", "meat", "gluten", "lactose"]
+    },
+    {
+      "id": "berries-frozen",
+      "name": { "de": "Beerenmischung, tiefgefroren", "en": "Mixed berries, frozen" },
+      "source": { "kind": "bls", "ref": "F092100" },
+      "per100g": { "kcal": 49.66, "protein": 1.1, "fat": 0.3, "carbs": 7.9, "fibre": 3.5, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 750, "label": "Beutel" },
+        { "grams": 300, "label": "Beutel" }
+      ],
+      "keepsDays": { "closed": 365, "opened": 90 },
+      "aisle": "frozen",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "saithe-frozen",
+      "name": { "de": "Seelachsfilet, natur, tiefgefroren", "en": "Saithe fillet, plain, frozen" },
+      "source": { "kind": "bls", "ref": "T207200" },
+      "per100g": { "kcal": 80.9, "protein": 17.75, "fat": 1.1, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "cookedFactor": 0.8,
+      "packs": [
+        { "grams": 400, "label": "Packung" },
+        { "grams": 800, "label": "Packung" }
+      ],
+      "keepsDays": { "closed": 270, "opened": 90 },
+      "aisle": "frozen",
+      "stockUp": false,
+      "labels": ["fish"],
+      "rawAnimal": true
+    },
+    {
+      "id": "prawns-frozen",
+      "name": { "de": "Garnelen, roh, geschält, tiefgefroren", "en": "Prawns, raw, peeled, frozen" },
+      "source": { "kind": "bls", "ref": "T753200" },
+      "per100g": { "kcal": 87.36, "protein": 18.6, "fat": 1.44, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 225, "label": "Beutel" },
+        { "grams": 500, "label": "Beutel" }
+      ],
+      "keepsDays": { "closed": 270, "opened": 90 },
+      "aisle": "frozen",
+      "stockUp": false,
+      "labels": ["fish"],
+      "rawAnimal": true
+    },
+    {
+      "id": "green-beans-frozen",
+      "name": { "de": "Grüne Bohnen, tiefgefroren", "en": "Green beans, frozen" },
+      "source": { "kind": "bls", "ref": "G710200" },
+      "per100g": { "kcal": 28.523, "protein": 1.9, "fat": 0.267, "carbs": 3.7, "fibre": 2.1, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 750, "label": "Beutel" },
+        { "grams": 450, "label": "Beutel" }
+      ],
+      "keepsDays": { "closed": 365, "opened": 90 },
+      "aisle": "frozen",
+      "stockUp": false,
+      "labels": ["lactose"],
+      "family": "green-beans"
+    },
+    {
+      "id": "white-wine",
+      "name": { "de": "Weißwein, trocken", "en": "White wine, dry" },
+      "source": { "kind": "bls", "ref": "P210000" },
+      "per100g": { "kcal": 64.267, "protein": 0.1, "fat": 0, "carbs": 0.33, "fibre": 0, "alcohol": 8.68 },
+      "edibleShare": 1,
+      "gramsPerMl": 0.99,
+      "packs": [{ "grams": 743, "label": "Flasche, 750 ml" }],
+      "keepsDays": { "closed": 730, "opened": 5 },
+      "aisle": "drinks",
+      "stockUp": false,
+      "labels": ["alcohol"]
+    },
+    {
+      "id": "red-wine",
+      "name": { "de": "Rotwein, trocken", "en": "Red wine, dry" },
+      "source": { "kind": "bls", "ref": "P2A3000" },
+      "per100g": { "kcal": 69.625, "protein": 0.22, "fat": 0, "carbs": 0.7, "fibre": 0, "alcohol": 9.2 },
+      "edibleShare": 1,
+      "gramsPerMl": 0.99,
+      "packs": [{ "grams": 743, "label": "Flasche, 750 ml" }],
+      "keepsDays": { "closed": 730, "opened": 5 },
+      "aisle": "drinks",
+      "stockUp": false,
+      "labels": ["alcohol"]
+    },
+    {
+      "id": "beer",
+      "name": { "de": "Bier, Pils", "en": "Beer, pilsner" },
+      "source": { "kind": "bls", "ref": "P163000" },
+      "per100g": {
+        "kcal": 37.822,
+        "protein": 0.422,
+        "fat": 0,
+        "carbs": 2.218,
+        "fibre": 0,
+        "alcohol": 3.8796
+      },
+      "edibleShare": 1,
+      "gramsPerMl": 1.01,
+      "packs": [{ "grams": 505, "label": "Flasche, 500 ml" }],
+      "keepsDays": { "closed": 180, "opened": 1 },
+      "aisle": "drinks",
+      "stockUp": false,
+      "labels": ["gluten", "alcohol"]
+    },
+    {
+      "id": "black-tea",
+      "name": { "de": "Schwarzer Tee, lose", "en": "Black tea, loose leaf" },
+      "source": { "kind": "other", "ref": "infusion" },
+      "per100g": { "kcal": 0, "protein": 0, "fat": 0, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 250, "label": "Packung" },
+        { "grams": 100, "label": "Packung" }
+      ],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "drinks",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "saffron",
+      "name": { "de": "Safran", "en": "Saffron" },
+      "source": { "kind": "other", "ref": "estimate" },
+      "per100g": { "kcal": 352, "protein": 11.5, "fat": 6, "carbs": 61, "fibre": 4, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 0.5, "label": "Döschen" },
+        { "grams": 1, "label": "Döschen" }
+      ],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "speciality",
+      "stockUp": true,
+      "labels": []
+    },
+    {
+      "id": "dried-lime",
+      "name": { "de": "Getrocknete Limette, ganz", "en": "Dried lime, whole" },
+      "source": { "kind": "other", "ref": "estimate" },
+      "per100g": { "kcal": 235.5, "protein": 5, "fat": 1.5, "carbs": 38, "fibre": 25, "alcohol": 0 },
+      "edibleShare": 1,
+      "gramsPerPiece": 5,
+      "pieceStep": 1,
+      "packs": [
+        { "grams": 50, "label": "Beutel" },
+        { "grams": 100, "label": "Beutel" }
+      ],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "speciality",
+      "stockUp": true,
+      "labels": []
+    },
+    {
+      "id": "barberries",
+      "name": { "de": "Berberitzen, getrocknet", "en": "Barberries, dried" },
+      "source": { "kind": "other", "ref": "estimate" },
+      "per100g": { "kcal": 297.5, "protein": 4, "fat": 1.5, "carbs": 60, "fibre": 14, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 100, "label": "Beutel" }],
+      "keepsDays": { "closed": 365, "opened": 180 },
+      "aisle": "speciality",
+      "stockUp": true,
+      "labels": []
+    },
+    {
+      "id": "sumac",
+      "name": { "de": "Sumach", "en": "Sumac" },
+      "source": { "kind": "other", "ref": "estimate" },
+      "per100g": { "kcal": 301, "protein": 4, "fat": 13, "carbs": 26, "fibre": 32, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 100, "label": "Beutel" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "speciality",
+      "stockUp": true,
+      "labels": []
+    },
+    {
+      "id": "pomegranate-molasses",
+      "name": { "de": "Granatapfelsirup", "en": "Pomegranate molasses" },
+      "source": { "kind": "bls", "ref": "S157000" },
+      "per100g": {
+        "kcal": 270.085,
+        "protein": 0.838,
+        "fat": 0,
+        "carbs": 65.278,
+        "fibre": 1.238,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "gramsPerMl": 1.35,
+      "packs": [{ "grams": 405, "label": "Flasche, 300 ml" }],
+      "keepsDays": { "closed": 730, "opened": 180 },
+      "aisle": "speciality",
+      "stockUp": true,
+      "labels": []
+    },
+    {
+      "id": "verjuice",
+      "name": { "de": "Verjus, saurer Traubensaft", "en": "Verjuice, sour grape juice" },
+      "source": { "kind": "bls", "ref": "F601600" },
+      "per100g": {
+        "kcal": 30.336,
+        "protein": 0.63,
+        "fat": 0.3,
+        "carbs": 1.7,
+        "fibre": 0.129,
+        "alcohol": 0.004
+      },
+      "edibleShare": 1,
+      "gramsPerMl": 1.03,
+      "packs": [{ "grams": 515, "label": "Flasche, 500 ml" }],
+      "keepsDays": { "closed": 365, "opened": 60 },
+      "aisle": "speciality",
+      "stockUp": true,
+      "labels": ["alcohol"]
+    },
+    {
+      "id": "rose-water",
+      "name": { "de": "Rosenwasser", "en": "Rose water" },
+      "source": { "kind": "other", "ref": "estimate" },
+      "per100g": { "kcal": 0, "protein": 0, "fat": 0, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "gramsPerMl": 1,
+      "packs": [{ "grams": 250, "label": "Flasche, 250 ml" }],
+      "keepsDays": { "closed": 730, "opened": 180 },
+      "aisle": "speciality",
+      "stockUp": true,
+      "labels": ["alcohol"]
+    },
+    {
+      "id": "golpar",
+      "name": { "de": "Golpar (persischer Bärenklau), gemahlen", "en": "Golpar (Persian hogweed), ground" },
+      "source": { "kind": "other", "ref": "estimate" },
+      "per100g": { "kcal": 308, "protein": 12, "fat": 10, "carbs": 25, "fibre": 35, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 50, "label": "Beutel" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "speciality",
+      "stockUp": true,
+      "labels": []
+    },
+    {
+      "id": "advieh",
+      "name": { "de": "Advieh, persische Gewürzmischung", "en": "Advieh, Persian spice mix" },
+      "source": { "kind": "other", "ref": "estimate" },
+      "per100g": { "kcal": 296, "protein": 9, "fat": 8, "carbs": 32, "fibre": 30, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 50, "label": "Beutel" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "speciality",
+      "stockUp": true,
+      "labels": ["gluten"]
+    },
+    {
+      "id": "cardamom",
+      "name": { "de": "Kardamom, gemahlen", "en": "Cardamom, ground" },
+      "source": { "kind": "other", "ref": "estimate" },
+      "per100g": { "kcal": 320.3, "protein": 11, "fat": 6.7, "carbs": 40, "fibre": 28, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 20, "label": "Glas" },
+        { "grams": 50, "label": "Beutel" }
+      ],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "speciality",
+      "stockUp": true,
+      "labels": []
+    },
+    {
+      "id": "dried-mint",
+      "name": { "de": "Minze, getrocknet", "en": "Mint, dried" },
+      "source": { "kind": "other", "ref": "estimate" },
+      "per100g": { "kcal": 282, "protein": 20, "fat": 6, "carbs": 22, "fibre": 30, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 50, "label": "Beutel" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "speciality",
+      "stockUp": true,
+      "labels": [],
+      "family": "mint"
+    },
+    {
+      "id": "dried-fenugreek-leaf",
+      "name": { "de": "Bockshornkleeblätter, getrocknet", "en": "Fenugreek leaves, dried" },
+      "source": { "kind": "bls", "ref": "G250400" },
+      "per100g": { "kcal": 238.5, "protein": 26.6, "fat": 5.5, "carbs": 7.3, "fibre": 26.7, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 100, "label": "Beutel" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "speciality",
+      "stockUp": true,
+      "labels": []
+    },
+    {
+      "id": "dried-dill",
+      "name": { "de": "Dill, getrocknet", "en": "Dill, dried" },
+      "source": { "kind": "other", "ref": "estimate" },
+      "per100g": { "kcal": 280.5, "protein": 20, "fat": 4.5, "carbs": 33, "fibre": 14, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 50, "label": "Beutel" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "speciality",
+      "stockUp": true,
+      "labels": [],
+      "family": "dill"
+    },
+    {
+      "id": "ghormeh-herbs-dry",
+      "name": { "de": "Ghormeh-Sabzi-Kräuter, getrocknet", "en": "Ghormeh sabzi herbs, dried" },
+      "source": { "kind": "bls", "ref": "G250400" },
+      "per100g": { "kcal": 238.5, "protein": 26.6, "fat": 5.5, "carbs": 7.3, "fibre": 26.7, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 180, "label": "Beutel" },
+        { "grams": 100, "label": "Beutel" }
+      ],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "speciality",
+      "stockUp": true,
+      "labels": []
+    },
+    {
+      "id": "kashk",
+      "name": { "de": "Kaschk, flüssig", "en": "Kashk, liquid" },
+      "source": { "kind": "bls", "ref": "M713300" },
+      "per100g": { "kcal": 109.797, "protein": 12.245, "fat": 5.1, "carbs": 3.04, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "gramsPerMl": 1.05,
+      "packs": [{ "grams": 500, "label": "Glas" }],
+      "keepsDays": { "closed": 365, "opened": 5 },
+      "aisle": "speciality",
+      "stockUp": true,
+      "labels": ["gluten", "lactose"]
+    },
+    {
+      "id": "reshteh",
+      "name": { "de": "Reschteh-Nudeln", "en": "Reshteh noodles" },
+      "source": { "kind": "bls", "ref": "E401000" },
+      "per100g": {
+        "kcal": 346.144,
+        "protein": 12.4,
+        "fat": 1.6,
+        "carbs": 68.833,
+        "fibre": 3.406,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 500, "label": "Packung" },
+        { "grams": 400, "label": "Packung" }
+      ],
+      "keepsDays": { "closed": 365, "opened": 180 },
+      "aisle": "speciality",
+      "stockUp": true,
+      "labels": ["gluten", "egg"]
+    },
+    {
+      "id": "pistachio-slivers",
+      "name": { "de": "Pistazienstifte", "en": "Pistachio slivers" },
+      "source": { "kind": "bls", "ref": "H250100" },
+      "per100g": {
+        "kcal": 599.194,
+        "protein": 20.802,
+        "fat": 51.6,
+        "carbs": 7.6,
+        "fibre": 10.61,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "packs": [{ "grams": 100, "label": "Beutel" }],
+      "keepsDays": { "closed": 365, "opened": 90 },
+      "aisle": "speciality",
+      "stockUp": true,
+      "labels": ["nuts"]
+    },
+    {
+      "id": "almond-slivers",
+      "name": { "de": "Mandelstifte", "en": "Almond slivers" },
+      "source": { "kind": "bls", "ref": "H210200" },
+      "per100g": {
+        "kcal": 544.212,
+        "protein": 22.333,
+        "fat": 46.6,
+        "carbs": 3.87,
+        "fibre": 10,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "packs": [{ "grams": 100, "label": "Beutel" }],
+      "keepsDays": { "closed": 365, "opened": 90 },
+      "aisle": "speciality",
+      "stockUp": true,
+      "labels": ["nuts"],
+      "family": "almonds"
+    },
+    {
+      "id": "orange-peel-slivers",
+      "name": { "de": "Orangenschalenstreifen, getrocknet", "en": "Orange peel slivers, dried" },
+      "source": { "kind": "other", "ref": "estimate" },
+      "per100g": { "kcal": 261, "protein": 5, "fat": 1, "carbs": 38, "fibre": 40, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 100, "label": "Beutel" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "speciality",
+      "stockUp": true,
+      "labels": []
+    },
+    {
+      "id": "broad-beans-dry",
+      "name": { "de": "Dicke Bohnen, getrocknet, geschält", "en": "Broad beans, dried, peeled" },
+      "source": { "kind": "bls", "ref": "H750100" },
+      "per100g": { "kcal": 339.491, "protein": 27, "fat": 1.53, "carbs": 46.7, "fibre": 15, "alcohol": 0 },
+      "edibleShare": 1,
+      "cookedFactor": 2.5,
+      "packs": [
+        { "grams": 500, "label": "Packung" },
+        { "grams": 900, "label": "Packung" }
+      ],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "speciality",
+      "stockUp": true,
+      "labels": [],
+      "family": "broad-beans"
+    },
+    {
+      "id": "tamarind-paste",
+      "name": { "de": "Tamarindenpaste", "en": "Tamarind paste" },
+      "source": { "kind": "other", "ref": "estimate" },
+      "per100g": { "kcal": 224.5, "protein": 2.5, "fat": 0.5, "carbs": 50, "fibre": 5, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 400, "label": "Glas" },
+        { "grams": 200, "label": "Block" }
+      ],
+      "keepsDays": { "closed": 365, "opened": 60 },
+      "aisle": "speciality",
+      "stockUp": true,
+      "labels": []
+    }
+  ]
+}

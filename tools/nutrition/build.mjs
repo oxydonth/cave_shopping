@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { format, resolveConfig } from 'prettier';
 import { INGREDIENT_IDS, IDS_BY_AISLE } from '../../src/data/ingredients/ids.ts';
+import { attribution } from '../../src/data/ingredients/attribution.ts';
 import { FAMILIES, VINEGAR } from '../../src/data/ingredients/lists.ts';
 import { audit, excuse } from './lib/audit.mjs';
 import { ARCHIVE_SHA256 } from './lib/bls.mjs';
@@ -148,7 +149,8 @@ export async function run(input, outDir, { check = false } = {}) {
   const stale = [];
   if (result.failed.length === 0) {
     for (const [name, value] of [
-      ['ingredients.json', result.ingredients],
+      // The licence wants the publisher named wherever the values travel.
+      ['ingredients.json', { attribution, ingredients: result.ingredients }],
       ['sources.json', result.sources],
     ]) {
       const path = join(outDir, name);

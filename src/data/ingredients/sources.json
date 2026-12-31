@@ -1,0 +1,1759 @@
+{
+  "onion": {
+    "nutrition": { "key": "bls:G480100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0.762
+  },
+  "red-onion": {
+    "nutrition": {
+      "key": "bls:G480100",
+      "quality": "published",
+      "note": "BLS has no red onion; the ordinary one"
+    },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0.762
+  },
+  "spring-onion": {
+    "nutrition": { "key": "bls:G482100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0.666
+  },
+  "leek": {
+    "nutrition": { "key": "bls:G470100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0.666
+  },
+  "garlic": {
+    "nutrition": { "key": "bls:G490100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0.666
+  },
+  "potato-waxy": {
+    "nutrition": { "key": "bls:K110100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "cookedFactor": { "key": "bognar-2002:table-21", "quality": "published" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0
+  },
+  "potato-floury": {
+    "nutrition": { "key": "bls:K110100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "cookedFactor": { "key": "bognar-2002:table-21", "quality": "published" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0
+  },
+  "carrot": {
+    "nutrition": { "key": "bls:G620100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 1.284
+  },
+  "celeriac": {
+    "nutrition": { "key": "bls:G660100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0.944
+  },
+  "celery": {
+    "nutrition": { "key": "bls:G220100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": -0.176
+  },
+  "kohlrabi": {
+    "nutrition": { "key": "bls:G331100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0.718
+  },
+  "white-cabbage": {
+    "nutrition": { "key": "bls:G342100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0.367
+  },
+  "red-cabbage": {
+    "nutrition": { "key": "bls:G341100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0.525
+  },
+  "savoy-cabbage": {
+    "nutrition": { "key": "bls:G343100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0.593
+  },
+  "cauliflower": {
+    "nutrition": { "key": "bls:G311100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "cookedFactor": { "key": "bognar-2002:table-19", "quality": "published" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": -3.962
+  },
+  "broccoli": {
+    "nutrition": { "key": "bls:G312100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "cookedFactor": { "key": "bognar-2002:table-19", "quality": "published" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0.35
+  },
+  "brussels-sprouts": {
+    "nutrition": { "key": "bls:G332100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 1.613
+  },
+  "spinach": {
+    "nutrition": { "key": "bls:G211100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "cookedFactor": { "key": "bognar-2002:table-18", "quality": "published" },
+    "otherKcal": 0.186
+  },
+  "lettuce": {
+    "nutrition": { "key": "bls:G105100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0.588
+  },
+  "cucumber": {
+    "nutrition": { "key": "bls:G520100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0.78
+  },
+  "tomato": {
+    "nutrition": { "key": "bls:G561100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 1.161
+  },
+  "cherry-tomato": {
+    "nutrition": {
+      "key": "bls:G561100",
+      "quality": "published",
+      "note": "BLS has no cherry tomato; tomato in general"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 1.161
+  },
+  "bell-pepper": {
+    "nutrition": {
+      "key": "bls:G543100",
+      "quality": "published",
+      "note": "Red; green has 38 and yellow 28 kcal"
+    },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0.96
+  },
+  "chilli": {
+    "nutrition": { "key": "bls:G554100", "quality": "published", "note": "BLS calls chilli Pfefferschote" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0.96
+  },
+  "courgette": {
+    "nutrition": { "key": "bls:G582100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0
+  },
+  "aubergine": {
+    "nutrition": { "key": "bls:G510100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0.364
+  },
+  "hokkaido-squash": {
+    "nutrition": { "key": "bls:G581000", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": -0.013
+  },
+  "green-beans": {
+    "nutrition": { "key": "bls:G710100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "cookedFactor": { "key": "bognar-2002:table-20", "quality": "published" },
+    "otherKcal": -0.448
+  },
+  "mushrooms": {
+    "nutrition": { "key": "bls:K701100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": -3.994
+  },
+  "radish": {
+    "nutrition": { "key": "bls:G691100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0.718
+  },
+  "beetroot": {
+    "nutrition": { "key": "bls:G613100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0.36
+  },
+  "white-asparagus": {
+    "nutrition": { "key": "bls:G450100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0.336
+  },
+  "parsley": {
+    "nutrition": { "key": "bls:G250100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "coriander-leaf": {
+    "nutrition": {
+      "key": "bls:G250100",
+      "quality": "analogue",
+      "note": "No coriander in BLS; parsley leaf is the closest herb"
+    },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "dill": {
+    "nutrition": {
+      "key": "bls:G250100",
+      "quality": "analogue",
+      "note": "No dill in BLS; parsley leaf is the closest herb, fennel leaf has the same energy"
+    },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "mint": {
+    "nutrition": {
+      "key": "estimate",
+      "quality": "assumed",
+      "note": "Typical composition from general knowledge, rounded; no source was opened. Dried basil and parsley show how much fibre such leaves have; the BLS leaf herbs (23 to 33) lie just under the range."
+    },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "chives": {
+    "nutrition": { "key": "bls:G081100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0.777
+  },
+  "basil": {
+    "nutrition": { "key": "bls:G061000", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "apple": {
+    "nutrition": { "key": "bls:F110100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0.405
+  },
+  "banana": {
+    "nutrition": { "key": "bls:F503100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 1.707
+  },
+  "lemon": {
+    "nutrition": {
+      "key": "bls:F601100",
+      "quality": "published",
+      "note": "18 kcal come from citric acid, which the five nutrients do not list"
+    },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 18.03
+  },
+  "orange": {
+    "nutrition": { "key": "bls:F603100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 3.24
+  },
+  "pomegranate": {
+    "nutrition": { "key": "bls:F506100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 1.8
+  },
+  "mixed-rye-bread": {
+    "nutrition": { "key": "bls:B271000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "wholemeal-bread": {
+    "nutrition": { "key": "bls:B101000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "toast-bread": {
+    "nutrition": {
+      "key": "bls:B314000",
+      "quality": "published",
+      "note": "The BLS name also covers butter toast; the label follows our name"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0.66
+  },
+  "wheat-roll": {
+    "nutrition": { "key": "bls:B511000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0
+  },
+  "flatbread": {
+    "nutrition": { "key": "bls:B782100", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "lavash": {
+    "nutrition": {
+      "key": "bls:B782100",
+      "quality": "analogue",
+      "note": "Wheat flatbread; lavash is thinner and usually drier"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "beef-mince": {
+    "nutrition": { "key": "bls:U010100", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "mixed-mince": {
+    "nutrition": {
+      "key": "bls:U040100",
+      "quality": "published",
+      "note": "Fat and protein lie 55 % of the way from pure beef to pure pork mince; U050100 is only a quarter pork"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "lamb-mince": {
+    "nutrition": {
+      "key": "bls:U886100",
+      "quality": "analogue",
+      "note": "No lamb mince in BLS; mutton leg with 18 g fat has the fat of ordinary lamb mince"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "beef-stewing": {
+    "nutrition": { "key": "bls:U151100", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "beef-roulade": {
+    "nutrition": { "key": "bls:U163100", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "lamb-shoulder": {
+    "nutrition": {
+      "key": "bls:U837100",
+      "quality": "analogue",
+      "note": "Lamb neck with 13 g fat; the shoulder row U867100 has 4.6 g fat, the same as lean lamb nut, and describes trimmed meat"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "lamb-shank": {
+    "nutrition": {
+      "key": "bls:U892100",
+      "quality": "analogue",
+      "note": "No lamb shank in BLS; hind shank of sheep, medium fat"
+    },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "pork-shoulder": {
+    "nutrition": {
+      "key": "bls:U665100",
+      "quality": "published",
+      "note": "Shoulder without fat and rind, the version meant; U666100 is trimmings"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "pork-loin": {
+    "nutrition": { "key": "bls:U578100", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "pork-neck": {
+    "nutrition": { "key": "bls:U632100", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "kassler": {
+    "nutrition": {
+      "key": "bls:W512000",
+      "quality": "published",
+      "note": "Loin, cured, smoked and cooked, as sold ready in the pack; W510000 is the raw-cured one"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "bacon": {
+    "nutrition": { "key": "bls:W411300", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "ham-cooked": {
+    "nutrition": {
+      "key": "bls:W424000",
+      "quality": "published",
+      "note": "Cooked ham as sold; W424032 is the same ham boiled once more"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 3.819
+  },
+  "bratwurst": {
+    "nutrition": { "key": "bls:W222100", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0
+  },
+  "wiener-sausage": {
+    "nutrition": { "key": "bls:W211200", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 2.172
+  },
+  "chicken-breast": {
+    "nutrition": { "key": "bls:V416100", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "cookedFactor": { "key": "bognar-2002:table-9", "quality": "published" },
+    "otherKcal": 0
+  },
+  "chicken-breast-sliced": {
+    "nutrition": {
+      "key": "bls:W561000",
+      "quality": "analogue",
+      "note": "No chicken cold cut in BLS; cured and cooked turkey breast is the closest"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "chicken-thigh": {
+    "nutrition": {
+      "key": "bls:V413000",
+      "quality": "analogue",
+      "note": "Chicken meat without skin in general; BLS has the thigh only with skin"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "chicken-whole": {
+    "nutrition": {
+      "key": "bls:V414100",
+      "quality": "published",
+      "note": "Values are for meat and skin; the share takes off the bones"
+    },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0
+  },
+  "turkey-breast": {
+    "nutrition": { "key": "bls:V486100", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "salmon-fillet": {
+    "nutrition": {
+      "key": "bls:T410100",
+      "quality": "published",
+      "note": "Values are for the flesh; the share of 0.9 takes off the skin"
+    },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "cookedFactor": { "key": "bognar-2002:table-13", "quality": "analogue" },
+    "otherKcal": 0
+  },
+  "trout": {
+    "nutrition": {
+      "key": "bls:T422112",
+      "quality": "published",
+      "note": "Rainbow trout with skin, the farmed fish the shops sell; T422100 is trout in general and fatter"
+    },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 1.44
+  },
+  "smoked-salmon": {
+    "nutrition": { "key": "bls:T410600", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 1.95
+  },
+  "egg": {
+    "nutrition": { "key": "bls:E111100", "quality": "published" },
+    "edibleShare": { "key": "bognar-2002:boiled-egg", "quality": "analogue" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0
+  },
+  "milk-1-5": {
+    "nutrition": { "key": "bls:M111200", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerMl": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0.243
+  },
+  "milk-3-5": {
+    "nutrition": { "key": "bls:M111300", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerMl": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0.177
+  },
+  "oat-drink": {
+    "nutrition": { "key": "bls:C660000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerMl": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0
+  },
+  "yoghurt-1-5": {
+    "nutrition": { "key": "bls:M141200", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 3.69
+  },
+  "yoghurt-3-5": {
+    "nutrition": { "key": "bls:M141300", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 3.213
+  },
+  "greek-yoghurt": {
+    "nutrition": {
+      "key": "bls:M141500",
+      "quality": "analogue",
+      "note": "Cream yoghurt with 10 % fat; the strained kind has more protein"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 3
+  },
+  "quark-low-fat": {
+    "nutrition": { "key": "bls:M713100", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 2.667
+  },
+  "cream": {
+    "nutrition": { "key": "bls:M173800", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerMl": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0.438
+  },
+  "sour-cream": {
+    "nutrition": { "key": "bls:M172500", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0.585
+  },
+  "creme-fraiche": {
+    "nutrition": { "key": "bls:M176800", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 1.89
+  },
+  "butter": {
+    "nutrition": { "key": "bls:Q630000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0.073
+  },
+  "gouda": {
+    "nutrition": { "key": "bls:M402600", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 4.527
+  },
+  "emmental": {
+    "nutrition": { "key": "bls:M304600", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 1.689
+  },
+  "parmesan": {
+    "nutrition": { "key": "bls:M306400", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 1.953
+  },
+  "feta": {
+    "nutrition": { "key": "bls:M012200", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 4.2
+  },
+  "mozzarella": {
+    "nutrition": { "key": "bls:M032100", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 1.17
+  },
+  "cream-cheese": {
+    "nutrition": {
+      "key": "bls:M710800",
+      "quality": "published",
+      "note": "BLS has the double-cream stage only as Frischkäsezubereitung"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 1.851
+  },
+  "spaetzle-fresh": {
+    "nutrition": {
+      "key": "bls:E438032",
+      "quality": "analogue",
+      "note": "Fresh spaetzle are sold pre-boiled, so the boiled fresh egg pasta is right and the raw one (297 kcal) wrong"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "potato-dumpling-dough": {
+    "nutrition": {
+      "key": "bls:K241200",
+      "quality": "analogue",
+      "note": "Uncooked frozen dumpling, half raw and half boiled potato: the same dough, shaped"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "basmati-rice": {
+    "nutrition": {
+      "key": "bls:C352000",
+      "quality": "published",
+      "note": "BLS has only white rice in general"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "cookedFactor": { "key": "bognar-2002:table-29", "quality": "analogue" },
+    "otherKcal": 0
+  },
+  "parboiled-rice": {
+    "nutrition": { "key": "bls:C359000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "cookedFactor": { "key": "bognar-2002:table-29", "quality": "published" },
+    "otherKcal": 0
+  },
+  "round-rice": {
+    "nutrition": {
+      "key": "bls:C352000",
+      "quality": "published",
+      "note": "BLS has only white rice in general"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "cookedFactor": { "key": "bognar-2002:table-29", "quality": "published" },
+    "otherKcal": 0
+  },
+  "spaghetti": {
+    "nutrition": { "key": "bls:E401000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "cookedFactor": { "key": "bognar-2002:table-30", "quality": "published" },
+    "otherKcal": 0
+  },
+  "short-pasta": {
+    "nutrition": { "key": "bls:E401000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "cookedFactor": { "key": "bognar-2002:table-30", "quality": "published" },
+    "otherKcal": 0
+  },
+  "egg-noodles": {
+    "nutrition": { "key": "bls:E432000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "cookedFactor": { "key": "bognar-2002:table-30", "quality": "published" },
+    "otherKcal": 0
+  },
+  "pearl-barley": {
+    "nutrition": { "key": "bls:C148000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "cookedFactor": { "key": "bognar-2002:table-29", "quality": "published" },
+    "otherKcal": 0
+  },
+  "brown-lentils-dry": {
+    "nutrition": { "key": "bls:H725100", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "cookedFactor": { "key": "bognar-2002:table-20", "quality": "published" },
+    "otherKcal": 0
+  },
+  "red-lentils-dry": {
+    "nutrition": { "key": "bls:H730000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "cookedFactor": { "key": "bognar-2002:table-20", "quality": "analogue" },
+    "otherKcal": 0
+  },
+  "yellow-split-peas-dry": {
+    "nutrition": {
+      "key": "bls:G760400",
+      "quality": "analogue",
+      "note": "Whole ripe peas; split peas have lost the hull and some fibre"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "cookedFactor": { "key": "bognar-2002:table-20", "quality": "analogue" },
+    "otherKcal": 0
+  },
+  "chickpeas-dry": {
+    "nutrition": {
+      "key": "bls:G770400",
+      "quality": "published",
+      "note": "Boiled chickpeas in BLS hold less water than the bean factor of 2.5 assumes; the factor is an analogue"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "cookedFactor": { "key": "bognar-2002:table-20", "quality": "analogue" },
+    "otherKcal": 0
+  },
+  "kidney-beans-dry": {
+    "nutrition": { "key": "bls:H742100", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "cookedFactor": { "key": "bognar-2002:table-20", "quality": "published" },
+    "otherKcal": 0
+  },
+  "white-beans-dry": {
+    "nutrition": {
+      "key": "bls:H739400",
+      "quality": "published",
+      "note": "The BLS row adds up to 108.5 g, so its carbohydrate is probably up to 8 g too high (about 30 kcal)"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "cookedFactor": { "key": "bognar-2002:table-20", "quality": "published" },
+    "otherKcal": 0
+  },
+  "mung-beans-dry": {
+    "nutrition": { "key": "bls:H770100", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "cookedFactor": { "key": "bognar-2002:table-20", "quality": "analogue" },
+    "otherKcal": 0
+  },
+  "pinto-beans-dry": {
+    "nutrition": {
+      "key": "bls:H739400",
+      "quality": "analogue",
+      "note": "Common bean in general; pinto is one variety of it. The BLS row adds up to 108.5 g, so its carbohydrate is probably up to 8 g too high (about 30 kcal)"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "cookedFactor": { "key": "bognar-2002:table-20", "quality": "analogue" },
+    "otherKcal": 0
+  },
+  "chickpeas-can": {
+    "nutrition": { "key": "bls:H720902", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "kidney-beans-can": {
+    "nutrition": { "key": "bls:H742902", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "sweetcorn-can": {
+    "nutrition": { "key": "bls:G570902", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0.301
+  },
+  "chopped-tomatoes": {
+    "nutrition": {
+      "key": "bls:G568900",
+      "quality": "published",
+      "note": "Tinned chopped tomatoes are peeled"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 1.161
+  },
+  "passata": {
+    "nutrition": { "key": "bls:R161200", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 3.555
+  },
+  "tomato-paste": {
+    "nutrition": { "key": "bls:R160000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 3.555
+  },
+  "sauerkraut": {
+    "nutrition": {
+      "key": "bls:G345902",
+      "quality": "published",
+      "note": "Sold heat-treated in tins and pouches; G345100 is the fresh one. 6 kcal come from lactic acid"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 6.223
+  },
+  "red-cabbage-jar": {
+    "nutrition": { "key": "bls:G341900", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 2.072
+  },
+  "gherkins": {
+    "nutrition": { "key": "bls:G520802", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 4.938
+  },
+  "olives": {
+    "nutrition": {
+      "key": "bls:H510802",
+      "quality": "published",
+      "note": "Green olives without filling; the black ones differ by 8 kcal"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "sour-cherries-jar": {
+    "nutrition": { "key": "bls:F212902", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0.3
+  },
+  "tuna-can": {
+    "nutrition": { "key": "bls:T121902", "quality": "published", "note": "Drained tuna in its own juice" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "white-beans-can": {
+    "nutrition": { "key": "bls:H740902", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "capers": {
+    "nutrition": { "key": "bls:G012902", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 4.983
+  },
+  "apple-sauce": {
+    "nutrition": {
+      "key": "bls:F923900",
+      "quality": "published",
+      "note": "Apfelmark without sugar, listed under Apfelkompott"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0.704
+  },
+  "wheat-flour": {
+    "nutrition": { "key": "bls:C214100", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "semolina": {
+    "nutrition": { "key": "bls:C218000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "cornstarch": {
+    "nutrition": { "key": "bls:C446000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "breadcrumbs": {
+    "nutrition": { "key": "bls:B821000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0.863
+  },
+  "sugar": {
+    "nutrition": { "key": "bls:S111000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "vanilla-sugar": {
+    "nutrition": { "key": "bls:S114000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "baking-powder": {
+    "nutrition": {
+      "key": "bls:R421100",
+      "quality": "published",
+      "note": "The missing 21 g are the carbonate, which has no energy"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "dry-yeast": {
+    "nutrition": { "key": "bls:R458000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "cocoa": {
+    "nutrition": {
+      "key": "bls:S711000",
+      "quality": "published",
+      "note": "Slightly defatted, as the search words of the seed say"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "rolled-oats": {
+    "nutrition": { "key": "bls:C133000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "honey": {
+    "nutrition": { "key": "bls:S121000", "quality": "published", "note": "Blossom honey, the usual jar" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "jam": {
+    "nutrition": { "key": "bls:S132000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 2.334
+  },
+  "peanut-butter": {
+    "nutrition": { "key": "bls:H110800", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "walnuts": {
+    "nutrition": { "key": "bls:H120100", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "almonds": {
+    "nutrition": { "key": "bls:H210100", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0.009
+  },
+  "sesame": {
+    "nutrition": { "key": "bls:H420100", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "raisins": {
+    "nutrition": { "key": "bls:F840100", "quality": "published", "note": "10 kcal come from fruit acids" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 10.351
+  },
+  "dates": {
+    "nutrition": {
+      "key": "estimate",
+      "quality": "assumed",
+      "note": "Calculated from BLS F504400 (9.4 g water, 357 kcal) for the 20 g water of dates sold for eating: every value times 80 / 90.6."
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "dried-apricots": {
+    "nutrition": { "key": "bls:F201400", "quality": "published", "note": "16 kcal come from fruit acids" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 15.675
+  },
+  "prunes": {
+    "nutrition": {
+      "key": "bls:F220400",
+      "quality": "published",
+      "note": "Acids and sorbitol account for 6 kcal net"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 6.411
+  },
+  "pumpkin-seeds": {
+    "nutrition": { "key": "bls:H310100", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "rapeseed-oil": {
+    "nutrition": { "key": "bls:Q180000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerMl": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0
+  },
+  "olive-oil": {
+    "nutrition": { "key": "bls:Q120000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerMl": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0
+  },
+  "sunflower-oil": {
+    "nutrition": { "key": "bls:Q320000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerMl": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0
+  },
+  "ghee": {
+    "nutrition": { "key": "bls:Q683000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0.256
+  },
+  "wine-vinegar": {
+    "nutrition": { "key": "bls:R121000", "quality": "published", "note": "All energy is acetic acid" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerMl": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 24.36
+  },
+  "mustard": {
+    "nutrition": { "key": "bls:R132000", "quality": "published", "note": "5 kcal come from vinegar" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 5.226
+  },
+  "mayonnaise": {
+    "nutrition": { "key": "bls:Q991000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 2.28
+  },
+  "tahini": {
+    "nutrition": { "key": "bls:Q901000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "vegetable-broth-powder": {
+    "nutrition": { "key": "bls:R821000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 2.419
+  },
+  "salt": {
+    "nutrition": { "key": "bls:R111000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "black-pepper": {
+    "nutrition": { "key": "bls:R258100", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "sweet-paprika": {
+    "nutrition": {
+      "key": "estimate",
+      "quality": "assumed",
+      "note": "Typical composition from general knowledge, rounded; no source was opened. Dried pepper with its seeds, hence the fat."
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "chilli-flakes": {
+    "nutrition": {
+      "key": "estimate",
+      "quality": "assumed",
+      "note": "Typical composition from general knowledge, rounded; no source was opened. As paprika powder, with more seeds."
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "caraway": {
+    "nutrition": {
+      "key": "estimate",
+      "quality": "assumed",
+      "note": "Typical composition from general knowledge, rounded; no source was opened. Oily seed, half of it fibre and starch-free."
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "cumin": {
+    "nutrition": {
+      "key": "estimate",
+      "quality": "assumed",
+      "note": "Typical composition from general knowledge, rounded; no source was opened. Oilier than caraway, less fibre."
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "cinnamon": {
+    "nutrition": {
+      "key": "estimate",
+      "quality": "assumed",
+      "note": "Typical composition from general knowledge, rounded; no source was opened. Bark: more than half fibre."
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "turmeric": {
+    "nutrition": {
+      "key": "estimate",
+      "quality": "assumed",
+      "note": "Typical composition from general knowledge, rounded; no source was opened. Starchy root."
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "nutmeg": {
+    "nutrition": {
+      "key": "estimate",
+      "quality": "assumed",
+      "note": "Typical composition from general knowledge, rounded; no source was opened. More than a third fat."
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "bay-leaf": {
+    "nutrition": {
+      "key": "estimate",
+      "quality": "assumed",
+      "note": "Typical composition from general knowledge, rounded; no source was opened. The leaf is taken out before eating, so the true value is about 0."
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "marjoram": {
+    "nutrition": {
+      "key": "estimate",
+      "quality": "assumed",
+      "note": "Typical composition from general knowledge, rounded; no source was opened. Dried basil in BLS has 211 kcal, but twice the protein; it falls outside the range."
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "thyme": {
+    "nutrition": {
+      "key": "estimate",
+      "quality": "assumed",
+      "note": "Typical composition from general knowledge, rounded; no source was opened. Dried basil in BLS has 211 kcal, but twice the protein; it falls outside the range."
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "oregano": {
+    "nutrition": {
+      "key": "estimate",
+      "quality": "assumed",
+      "note": "Typical composition from general knowledge, rounded; no source was opened. Dried basil in BLS has 211 kcal, but twice the protein; it falls outside the range."
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "juniper": {
+    "nutrition": {
+      "key": "estimate",
+      "quality": "assumed",
+      "note": "Typical composition from general knowledge, rounded; no source was opened. Sugary, oily berry; taken out before eating."
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "peas-frozen": {
+    "nutrition": { "key": "bls:G760200", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "cookedFactor": { "key": "bognar-2002:table-20", "quality": "published" },
+    "otherKcal": 0.834
+  },
+  "spinach-frozen": {
+    "nutrition": { "key": "bls:G211200", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0.195
+  },
+  "broad-beans-frozen": {
+    "nutrition": { "key": "bls:G730200", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "kale-frozen": {
+    "nutrition": { "key": "bls:G322200", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0.417
+  },
+  "berries-frozen": {
+    "nutrition": {
+      "key": "bls:F092100",
+      "quality": "analogue",
+      "note": "Raw berry mix with sour cherries, no sugar; BLS has no frozen one"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 3.96
+  },
+  "saithe-frozen": {
+    "nutrition": { "key": "bls:T207200", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "cookedFactor": { "key": "bognar-2002:table-13", "quality": "analogue" },
+    "otherKcal": 0
+  },
+  "prawns-frozen": {
+    "nutrition": {
+      "key": "bls:T753200",
+      "quality": "published",
+      "note": "The BLS row adds up to 105.5 g: protein as in raw prawns, but 6 g more water"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "green-beans-frozen": {
+    "nutrition": { "key": "bls:G710200", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": -0.48
+  },
+  "white-wine": {
+    "nutrition": { "key": "bls:P210000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerMl": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 1.787
+  },
+  "red-wine": {
+    "nutrition": { "key": "bls:P2A3000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerMl": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 1.545
+  },
+  "beer": {
+    "nutrition": { "key": "bls:P163000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerMl": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0.105
+  },
+  "black-tea": {
+    "nutrition": { "key": "infusion", "quality": "assumed", "note": "the leaves stay in the pot" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "saffron": {
+    "nutrition": {
+      "key": "estimate",
+      "quality": "assumed",
+      "note": "Typical composition from general knowledge, rounded; no source was opened. Mostly carbohydrate."
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "dried-lime": {
+    "nutrition": {
+      "key": "estimate",
+      "quality": "assumed",
+      "note": "Typical composition from general knowledge, rounded; no source was opened. Fresh lime in BLS (28 kcal, 90 g water) dried to 10 g water gives about 250; the acids are counted as carbohydrate."
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0
+  },
+  "barberries": {
+    "nutrition": {
+      "key": "estimate",
+      "quality": "assumed",
+      "note": "Typical composition from general knowledge, rounded; no source was opened. Between raisins (288 kcal in BLS) and dried raspberries (302); acids counted as carbohydrate."
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "sumac": {
+    "nutrition": {
+      "key": "estimate",
+      "quality": "assumed",
+      "note": "Typical composition from general knowledge, rounded; no source was opened. Dried sour fruit with oily seed; often salted, which lowers it."
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "pomegranate-molasses": {
+    "nutrition": {
+      "key": "bls:S157000",
+      "quality": "analogue",
+      "note": "Boiled-down grape juice without added sugar; pomegranate molasses is made the same way"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerMl": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 3.145
+  },
+  "verjuice": {
+    "nutrition": {
+      "key": "bls:F601600",
+      "quality": "analogue",
+      "note": "Lemon juice: sour, little sugar; ripe grape juice has 16 g sugar. 18 kcal come from acids"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerMl": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 18.03
+  },
+  "rose-water": {
+    "nutrition": { "key": "estimate", "quality": "assumed", "note": "Distilled water with traces of oil." },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerMl": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0
+  },
+  "golpar": {
+    "nutrition": {
+      "key": "estimate",
+      "quality": "assumed",
+      "note": "Typical composition from general knowledge, rounded; no source was opened. As the seeds of related plants, caraway and dill."
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "advieh": {
+    "nutrition": {
+      "key": "estimate",
+      "quality": "assumed",
+      "note": "Typical composition from general knowledge, rounded; no source was opened. Middle of cinnamon, cumin, cardamom, turmeric and rose petals."
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "cardamom": {
+    "nutrition": {
+      "key": "estimate",
+      "quality": "assumed",
+      "note": "Typical composition from general knowledge, rounded; no source was opened. Starchy seed with some oil."
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "dried-mint": {
+    "nutrition": {
+      "key": "estimate",
+      "quality": "assumed",
+      "note": "Typical composition from general knowledge, rounded; no source was opened. Dried basil (211) and dried parsley (239) in BLS fall outside the range."
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "dried-fenugreek-leaf": {
+    "nutrition": {
+      "key": "bls:G250400",
+      "quality": "analogue",
+      "note": "No fenugreek leaf in BLS; dried parsley leaf. The BLS row adds up to only 83 g, so it may be up to 70 kcal too low"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "dried-dill": {
+    "nutrition": {
+      "key": "estimate",
+      "quality": "assumed",
+      "note": "Typical composition from general knowledge, rounded; no source was opened. Dried parsley in BLS has 239 kcal and falls outside the range; dill has less fibre."
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "ghormeh-herbs-dry": {
+    "nutrition": {
+      "key": "bls:G250400",
+      "quality": "analogue",
+      "note": "The mix is mostly parsley, with leek, coriander and fenugreek leaf. The BLS row adds up to only 83 g, so it may be up to 70 kcal too low"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "kashk": {
+    "nutrition": {
+      "key": "bls:M713300",
+      "quality": "analogue",
+      "note": "No kashk in BLS; quark with the same protein and fat range as liquid kashk"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerMl": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 2.757
+  },
+  "reshteh": {
+    "nutrition": {
+      "key": "bls:E401000",
+      "quality": "analogue",
+      "note": "Wheat noodles without egg; reshteh is saltier"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "pistachio-slivers": {
+    "nutrition": { "key": "bls:H250100", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": -0.034
+  },
+  "almond-slivers": {
+    "nutrition": {
+      "key": "bls:H210200",
+      "quality": "published",
+      "note": "BLS gives blanched almonds the same values as whole ones"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "orange-peel-slivers": {
+    "nutrition": {
+      "key": "estimate",
+      "quality": "assumed",
+      "note": "Typical composition from general knowledge, rounded; no source was opened. Fresh peel dried to about 10 g water; candied peel (260 kcal in BLS) is sugar and another food."
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "broad-beans-dry": {
+    "nutrition": {
+      "key": "bls:H750100",
+      "quality": "published",
+      "note": "The boiled row holds more water than the bean factor of 2.5 assumes; the BLS row does not say whether the beans are peeled. The BLS row adds up to 105.04 g"
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "cookedFactor": { "key": "bognar-2002:table-20", "quality": "analogue" },
+    "otherKcal": 0.921
+  },
+  "tamarind-paste": {
+    "nutrition": {
+      "key": "estimate",
+      "quality": "assumed",
+      "note": "Typical composition from general knowledge, rounded; no source was opened. Pressed pulp with 25 to 35 g water; thin sauces in jars have half of it. Acids counted as carbohydrate."
+    },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  }
+}

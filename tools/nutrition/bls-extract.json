@@ -1,0 +1,2964 @@
+{
+  "sha256": "12b7a6ba62807ec9b301eb276f897dc85f99b2292311618dec3749a12d984c91",
+  "version": "4.0",
+  "foods": {
+    "B101000": {
+      "de": "Vollkornbrot",
+      "en": "Wholemeal bread",
+      "values": {
+        "ENERCC": 210,
+        "PROT625": 7.16,
+        "FAT": 1.01,
+        "CHO": 38,
+        "FIBT": 10.04,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 42,
+        "ASH": 2.22
+      }
+    },
+    "B271000": {
+      "de": "Roggenmischbrot",
+      "en": "Rye-wheat bread (> 50 % and < 90 % rye)",
+      "values": {
+        "ENERCC": 218,
+        "PROT625": 7.38,
+        "FAT": 0.97,
+        "CHO": 41.96,
+        "FIBT": 6.1,
+        "ALC": 0,
+        "OA": null,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 37.6,
+        "ASH": 2.1
+      }
+    },
+    "B314000": {
+      "de": "Weizentoastbrot/Buttertoastbrot",
+      "en": "Wheat toast/butter toast",
+      "values": {
+        "ENERCC": 261,
+        "PROT625": 8.29,
+        "FAT": 3.59,
+        "CHO": 46.8,
+        "FIBT": 3.947,
+        "ALC": 0,
+        "OA": 0.22,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 35.25,
+        "ASH": 2.02
+      }
+    },
+    "B511000": {
+      "de": "Weizenbrötchen",
+      "en": "Wheat roll",
+      "values": {
+        "ENERCC": 280,
+        "PROT625": 10.09,
+        "FAT": 1.81,
+        "CHO": 53.97,
+        "FIBT": 3.6,
+        "ALC": 0,
+        "OA": null,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 26.5,
+        "ASH": 2.14
+      }
+    },
+    "B782100": {
+      "de": "Weizenfladenbrot",
+      "en": "Wheat flatbread",
+      "values": {
+        "ENERCC": 248,
+        "PROT625": 8.2,
+        "FAT": 2.3,
+        "CHO": 47,
+        "FIBT": 3.34,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 39,
+        "ASH": 1.72
+      }
+    },
+    "B821000": {
+      "de": "Paniermehl/Semmelbrösel/Semmelmehl",
+      "en": "Bread crumbs",
+      "values": {
+        "ENERCC": 364,
+        "PROT625": 11.6,
+        "FAT": 3.97,
+        "CHO": 67.48,
+        "FIBT": 5.34,
+        "ALC": 0,
+        "OA": 0.294,
+        "POLYL": 0.012,
+        "OLSAC": null,
+        "WATER": 8.5,
+        "ASH": 2.59
+      }
+    },
+    "C133000": {
+      "de": "Hafer Flocken",
+      "en": "Oat flakes",
+      "values": {
+        "ENERCC": 348,
+        "PROT625": 13.22,
+        "FAT": 6.65,
+        "CHO": 53.3,
+        "FIBT": 10.983,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 10.07,
+        "ASH": 1.835
+      }
+    },
+    "C148000": {
+      "de": "Gerste Graupen",
+      "en": "Pearl barley",
+      "values": {
+        "ENERCC": 313,
+        "PROT625": 10.399,
+        "FAT": 1.36,
+        "CHO": 62.6,
+        "FIBT": 4.6,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 11.6,
+        "ASH": 1.2
+      }
+    },
+    "C148032": {
+      "de": "Gerste Graupen, gekocht",
+      "en": "Pearl barley, boiled",
+      "values": {
+        "ENERCC": 114,
+        "PROT625": 3.8,
+        "FAT": 0.471,
+        "CHO": 22.9,
+        "FIBT": 1.7,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 62.6,
+        "ASH": 0.323
+      }
+    },
+    "C214100": {
+      "de": "Weizen Mehl, Type 405",
+      "en": "Wheat flour, Type 405",
+      "values": {
+        "ENERCC": 348,
+        "PROT625": 10.46,
+        "FAT": 0.93,
+        "CHO": 71.77,
+        "FIBT": 5.3,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 13.59,
+        "ASH": 0.4
+      }
+    },
+    "C218000": {
+      "de": "Weichweizen Grieß",
+      "en": "Soft wheat semolina",
+      "values": {
+        "ENERCC": 355,
+        "PROT625": 10.72,
+        "FAT": 0.88,
+        "CHO": 73.97,
+        "FIBT": 4.06,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 13.84,
+        "ASH": 0.38
+      }
+    },
+    "C352000": {
+      "de": "Reis poliert, roh",
+      "en": "White rice raw",
+      "values": {
+        "ENERCC": 351,
+        "PROT625": 7.931,
+        "FAT": 0.62,
+        "CHO": 77.1,
+        "FIBT": 2.5,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 11.88,
+        "ASH": 0.44
+      }
+    },
+    "C352032": {
+      "de": "Reis poliert, gekocht",
+      "en": "White rice boiled",
+      "values": {
+        "ENERCC": 117,
+        "PROT625": 3.3,
+        "FAT": 0.35,
+        "CHO": 24.8,
+        "FIBT": 0.61,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 67.52,
+        "ASH": 0.11
+      }
+    },
+    "C359000": {
+      "de": "Reis parboiled, poliert, roh",
+      "en": "Rice parboiled, raw",
+      "values": {
+        "ENERCC": 333,
+        "PROT625": 8.125,
+        "FAT": 1.03,
+        "CHO": 72.1,
+        "FIBT": 1.4,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 10.6,
+        "ASH": 1
+      }
+    },
+    "C359032": {
+      "de": "Reis parboiled, poliert, gekocht",
+      "en": "Rice parboiled, boiled",
+      "values": {
+        "ENERCC": 110,
+        "PROT625": 2.68,
+        "FAT": 0.32,
+        "CHO": 23.8,
+        "FIBT": 0.5,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 66.7,
+        "ASH": 0.243
+      }
+    },
+    "C446000": {
+      "de": "Mais Stärke",
+      "en": "Maize starch",
+      "values": {
+        "ENERCC": 348,
+        "PROT625": 0.431,
+        "FAT": 0.08,
+        "CHO": 85.9,
+        "FIBT": 1,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 12.6,
+        "ASH": 0.22
+      }
+    },
+    "C660000": {
+      "de": "Haferdrink ungesüßt",
+      "en": "Oat drink unsweetened",
+      "values": {
+        "ENERCC": 29,
+        "PROT625": 0.74,
+        "FAT": 1.01,
+        "CHO": 4,
+        "FIBT": 0.45,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 91.12,
+        "ASH": 0.21
+      }
+    },
+    "E111100": {
+      "de": "Hühnerei roh",
+      "en": "Chicken egg raw",
+      "values": {
+        "ENERCC": 135,
+        "PROT625": 13.175,
+        "FAT": 9,
+        "CHO": 0.34,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 76.36,
+        "ASH": 0.88
+      }
+    },
+    "E401000": {
+      "de": "Teigwaren eifrei, roh",
+      "en": "Pasta egg-free, raw",
+      "values": {
+        "ENERCC": 346,
+        "PROT625": 12.4,
+        "FAT": 1.6,
+        "CHO": 68.833,
+        "FIBT": 3.406,
+        "ALC": 0,
+        "OA": null,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 10.37,
+        "ASH": 1.6
+      }
+    },
+    "E401032": {
+      "de": "Teigwaren eifrei, gekocht",
+      "en": "Pasta egg-free, boiled",
+      "values": {
+        "ENERCC": 146,
+        "PROT625": 5.4,
+        "FAT": 0.702,
+        "CHO": 28.68,
+        "FIBT": 1.494,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 61.6,
+        "ASH": 0.7
+      }
+    },
+    "E432000": {
+      "de": "Eierteigwaren roh",
+      "en": "Egg pasta raw",
+      "values": {
+        "ENERCC": 342,
+        "PROT625": 13.2,
+        "FAT": 2,
+        "CHO": 66.093,
+        "FIBT": 3.38,
+        "ALC": 0,
+        "OA": null,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 9.45,
+        "ASH": 0.89
+      }
+    },
+    "E432032": {
+      "de": "Eierteigwaren gekocht",
+      "en": "Egg pasta boiled",
+      "values": {
+        "ENERCC": 130,
+        "PROT625": 5.2,
+        "FAT": 0.91,
+        "CHO": 24.72,
+        "FIBT": 1.331,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 76.8,
+        "ASH": 0.78
+      }
+    },
+    "E438032": {
+      "de": "Eier-Frischteigwaren gekocht",
+      "en": "Fresh egg pasta boiled",
+      "values": {
+        "ENERCC": 172,
+        "PROT625": 7.26,
+        "FAT": 2.29,
+        "CHO": 29.64,
+        "FIBT": 2.14,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 59.6,
+        "ASH": 0.93
+      }
+    },
+    "F092100": {
+      "de": "Beerenmischung mit Sauerkirschen, ungesüßt, roh",
+      "en": "Berry mix with sour cherries, unsweetened, raw",
+      "values": {
+        "ENERCC": 50,
+        "PROT625": 1.1,
+        "FAT": 0.3,
+        "CHO": 7.9,
+        "FIBT": 3.5,
+        "ALC": 0,
+        "OA": 1.8,
+        "POLYL": 0.9,
+        "OLSAC": null,
+        "WATER": 86.2,
+        "ASH": 0.5
+      }
+    },
+    "F110100": {
+      "de": "Apfel roh",
+      "en": "Apple raw",
+      "values": {
+        "ENERCC": 58,
+        "PROT625": 0.424,
+        "FAT": 0.5,
+        "CHO": 11.7,
+        "FIBT": 2.275,
+        "ALC": 0.019,
+        "OA": 0.455,
+        "POLYL": 0.6,
+        "OLSAC": null,
+        "WATER": 83.554,
+        "ASH": 0.242
+      }
+    },
+    "F201400": {
+      "de": "Aprikose getrocknet",
+      "en": "Apricot dried",
+      "values": {
+        "ENERCC": 216,
+        "PROT625": 2.66,
+        "FAT": 0.23,
+        "CHO": 44,
+        "FIBT": 6.04,
+        "ALC": 0,
+        "OA": 7.85,
+        "POLYL": 4.922,
+        "OLSAC": null,
+        "WATER": 32.5,
+        "ASH": 3.41
+      }
+    },
+    "F212902": {
+      "de": "Sauerkirsche gezuckert, Konserve, abgetropft",
+      "en": "Sour cherry sugared, canned, drained",
+      "values": {
+        "ENERCC": 52,
+        "PROT625": 0.84,
+        "FAT": 0.21,
+        "CHO": 11.06,
+        "FIBT": 1.08,
+        "ALC": 0,
+        "OA": 0.612,
+        "POLYL": 0.96,
+        "OLSAC": null,
+        "WATER": 86.2,
+        "ASH": 0.29
+      }
+    },
+    "F220400": {
+      "de": "Pflaume getrocknet",
+      "en": "Plum dried (prunes)",
+      "values": {
+        "ENERCC": 205,
+        "PROT625": 2.29,
+        "FAT": 0,
+        "CHO": 44.2,
+        "FIBT": 6.12,
+        "ALC": 0,
+        "OA": 5.848,
+        "POLYL": 6.958,
+        "OLSAC": null,
+        "WATER": 37.2,
+        "ASH": 1.94
+      }
+    },
+    "F503100": {
+      "de": "Banane roh",
+      "en": "Banana raw",
+      "values": {
+        "ENERCC": 79,
+        "PROT625": 1.319,
+        "FAT": 0.4,
+        "CHO": 15.89,
+        "FIBT": 2,
+        "ALC": 0.15,
+        "OA": 0.569,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 74.4,
+        "ASH": 0.935
+      }
+    },
+    "F506100": {
+      "de": "Granatapfel roh",
+      "en": "Pomegranate raw",
+      "values": {
+        "ENERCC": 79,
+        "PROT625": 0.7,
+        "FAT": 0.6,
+        "CHO": 16.1,
+        "FIBT": 2.24,
+        "ALC": null,
+        "OA": 0.6,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 79.06,
+        "ASH": 0.7
+      }
+    },
+    "F601100": {
+      "de": "Zitrone roh",
+      "en": "Lemon raw",
+      "values": {
+        "ENERCC": 40,
+        "PROT625": 0.7,
+        "FAT": 0.4,
+        "CHO": 3.16,
+        "FIBT": 1.29,
+        "ALC": 0.021,
+        "OA": 6.01,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 87.667,
+        "ASH": 0.5
+      }
+    },
+    "F601600": {
+      "de": "Zitronensaft",
+      "en": "Lemon juice",
+      "values": {
+        "ENERCC": 30,
+        "PROT625": 0.63,
+        "FAT": 0.3,
+        "CHO": 1.7,
+        "FIBT": 0.129,
+        "ALC": 0.004,
+        "OA": 6.01,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 90.7,
+        "ASH": 0.28
+      }
+    },
+    "F603100": {
+      "de": "Orange roh",
+      "en": "Orange raw",
+      "values": {
+        "ENERCC": 49,
+        "PROT625": 1,
+        "FAT": 0.2,
+        "CHO": 8.85,
+        "FIBT": 2.2,
+        "ALC": 0.021,
+        "OA": 1.08,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 87,
+        "ASH": 0.425
+      }
+    },
+    "F840100": {
+      "de": "Rosine/Sultanine (Weinbeere getrocknet)",
+      "en": "Raisin/sultana (grape dried)",
+      "values": {
+        "ENERCC": 288,
+        "PROT625": 2.7,
+        "FAT": 1,
+        "CHO": 61.8,
+        "FIBT": 5.4,
+        "ALC": 0,
+        "OA": 3.926,
+        "POLYL": 0.892,
+        "OLSAC": null,
+        "WATER": 19,
+        "ASH": 2.6
+      }
+    },
+    "F923900": {
+      "de": "Apfelkompott/Apfelmark, ungesüßt, Konserve",
+      "en": "Apple sauce/apple compote, unsweetened, canned",
+      "values": {
+        "ENERCC": 63,
+        "PROT625": 0.4,
+        "FAT": 0.27,
+        "CHO": 14.07,
+        "FIBT": 1.14,
+        "ALC": 0.019,
+        "OA": 0.402,
+        "POLYL": 0.314,
+        "OLSAC": null,
+        "WATER": 87.3,
+        "ASH": 0.23
+      }
+    },
+    "G012902": {
+      "de": "Kapern gesäuert, abgetropft",
+      "en": "Capers pickled, canned, drained",
+      "values": {
+        "ENERCC": 22,
+        "PROT625": 2.12,
+        "FAT": 0.42,
+        "CHO": 0,
+        "FIBT": 2.4,
+        "ALC": 0,
+        "OA": 1.661,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 85.2,
+        "ASH": 7.2
+      }
+    },
+    "G061000": {
+      "de": "Basilikum roh",
+      "en": "Basil raw",
+      "values": {
+        "ENERCC": 23,
+        "PROT625": 3.15,
+        "FAT": 0.64,
+        "CHO": 0.31,
+        "FIBT": 1.6,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 92.1,
+        "ASH": 1.49
+      }
+    },
+    "G081100": {
+      "de": "Schnittlauch roh",
+      "en": "Chives raw",
+      "values": {
+        "ENERCC": 29,
+        "PROT625": 2.6,
+        "FAT": 0.74,
+        "CHO": 1.54,
+        "FIBT": 2.6,
+        "ALC": 0,
+        "OA": 0.259,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 83.3,
+        "ASH": 0.8
+      }
+    },
+    "G105100": {
+      "de": "Kopfsalat roh",
+      "en": "Butterhead lettuce raw",
+      "values": {
+        "ENERCC": 18,
+        "PROT625": 1.5,
+        "FAT": 0.22,
+        "CHO": 1.7,
+        "FIBT": 1.4,
+        "ALC": 0,
+        "OA": 0.196,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 95.435,
+        "ASH": 0.88
+      }
+    },
+    "G211100": {
+      "de": "Spinat roh",
+      "en": "Spinach raw",
+      "values": {
+        "ENERCC": 18,
+        "PROT625": 2.067,
+        "FAT": 0.3,
+        "CHO": 0.93,
+        "FIBT": 1.8,
+        "ALC": 0,
+        "OA": 0.062,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 91.678,
+        "ASH": 2
+      }
+    },
+    "G211200": {
+      "de": "Spinat tiefgefroren",
+      "en": "Spinach deep-frozen",
+      "values": {
+        "ENERCC": 20,
+        "PROT625": 2.313,
+        "FAT": 0.316,
+        "CHO": 0.98,
+        "FIBT": 1.9,
+        "ALC": 0,
+        "OA": 0.065,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 91.5,
+        "ASH": 1.1
+      }
+    },
+    "G220100": {
+      "de": "Bleichsellerie roh",
+      "en": "Stalk celery raw",
+      "values": {
+        "ENERCC": 17,
+        "PROT625": 1.2,
+        "FAT": 0.1,
+        "CHO": 1.5,
+        "FIBT": 2.553,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0.11,
+        "OLSAC": null,
+        "WATER": 95.1,
+        "ASH": 0.8
+      }
+    },
+    "G250100": {
+      "de": "Petersilienblatt roh",
+      "en": "Parsley leaf raw",
+      "values": {
+        "ENERCC": 33,
+        "PROT625": 4.088,
+        "FAT": 0.36,
+        "CHO": 1.31,
+        "FIBT": 4.25,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 84.85,
+        "ASH": 1.7
+      }
+    },
+    "G250400": {
+      "de": "Petersilienblatt getrocknet",
+      "en": "Parsley leaf dried",
+      "values": {
+        "ENERCC": 238,
+        "PROT625": 26.6,
+        "FAT": 5.5,
+        "CHO": 7.3,
+        "FIBT": 26.7,
+        "ALC": 0,
+        "OA": null,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 5.9,
+        "ASH": 11.4
+      }
+    },
+    "G311100": {
+      "de": "Blumenkohl roh",
+      "en": "Cauliflower raw",
+      "values": {
+        "ENERCC": 35,
+        "PROT625": 2.424,
+        "FAT": 0.28,
+        "CHO": 5.33,
+        "FIBT": 2.9,
+        "ALC": 0,
+        "OA": 0.274,
+        "POLYL": 2.99,
+        "OLSAC": null,
+        "WATER": 91.7,
+        "ASH": 0.78
+      }
+    },
+    "G312100": {
+      "de": "Broccoli roh",
+      "en": "Broccoli raw",
+      "values": {
+        "ENERCC": 35,
+        "PROT625": 3.622,
+        "FAT": 0.5967,
+        "CHO": 2.3,
+        "FIBT": 3,
+        "ALC": 0,
+        "OA": 0.33,
+        "POLYL": 0.4,
+        "OLSAC": null,
+        "WATER": 87.6,
+        "ASH": 0.818
+      }
+    },
+    "G322200": {
+      "de": "Grünkohl tiefgefroren",
+      "en": "Curly kale deep-frozen",
+      "values": {
+        "ENERCC": 59,
+        "PROT625": 4.622,
+        "FAT": 0.744,
+        "CHO": 3.69,
+        "FIBT": 9.322,
+        "ALC": 0,
+        "OA": 0.251,
+        "POLYL": 0.21,
+        "OLSAC": null,
+        "WATER": 81.88,
+        "ASH": 1.889
+      }
+    },
+    "G331100": {
+      "de": "Kohlrabi roh",
+      "en": "Kohlrabi raw",
+      "values": {
+        "ENERCC": 28,
+        "PROT625": 1.94,
+        "FAT": 0.16,
+        "CHO": 3.88,
+        "FIBT": 1.5,
+        "ALC": 0,
+        "OA": 0.314,
+        "POLYL": 0.14,
+        "OLSAC": 0.04,
+        "WATER": 91.6,
+        "ASH": 0.95
+      }
+    },
+    "G332100": {
+      "de": "Rosenkohl roh",
+      "en": "Brussels sprouts raw",
+      "values": {
+        "ENERCC": 40,
+        "PROT625": 4.45,
+        "FAT": 0.34,
+        "CHO": 2.26,
+        "FIBT": 4.4,
+        "ALC": 0,
+        "OA": 0.639,
+        "POLYL": 0.19,
+        "OLSAC": null,
+        "WATER": 82.7,
+        "ASH": 1.4
+      }
+    },
+    "G341100": {
+      "de": "Rotkohl roh",
+      "en": "Red cabbage raw",
+      "values": {
+        "ENERCC": 28,
+        "PROT625": 1.563,
+        "FAT": 0.18,
+        "CHO": 3.732,
+        "FIBT": 2.5,
+        "ALC": 0,
+        "OA": 0.175,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 90.188,
+        "ASH": 0.7
+      }
+    },
+    "G341900": {
+      "de": "Rotkohlgemüse (küchenfertig) Konserve",
+      "en": "Red cabbage canned undrained",
+      "values": {
+        "ENERCC": 56,
+        "PROT625": 1.3,
+        "FAT": 0.15,
+        "CHO": 10.29,
+        "FIBT": 3.21,
+        "ALC": 0,
+        "OA": 0.696,
+        "POLYL": 0.01,
+        "OLSAC": null,
+        "WATER": 84.2,
+        "ASH": 1.66
+      }
+    },
+    "G342100": {
+      "de": "Weißkohl roh",
+      "en": "White cabbage raw",
+      "values": {
+        "ENERCC": 32,
+        "PROT625": 1.382,
+        "FAT": 0.19,
+        "CHO": 4.54,
+        "FIBT": 3,
+        "ALC": 0,
+        "OA": 0.197,
+        "POLYL": 0.14,
+        "OLSAC": null,
+        "WATER": 92,
+        "ASH": 0.74
+      }
+    },
+    "G343100": {
+      "de": "Wirsing roh",
+      "en": "Savoy cabbage raw",
+      "values": {
+        "ENERCC": 37,
+        "PROT625": 2.779,
+        "FAT": 0.32,
+        "CHO": 4.1,
+        "FIBT": 2.8,
+        "ALC": 0,
+        "OA": 0.267,
+        "POLYL": 0.13,
+        "OLSAC": null,
+        "WATER": 88.232,
+        "ASH": 0.925
+      }
+    },
+    "G345902": {
+      "de": "Sauerkraut Konserve, abgetropft",
+      "en": "Sauerkraut canned, drained",
+      "values": {
+        "ENERCC": 34,
+        "PROT625": 1.15,
+        "FAT": 0.41,
+        "CHO": 2.37,
+        "FIBT": 3.95,
+        "ALC": 0.32,
+        "OA": 2.14,
+        "POLYL": 0.123,
+        "OLSAC": null,
+        "WATER": 90.9,
+        "ASH": 1.68
+      }
+    },
+    "G450100": {
+      "de": "Spargel roh",
+      "en": "Asparagus raw",
+      "values": {
+        "ENERCC": 28,
+        "PROT625": 1.96,
+        "FAT": 0.156,
+        "CHO": 3.98,
+        "FIBT": 1.4,
+        "ALC": 0,
+        "OA": 0.16,
+        "POLYL": 0.09,
+        "OLSAC": null,
+        "WATER": 93.615,
+        "ASH": 0.571
+      }
+    },
+    "G470100": {
+      "de": "Porree/Lauch, roh",
+      "en": "Leek raw",
+      "values": {
+        "ENERCC": 36,
+        "PROT625": 2.14,
+        "FAT": 0.25,
+        "CHO": 5,
+        "FIBT": 2.2,
+        "ALC": 0,
+        "OA": 0.222,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 90.4,
+        "ASH": 0.7
+      }
+    },
+    "G480100": {
+      "de": "Speisezwiebel roh",
+      "en": "Onion raw",
+      "values": {
+        "ENERCC": 34,
+        "PROT625": 1.156,
+        "FAT": 0.15,
+        "CHO": 6.01,
+        "FIBT": 1.4,
+        "ALC": 0,
+        "OA": 0.254,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 89.7,
+        "ASH": 0.465
+      }
+    },
+    "G482100": {
+      "de": "Frühlingszwiebel/Lauchzwiebel, roh",
+      "en": "Spring onion raw",
+      "values": {
+        "ENERCC": 27,
+        "PROT625": 1.9,
+        "FAT": 0.19,
+        "CHO": 3,
+        "FIBT": 2.6,
+        "ALC": 0,
+        "OA": 0.222,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 88,
+        "ASH": 0.81
+      }
+    },
+    "G490100": {
+      "de": "Knoblauch roh",
+      "en": "Garlic raw",
+      "values": {
+        "ENERCC": 97,
+        "PROT625": 6.05,
+        "FAT": 0.42,
+        "CHO": 3,
+        "FIBT": 28.297,
+        "ALC": 0,
+        "OA": 0.222,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 65.413,
+        "ASH": 1.42
+      }
+    },
+    "G510100": {
+      "de": "Aubergine roh",
+      "en": "Aubergine raw",
+      "values": {
+        "ENERCC": 19,
+        "PROT625": 0.57,
+        "FAT": 0.18,
+        "CHO": 3.02,
+        "FIBT": 1.4,
+        "ALC": 0,
+        "OA": 0.18,
+        "POLYL": 0.11,
+        "OLSAC": null,
+        "WATER": 93.108,
+        "ASH": 0.4716
+      }
+    },
+    "G520100": {
+      "de": "Gurke roh",
+      "en": "Cucumber raw",
+      "values": {
+        "ENERCC": 16,
+        "PROT625": 1.062,
+        "FAT": 0.2,
+        "CHO": 1.97,
+        "FIBT": 0.9,
+        "ALC": 0,
+        "OA": 0.26,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 97,
+        "ASH": 0.49
+      }
+    },
+    "G520802": {
+      "de": "Gurke gesäuert (Gewürzgurke) abgetropft",
+      "en": "Cucumber/gherkin pickled, drained",
+      "values": {
+        "ENERCC": 33,
+        "PROT625": 0.9,
+        "FAT": 0,
+        "CHO": 5.52,
+        "FIBT": 0.88,
+        "ALC": 0,
+        "OA": 1.661,
+        "POLYL": 0.028,
+        "OLSAC": null,
+        "WATER": 90.6,
+        "ASH": 1.52
+      }
+    },
+    "G543100": {
+      "de": "Gemüsepaprika rot, roh",
+      "en": "Sweet pepper red, raw",
+      "values": {
+        "ENERCC": 36,
+        "PROT625": 1.025,
+        "FAT": 0.2,
+        "CHO": 6.19,
+        "FIBT": 2.2,
+        "ALC": 0,
+        "OA": 0.32,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 92.1,
+        "ASH": 1.087
+      }
+    },
+    "G554100": {
+      "de": "Pfefferschote rot, roh",
+      "en": "Chilli pepper red, raw",
+      "values": {
+        "ENERCC": 40,
+        "PROT625": 1.87,
+        "FAT": 0.44,
+        "CHO": 6.19,
+        "FIBT": 1.5,
+        "ALC": 0,
+        "OA": 0.32,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 88,
+        "ASH": 0.87
+      }
+    },
+    "G561100": {
+      "de": "Tomate roh",
+      "en": "Tomato raw",
+      "values": {
+        "ENERCC": 22,
+        "PROT625": 0.95,
+        "FAT": 0.11,
+        "CHO": 3.25,
+        "FIBT": 1.3,
+        "ALC": 0,
+        "OA": 0.387,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 94.4,
+        "ASH": 0.736
+      }
+    },
+    "G568900": {
+      "de": "Tomate geschält, Konserve",
+      "en": "Tomato peeled, canned",
+      "values": {
+        "ENERCC": 24,
+        "PROT625": 1.2,
+        "FAT": 0.3,
+        "CHO": 3.25,
+        "FIBT": 0.9,
+        "ALC": 0,
+        "OA": 0.387,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 94,
+        "ASH": 0.6
+      }
+    },
+    "G570902": {
+      "de": "Zuckermais Konserve, abgetropft",
+      "en": "Sweetcorn canned, drained",
+      "values": {
+        "ENERCC": 79,
+        "PROT625": 2.71,
+        "FAT": 1.94,
+        "CHO": 10.84,
+        "FIBT": 3.59,
+        "ALC": 0,
+        "OA": 0.151,
+        "POLYL": 0.095,
+        "OLSAC": null,
+        "WATER": 80.2,
+        "ASH": 0.72
+      }
+    },
+    "G581000": {
+      "de": "Kürbis Hokkaido (C. maxima) roh",
+      "en": "Hokkaido pumpkin raw",
+      "values": {
+        "ENERCC": 30,
+        "PROT625": 1.4,
+        "FAT": 0.2,
+        "CHO": 5.298,
+        "FIBT": 0.78,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0.008,
+        "OLSAC": null,
+        "WATER": 84.446,
+        "ASH": 1.053
+      }
+    },
+    "G582100": {
+      "de": "Zucchini roh",
+      "en": "Courgette raw",
+      "values": {
+        "ENERCC": 22,
+        "PROT625": 1.3,
+        "FAT": 0.287,
+        "CHO": 3,
+        "FIBT": 1.1,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 95.7,
+        "ASH": 0.9
+      }
+    },
+    "G613100": {
+      "de": "Rote Rübe/Rote Bete, roh",
+      "en": "Beetroot raw",
+      "values": {
+        "ENERCC": 43,
+        "PROT625": 2.063,
+        "FAT": 0.1,
+        "CHO": 7.22,
+        "FIBT": 2.5,
+        "ALC": 0,
+        "OA": 0.12,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 86.767,
+        "ASH": 1
+      }
+    },
+    "G620100": {
+      "de": "Karotte/Möhre, roh",
+      "en": "Carrot raw",
+      "values": {
+        "ENERCC": 40,
+        "PROT625": 0.84,
+        "FAT": 0.4,
+        "CHO": 6.471,
+        "FIBT": 2.9,
+        "ALC": 0,
+        "OA": 0.428,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 88,
+        "ASH": 0.745
+      }
+    },
+    "G660100": {
+      "de": "Knollensellerie roh",
+      "en": "Celeriac raw",
+      "values": {
+        "ENERCC": 30,
+        "PROT625": 1.55,
+        "FAT": 0.33,
+        "CHO": 2.77,
+        "FIBT": 4.2,
+        "ALC": 0,
+        "OA": 0.432,
+        "POLYL": 0.22,
+        "OLSAC": null,
+        "WATER": 90.433,
+        "ASH": 1
+      }
+    },
+    "G691100": {
+      "de": "Radieschen roh",
+      "en": "Small red radish raw",
+      "values": {
+        "ENERCC": 18,
+        "PROT625": 1.05,
+        "FAT": 0.14,
+        "CHO": 2.31,
+        "FIBT": 1.5,
+        "ALC": 0,
+        "OA": 0.314,
+        "POLYL": 0.14,
+        "OLSAC": 0.04,
+        "WATER": 94.05,
+        "ASH": 0.9
+      }
+    },
+    "G710100": {
+      "de": "Bohne grün, roh",
+      "en": "Bean green, raw",
+      "values": {
+        "ENERCC": 28,
+        "PROT625": 2.238,
+        "FAT": 0.24,
+        "CHO": 3.4,
+        "FIBT": 1.89,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0.28,
+        "OLSAC": null,
+        "WATER": 90.39,
+        "ASH": 0.735
+      }
+    },
+    "G710200": {
+      "de": "Bohne grün, tiefgefroren",
+      "en": "Bean green, deep-frozen",
+      "values": {
+        "ENERCC": 28,
+        "PROT625": 1.9,
+        "FAT": 0.267,
+        "CHO": 3.7,
+        "FIBT": 2.1,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0.3,
+        "OLSAC": null,
+        "WATER": 87.933,
+        "ASH": 0.776
+      }
+    },
+    "G730200": {
+      "de": "Dicke Bohne unreif, tiefgefroren",
+      "en": "Broad bean immature, deep-frozen",
+      "values": {
+        "ENERCC": 70,
+        "PROT625": 6,
+        "FAT": 0.7,
+        "CHO": 6.6,
+        "FIBT": 6.4,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 80.3,
+        "ASH": 1.16
+      }
+    },
+    "G760200": {
+      "de": "Erbse grün, tiefgefroren",
+      "en": "Pea green, deep-frozen",
+      "values": {
+        "ENERCC": 77,
+        "PROT625": 4.9,
+        "FAT": 0.7,
+        "CHO": 10,
+        "FIBT": 5.3,
+        "ALC": 0,
+        "OA": 0.278,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 78.1,
+        "ASH": 0.545
+      }
+    },
+    "G760400": {
+      "de": "Erbse reif",
+      "en": "Pea green mature",
+      "values": {
+        "ENERCC": 311,
+        "PROT625": 23.023,
+        "FAT": 1.44,
+        "CHO": 40.5,
+        "FIBT": 22.03,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 10.375,
+        "ASH": 2.665
+      }
+    },
+    "G760432": {
+      "de": "Erbse reif, gekocht",
+      "en": "Pea green mature, boiled",
+      "values": {
+        "ENERCC": 117,
+        "PROT625": 8.745,
+        "FAT": 0.558,
+        "CHO": 14.9,
+        "FIBT": 8.539,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 66.6,
+        "ASH": 0.723
+      }
+    },
+    "G770400": {
+      "de": "Kichererbse reif",
+      "en": "Chick pea mature",
+      "values": {
+        "ENERCC": 317,
+        "PROT625": 18.583,
+        "FAT": 5.915,
+        "CHO": 39.6,
+        "FIBT": 15.51,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 8.767,
+        "ASH": 2.937
+      }
+    },
+    "G770432": {
+      "de": "Kichererbse reif, gekocht",
+      "en": "Chick pea mature, boiled",
+      "values": {
+        "ENERCC": 151,
+        "PROT625": 8.4,
+        "FAT": 3,
+        "CHO": 17.4,
+        "FIBT": 10.6,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 62.3,
+        "ASH": 0.8
+      }
+    },
+    "H110800": {
+      "de": "Erdnussmus",
+      "en": "Peanut butter (100 % pure)",
+      "values": {
+        "ENERCC": 620,
+        "PROT625": 29,
+        "FAT": 49.7,
+        "CHO": 9.9,
+        "FIBT": 8.4,
+        "ALC": 0,
+        "OA": null,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 1.07,
+        "ASH": 1.79
+      }
+    },
+    "H120100": {
+      "de": "Walnuss",
+      "en": "Walnut",
+      "values": {
+        "ENERCC": 721,
+        "PROT625": 16.07,
+        "FAT": 70.6,
+        "CHO": 3,
+        "FIBT": 4.6,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 4.2,
+        "ASH": 1.59
+      }
+    },
+    "H210100": {
+      "de": "Mandel süß",
+      "en": "Sweet almond",
+      "values": {
+        "ENERCC": 544,
+        "PROT625": 22.333,
+        "FAT": 46.6,
+        "CHO": 3.87,
+        "FIBT": 10,
+        "ALC": 0,
+        "OA": 0.003,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 5.3,
+        "ASH": 3.005
+      }
+    },
+    "H210200": {
+      "de": "Mandel süß, blanchiert",
+      "en": "Sweet almond blanched",
+      "values": {
+        "ENERCC": 544,
+        "PROT625": 22.333,
+        "FAT": 46.6,
+        "CHO": 3.87,
+        "FIBT": 10,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 5.3,
+        "ASH": 3.005
+      }
+    },
+    "H250100": {
+      "de": "Pistazie",
+      "en": "Pistachio nut",
+      "values": {
+        "ENERCC": 599,
+        "PROT625": 20.802,
+        "FAT": 51.6,
+        "CHO": 7.6,
+        "FIBT": 10.61,
+        "ALC": 0,
+        "OA": 0.00055,
+        "POLYL": 0.022,
+        "OLSAC": null,
+        "WATER": 5.9,
+        "ASH": 2.7
+      }
+    },
+    "H310100": {
+      "de": "Kürbiskern",
+      "en": "Pumpkin seed",
+      "values": {
+        "ENERCC": 588,
+        "PROT625": 35.49,
+        "FAT": 46.34,
+        "CHO": 2.81,
+        "FIBT": 8.66,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 5.37,
+        "ASH": 4.4
+      }
+    },
+    "H420100": {
+      "de": "Sesam",
+      "en": "Sesame seed",
+      "values": {
+        "ENERCC": 565,
+        "PROT625": 20.896,
+        "FAT": 50.4,
+        "CHO": 1.42,
+        "FIBT": 11.18,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 5.2,
+        "ASH": 5.3
+      }
+    },
+    "H510802": {
+      "de": "Oliven grün, gesäuert, abgetropft",
+      "en": "Olives green, pickled, drained",
+      "values": {
+        "ENERCC": 132,
+        "PROT625": 1.21,
+        "FAT": 13.55,
+        "CHO": 0,
+        "FIBT": 2.36,
+        "ALC": null,
+        "OA": null,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 67.85,
+        "ASH": 5.87
+      }
+    },
+    "H720902": {
+      "de": "Kichererbse reif, Konserve, abgetropft",
+      "en": "Chickpea mature, canned, drained",
+      "values": {
+        "ENERCC": 136,
+        "PROT625": 7.5,
+        "FAT": 2.7,
+        "CHO": 15.5,
+        "FIBT": 9.8,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 64.6,
+        "ASH": 1.3
+      }
+    },
+    "H725100": {
+      "de": "Linse reif",
+      "en": "Lentil mature",
+      "values": {
+        "ENERCC": 323,
+        "PROT625": 23.357,
+        "FAT": 1.7,
+        "CHO": 44.8,
+        "FIBT": 17.6,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 10.7,
+        "ASH": 2.6
+      }
+    },
+    "H730000": {
+      "de": "Linse rot reif",
+      "en": "Lentil red mature",
+      "values": {
+        "ENERCC": 334,
+        "PROT625": 25.6,
+        "FAT": 2.17,
+        "CHO": 48.8,
+        "FIBT": 8.5,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 8.5,
+        "ASH": 2.6
+      }
+    },
+    "H730032": {
+      "de": "Linse rot, reif, gekocht",
+      "en": "Lentil red, mature, boiled",
+      "values": {
+        "ENERCC": 113,
+        "PROT625": 8.8,
+        "FAT": 0.76,
+        "CHO": 16.3,
+        "FIBT": 3,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 66.6,
+        "ASH": 0.6
+      }
+    },
+    "H730132": {
+      "de": "Linse reif, gekocht",
+      "en": "Lentil mature, boiled",
+      "values": {
+        "ENERCC": 119,
+        "PROT625": 9.083,
+        "FAT": 0.7,
+        "CHO": 15.5,
+        "FIBT": 7.23,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 71.6,
+        "ASH": 0.7
+      }
+    },
+    "H739400": {
+      "de": "Gartenbohne reif",
+      "en": "Haricot bean mature",
+      "values": {
+        "ENERCC": 344,
+        "PROT625": 22.6185,
+        "FAT": 1.6,
+        "CHO": 45.751,
+        "FIBT": 23.24,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": null,
+        "OLSAC": 4.737,
+        "WATER": 11.3,
+        "ASH": 3.9915
+      }
+    },
+    "H740132": {
+      "de": "Gartenbohne reif, gekocht",
+      "en": "Haricot bean mature, boiled",
+      "values": {
+        "ENERCC": 131,
+        "PROT625": 9.0845,
+        "FAT": 0.6,
+        "CHO": 17.812,
+        "FIBT": 6.94,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": null,
+        "OLSAC": 1.844,
+        "WATER": 70.72,
+        "ASH": 0.902
+      }
+    },
+    "H740902": {
+      "de": "Gartenbohne reif, Konserve, abgetropft",
+      "en": "Haricot bean mature, canned, drained",
+      "values": {
+        "ENERCC": 130,
+        "PROT625": 9.0383,
+        "FAT": 0.597,
+        "CHO": 17.72,
+        "FIBT": 7.136,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": 1.834,
+        "WATER": 67.6,
+        "ASH": 1.61
+      }
+    },
+    "H742100": {
+      "de": "Kidneybohne reif",
+      "en": "Kidney bean mature",
+      "values": {
+        "ENERCC": 316,
+        "PROT625": 22.8,
+        "FAT": 0.83,
+        "CHO": 40.3,
+        "FIBT": 24.9,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": null,
+        "OLSAC": 3.4,
+        "WATER": 11.5,
+        "ASH": 3.83
+      }
+    },
+    "H742132": {
+      "de": "Kidneybohne reif, gekocht",
+      "en": "Kidney bean mature, boiled",
+      "values": {
+        "ENERCC": 129,
+        "PROT625": 8.6,
+        "FAT": 1,
+        "CHO": 15.2,
+        "FIBT": 11.1,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": null,
+        "OLSAC": 1.3,
+        "WATER": 66.5,
+        "ASH": 1
+      }
+    },
+    "H742902": {
+      "de": "Kidneybohne reif, Konserve, abgetropft",
+      "en": "Kidney bean mature, canned, drained",
+      "values": {
+        "ENERCC": 128,
+        "PROT625": 8.5,
+        "FAT": 1,
+        "CHO": 15.1,
+        "FIBT": 11.23,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": 1.3,
+        "WATER": 64.5,
+        "ASH": 1.6
+      }
+    },
+    "H750100": {
+      "de": "Dicke Bohne reif",
+      "en": "Broad bean mature",
+      "values": {
+        "ENERCC": 349,
+        "PROT625": 27,
+        "FAT": 1.53,
+        "CHO": 46.7,
+        "FIBT": 15,
+        "ALC": 0,
+        "OA": 0.307,
+        "POLYL": null,
+        "OLSAC": 4.737,
+        "WATER": 11.4,
+        "ASH": 3.1
+      }
+    },
+    "H750132": {
+      "de": "Dicke Bohne reif, gekocht",
+      "en": "Broad bean mature, boiled",
+      "values": {
+        "ENERCC": 118,
+        "PROT625": 9,
+        "FAT": 1,
+        "CHO": 12.9,
+        "FIBT": 9,
+        "ALC": 0,
+        "OA": 0.088,
+        "POLYL": null,
+        "OLSAC": 1.607,
+        "WATER": 70.2,
+        "ASH": 1.1
+      }
+    },
+    "H770100": {
+      "de": "Mungbohne reif",
+      "en": "Mung bean mature",
+      "values": {
+        "ENERCC": 292,
+        "PROT625": 23.9,
+        "FAT": 1.15,
+        "CHO": 38.7,
+        "FIBT": 15.6,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 9.8,
+        "ASH": 3.32
+      }
+    },
+    "H770132": {
+      "de": "Mungbohne reif, gekocht",
+      "en": "Mung bean mature, boiled",
+      "values": {
+        "ENERCC": 111,
+        "PROT625": 8.6,
+        "FAT": 0.7,
+        "CHO": 14.5,
+        "FIBT": 6.1,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 69.3,
+        "ASH": 0.8
+      }
+    },
+    "K110100": {
+      "de": "Kartoffel geschält, roh",
+      "en": "Potatoe peeled, raw",
+      "values": {
+        "ENERCC": 83,
+        "PROT625": 1.94,
+        "FAT": 0.1,
+        "CHO": 17.9,
+        "FIBT": 1.42,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 79.57,
+        "ASH": 0.9
+      }
+    },
+    "K241200": {
+      "de": "Kartoffelkloß halb und halb, tiefgefroren",
+      "en": "Potato dumpling half and half, deep-frozen",
+      "values": {
+        "ENERCC": 116,
+        "PROT625": 4.09,
+        "FAT": 1.09,
+        "CHO": 21.53,
+        "FIBT": 1.98,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 70.5,
+        "ASH": 0.6
+      }
+    },
+    "K701100": {
+      "de": "Champignon roh",
+      "en": "Button mushroom raw",
+      "values": {
+        "ENERCC": 28,
+        "PROT625": 3.66,
+        "FAT": 0.274,
+        "CHO": 2.9,
+        "FIBT": 1.9,
+        "ALC": 0,
+        "OA": 0.13,
+        "POLYL": 2.74,
+        "OLSAC": null,
+        "WATER": 90.88,
+        "ASH": 1.017
+      }
+    },
+    "M012200": {
+      "de": "Feta mind. 45 % Fett i. Tr.",
+      "en": "Feta min. 45 % fat in dry matter",
+      "values": {
+        "ENERCC": 284,
+        "PROT625": 15.68,
+        "FAT": 24.09,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 1.4,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 55.4,
+        "ASH": 2.62
+      }
+    },
+    "M032100": {
+      "de": "Mozzarella mind. 45 % Fett i. Tr.",
+      "en": "Mozzarella min. 45 % fat in dry matter",
+      "values": {
+        "ENERCC": 259,
+        "PROT625": 17.12,
+        "FAT": 20.99,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0.39,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 58.2,
+        "ASH": 1.71
+      }
+    },
+    "M111200": {
+      "de": "Milch fettarm, frisch, 1,5 % Fett, pasteurisiert",
+      "en": "Milk low-fat, fresh, 1.5 % fat, pasteurised",
+      "values": {
+        "ENERCC": 44,
+        "PROT625": 3.49,
+        "FAT": 1.54,
+        "CHO": 3.86,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0.081,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 89.6,
+        "ASH": 0.74
+      }
+    },
+    "M111300": {
+      "de": "Vollmilch frisch, 3,5 % Fett, pasteurisiert",
+      "en": "Whole milk, fresh, 3.5 % fat, pasteurised",
+      "values": {
+        "ENERCC": 62,
+        "PROT625": 3.55,
+        "FAT": 3.49,
+        "CHO": 4.03,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0.059,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 87.5,
+        "ASH": 0.4
+      }
+    },
+    "M141200": {
+      "de": "Joghurt fettarm, mind. 1,5 % bis max. 1,8 % Fett",
+      "en": "Yogurt low-fat, min. 1.5 % to max. 1.8 % fat",
+      "values": {
+        "ENERCC": 62,
+        "PROT625": 5.035,
+        "FAT": 1.6,
+        "CHO": 6.046,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 1.23,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 88.9,
+        "ASH": 0.75
+      }
+    },
+    "M141300": {
+      "de": "Joghurt mild, mind. 3,5 % Fett",
+      "en": "Yogurt mild, min. 3.5 % fat",
+      "values": {
+        "ENERCC": 67,
+        "PROT625": 3.98,
+        "FAT": 3.46,
+        "CHO": 4.13,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 1.071,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 86.6,
+        "ASH": 0.84
+      }
+    },
+    "M141500": {
+      "de": "Sahnejoghurt mind. 10 % Fett",
+      "en": "Yogurt min. 10 % fat",
+      "values": {
+        "ENERCC": 124,
+        "PROT625": 3.3,
+        "FAT": 10,
+        "CHO": 4.5,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 1,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 81.8,
+        "ASH": 0.8
+      }
+    },
+    "M172500": {
+      "de": "Sauerrahm/Saure Sahne, mind. 10 % Fett",
+      "en": "Sour cream min. 10 % fat",
+      "values": {
+        "ENERCC": 119,
+        "PROT625": 3.1,
+        "FAT": 10,
+        "CHO": 4.1,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0.195,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 82.1,
+        "ASH": 0.8
+      }
+    },
+    "M173800": {
+      "de": "Schlagsahne mind. 30 % Fett",
+      "en": "Whipping cream min. 30 % fat",
+      "values": {
+        "ENERCC": 308,
+        "PROT625": 2.312,
+        "FAT": 31.7,
+        "CHO": 3.27,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0.146,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 62,
+        "ASH": 0.5
+      }
+    },
+    "M176800": {
+      "de": "Sauerrahm/Creme fraiche, 30 % Fett",
+      "en": "Creme fraiche 30 % fat",
+      "values": {
+        "ENERCC": 265,
+        "PROT625": 2.4,
+        "FAT": 27.03,
+        "CHO": 2.55,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0.63,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 62.9,
+        "ASH": 0.59
+      }
+    },
+    "M304600": {
+      "de": "Emmentaler mind. 45 % Fett i. Tr.",
+      "en": "Emmentaler cheese min. 45 % fat in dry matter",
+      "values": {
+        "ENERCC": 374,
+        "PROT625": 27.5,
+        "FAT": 29.15,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0.563,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 38,
+        "ASH": 3.44
+      }
+    },
+    "M306400": {
+      "de": "Parmesan mind. 30 % Fett i. Tr.",
+      "en": "Parmesan cheese min. 30 % fat in dry matter",
+      "values": {
+        "ENERCC": 391,
+        "PROT625": 35.6,
+        "FAT": 27.43,
+        "CHO": 0.056,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0.651,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 30.544,
+        "ASH": 5.063
+      }
+    },
+    "M402600": {
+      "de": "Gouda 48 % Fett i. Tr.",
+      "en": "Gouda cheese 48 % fat in dry matter",
+      "values": {
+        "ENERCC": 379,
+        "PROT625": 22.47,
+        "FAT": 31.58,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 1.509,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 40.2,
+        "ASH": 4.18
+      }
+    },
+    "M710800": {
+      "de": "Frischkäsezubereitung Natur, mind. 60 % Fett i. Tr.",
+      "en": "Cream cheese preparation min. 60 % fat in dry matter",
+      "values": {
+        "ENERCC": 252,
+        "PROT625": 6.6,
+        "FAT": 23.25,
+        "CHO": 3.69,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0.617,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 65.6,
+        "ASH": 1.28
+      }
+    },
+    "M713100": {
+      "de": "Speisequark Magerstufe, Magerquark < 10 % Fett i. Tr.",
+      "en": "Quark < 10 % fat in dry matter",
+      "values": {
+        "ENERCC": 66,
+        "PROT625": 11.85,
+        "FAT": 0.18,
+        "CHO": 3.68,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0.889,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 81.6,
+        "ASH": 0.86
+      }
+    },
+    "M713300": {
+      "de": "Speisequark Halbfettstufe, 20 % Fett i. Tr.",
+      "en": "Quark 20 % fat in dry matter",
+      "values": {
+        "ENERCC": 110,
+        "PROT625": 12.245,
+        "FAT": 5.1,
+        "CHO": 3.04,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0.919,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 78,
+        "ASH": 0.8
+      }
+    },
+    "P163000": {
+      "de": "Pilsner Bier",
+      "en": "Pilsner beer",
+      "values": {
+        "ENERCC": 38,
+        "PROT625": 0.422,
+        "FAT": 0,
+        "CHO": 2.218,
+        "FIBT": 0,
+        "ALC": 3.8796,
+        "OA": 0.035,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 92.47,
+        "ASH": 0.141
+      }
+    },
+    "P210000": {
+      "de": "Weißwein trocken",
+      "en": "White wine dry",
+      "values": {
+        "ENERCC": 64,
+        "PROT625": 0.1,
+        "FAT": 0,
+        "CHO": 0.33,
+        "FIBT": 0,
+        "ALC": 8.68,
+        "OA": 0.6,
+        "POLYL": 0.008,
+        "OLSAC": null,
+        "WATER": 89.1,
+        "ASH": 0.18
+      }
+    },
+    "P2A3000": {
+      "de": "Rotwein trocken",
+      "en": "Red wine dry",
+      "values": {
+        "ENERCC": 70,
+        "PROT625": 0.22,
+        "FAT": 0,
+        "CHO": 0.7,
+        "FIBT": 0,
+        "ALC": 9.2,
+        "OA": 0.53,
+        "POLYL": 0.028,
+        "OLSAC": null,
+        "WATER": 87.8,
+        "ASH": 0.21
+      }
+    },
+    "Q120000": {
+      "de": "Olivenöl",
+      "en": "Olive oil",
+      "values": {
+        "ENERCC": 899,
+        "PROT625": 0,
+        "FAT": 99.9,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": null,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 0.1065,
+        "ASH": 0
+      }
+    },
+    "Q180000": {
+      "de": "Rapsöl/Rüböl",
+      "en": "Rapeseed oil/canola oil",
+      "values": {
+        "ENERCC": 900,
+        "PROT625": 0,
+        "FAT": 100,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": null,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 0,
+        "ASH": 0
+      }
+    },
+    "Q320000": {
+      "de": "Sonnenblumenöl",
+      "en": "Sunflower oil",
+      "values": {
+        "ENERCC": 900,
+        "PROT625": 0,
+        "FAT": 100,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": null,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 0,
+        "ASH": 0
+      }
+    },
+    "Q630000": {
+      "de": "Süßrahmbutter",
+      "en": "Sweet cream butter",
+      "values": {
+        "ENERCC": 747,
+        "PROT625": 0.59,
+        "FAT": 82.5,
+        "CHO": 0.6,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0.0243,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 15.8,
+        "ASH": 0
+      }
+    },
+    "Q683000": {
+      "de": "Butterschmalz",
+      "en": "Rendered butter",
+      "values": {
+        "ENERCC": 897,
+        "PROT625": 0.25,
+        "FAT": 99.5,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0.0853,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 0.25,
+        "ASH": 1.7
+      }
+    },
+    "Q901000": {
+      "de": "Tahin (Sesammus)",
+      "en": "Tahini made from sesame seeds",
+      "values": {
+        "ENERCC": 595,
+        "PROT625": 18,
+        "FAT": 56,
+        "CHO": 0.7,
+        "FIBT": 8.2,
+        "ALC": 0,
+        "OA": null,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 3,
+        "ASH": 5
+      }
+    },
+    "Q991000": {
+      "de": "Mayonnaise (Fertigprodukt)",
+      "en": "Mayonnaise (ready-made product)",
+      "values": {
+        "ENERCC": 750,
+        "PROT625": 1.49,
+        "FAT": 81.2,
+        "CHO": 2.3,
+        "FIBT": 0.64,
+        "ALC": 0,
+        "OA": 0.762,
+        "POLYL": 0.004,
+        "OLSAC": null,
+        "WATER": 11.7,
+        "ASH": 0.98
+      }
+    },
+    "R111000": {
+      "de": "Speisesalz/Siedesalz/Tafelsalz",
+      "en": "Common salt/table salt",
+      "values": {
+        "ENERCC": 0,
+        "PROT625": 0,
+        "FAT": 0,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 0.1,
+        "ASH": 99.88
+      }
+    },
+    "R121000": {
+      "de": "Weinessig",
+      "en": "Wine vinegar",
+      "values": {
+        "ENERCC": 25,
+        "PROT625": 0,
+        "FAT": 0,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0.103,
+        "OA": 8.12,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 93,
+        "ASH": 0.214
+      }
+    },
+    "R132000": {
+      "de": "Senf mittelscharf",
+      "en": "Mustard medium hot",
+      "values": {
+        "ENERCC": 111,
+        "PROT625": 5.51,
+        "FAT": 6.96,
+        "CHO": 2.94,
+        "FIBT": 4.5,
+        "ALC": 0,
+        "OA": 1.742,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 76,
+        "ASH": 4.28
+      }
+    },
+    "R160000": {
+      "de": "Tomatenmark",
+      "en": "Tomato paste",
+      "values": {
+        "ENERCC": 81,
+        "PROT625": 3.4,
+        "FAT": 0.2,
+        "CHO": 13.2,
+        "FIBT": 4.7,
+        "ALC": 0,
+        "OA": 1.185,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 72.5,
+        "ASH": 1.7
+      }
+    },
+    "R161200": {
+      "de": "Tomaten passiert/Tomatenpüree",
+      "en": "Tomato puree",
+      "values": {
+        "ENERCC": 29,
+        "PROT625": 1.18,
+        "FAT": 0.1,
+        "CHO": 3.94,
+        "FIBT": 1.81,
+        "ALC": 0,
+        "OA": 1.185,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 92.46,
+        "ASH": 2.62
+      }
+    },
+    "R258100": {
+      "de": "Pfeffer schwarz, getrocknet",
+      "en": "Pepper black, dried",
+      "values": {
+        "ENERCC": 304,
+        "PROT625": 10.92,
+        "FAT": 2.77,
+        "CHO": 46.07,
+        "FIBT": 25.5,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 9.9,
+        "ASH": 4.72
+      }
+    },
+    "R421100": {
+      "de": "Backpulver",
+      "en": "Baking powder",
+      "values": {
+        "ENERCC": 88,
+        "PROT625": 0.09,
+        "FAT": 0.124,
+        "CHO": 21.6,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 4,
+        "ASH": 53
+      }
+    },
+    "R458000": {
+      "de": "Backhefe getrocknet (Trockenbackhefe)",
+      "en": "Baker's yeast dried",
+      "values": {
+        "ENERCC": 334,
+        "PROT625": 40.4,
+        "FAT": 7.61,
+        "CHO": 14.3,
+        "FIBT": 23.3,
+        "ALC": 0,
+        "OA": null,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 5.08,
+        "ASH": 5.65
+      }
+    },
+    "R821000": {
+      "de": "Gemüse Bouillon/Brühe/Suppe (Brühwürfel, Pulver)",
+      "en": "Vegetable bouillon/stock/soup (stock cubes, powder)",
+      "values": {
+        "ENERCC": 195,
+        "PROT625": 5.82,
+        "FAT": 5.8,
+        "CHO": 27.91,
+        "FIBT": 2.9,
+        "ALC": 0,
+        "OA": 0.827,
+        "POLYL": 0.039,
+        "OLSAC": null,
+        "WATER": 2.3,
+        "ASH": 54.73
+      }
+    },
+    "S111000": {
+      "de": "Zucker weiß (Raffinadezucker/Weißzucker)",
+      "en": "Sugar white (refined sugar)",
+      "values": {
+        "ENERCC": 400,
+        "PROT625": 0,
+        "FAT": 0,
+        "CHO": 100,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 0,
+        "ASH": 0.02
+      }
+    },
+    "S114000": {
+      "de": "Vanillezucker",
+      "en": "Vanilla sugar",
+      "values": {
+        "ENERCC": 400,
+        "PROT625": 0,
+        "FAT": 0,
+        "CHO": 100,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 0,
+        "ASH": 0.02
+      }
+    },
+    "S121000": {
+      "de": "Blütenhonig (Nektarhonig)",
+      "en": "Blossom honey",
+      "values": {
+        "ENERCC": 318,
+        "PROT625": 0.38,
+        "FAT": 0,
+        "CHO": 78.557,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": null,
+        "POLYL": null,
+        "OLSAC": 0.91,
+        "WATER": 18.6,
+        "ASH": 0.22
+      }
+    },
+    "S132000": {
+      "de": "Konfitüre extra",
+      "en": "Jam extra quality",
+      "values": {
+        "ENERCC": 234,
+        "PROT625": 0.4,
+        "FAT": 0.2,
+        "CHO": 56.3,
+        "FIBT": 1.1,
+        "ALC": 0.2,
+        "OA": 0.794,
+        "POLYL": 0.03,
+        "OLSAC": null,
+        "WATER": 40.7,
+        "ASH": 0.223
+      }
+    },
+    "S157000": {
+      "de": "Traubendicksaft",
+      "en": "Grape syrup",
+      "values": {
+        "ENERCC": 270,
+        "PROT625": 0.838,
+        "FAT": 0,
+        "CHO": 65.278,
+        "FIBT": 1.238,
+        "ALC": 0,
+        "OA": 3.178,
+        "POLYL": 3.993,
+        "OLSAC": null,
+        "WATER": 29.6,
+        "ASH": 1.318
+      }
+    },
+    "S711000": {
+      "de": "Kakaopulver schwach entölt",
+      "en": "Cocoa powder lightly deoiled",
+      "values": {
+        "ENERCC": 365,
+        "PROT625": 22.61,
+        "FAT": 19.8,
+        "CHO": 10.9,
+        "FIBT": 26.32,
+        "ALC": 0,
+        "OA": null,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 4.62,
+        "ASH": 8.82
+      }
+    },
+    "T121902": {
+      "de": "Thunfisch im eigenen Saft, Konserve, abgetropft",
+      "en": "Tuna canned, drained",
+      "values": {
+        "ENERCC": 95,
+        "PROT625": 22.87,
+        "FAT": 0.41,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 74.6,
+        "ASH": 1.37
+      }
+    },
+    "T207200": {
+      "de": "Köhler/Seelachs, tiefgefroren",
+      "en": "Saithe/pollack, deep-frozen",
+      "values": {
+        "ENERCC": 81,
+        "PROT625": 17.75,
+        "FAT": 1.1,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 81.9,
+        "ASH": 1.2
+      }
+    },
+    "T410100": {
+      "de": "Lachs roh",
+      "en": "Salmon raw",
+      "values": {
+        "ENERCC": 180,
+        "PROT625": 19.9,
+        "FAT": 11.2,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 69.2,
+        "ASH": 1.08
+      }
+    },
+    "T410600": {
+      "de": "Lachs geräuchert (Räucherlachs)",
+      "en": "Salmon smoked",
+      "values": {
+        "ENERCC": 170,
+        "PROT625": 21.25,
+        "FAT": 9.2,
+        "CHO": 0.16,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0.65,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 66.9,
+        "ASH": 3.9
+      }
+    },
+    "T422112": {
+      "de": "Forelle/Regenbogenforellen-Filet mit Haut, roh",
+      "en": "Trout/rainbow trout fillet with skin, raw",
+      "values": {
+        "ENERCC": 136,
+        "PROT625": 18.96,
+        "FAT": 6.47,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0.48,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 73.61,
+        "ASH": 1.3
+      }
+    },
+    "T753200": {
+      "de": "Garnele/Granat/Krabbe, tiefgefroren",
+      "en": "Common shrimp deep-frozen",
+      "values": {
+        "ENERCC": 87,
+        "PROT625": 18.6,
+        "FAT": 1.44,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 84.1,
+        "ASH": 1.38
+      }
+    },
+    "U010100": {
+      "de": "Rind Hackfleisch, roh",
+      "en": "Beef mince, raw",
+      "values": {
+        "ENERCC": 224,
+        "PROT625": 19.102,
+        "FAT": 16.39,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 62.87,
+        "ASH": 1.077
+      }
+    },
+    "U040100": {
+      "de": "Schwein/Rind, Hackfleisch gemischt, roh",
+      "en": "Pork/beef, mince mixed, raw",
+      "values": {
+        "ENERCC": 250,
+        "PROT625": 18.43,
+        "FAT": 19.55,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 60.88,
+        "ASH": 1.04
+      }
+    },
+    "U151100": {
+      "de": "Rind Gulasch (Bug) roh",
+      "en": "Beef goulash (shoulder) raw",
+      "values": {
+        "ENERCC": 128,
+        "PROT625": 20.2,
+        "FAT": 5.3,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 73.1,
+        "ASH": 1
+      }
+    },
+    "U163100": {
+      "de": "Rind Roulade (Oberschale) roh",
+      "en": "Beef meat for olives (topside/top round) raw",
+      "values": {
+        "ENERCC": 124,
+        "PROT625": 20.86,
+        "FAT": 4.527,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 75.2,
+        "ASH": 1.1
+      }
+    },
+    "U578100": {
+      "de": "Schwein Lachsbraten, roh",
+      "en": "Pork meat for roasting (loin) raw",
+      "values": {
+        "ENERCC": 115,
+        "PROT625": 23.56,
+        "FAT": 2.35,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 73.18,
+        "ASH": 1.33
+      }
+    },
+    "U632100": {
+      "de": "Schwein Kamm, roh",
+      "en": "Pork neck, raw",
+      "values": {
+        "ENERCC": 175,
+        "PROT625": 19.21,
+        "FAT": 10.9,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 68.96,
+        "ASH": 1.27
+      }
+    },
+    "U665100": {
+      "de": "Schwein Dünner Bug (ohne Fett und Schwarte) roh",
+      "en": "Pork shoulder (without fat and rind) raw",
+      "values": {
+        "ENERCC": 135,
+        "PROT625": 20.51,
+        "FAT": 5.83,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 73.02,
+        "ASH": 1.22
+      }
+    },
+    "U837100": {
+      "de": "Lamm Hals/Kamm/Nacken, roh",
+      "en": "Lamb scrag, raw",
+      "values": {
+        "ENERCC": 191,
+        "PROT625": 18.6,
+        "FAT": 13,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 67.8,
+        "ASH": 0.9
+      }
+    },
+    "U886100": {
+      "de": "Hammel Keule, roh",
+      "en": "Mutton leg, raw",
+      "values": {
+        "ENERCC": 234,
+        "PROT625": 18,
+        "FAT": 18,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 64,
+        "ASH": 0.9
+      }
+    },
+    "U892100": {
+      "de": "Schaf Hinterhaxe, mittelfett, roh",
+      "en": "Sheep hindshank, medium fat, raw",
+      "values": {
+        "ENERCC": 180,
+        "PROT625": 18.8,
+        "FAT": 11.6,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 68,
+        "ASH": 0.98
+      }
+    },
+    "V413000": {
+      "de": "Hähnchen Fleisch, ohne Haut, roh",
+      "en": "Chicken meat, without skin, raw",
+      "values": {
+        "ENERCC": 131,
+        "PROT625": 20.2,
+        "FAT": 5.6,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 75,
+        "ASH": 1
+      }
+    },
+    "V414100": {
+      "de": "Hähnchen ganz, entbeint, mit Haut, roh",
+      "en": "Chicken whole, boneless, with skin, raw",
+      "values": {
+        "ENERCC": 186,
+        "PROT625": 18.37,
+        "FAT": 12.53,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 68.52,
+        "ASH": 1.2
+      }
+    },
+    "V416100": {
+      "de": "Hähnchen Brustfilet, roh",
+      "en": "Chicken breast fillet, raw",
+      "values": {
+        "ENERCC": 109,
+        "PROT625": 23.25,
+        "FAT": 1.81,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 74.63,
+        "ASH": 1.41
+      }
+    },
+    "V486100": {
+      "de": "Pute Brust, ohne Haut, roh",
+      "en": "Turkey breast, without skin, raw",
+      "values": {
+        "ENERCC": 105,
+        "PROT625": 24.1,
+        "FAT": 0.99,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 73.7,
+        "ASH": 1.21
+      }
+    },
+    "W211200": {
+      "de": "Wiener Würstchen",
+      "en": "Vienna sausage",
+      "values": {
+        "ENERCC": 289,
+        "PROT625": 12.9,
+        "FAT": 26.15,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0.724,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 58.7,
+        "ASH": 2.65
+      }
+    },
+    "W222100": {
+      "de": "Bratwurst mittelgrob",
+      "en": "Bratwurst medium-coarsely minced",
+      "values": {
+        "ENERCC": 292,
+        "PROT625": 15.2,
+        "FAT": 25.6,
+        "CHO": 0.08,
+        "FIBT": 0.05,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 56.9,
+        "ASH": 2.6
+      }
+    },
+    "W411300": {
+      "de": "Schwein Bauchspeck, Rohpökelware, geräuchert",
+      "en": "Pork streaky bacon, raw cured, smoked",
+      "values": {
+        "ENERCC": 304,
+        "PROT625": 16.58,
+        "FAT": 26.22,
+        "CHO": 0.492,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 51.4,
+        "ASH": 5.1
+      }
+    },
+    "W424000": {
+      "de": "Schwein Kochschinken, Kochpökelware",
+      "en": "Pork ham, cooked cured",
+      "values": {
+        "ENERCC": 130,
+        "PROT625": 22.5,
+        "FAT": 3.7,
+        "CHO": 0.74,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 1.273,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 70.22,
+        "ASH": 2.7
+      }
+    },
+    "W512000": {
+      "de": "Kasseler Rippenspeer, Kochpökelware, geräuchert",
+      "en": "Pork loin spare ribs, cooked cured, smoked",
+      "values": {
+        "ENERCC": 131,
+        "PROT625": 17.07,
+        "FAT": 6.82,
+        "CHO": 0.437,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 74.1,
+        "ASH": 1.6
+      }
+    },
+    "W561000": {
+      "de": "Putenbrust, Kochpökelware, geräuchert",
+      "en": "Turkey breast cold cuts, cooked cured, smoked",
+      "values": {
+        "ENERCC": 107,
+        "PROT625": 23.02,
+        "FAT": 1.63,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 71.2,
+        "ASH": 3.7
+      }
+    }
+  }
+}

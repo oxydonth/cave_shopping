@@ -411,6 +411,31 @@ A warning stops the build unless the match excuses that rule by name (`excuses`)
 | One alias list | Every id has an entry and every entry an id. Planted faults fail: unknown id, a word added to a second id, an Arabic ك. An accepted clash passes, and removing it from the accepted list fails. 40 fixed spellings, 10 each in German, English, Persian and Latin Persian, lead to the right id or ids |
 | Labels | All 199 ids equal the table; removing one label or one "ohne …" fails. The labels of every WP3 dish equal WP3's table |
 
+**Spot check of step 7.** 20 of the 172 ids with a BLS row, drawn with Python's `random.Random(20261231)` from the sorted ids, compared cell by cell with the data workbook by a second reader that shares no code with ours (Python's `zipfile` and XML parser). Row is the sheet row; the nutrients are the cells of columns M, P, S, V and Y: protein, fat, carbohydrate, fibre, alcohol.
+
+| Id | Code | Row | Protein / fat / carbs / fibre / alcohol | Published kcal | Ours | Result |
+|---|---|---|---|---|---|---|
+| `honey` | `S121000` | 39 | 0.38 / 0 / 78.557 / 0 / 0 | 318 | 315.748 | equal |
+| `jam` | `S132000` | 1655 | 0.4 / 0.2 / 56.3 / 1.1 / 0.2 | 234 | 234.534 | equal |
+| `yoghurt-1-5` | `M141200` | 688 | 5.035 / 1.6 / 6.046 / 0 / 0 | 62 | 62.414 | equal |
+| `apple` | `F110100` | 238 | 0.424 / 0.5 / 11.7 / 2.275 / 0.019 | 58 | 58.084 | equal |
+| `prawns-frozen` | `T753200` | 3638 | 18.6 / 1.44 / 0 / 0 / 0 | 87 | 87.36 | equal |
+| `ham-cooked` | `W424000` | 993 | 22.5 / 3.7 / 0.74 / 0 / 0 | 130 | 130.079 | equal |
+| `bell-pepper` | `G543100` | 18 | 1.025 / 0.2 / 6.19 / 2.2 / 0 | 36 | 36.02 | equal |
+| `tahini` | `Q901000` | 391 | 18 / 56 / 0.7 / 8.2 / 0 | 595 | 595.2 | equal |
+| `lamb-shoulder` | `U837100` | 946 | 18.6 / 13 / 0 / 0 / 0 | 191 | 191.4 | equal |
+| `cucumber` | `G520100` | 525 | 1.062 / 0.2 / 1.97 / 0.9 / 0 | 16 | 16.508 | equal |
+| `chicken-breast-sliced` | `W561000` | 1292 | 23.02 / 1.63 / 0 / <LOD / <LOD | 107 | 106.75 | equal |
+| `cherry-tomato` | `G561100` | 294 | 0.95 / 0.11 / 3.25 / 1.3 / 0 | 22 | 21.551 | equal |
+| `apple-sauce` | `F923900` | 588 | 0.4 / 0.27 / 14.07 / 1.14 / 0.019 | 63 | 63.427 | equal |
+| `oat-drink` | `C660000` | 226 | 0.74 / 1.01 / 4 / 0.45 / 0 | 29 | 28.95 | equal |
+| `sauerkraut` | `G345902` | 289 | 1.15 / 0.41 / 2.37 / 3.95 / 0.32 | 34 | 34.133 | equal |
+| `saithe-frozen` | `T207200` | 898 | 17.75 / 1.1 / 0 / 0 / 0 | 81 | 80.9 | equal |
+| `toast-bread` | `B314000` | 535 | 8.29 / 3.59 / 46.8 / 3.947 / <LOD | 261 | 261.224 | equal |
+| `gouda` | `M402600` | 353 | 22.47 / 31.58 / 0 / 0 / <LOD | 379 | 378.627 | equal |
+| `lemon` | `F601100` | 1032 | 0.7 / 0.4 / 3.16 / 1.29 / 0.021 | 40 | 39.797 | equal |
+| `savoy-cabbage` | `G343100` | 625 | 2.779 / 0.32 / 4.1 / 2.8 / 0 | 37 | 36.589 | equal |
+
 ## Risks and known limits
 
 - Natural variation, brand and fat trimming easily exceed our 1% tolerance. The tolerance proves arithmetic, not truth.
