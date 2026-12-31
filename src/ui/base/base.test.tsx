@@ -178,6 +178,26 @@ describe('the bar', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(screen.getByRole('status').textContent).toContain('Nothing was undone');
   });
+
+  it('moves into an open sheet, with Undo, and back', async () => {
+    inPort(
+      <Screen title="T">
+        <Opener />
+      </Screen>,
+    );
+    await port.dispatch({ opId: 'two', kind: 'saveSettings', patch: { freezerGrams: 0 } });
+    act(() => showBar({ message: 'Saved.', undo: 'two' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Open' }));
+    const dialog = screen.getByRole('dialog');
+    // Once only, and inside: the page behind a modal dialog is inert.
+    expect(screen.getAllByRole('button', { name: 'Undo' })).toHaveLength(1);
+    expect(within(dialog).getByRole('status').textContent).toContain('Saved.');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Undo' }));
+    expect(port.getSnapshot().settings.freezerGrams).toBe(1500);
+    act(() => showBar({ message: 'Again.' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('status').textContent).toContain('Again.');
+  });
 });
 
 it('names a Persian dish with its Latin name, and a food in German', () => {

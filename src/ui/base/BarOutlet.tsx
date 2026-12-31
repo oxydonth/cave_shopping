@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react';
 import { t } from '../../i18n/index.ts';
 import { newId, UndoRefused, usePort } from '../port.ts';
-import { BAR_MS, hideBar, showBar, useBar } from './bar.ts';
+import { BAR_MS, hideBar, showBar, useBar, useTopSheet } from './bar.ts';
 import { UndoBar } from './UndoBar.tsx';
 
-/** Part of `<Screen>`. The live region is always there, so that a new message is read out. */
-export function BarOutlet() {
-  const bar = useBar();
+/**
+ * Part of `<Screen>` and `<Sheet>`; only the one on top shows the bar. The live
+ * region is always there, so that a new message is read out.
+ */
+export function BarOutlet({ sheet = null }: { sheet?: string | null }) {
+  const current = useBar();
+  const bar = useTopSheet() === sheet ? current : null;
   const port = usePort();
   const [held, setHeld] = useState(false);
 

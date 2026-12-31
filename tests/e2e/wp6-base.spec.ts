@@ -154,3 +154,25 @@ test('a sheet works with the keyboard and gives the focus back', async ({ page }
   await expect(sheet).toBeHidden();
   await expect(row).toBeFocused();
 });
+
+test('Undo stays in reach above an open sheet', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(page, 'kit');
+  await page.getByRole('button', { name: 'Cook Herb and noodle soup' }).click();
+  await page.getByRole('button', { name: /Herb and noodle soup.*560/ }).click();
+  const sheet = page.getByRole('dialog');
+  const undo = sheet.getByRole('button', { name: 'Undo' });
+  await expect(undo).toBeInViewport({ ratio: 1 });
+  await expect(sheet.getByRole('status')).not.toBeEmpty();
+  // By keyboard.
+  let found = false;
+  for (let n = 0; n < 8 && !found; n++) {
+    await page.keyboard.press('Tab');
+    found = await undo.evaluate((el) => el === document.activeElement);
+  }
+  expect(found).toBe(true);
+  await shot(page, 'sheet-with-bar');
+  await page.keyboard.press('Enter');
+  await expect(undo).toBeHidden();
+});

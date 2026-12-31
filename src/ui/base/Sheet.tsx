@@ -1,5 +1,8 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { t } from '../../i18n/index.ts';
+import { useHasPort } from '../port.ts';
+import { addSheet } from './bar.ts';
+import { BarOutlet } from './BarOutlet.tsx';
 import { Button } from './Button.tsx';
 import styles from './base.module.css';
 
@@ -20,6 +23,9 @@ export function Sheet({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const hasPort = useHasPort();
+
+  useEffect(() => (open ? addSheet(titleId) : undefined), [open, titleId]);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -54,6 +60,7 @@ export function Sheet({
       </div>
       <div className={styles.sheetBody}>{children}</div>
       <div className={styles.sheetFooter}>
+        {hasPort && <BarOutlet sheet={titleId} />}
         {footer}
         <Button onClick={onClose}>{t('ui.common.close')}</Button>
       </div>
