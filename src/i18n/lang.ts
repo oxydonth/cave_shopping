@@ -1,16 +1,65 @@
-// Stand-in until WP14's early pull request.
+import { useSyncExternalStore } from 'react';
+
 export type Lang = 'en' | 'de' | 'fa';
 
-export function getLang(): Lang {
-  return 'en';
+const KEY = 'cave_shopping:lang';
+// Persian is postponed: a phone set to it is not switched to it.
+const FROM_PHONE: readonly Lang[] = ['en', 'de'];
+
+let current: Lang | undefined;
+const listeners = new Set<() => void>();
+
+const isLang = (value: unknown): value is Lang => value === 'en' || value === 'de' || value === 'fa';
+
+/** Storage can be missing (Node, workers) or blocked, which throws. */
+function stored(): Lang | undefined {
+  try {
+    const value = typeof localStorage === 'undefined' ? null : localStorage.getItem(KEY);
+    return isLang(value) ? value : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
-export const setLang: (lang: Lang) => void = () => {};
+function fromPhone(): Lang | undefined {
+  // Node has `navigator.languages` too; only a page follows it.
+  if (typeof document === 'undefined') return undefined;
+  for (const tag of navigator.languages) {
+    const base = tag.split('-')[0]!.toLowerCase();
+    const match = FROM_PHONE.find((lang) => lang === base);
+    if (match) return match;
+  }
+  return undefined;
+}
+
+export function getLang(): Lang {
+  return (current ??= stored() ?? fromPhone() ?? 'en');
+}
+
+export function setLang(lang: Lang): void {
+  current = lang;
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(KEY, lang);
+  } catch {
+    // The choice then lasts until the app is closed.
+  }
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'fa' ? 'rtl' : 'ltr';
+  }
+  for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
 
 export function useLang(): Lang {
-  return getLang();
+  return useSyncExternalStore(subscribe, getLang, getLang);
 }
 
+/** Keeps a name in its own direction inside a sentence of another. */
 export function isolate(s: string): string {
   return `\u2068${s}\u2069`;
 }
