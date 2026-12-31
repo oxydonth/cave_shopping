@@ -50,6 +50,15 @@ async function faults(page: Page): Promise<string[]> {
     const targets = scope.querySelectorAll<HTMLElement>(
       'button, a[href], select, input:not([type=radio], [type=checkbox]), label:has(input)',
     );
+    const labels = [...document.querySelectorAll('nav.bar a span')].map((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getBoundingClientRect();
+    });
+    labels.forEach((box, n) => {
+      if (n > 0 && box.left < labels[n - 1]!.right) wrong.push(`tab ${n + 1} over the one before`);
+      if (box.right > innerWidth || box.left < 0) wrong.push(`tab ${n + 1} outside`);
+    });
     for (const target of targets) {
       const box = target.getBoundingClientRect();
       const name = target.getAttribute('aria-label') ?? target.textContent?.trim().slice(0, 30);
@@ -285,11 +294,38 @@ for (const phone of PHONES) {
     await page.getByLabel(say('Calories a day', 'Kalorien am Tag')).fill('1100');
     await click(button('Save', 'Speichern'));
     await look('low');
-    await click(button('Save', 'Speichern'));
+    await click(page.getByRole('button', { name: say('Yes, plan with', 'Ja, mit') }));
     await expect(
       page.getByRole('button', { name: say('Update this week?', 'Diese Woche anpassen?') }),
     ).toBeVisible();
     await look('saved');
+
+    await at('settings/person/person-a/rules');
+    await click(page.getByRole('checkbox', { name: 'Gluten' }));
+    await click(page.getByRole('button', { name: say('Update this week?', 'Diese Woche anpassen?') }));
+    await expect(page.getByRole('dialog').getByText('Gluten').first()).toBeVisible();
+    await look('affected');
+    await click(page.getByRole('dialog').getByRole('link', { name: say('To the week', 'Zur Woche') }));
+    await expect(
+      page.getByRole('heading', {
+        name: say('These dishes no longer fit', 'Diese Gerichte passen nicht mehr'),
+      }),
+    ).toBeVisible();
+    await look('affected-week');
+    await click(
+      page
+        .locator('main')
+        .getByRole('link', { name: say('Dinner', 'Abendessen') })
+        .first(),
+    );
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(say('Swap', 'Tauschen'));
+
+    await at('settings/account/sign-out', 'offline');
+    await click(button('Sign out', 'Abmelden'));
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      say('Not everything is sent yet', 'Noch ist nicht alles gesendet'),
+    );
+    await look('sign-out');
 
     await at('settings/account/delete');
     await click(button('Go on to deleting', 'Weiter zum Löschen'));
@@ -307,3 +343,43 @@ for (const phone of PHONES) {
     await look('again');
   });
 }
+
+test('a double tap on "Next" does not save an unusually low target', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(page, 'start', { scenario: 'firstStart' });
+  await page.getByLabel('Name for signing in').fill('robin');
+  await page.getByLabel('Password', { exact: true }).fill(['any', 'word'].join('-'));
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByText('Robin', { exact: true }).click();
+  await page.getByRole('button', { name: /^I am .*Robin/ }).click();
+  const heading = page.getByRole('heading', { level: 1 });
+  await expect(heading).toContainText('how much do you eat');
+  await page.getByLabel('Calories a day').fill('230');
+  const next = (await page.getByRole('button', { name: 'Next' }).boundingBox())!;
+  for (const pause of [120, 700, 0]) {
+    await page.mouse.click(next.x + next.width / 2, next.y + next.height / 2);
+    await page.waitForTimeout(pause);
+  }
+  await expect(heading).toContainText('Robin');
+  const yes = page.getByRole('button', { name: /^Yes, plan with/ });
+  await expect(yes).toBeInViewport();
+  await page.waitForTimeout(600);
+  await yes.click();
+  await expect(heading).toContainText('Kim');
+});
+
+test('no tab leads to building a week before the questions are answered', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await open(page, 'start', { scenario: 'firstStart' });
+  await page.getByLabel('Name for signing in').fill('robin');
+  await page.getByLabel('Password', { exact: true }).fill(['any', 'word'].join('-'));
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByText('Robin', { exact: true }).click();
+  await page.getByRole('button', { name: /^I am .*Robin/ }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('how much do you eat');
+  await page.getByRole('link', { name: 'Week' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Week');
+  await expect(page.getByRole('button', { name: /^Build/ })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Answer now' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('how much do you eat');
+});
