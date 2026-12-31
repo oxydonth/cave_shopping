@@ -5,7 +5,6 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import type { Locator, Page } from '@playwright/test';
 import { TAP_MS } from '../../src/ui/base/tapGuard.ts';
-import type { FakePort } from '../../src/ui/fake/port.ts';
 import { expect, test } from './fixtures.ts';
 
 const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core'), 'utf8');
@@ -151,7 +150,9 @@ for (const { name, width, height } of PHONES.slice(0, 2)) {
     const status = page.getByText(/No internet|Kein Internet/);
     await expect(status).toBeVisible();
     await page.evaluate(() =>
-      (window as unknown as { fakePort: FakePort }).fakePort.set({ sync: { server: 'ok', unsent: 0 } }),
+      (window as unknown as { fakePort: { set(patch: object): void } }).fakePort.set({
+        sync: { server: 'ok', unsent: 0 },
+      }),
     );
     await expect(status).toBeHidden();
     expect(await rows()).toEqual(before);
@@ -162,4 +163,3 @@ for (const { name, width, height } of PHONES.slice(0, 2)) {
     await expect.poll(room).toBeLessThan(tall);
   });
 }
-

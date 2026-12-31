@@ -26,7 +26,9 @@ describe('the first week, in the middle of a week', () => {
     expect(plan.batches.every((b) => b.cookDate >= trip)).toBe(true);
     expect(plan.meals.every((m) => (m.kind === 'skipped') === m.date < today)).toBe(true);
     // Nothing is at home here, so a closed day is eaten out.
-    expect(plan.meals.every((m) => (m.kind === 'eatenOut') === (m.date >= today && m.date < trip))).toBe(true);
+    expect(plan.meals.every((m) => (m.kind === 'eatenOut') === (m.date >= today && m.date < trip))).toBe(
+      true,
+    );
     // Nobody has a snack in their day, and no target is missed by a day without a plan.
     expect(plan.meals.filter((m) => m.slot === 'snack')).toEqual([]);
     expect(dayTotals(s, plan, trip)).toHaveLength(2);

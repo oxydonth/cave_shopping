@@ -70,9 +70,7 @@ const atHome = (dishes: Recipe[], times: number): StockItem[] =>
       place: 'cupboard',
       level: 'exact',
     }));
-const dinner = [...recipes.values()].find(
-  (r) => r.slots.includes('dinner') && r.items.every((i) => !i.raw),
-)!;
+const dinner = [...recipes.values()].find((r) => r.slots.includes('dinner') && r.items.every((i) => !i.raw))!;
 
 describe('a week planned while the shops are closed', () => {
   it('leaves what nothing at home gives to eating out, and finds the rest of the week', () => {
@@ -144,9 +142,7 @@ describe('a week planned while the shops are closed', () => {
   });
 
   it('takes another dish from home if the dish of every day is not there', () => {
-    const [usual, other] = [...recipes.values()].filter(
-      (r) => r.slots.includes('breakfast'),
-    );
+    const [usual, other] = [...recipes.values()].filter((r) => r.slots.includes('breakfast'));
     const household = people().map((p) => ({
       ...p,
       usual: { breakfast: { recipeId: usual!.id, servings: 1 } },
