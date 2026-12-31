@@ -21,4 +21,7 @@ export default {
   'ui.common.waiting.one': '{count} change waiting',
   'ui.common.waiting.other': '{count} changes waiting',
   'ui.common.restored': 'Syncing after a restored backup',
+  'ui.problem.wrongSlot': 'A dish stands at a meal it is not meant for.',
+  'ui.problem.retired': 'A dish of this week is not planned any more.',
+  'ui.problem.needlessWithout': 'Someone goes without a food they do eat.',
 } as const;

@@ -17,6 +17,7 @@ import type {
 } from '../../domain/types.ts';
 // Not from the index: that would put the whole sync engine into the release.
 import { rowId } from '../../sync/ids.ts';
+import { defaultPlace } from '../../logic/place.ts';
 import type { CookUses } from '../contract.ts';
 import { allocate, dishId, fitFor, itemsForBatch } from './logic.ts';
 
@@ -122,7 +123,7 @@ export function boughtActions(items: ListItem[], ingredients: Ingredients, today
         packGrams: grams,
         rough: false,
         opened: false,
-        place: ingredient.aisle === 'frozen' ? 'freezer' : 'fridge',
+        place: defaultPlace(ingredient, false),
         origin: 'bought',
         ref: item.id,
         gotOn: today,
