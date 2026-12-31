@@ -25,6 +25,10 @@ const NOT_FOOD = new RegExp(
   'u',
 );
 
+/** Whether a section of this name holds food by its name alone. */
+export const isFoodSection = (chain: string, name: string): boolean =>
+  (chain === 'kaufland' ? KAUFLAND_FOOD : ALDI_FOOD).test(name);
+
 export function isFood(chain: string, sections: string[], item: FoodItem): boolean {
   const words =
     item.title

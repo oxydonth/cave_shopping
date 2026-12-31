@@ -7,7 +7,7 @@ export const USER_AGENT = `${AGENT_NAME}/1.0 (private, non-commercial)`;
 export const LIMITS = { timeoutMs: 12_000, pauseMs: 5_000, maxBytes: 6_000_000, minPageBytes: 200_000 };
 
 const HOSTS = ['filiale.kaufland.de', 'www.aldi-nord.de'];
-const BOT_CHECK = /captcha|challenge|access denied|zugriff (?:verweigert|abgelehnt)/i;
+const BOT_CHECK = /captcha|challenge|access (?:denied|refused)|zugriff (?:verweigert|abgelehnt|verwehrt)/i;
 
 export type Answer = { text: string } | { reason: Reason };
 
@@ -52,9 +52,11 @@ export async function fetchPage(url: string, options: FetchOptions): Promise<Ans
     const type = response.headers.get('content-type') ?? '';
     const isHtml = type.includes('text/html');
     const hasData = marker !== undefined && text.includes(marker);
-    if (isHtml && !hasData && BOT_CHECK.test(text)) return { reason: 'refused' };
+    // a small page is no page with data, even with a data block in it, as an error page may have
+    const small = kind === 'page' && bytes.length < LIMITS.minPageBytes;
+    if (isHtml && (!hasData || small) && BOT_CHECK.test(text)) return { reason: 'refused' };
     if (status !== 200 || !type.includes(TYPES[kind])) return { reason: 'http' };
-    if (kind === 'page' && bytes.length < LIMITS.minPageBytes) {
+    if (small) {
       // a small page without data twice in a row is taken as a refusal
       return { reason: !hasData && smallBefore ? 'refused' : 'tooSmall' };
     }

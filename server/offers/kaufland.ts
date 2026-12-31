@@ -1,6 +1,6 @@
 // The offers page of one Kaufland branch and its list of article numbers. Pure.
 import type { DateStr, Offer } from '../../src/domain/types.ts';
-import { isFood } from './food.ts';
+import { isFood, isFoodSection } from './food.ts';
 import { findHints, readFat } from './hints.ts';
 import {
   addOffers,
@@ -41,7 +41,10 @@ export function readKaufland(html: string, branchList: string | null, today: Dat
   let thisWeek = 0;
   let listed = 0;
 
-  for (const { data, sections, differs } of entries(html)) {
+  const { offers: onPage, emptyFood } = entries(html);
+  result.emptyFood = emptyFood;
+
+  for (const { data, sections, differs } of onPage) {
     result.seen++;
     const brandOrTitle = cleanText(data.title);
     const subtitle = cleanText(data.subtitle);
@@ -58,9 +61,8 @@ export function readKaufland(html: string, branchList: string | null, today: Dat
       result.badItems++;
       continue;
     }
-    // without an end date: the Saturday of the start week, marked as assumed
     const assumed = data.salesTo === undefined || data.salesTo === '';
-    const to = assumed ? addDays(calendarWeek(from).monday, 5) : data.salesTo;
+    const to = assumed ? assumedEnd(from, data.dateTo) : data.salesTo;
     if (!isDate(to)) {
       result.badItems++;
       continue;
@@ -129,8 +131,17 @@ export function readKaufland(html: string, branchList: string | null, today: Dat
   return result;
 }
 
+// Without an end date: the other end that the entry states, at most the Saturday of
+// the start week, and without it only the first day. Never later than the page says.
+function assumedEnd(from: DateStr, dateTo: unknown): DateStr {
+  if (!isDate(dateTo) || dateTo < from) return from;
+  const saturday = addDays(calendarWeek(from).monday, 5);
+  const end = dateTo < saturday ? dateTo : saturday;
+  return end > from ? end : from;
+}
+
 /** The offers of the data block, one per offer id, with all its sections. */
-function entries(html: string): Iterable<Entry> {
+function entries(html: string): { offers: Iterable<Entry>; emptyFood: number } {
   const marker = html.indexOf('window.SSR[');
   const start = marker < 0 ? -1 : html.indexOf('] = ', marker);
   const end = start < 0 ? -1 : html.indexOf('</script>', start);
@@ -146,10 +157,13 @@ function entries(html: string): Iterable<Entry> {
   const offerData = object(object(data.props).offerData);
 
   const byId = new Map<string, Entry>();
+  let emptyFood = 0;
   for (const cycle of list(offerData.cycles)) {
     for (const category of list(object(cycle).categories)) {
       const name = textOf(object(category).name);
-      for (const item of list(object(category).offers)) {
+      const items = list(object(category).offers);
+      if (items.length === 0 && isFoodSection(CHAIN, name)) emptyFood++;
+      for (const item of items) {
         const offer = isObject(item) ? item : {};
         const key = textOf(offer.offerId) || `${textOf(offer.klNr)}|${textOf(offer.salesFrom)}`;
         const known = byId.get(key);
@@ -161,7 +175,7 @@ function entries(html: string): Iterable<Entry> {
       }
     }
   }
-  return byId.values();
+  return { offers: byId.values(), emptyFood };
 }
 
 // the fields that a repeat of an offer must not change
@@ -178,6 +192,7 @@ const READ = [
   'loyaltyFormattedPrice',
   'loyaltyFormattedOldPrice',
   'bbyMessage',
+  'bonusbuy',
 ];
 
 /** Article numbers with their days, or null where the list cannot be read. */
@@ -230,6 +245,9 @@ function priced(data: Json): { prices: Price[]; unreadCard: boolean } | 'unread'
     const deal = { priceCents: price, usual, basePrice, condition: 'multiBuy' as const, packCount };
     return { prices: [deal], unreadCard: false };
   }
+
+  // "bonusbuy" marks card prices and deals: without either the price may be a total
+  if (data.bonusbuy === true && !hasCard) return 'unread';
 
   const prices: Price[] = [];
   if (price > 0) prices.push({ priceCents: price, usual, basePrice, condition: 'none', packCount: 1 });

@@ -54,6 +54,7 @@ const page = (changes: Partial<CheckedPage> = {}): CheckedPage => ({
   checkedAt: '2030-03-06T07:00:00+01:00',
   branchMatched: 0.97,
   offers: [offer('2030-03-04', '2030-03-09')],
+  baseChecked: changes.offers?.length ?? 1,
   ...changes,
 });
 const summary = (rows: ReturnType<typeof coverage>) => rows.map((r) => `${r.validOn.slice(5)} ${r.status}`);
@@ -80,6 +81,22 @@ describe('coverage', () => {
     const rows = coverage(page(changes), thin, '2030-03-09');
     expect(summary(rows)).toEqual(['03-09 partial', '03-10 partial']);
     expect(withdrawIn(rows)).toEqual([]);
+  });
+
+  const hundred = Array.from({ length: 100 }, () => offer('2030-03-04', '2030-03-09'));
+  const assumed = (n: number) => hundred.map((o, i) => ({ ...o, validToAssumed: i < n }));
+  const status = (changes: Partial<CheckedPage>) =>
+    coverage(page({ offers: hundred, baseChecked: 100, ...changes }), false, '2030-03-09')[0]!.status;
+
+  it.each<[string, Partial<CheckedPage>, Partial<CheckedPage>]>([
+    ['offers without a base price to check', { baseChecked: 65 }, { baseChecked: 64 }],
+    ['offers without a pack', { noPack: 10 }, { noPack: 11 }],
+    ['offers with an assumed end', { offers: assumed(5) }, { offers: assumed(6) }],
+    ['an unreadable item', {}, { badItems: 1 }],
+    ['an item without a price', {}, { noPrice: 1 }],
+    ['an empty food category', {}, { emptyFood: 1 }],
+  ])('limits %s', (_, within, above) => {
+    expect([status(within), status(above)]).toEqual(['complete', 'partial']);
   });
 
   it('never has Kaufland’s next week complete', () => {

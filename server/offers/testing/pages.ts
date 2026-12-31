@@ -13,6 +13,8 @@ export interface KauflandOffer {
   detailDescription?: string;
   salesFrom: string;
   salesTo: string;
+  dateTo?: string;
+  bonusbuy?: boolean;
   loyaltyFormattedPrice?: string;
   loyaltyFormattedOldPrice?: string;
   loyaltyBasePrice?: string;

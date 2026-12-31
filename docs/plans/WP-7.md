@@ -92,7 +92,7 @@ interface Run { state: 'ok' | 'failed' | 'refused'; reason: Reason | null; at: s
 - **`robots.txt`** is read first when the last reading is 7 days old. Rules for our name, otherwise for `*`; the longest matching rule wins; blank lines do not end a group. A ban on a page we use counts as refusal (`robots`). Status 404 means no rules. If it cannot be read, this run stops with `http`.
 - Never more than one try per chain and day, also after a restart or a missed timer.
 - Limits per request: 12 s in total, so three requests and their pauses fit into the 60 seconds, 6 MB unpacked (reading stops there), only `https`, only the two fixed host names.
-- **Refusal:** 401, 403, 429, a ban in `robots.txt`, or a bot check. A bot check is an HTML page without the data block that names a captcha, a challenge or denied access; a small page without the data block and without such words is `tooSmall` the first time and a refusal the second time in a row. Then no further page is requested, the chain is switched off, and only a person can turn it on again in settings. Nothing is tried to get around it.
+- **Refusal:** 401, 403, 429, a ban in `robots.txt`, or a bot check. A bot check is an HTML page without the data block, or under 200 kB, that names a captcha, a challenge or denied or refused access; a small page without the data block and without such words is `tooSmall` the first time and a refusal the second time in a row. Then no further page is requested, the chain is switched off, and only a person can turn it on again in settings. Nothing is tried to get around it.
 - User agent `household-offer-reader/1.0 (private, non-commercial)`. No repository link, since that would connect the public alias with a branch and an address. No browser disguise. Only the branch cookie is sent; none is kept.
 
 ### Reading Kaufland
@@ -128,7 +128,7 @@ The list holds article numbers and dates but no prices, so it cannot prove that 
 
 - `usualCents` is for all `packCount` packs, exactly as printed. It is dropped if it is not above `priceCents`. The card offer uses `loyaltyFormattedOldPrice`.
 - Texts: decode entities, turn `&#x2028;` and line breaks into spaces, trim, cut at 120 characters. They are shown as plain text only.
-- **End dates:** if the new week's page still lists an Aldi item, it gets that section's dates as a new offer, so a real longer offer returns on Monday by itself. The same rule repairs one item dated a year too early. If no end date exists, use the Saturday of the start week and set `validToAssumed`. A missing end of an Aldi section counts as that too: the earlier of the item's end and Saturday, marked.
+- **End dates:** if the new week's page still lists an Aldi item, it gets that section's dates as a new offer, so a real longer offer returns on Monday by itself. The same rule repairs one item dated a year too early. If no end date exists, set `validToAssumed`. **An assumed end is marked and never later than what the page says:** an Aldi offer with the item's or the section's end missing counts for its first day only; a Kaufland offer without `salesTo` ends with `dateTo`, at most on that Saturday, and without it on its first day.
 - **Article numbers:** Kaufland writes a few with "_", stored as "-". The branch list is compared as written.
 - **In doubt, left out:** an Aldi price label that names a condition ("3 für 2", "App") and a card price that is unreadable or not below the price count as unread deals; an offer stated in two ways is a bad item. A drained weight that is not one number of grams leaves no pack.
 - **Id:** UUID v5 as in WP-5, from chain, article number, start date and condition. A second run updates instead of duplicating. Deposit is never part of the price.
@@ -139,7 +139,7 @@ The list holds article numbers and dates but no prices, so it cannot prove that 
 | `bbyMessage` is a **list of two texts**: `["4 Stück", "entspr. pro Becher 0.75"]` | `price` is the total for four. `condition: 'multiBuy'`, `packCount: 4`, `priceCents` for all four |
 | `["5 + 1 gratis", "entspr. pro Riegel 1.50"]` | `packCount: 6` |
 | Any other form, or `price` ÷ `packCount` differs from the "entspr." value by more than 1 cent | Offer dropped and counted in `unreadDeals`, never guessed. One unread food deal makes that week `partial` |
-| `bonusbuy: true` alone | Ignored; it also marks card prices |
+| `bonusbuy: true` with neither `bbyMessage` nor a card price | An unread deal: the price is left out, it may be a total |
 
 ### Hints
 WP8 needs words such as "vom Jungbullen" that stand only in the description. Descriptions are not stored, so the job keeps the ids it finds from this closed list. `HINTS` maps each id to German word beginnings or phrases.
@@ -201,11 +201,13 @@ With g and ml, a point before three digits groups thousands ("1.000 g"); with kg
 | Prices | over 10% without a price, or under 90% agreement with the base price (from 20 comparisons) |
 | Items | over 10% in `badItems`; no offer valid in the page's week (this week, for the preview the next) is `wrongWeek` |
 
+**Food count:** amount and thinness count the food articles with an offer in the page's week (`weekFood`), so a page read in a later week fails. A run stores this count.
+
 **Thin page:** 40% to 80% of the median, or fewer than two stored runs to compare with. Its offers are stored, coverage is `partial`, nothing is withdrawn. Thin runs count in the median, so a lasting change becomes normal after two to three weeks.
 
 After a failure the old offers stay and expire by their own dates. Every reader of offers must filter `validFrom <= day <= validTo`; `src/sync` already leaves out withdrawn ones.
 
-**Offer weeks are calendar weeks,** Monday to Sunday, whatever day the household's planned week starts on. **Coverage** is written per chain and day, today to the end of the weeks read, with `checkedAt`. A week is `complete` only if the page passed every check, is not thin, has no unread deal and, at Kaufland, passed the branch check. Kaufland's next week is always `partial`, because its preview is incomplete. Otherwise `partial`; no row means `unchecked`. A failed run never changes coverage.
+**Offer weeks are calendar weeks,** Monday to Sunday, whatever day the household's planned week starts on. **Coverage** is written per chain and day, today to the end of the weeks read, with `checkedAt`. A week is `complete` only if the page passed every check, is not thin and, at Kaufland, passed the branch check, and if nothing is missing: no unread deal, no unreadable or unpriced item, no empty food category, at most 35% of offers without a base price to check, 10% without a pack and 5% with an assumed end. Kaufland's next week is always `partial`, because its preview is incomplete. Otherwise `partial`; no row means `unchecked`. A failed run never changes coverage.
 
 ### Keeping the branch private
 - The code sits only in the private `chains` table. The user copies the four digits from the address of their branch's page on Kaufland's website; the app accepts `DE` plus four digits and offers no search.
@@ -237,6 +239,11 @@ After a failure the old offers stay and expire by their own dates. Every reader 
 
 Entries go through WP5's outbox, so this works offline. Target: 15 offers in 4 minutes. If WP14 has released a language for this slot, German and Persian texts are drafted with the English ones.
 
+### What step 3 must guarantee
+- **One try per chain and day,** recorded atomically before the first request (`begin_offer_run`), also across restarts and two starts at once.
+- **A refusal on any request,** not only the first (the branch list and the preview too, and a ban in `robots.txt`), switches the chain off.
+- **The UUID namespace** in `offer.ts` is agreed with WP5 before the first real run: changing it later duplicates offers.
+
 ## 3. Build steps
 1. **Gate, before any code:**
    - Search both sitemaps for a terms page and read it, read `robots.txt` again. If automated reading is forbidden, that chain gets no reader and appears as a manual shop.
@@ -254,7 +261,7 @@ All pages are invented: made-up brands, articles and ids, built by code. Request
 |---|---|
 | Changed or empty page warns and keeps data | Empty page, missing marker, renamed field, cut-off JSON, 10% of the usual offers, prices ten times too high, wrong week, 500, timeout: each gives its reason, writes no offer and leaves coverage alone. The status component shows the warning. Only the preview fails: this week is new, next week's old offers stay |
 | `complete` is earned | **45% of the usual offers:** stored, `partial`, nothing withdrawn; 85%: `complete`, missing ones withdrawn. Branch share 97%, 80%, 50% and no list. One unread deal gives `partial`. First run ever gives `partial` |
-| Bad items and crashes | `\u0000` in a title, price `1e999`, pack 0, reversed dates, article number of 200 characters: only that item is dropped, the rest is stored in a real PostgreSQL. A run killed after the first request: state `interrupted`, second start the same day sends nothing |
+| Bad items and crashes | `\u0000` in a title is removed. Price `1e999`, pack 0, reversed dates, article number of 200 characters: only that item is dropped. The rest is stored in a real PostgreSQL. A run killed after the first request: state `interrupted`, second start the same day sends nothing |
 | Considerate visitor | The test server counts: two requests per run, none when not due, none on a second start the same day, no retry after 500, no second request after 403, none in later runs until resumed, no redirect followed; tries on three days after a failure, not on a fourth. `robots.txt` once in 7 days; a new ban stops before the page; a ban on other paths does not; blank lines inside a group. Captcha page: refused at once; small unknown page: refused the second time |
 | Expired offers never count | **Item ends Wednesday, section ends Saturday: gone on Monday,** back if the new page lists it. Weekend-only offer on Friday, Saturday, Sunday; year-long date; missing end date; turn of the year; summer time change |
 | Prices are right | Card price, card price with `price: 0`; deals as lists of two texts, with the crossed-out price for all packs; "5 + 1 gratis"; a plain string, an unknown text and a wrong "entspr." value are dropped and counted; `usualCents` `null` for UVP and for unknown labels; every row of the pack table; base price disagreement gives `null`, also for a deal |

@@ -117,6 +117,15 @@ describe('fields', () => {
     expect(readAldi(html, 'current', TODAY)).toMatchObject({ seen: 1, food: 1, offers: [{}] });
   });
 
+  it('counts a food section without products', () => {
+    const html = aldiPage('current', [
+      day([aldiProduct()]),
+      day([], undefined, undefined, 'Snacks & Süßes'),
+      day([], undefined, undefined, 'Küche'),
+    ]);
+    expect(readAldi(html, 'current', TODAY).emptyFood).toBe(1);
+  });
+
   it('gives a product on two days two offers', () => {
     const product = aldiProduct();
     const html = aldiPage('current', [
@@ -166,13 +175,13 @@ describe('dates', () => {
     );
   });
 
-  it('assumes the Saturday, or the item’s earlier end, where the section has none', () => {
-    const [none] = on({ validUntil: '' }, '2030-03-04', '').offers;
-    expect([none!.validTo, none!.validToAssumed]).toEqual(['2030-03-09', true]);
-    const [late] = on({ validUntil: '2030-03-13' }, '2030-03-04', '').offers;
-    expect([late!.validTo, late!.validToAssumed]).toEqual(['2030-03-09', true]);
-    const [early] = on({ validUntil: '2030-03-07' }, '2030-03-04', '').offers;
-    expect([early!.validTo, early!.validToAssumed]).toEqual(['2030-03-07', true]);
+  it.each<[string, string, string]>([
+    ['neither end', '', ''],
+    ['no end of the item', '', '2030-03-09'],
+    ['no end of the section', '2030-03-13', ''],
+  ])('assumes only the first day, and marks it, with %s', (_, validUntil, sectionEnd) => {
+    const [offer] = on({ validUntil }, '2030-03-04', sectionEnd).offers;
+    expect([offer!.validTo, offer!.validToAssumed]).toEqual(['2030-03-04', true]);
   });
 
   it('counts a weekend offer on Saturday only', () => {
@@ -193,7 +202,7 @@ describe('dates', () => {
     );
     expect(newYear.offers[0]).toMatchObject({ validFrom: '2030-12-30', validTo: '2031-01-04' });
     const autumn = on({ validFrom: '2030-10-21', validUntil: '' }, '2030-10-21', '', '2030-10-27');
-    expect(autumn.offers[0]!.validTo).toBe('2030-10-26');
+    expect(autumn.offers[0]!.validTo).toBe('2030-10-21');
   });
 });
 

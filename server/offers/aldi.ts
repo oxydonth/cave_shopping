@@ -1,7 +1,6 @@
 // One of Aldi Nord's two offer pages: this week or the preview. Pure.
-import { addDays } from '../../src/domain/dates.ts';
 import type { DateStr } from '../../src/domain/types.ts';
-import { isFood } from './food.ts';
+import { isFood, isFoodSection } from './food.ts';
 import { findHints, readFat } from './hints.ts';
 import {
   addOffers,
@@ -34,8 +33,11 @@ interface Place {
 }
 
 export function readAldi(html: string, week: 'current' | 'next', today: DateStr): ReadResult {
-  const { products, places } = entries(html, week);
+  const { products, places, blocks } = entries(html, week);
   const result = emptyResult();
+  result.emptyFood = blocks.filter(
+    (block) => isFoodSection(CHAIN, block.title) && !block.ids.some((id) => isObject(products[id])),
+  ).length;
   const { monday } = calendarWeek(today);
   const found: Found[] = [];
   const seen = new Set<string>();
@@ -124,7 +126,10 @@ export function readAldi(html: string, week: 'current' | 'next', today: DateStr)
   return result;
 }
 
-function entries(html: string, week: 'current' | 'next'): { products: Json; places: Place[] } {
+function entries(
+  html: string,
+  week: 'current' | 'next',
+): { products: Json; places: Place[]; blocks: { title: string; ids: string[] }[] } {
   const marker = html.indexOf('id="__NEXT_DATA__"');
   const start = marker < 0 ? -1 : html.indexOf('>', marker);
   const end = start < 0 ? -1 : html.indexOf('</script>', start);
@@ -137,17 +142,17 @@ function entries(html: string, week: 'current' | 'next'): { products: Json; plac
   const res = object(answer.res);
 
   const places: Place[] = [];
+  const blocks: { title: string; ids: string[] }[] = [];
   for (const day of list(res.categories)) {
     const { content, startDate: first, endDate: last } = object(day);
     for (const block of list(content)) {
       const { title, productIds } = object(block);
-      // banners have no products
-      for (const id of Array.isArray(productIds) ? productIds : []) {
-        places.push({ id: textOf(id), section: textOf(title), start: first, end: last });
-      }
+      const ids = (Array.isArray(productIds) ? productIds : []).map(textOf); // banners have none
+      blocks.push({ title: textOf(title), ids });
+      for (const id of ids) places.push({ id, section: textOf(title), start: first, end: last });
     }
   }
-  return { products: object(res.algoliaDataMap), places };
+  return { products: object(res.algoliaDataMap), places, blocks };
 }
 
 // The later start and the earlier end of product and section: they often disagree,
@@ -157,11 +162,9 @@ function readDates(promotion: Json, day: Place): { from: DateStr; to: DateStr; a
   const from = starts.at(-1);
   if (!from) return null;
   const ends = [promotion.validUntilLocalDate, day.end].filter(isDate).sort();
-  // without the section's end the product's may be days too late
-  const assumed = !isDate(day.end);
-  if (assumed) ends.push(addDays(calendarWeek(from).monday, 5));
-  const to = ends.sort()[0]!;
-  return { from, to, assumed };
+  // with one of the two ends missing the other may be days too late: only the first day is certain
+  if (ends.length < 2) return { from, to: from, assumed: true };
+  return { from, to: ends[0]!, assumed: false };
 }
 
 // a crossed-out price counts only without a label: "UVP" and others are not the shop's own

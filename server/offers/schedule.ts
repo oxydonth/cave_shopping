@@ -29,6 +29,25 @@ export interface CheckedPage extends ReadResult {
   checkedAt: string;
 }
 
+// The largest shares of offers in a complete week. On the saved pages 14 to 22 % had
+// no price per kg or litre to check against, 3 to 5 % no pack and none an assumed end.
+const MOST = { unchecked: 0.35, noPack: 0.1, assumed: 0.05 };
+
+// Anything missing or not understood: what is not listed may still be on offer.
+function isWhole(page: CheckedPage): boolean {
+  const { offers } = page;
+  const assumed = offers.filter((o) => o.validToAssumed).length;
+  return (
+    page.unreadDeals === 0 &&
+    page.badItems === 0 &&
+    page.noPrice === 0 &&
+    page.emptyFood === 0 &&
+    offers.length - page.baseChecked <= MOST.unchecked * offers.length &&
+    page.noPack <= MOST.noPack * offers.length &&
+    assumed <= MOST.assumed * offers.length
+  );
+}
+
 /**
  * The days that a page which passed its checks speaks for, from today on. Kaufland's
  * page also shows a part of next week, which is never complete.
@@ -44,7 +63,7 @@ export function coverage(page: CheckedPage, thin: boolean, today: DateStr): Offe
   };
   const full =
     !thin &&
-    page.unreadDeals === 0 &&
+    isWhole(page) &&
     (chain !== 'kaufland' || (page.branchMatched !== null && page.branchMatched >= 0.95));
   const status = full ? 'complete' : 'partial';
   const nextMonday = addDays(monday, 7);

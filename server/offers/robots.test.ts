@@ -22,6 +22,8 @@ describe('mayFetch', () => {
       true,
     ],
     ['a ban for us', 'User-agent: *\nAllow: /\n\nUser-agent: household-offer-reader\nDisallow: /', false],
+    ['our name with a version', 'User-agent: household-offer-reader/1.0\nDisallow: /', false],
+    ['an escaped letter', 'User-agent: *\nDisallow: /%61ngebote', false],
     ['two names for one group', 'User-agent: a\nUser-agent: *\nDisallow: /angebote', false],
     ['the longer rule', 'User-agent: *\nDisallow: /\nAllow: /angebote', true],
     ['the longer ban', 'User-agent: *\nAllow: /a\nDisallow: /angebote', false],
@@ -30,6 +32,12 @@ describe('mayFetch', () => {
     ['an end that does not fit', 'User-agent: *\nDisallow: /angebote$', true],
     ['a comment', 'User-agent: * # all\r\nDisallow: /angebote # these', false],
   ])('%s', (_, text, expected) => expect(mayFetch(text, PATH)).toBe(expected));
+
+  it('reads an escaped path like the plain one', () => {
+    expect(mayFetch('User-agent: *\nDisallow: /angebote', '/%61ngebote.html')).toBe(false);
+    expect(mayFetch('User-agent: *\nDisallow: /a%2fb', '/a%2Fb')).toBe(false);
+    expect(mayFetch('User-agent: *\nDisallow: /a%2Fb', '/a/b')).toBe(true);
+  });
 
   it('reads a dot as a dot', () => {
     expect(mayFetch('User-agent: *\nDisallow: /a.b', '/axb')).toBe(true);

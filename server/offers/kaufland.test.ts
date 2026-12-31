@@ -158,6 +158,12 @@ describe('card and multi-buy prices', () => {
     expect([result.unreadDeals, result.food]).toEqual([1, 1]);
   });
 
+  it('does not take the total of a deal for one price when its message is gone', () => {
+    const result = read(deal(undefined, 3, { bonusbuy: true }));
+    expect([result.offers, result.unreadDeals]).toEqual([[], 1]);
+    expect(read(kauflandOffer({ ...card, bonusbuy: true })).offers).toHaveLength(2);
+  });
+
   it('leaves out a deal that comes with a card price', () => {
     const result = read(deal(['4 Stück', 'entspr. pro Becher 0.75'], 3, card));
     expect([result.offers, result.unreadDeals]).toEqual([[], 1]);
@@ -174,9 +180,14 @@ describe('dates', () => {
     ]);
   });
 
-  it('assumes the Saturday where no end is stated', () => {
-    const offer = only({ salesTo: '' });
-    expect([offer.validTo, offer.validToAssumed]).toEqual(['2030-03-09', true]);
+  it.each<[string | undefined, string]>([
+    ['2030-03-06', '2030-03-06'],
+    ['2030-03-16', '2030-03-09'],
+    ['2030-03-01', '2030-03-04'],
+    [undefined, '2030-03-04'],
+  ])('marks an assumed end where none is stated, beside the other end %s', (dateTo, end) => {
+    const offer = only({ salesTo: '', ...(dateTo ? { dateTo } : {}) });
+    expect([offer.validTo, offer.validToAssumed]).toEqual([end, true]);
   });
 
   it('runs over the turn of the year and the change of summer time', () => {
@@ -187,7 +198,7 @@ describe('dates', () => {
     );
     expect(newYear.offers[0]).toMatchObject({ validFrom: '2030-12-30', validTo: '2031-01-04' });
     const spring = readKaufland(
-      page(kauflandOffer({ salesFrom: '2030-03-25', salesTo: '' })),
+      page(kauflandOffer({ salesFrom: '2030-03-25', salesTo: '', dateTo: '2030-03-30' })),
       null,
       '2030-03-31',
     );
@@ -243,6 +254,19 @@ describe('the whole page', () => {
       { name: '135_Knueller', offers: [kauflandOffer({ price: 2 })] },
     ]);
     expect(readKaufland(html, null, TODAY)).toMatchObject({ offers: [], badItems: 1 });
+  });
+
+  it('counts a food category without offers', () => {
+    const html = kauflandPage([
+      { name: FOOD, offers: [kauflandOffer()] },
+      { name: '01a_Frischer_Fisch', offers: [] },
+      { name: '11_Heim', offers: [] },
+    ]);
+    expect(readKaufland(html, null, TODAY).emptyFood).toBe(1);
+  });
+
+  it('leaves no half character in a text', () => {
+    expect(only({ subtitle: 'Test&#xD800;joghurt &#x1F600;' }).title).toBe('Test\ufffdjoghurt \u{1F600}');
   });
 
   it('leaves out what is not food', () => {

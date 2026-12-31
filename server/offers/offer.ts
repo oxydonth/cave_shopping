@@ -17,6 +17,7 @@ export interface ReadResult {
   branchMatched: number | null; // share of this week's food in the branch list; null = no list
   badItems: number;
   unreadDeals: number;
+  emptyFood: number; // food categories of the page without a single product
 }
 
 export type Reason =
@@ -55,6 +56,7 @@ export const emptyResult = (): ReadResult => ({
   branchMatched: null,
   badItems: 0,
   unreadDeals: 0,
+  emptyFood: 0,
 });
 
 export type Json = Record<string, unknown>;
@@ -92,7 +94,8 @@ export function decodeText(value: unknown): string {
     })
     .replace(/\r\n?|[\u2028\u2029]/g, '\n')
     .replace(/\t/g, ' ')
-    .replace(/(?!\n)\p{Cc}/gu, '');
+    .replace(/(?!\n)\p{Cc}/gu, '')
+    .replace(/\p{Surrogate}/gu, '\ufffd'); // "&#xD800;" alone is no character
 }
 
 /** One line of at most 120 characters, to be shown as plain text. */

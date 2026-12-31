@@ -26,25 +26,34 @@ export function mayFetch(robotsText: string, path: string): boolean {
     if (key === 'user-agent') {
       if (closed) agents = [];
       closed = false;
-      agents.push(value.toLowerCase());
-      named ||= value.toLowerCase() === AGENT_NAME;
+      const agent = value.toLowerCase().split('/')[0]!.trim(); // "name/1.0" names us too
+      agents.push(agent);
+      named ||= agent === AGENT_NAME;
       continue;
     }
     closed = true;
     if (value === '') continue; // "Disallow:" forbids nothing
-    const rule = { allow: key === 'allow', path: value };
+    const rule = { allow: key === 'allow', path: unescaped(value) };
     if (agents.includes(AGENT_NAME)) own.push(rule);
     if (agents.includes('*')) all.push(rule);
   }
 
+  const wanted = unescaped(path);
   let best: Rule | undefined;
   for (const rule of named ? own : all) {
-    if (!matches(rule.path, path)) continue;
+    if (!matches(rule.path, wanted)) continue;
     const longer = !best || rule.path.length > best.path.length;
     if (longer || (rule.path.length === best!.path.length && rule.allow)) best = rule;
   }
   return best?.allow ?? true;
 }
+
+// "%61" is "a": letters, digits and -._~ mean the same written either way
+const unescaped = (path: string) =>
+  path.replace(/%([0-9a-f]{2})/gi, (escape, hex: string) => {
+    const character = String.fromCharCode(parseInt(hex, 16));
+    return /[A-Za-z0-9._~-]/.test(character) ? character : escape.toUpperCase();
+  });
 
 // "*" stands for anything, a final "$" for the end of the path
 function matches(pattern: string, path: string): boolean {

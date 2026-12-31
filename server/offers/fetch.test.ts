@@ -116,6 +116,17 @@ describe('fetchPage', () => {
     },
   );
 
+  it.each(['Access denied', 'Zugriff verwehrt'])(
+    'takes a small page that says "%s" as a refusal, even with a data block',
+    async (words) => {
+      replies[PAGE] = { body: `<html><script>window.SSR['x'] = {}</script>${words}</html>` };
+      expect(await get()).toEqual({ reason: 'refused' });
+      replies['/angebote.html'] = { body: aldiBig };
+      replies['/angebote-vorschau.html'] = { body: `<script id="__NEXT_DATA__">{}</script>${words}` };
+      expect(await aldi()).toMatchObject({ second: { reason: 'refused' } });
+    },
+  );
+
   it('takes a small unknown page as a refusal only the second time', async () => {
     replies[PAGE] = { body: '<html>Wartung</html>' };
     expect(await get()).toEqual({ reason: 'tooSmall' });

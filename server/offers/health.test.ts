@@ -1,7 +1,7 @@
 // Each way a page can be wrong ends with its reason, not with "no offers".
 import { describe, expect, it } from 'vitest';
 import { readAldi } from './aldi.ts';
-import { checkHealth, type History } from './health.ts';
+import { checkHealth, weekFood, type History } from './health.ts';
 import { readKaufland } from './kaufland.ts';
 import { emptyResult, type ReadResult } from './offer.ts';
 import {
@@ -46,12 +46,16 @@ describe('checkHealth', () => {
     expect(health(page(all), branchList(offers(1, { klNr: '99999999' }))).reason).toBe('branch');
   });
 
-  const result = (changes: Partial<ReadResult>) => ({
-    ...emptyResult(),
-    food: 100,
-    offers: [{ validFrom: '2030-03-04', validTo: '2030-03-09' }] as ReadResult['offers'],
-    ...changes,
-  });
+  const listed = (n: number, validFrom = '2030-03-04', validTo = '2030-03-09') =>
+    Array.from({ length: n }, (_, i) => ({
+      articleNo: String(i),
+      validFrom,
+      validTo,
+    })) as ReadResult['offers'];
+  const result = (changes: Partial<ReadResult>) => {
+    const food = changes.food ?? 100;
+    return { ...emptyResult(), food, offers: listed(food), ...changes };
+  };
   const check = (changes: Partial<ReadResult>, past: Partial<History> = {}) =>
     checkHealth(result(changes), { ...history, ...past });
 
@@ -82,11 +86,32 @@ describe('checkHealth', () => {
     expect(check({ food }, { foodCounts })).toEqual({ reason, thin });
   });
 
+  it('counts the food of the page’s week only, when the page is read later', () => {
+    const next = offers(1, {
+      offerId: 'TEST-N',
+      klNr: '99999999',
+      salesFrom: '2030-03-11',
+      salesTo: '2030-03-16',
+    });
+    const read = readKaufland(page([...offers(100), ...next]), null, '2030-03-11');
+    expect(checkHealth(read, { ...history, today: '2030-03-11' }).reason).toBe('tooFew');
+    expect(weekFood(read, '2030-03-11', 'current')).toBe(1);
+    const later = readKaufland(page(offers(100)), null, '2030-03-11');
+    expect(checkHealth(later, { ...history, today: '2030-03-11' }).reason).toBe('wrongWeek');
+  });
+
+  it('counts an article with a card price once', () => {
+    const card = { loyaltyFormattedPrice: '0.80*', loyaltyBasePrice: '(1 kg = 1.60)' };
+    const read = readKaufland(page(offers(30, card)), null, TODAY);
+    expect([read.offers.length, weekFood(read, TODAY, 'current')]).toEqual([60, 30]);
+  });
+
   it('wants 20 offers of next week from the preview', () => {
-    const week = [{ validFrom: '2030-03-11', validTo: '2030-03-16' }] as ReadResult['offers'];
+    const week = (n: number) => listed(n, '2030-03-11', '2030-03-16');
     const preview = { week: 'next' as const };
-    expect(check({ food: 20, offers: week }, preview).reason).toBeNull();
-    expect(check({ food: 19, offers: week }, preview).reason).toBe('tooFew');
+    expect(check({ food: 20, offers: week(20) }, preview).reason).toBeNull();
+    expect(check({ food: 19, offers: week(19) }, preview).reason).toBe('tooFew');
+    expect(check({ food: 20, offers: week(19) }, preview).reason).toBe('tooFew');
     expect(check({}, preview).reason).toBe('wrongWeek');
   });
 
