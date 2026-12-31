@@ -117,9 +117,9 @@ export interface DayTotal extends Member {
   off: number;
 }
 
-/** Of each person with a meal on this day. */
+/** Of each person with a meal on this day; where all are skipped, there is no target to miss. */
 export function dayTotals(s: Snapshot, plan: WeekPlan, date: DateStr): DayTotal[] {
-  const rows = dayRows(s, plan, date);
+  const rows = dayRows(s, plan, date).filter((r) => r.kind !== 'skipped');
   return members(s).flatMap((member) => {
     const own = rows.flatMap((r) => r.people).filter((p) => p.id === member.id);
     if (!own.length) return [];

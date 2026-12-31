@@ -33,8 +33,8 @@ function skippedBefore(
   const there = new Set(meals.map(mealKey));
   const skipped: Meal[] = [];
   for (let n = 0; n < 7 && addDays(weekStart, n) < first; n++)
-    for (const { id } of people)
-      for (const slot of SLOTS) {
+    for (const { id, slotShares } of people)
+      for (const slot of SLOTS.filter((one) => slotShares[one] > 0)) {
         const meal: Meal = { personId: id, date: addDays(weekStart, n), slot, kind: 'skipped' };
         if (!there.has(mealKey(meal))) skipped.push(meal);
       }

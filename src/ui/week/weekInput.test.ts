@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { DateStr, WeekPlan } from '../../domain/types.ts';
 import { buildWeek } from '../../logic/build.ts';
 import { createFakePort } from '../fake/port.ts';
+import { dayTotals } from '../model/weekView.ts';
 import { weekInput } from './weekInput.ts';
 
 const WEEK = '2027-01-10';
@@ -24,6 +25,10 @@ describe('the first week, in the middle of a week', () => {
     const { plan } = result as { plan: WeekPlan };
     expect(plan.batches.every((b) => b.cookDate >= trip)).toBe(true);
     expect(plan.meals.every((m) => (m.kind === 'skipped') === m.date < trip)).toBe(true);
+    // Nobody has a snack in their day, and no target is missed by a day without a plan.
+    expect(plan.meals.filter((m) => m.slot === 'snack')).toEqual([]);
+    expect(dayTotals(s, plan, trip)).toHaveLength(2);
+    if (trip > WEEK) expect(dayTotals(s, plan, WEEK)).toEqual([]);
   });
 
   it('shops before the week if that is still to come', () => {
