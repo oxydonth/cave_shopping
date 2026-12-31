@@ -7,6 +7,7 @@ import { t } from '../../i18n/index.ts';
 import { addDays, shopOpen } from '../model/logic.ts';
 import { dishTitle, personName } from '../model/names.ts';
 import type { Snapshot } from '../port.ts';
+import { inSentence } from './names.ts';
 
 /** Sentences of their own, in `common-messages.ts`. */
 const OWN = ['wrongSlot', 'retired', 'needlessWithout'] as const;
@@ -18,7 +19,7 @@ export function problemText(problem: Problem, names?: ProblemNames): string {
   const own = OWN.find((o) => o === code);
   if (own) return t(`ui.problem.${own}`);
   const day = date ? formatDate(date, 'weekday') : '';
-  const meal = slot ? t(`ui.week.${slot}`).toLocaleLowerCase(getLang()) : '';
+  const meal = slot ? inSentence(t(`ui.week.${slot}`)) : '';
   const name = problem.personId && names ? personName(names.profiles, problem.personId) : '';
   const recipe = names?.recipes.get(problem.recipeId ?? '');
   const food = names?.ingredients.get(problem.ingredientId ?? '');
