@@ -132,6 +132,16 @@ export default {
   'ui.week.marked': 'Als gekocht gespeichert.',
   'ui.week.markedThere': 'Das andere Handy hat schon einiges davon eingetragen. Das bleibt so.',
   'ui.week.saveFailed': 'Das konnte nicht gespeichert werden. Bitte versuch es noch einmal.',
+  'ui.week.gaps.one': '{count} Mahlzeit braucht ein neues Gericht',
+  'ui.week.gaps.other': '{count} Mahlzeiten brauchen ein neues Gericht',
+  'ui.week.gapsText':
+    'Nur diese Mahlzeiten bekommen ein neues Gericht. Alle anderen bleiben, nur ihre Mengen können sich etwas ändern.',
+  'ui.week.gapsNone':
+    'Für diese Mahlzeiten wurde kein Gericht gefunden. Wähl selbst eins, oder esst auswärts.',
+  'ui.week.fix': 'Beheben',
+  'ui.week.fixing': 'Gerichte werden gesucht …',
+  'ui.week.fixed': 'Die Woche passt wieder.',
+  'ui.week.fixedSome': 'Neue Gerichte sind gefunden, aber nicht für jede Mahlzeit.',
   'ui.week.changedMeanwhile':
     'Die Woche hat sich inzwischen geändert. Das ist ein neuer Vorschlag, nichts wurde gespeichert.',
   'ui.week.waiting.one': '{count} Änderung · Zeigen',

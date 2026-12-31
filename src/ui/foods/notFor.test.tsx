@@ -129,7 +129,7 @@ describe('gluten ticked in a running week', () => {
     show(port, '/week');
     const card = screen.getByRole('heading', { name: 'These dishes no longer fit' }).closest('section')!;
     expect(plain(card.textContent)).toContain(CAREFUL);
-    expect(within(card).getByRole('button', { name: 'Plan the week again' })).toBeTruthy();
+    expect(within(card).getByRole('button', { name: 'Fix' })).toBeTruthy();
     const day = document.querySelector<HTMLElement>(`section[data-date="${meal.date}"]`)!;
     if (meal.date !== FAKE_TODAY) await userEvent.click(within(day).getAllByRole('button')[0]!);
     const row = within(day)

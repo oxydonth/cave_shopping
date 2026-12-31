@@ -17,11 +17,13 @@ import { weekDates } from '../model/weekView.ts';
 import { cookPath, weighPath } from '../paths.ts';
 import { PortProvider, usePort, useSnapshot, useToday } from '../port.ts';
 import { AnswerFirst, AnswerFirstSheet, openQuestion, rulesOpen } from '../start/index.ts';
+import { gapsOf } from '../model/fixWeek.ts';
 import { unknownMeals } from '../model/unknown.ts';
 import { Notices, SyncStatus, TwoPlans, UnknownDishes, useStatusLine } from '../status/index.ts';
 import { BuildForm, initialChoices, type Choices } from './BuildForm.tsx';
 import { BuildSheet } from './BuildSheet.tsx';
 import { Day } from './Day.tsx';
+import { FixButton, FixCards } from './FixCard.tsx';
 import { useHeldWeek } from './held.ts';
 import { MealSheet } from './MealSheet.tsx';
 import { Missed } from './Missed.tsx';
@@ -51,6 +53,7 @@ export function WeekScreen() {
   const thisStart = planAt(s, today)?.weekStart ?? weekStartOf(today, s.settings.shoppingWeekday);
   const weekStart = shown.next ? addDays(thisStart, 7) : thisStart;
   const plan = planAt(s, shown.next ? weekStart : today);
+  const gaps = plan ? gapsOf(s, plan, today, false) : [];
   const cards = usePanels('WeekCard', { weekStart });
 
   const days = weekDates(weekStart);
@@ -82,11 +85,14 @@ export function WeekScreen() {
     rememberWeek(port, { focus: undefined });
   }, [port]);
 
-  const build = () => {
-    // An older "Undo" would only be in the way of the sheet.
+  /** What plans works on the newest data: show the same. */
+  const newest = () => {
+    // An older "Undo" would only be in the way.
     hideBar();
-    // The sheet builds from the newest data: show the same behind it.
     held.show();
+  };
+  const build = () => {
+    newest();
     setBuilding(true);
   };
   const planNext = () => {
@@ -178,8 +184,10 @@ export function WeekScreen() {
         <div ref={page} className={styles.stack}>
           <TwoPlans />
           {plan && <UnknownDishes meals={unknownMeals(s, [plan], today)} swap />}
-          {plan && <NotForCard planId={plan.id} onBuild={build} />}
-          {plan && <Missed plan={plan} />}
+          <FixCards gaps={gaps} onStart={newest} />
+          {plan && <NotForCard planId={plan.id} fix={<FixButton planId={plan.id} onStart={newest} />} />}
+          {/* A meal without a dish leaves its day short: first that is fixed. */}
+          {plan && gaps.length === 0 && <Missed plan={plan} />}
           <YesterdayCard onStore={held.show} />
           {!shown.next && <PlanNextCard thisStart={thisStart} onPlan={planNext} />}
           {plan && <UsualCards plan={plan} onUpdate={build} />}

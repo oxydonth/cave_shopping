@@ -18,7 +18,6 @@ export default {
   'ui.foods.affected': 'Diese Gerichte passen nicht mehr',
   'ui.foods.affectedSwap': 'Tauschen',
   'ui.foods.affectedCooked': 'Schon gekocht',
-  'ui.foods.affectedBuild': 'Woche neu planen',
   'ui.foods.label.nuts': 'Nüsse',
   'ui.foods.labelDetail.nuts': 'auch Erdnüsse; nicht Sesam und andere Saaten',
   'ui.foods.label.lactose': 'Milch',

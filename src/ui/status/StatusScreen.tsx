@@ -2,13 +2,15 @@
 // reports. Reached from the line on the week and the list, and under "More".
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
+import type { DateStr, Slot } from '../../domain/types.ts';
 import { t } from '../../i18n/index.ts';
 import { Card, LinkButton, Screen } from '../base/index.ts';
 import { currentPlans } from '../model/deriveList.ts';
 import { addDays } from '../model/logic.ts';
+import { gapsOf } from '../model/fixWeek.ts';
 import { unknownMeals } from '../model/unknown.ts';
 import { usePort, useSnapshot, useToday } from '../port.ts';
-import { problemText } from '../week/problemText.ts';
+import { FixCards, problemText } from '../week/index.ts';
 import { StateCard } from './cards.tsx';
 import { useHeldSync } from './held.ts';
 import { LastSync } from './LastSync.tsx';
@@ -53,15 +55,22 @@ export function StatusScreen() {
   const fresh = now.filter((id) => !shown.includes(id));
   if (fresh.length > 0) setShown([...shown, ...fresh]);
   const unknown = unknownMeals(s, s.plans, today);
+  const gaps = currentPlans(s).flatMap((plan) => gapsOf(s, plan, today));
+  const isGap = (date?: DateStr, slot?: Slot) => gaps.some((g) => g.date === date && g.slot === slot);
   // A plan can break without a word, as when both phones changed it.
   const broken = new Set(
     currentPlans(s).flatMap((plan) =>
       (s.problems[plan.id] ?? [])
-        .filter((p) => (p.date ?? addDays(plan.weekStart, 6)) >= today)
+        .filter((p) => (p.date ?? addDays(plan.weekStart, 6)) >= today && !isGap(p.date, p.slot))
         .map((p) => problemText(p, s)),
     ),
   );
-  const calm = broken.size === 0 && shown.length === 0 && unknown.length === 0 && s.sync.notices.length === 0;
+  const calm =
+    gaps.length === 0 &&
+    broken.size === 0 &&
+    shown.length === 0 &&
+    unknown.length === 0 &&
+    s.sync.notices.length === 0;
   return (
     <Screen title={t('ui.status')} back={BACK[from] ?? '/more'}>
       <div className={styles.stack}>
@@ -73,6 +82,7 @@ export function StatusScreen() {
           </Place>
         ))}
         <UnknownDishes meals={unknown} swap />
+        <FixCards gaps={gaps} />
         {broken.size > 0 && (
           <Card title={t('ui.status.broken')}>
             {[...broken].map((text) => (

@@ -21,7 +21,6 @@ export default {
   'ui.foods.affected': 'These dishes no longer fit',
   'ui.foods.affectedSwap': 'Swap',
   'ui.foods.affectedCooked': 'Already cooked',
-  'ui.foods.affectedBuild': 'Plan the week again',
   'ui.foods.label.nuts': 'Nuts',
   'ui.foods.labelDetail.nuts': 'peanuts too; not sesame or other seeds',
   'ui.foods.label.lactose': 'Milk',

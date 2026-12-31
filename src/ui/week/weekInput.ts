@@ -28,7 +28,7 @@ function firstTrip(weekStart: DateStr, today: DateStr, settings: Settings): Date
 }
 
 /** The days before today: whatever is not in `meals` counts as skipped, or it would be planned. */
-function skippedBefore(
+export function skippedBefore(
   today: DateStr,
   weekStart: DateStr,
   people: Snapshot['people'],

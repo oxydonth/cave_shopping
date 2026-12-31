@@ -27,7 +27,9 @@ import { boughtActions } from '../model/inventory.ts';
 import { weekStartOf } from '../model/logic.ts';
 import { mealsFor, sectionsOf, type Section } from '../model/shopping.ts';
 import { newId, usePort, useSnapshot, useToday, type Change } from '../port.ts';
+import { gapsOf } from '../model/fixWeek.ts';
 import { unknownMeals } from '../model/unknown.ts';
+import { FixCards } from '../week/index.ts';
 import { SyncStatus, UnknownDishes, useStatusLine } from '../status/index.ts';
 import { AddSheet } from './AddSheet.tsx';
 import { useHeldList } from './held.ts';
@@ -77,18 +79,25 @@ export function ListScreen() {
   // tick brings along. `mine`: rows added here, and food taken less of here.
   const [seen, setSeen] = useState(() => new Set(port.getSnapshot().list.map((r) => r.id)));
   const [mine, setMine] = useState<ReadonlySet<string>>(new Set());
-  // Dishes whose food may be missing: news of them waits as well, as the card stands above the rows.
-  const unknownNow = unknownMeals(snapshot, openPlans(snapshot, today), today);
-  const [unknown, setUnknown] = useState(unknownNow);
-  const newUnknown = JSON.stringify(unknown) !== JSON.stringify(unknownNow);
+  // Dishes whose food may be missing, and meals without one: news of them waits as well, as their
+  // cards stand above the rows.
+  const cardsNow = {
+    unknown: unknownMeals(snapshot, openPlans(snapshot, today), today),
+    gaps: openPlans(snapshot, today).flatMap((plan) => gapsOf(snapshot, plan, today)),
+  };
+  // `null` once "Fix" has done its work here: that is no news of the other phone.
+  const [heldCards, setCards] = useState<typeof cardsNow | null>(cardsNow);
+  if (heldCards === null) setCards(cardsNow);
+  const cards = heldCards ?? cardsNow;
+  const newCards = JSON.stringify(cards) !== JSON.stringify(cardsNow);
   const frozen = waiting + returned.length > 0;
   const rows = frozen ? held.filter((r) => seen.has(r.id) || mine.has(r.id) || mine.has(restOf(r))) : held;
   if (!frozen && rows.some((r) => !seen.has(r.id))) setSeen(new Set([...seen, ...rows.map((r) => r.id)]));
-  const changes = waiting + returned.length + (held.length - rows.length) + Number(newUnknown);
+  const changes = waiting + returned.length + (held.length - rows.length) + Number(newCards);
   const keep = (key: string) => setMine((keys) => new Set(keys).add(key));
   const showAll = () => {
     show();
-    setUnknown(unknownNow);
+    setCards(cardsNow);
     setAway((ids) => new Set([...ids].filter((id) => !returned.some((r) => r.id === id))));
   };
   // After "Done shopping" its button is off: the keyboard goes to the one beside it.
@@ -320,7 +329,8 @@ export function ListScreen() {
         </>
       }
     >
-      <UnknownDishes meals={unknown} />
+      <UnknownDishes meals={cards.unknown} />
+      <FixCards gaps={cards.gaps} onStart={showAll} onDone={() => setCards(null)} />
       <SlotPanels place="ListHeader" props={{ weekStart: firstPlan?.weekStart ?? thisWeek }} />
       {stockUps.length > 0 && (
         <Segments<Tab>

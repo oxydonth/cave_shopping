@@ -145,10 +145,9 @@ describe('the page', () => {
   it('does not say so while a meal of the week is open, and names the meal', async () => {
     const { router } = open('brokenPlan', '/status');
     expect(text()).not.toContain('All is well.');
-    expect(cards()).toEqual(['Something in the week does not fit']);
-    expect(text()).toContain('Wednesday dinner is open.');
-    await click(screen.getByRole('link', { name: 'Go to the week' }));
-    expect(router.state.location.pathname).toBe('/week');
+    expect(cards()).toEqual(['1 meal needs a new dish']);
+    await click(screen.getByRole('link', { name: /Wednesday.*dinner/ }));
+    expect(router.state.location.pathname).toBe('/week/swap');
   });
 
   it('says that all is well again once only days gone by are open', () => {
