@@ -7,6 +7,7 @@ import { RouterProvider } from 'react-router/dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Label } from '../../domain/types.ts';
 import { hideBar } from '../base/index.ts';
+import { TAP_MS } from '../base/tapGuard.ts';
 import { createFakePort, FAKE_TODAY, type FakePort } from '../fake/index.tsx';
 import { affectedMeals } from '../model/affected.ts';
 import { recipeLabels } from '../model/logic.ts';
@@ -158,6 +159,8 @@ describe('gluten ticked in a running week', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: /^Gluten/ }));
     await screen.findByRole('button', { name: 'Update this week?' });
     await act(() => router.navigate('/list'));
+    // The bar is new on that page: the double-tap guard takes no tap on it at once.
+    await act(() => new Promise((ready) => setTimeout(ready, TAP_MS + 50)));
     await userEvent.click(screen.getByRole('button', { name: 'Update this week?' }));
     expect(await screen.findByRole('heading', { name: 'These dishes no longer fit' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Update this week?' })).toBeNull();
