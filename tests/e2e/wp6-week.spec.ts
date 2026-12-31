@@ -143,7 +143,11 @@ for (const { name, width, height } of PHONES.slice(0, 2)) {
     await page.setViewportSize({ width, height });
     await open(page, { scenario: 'offline' });
     const main = page.locator('main');
-    await main.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    // The page hears of the scrolling with the next frame.
+    await main.evaluate(async (el) => {
+      el.scrollTo(0, el.scrollHeight);
+      await new Promise((done) => requestAnimationFrame(done));
+    });
     const rows = () =>
       page.locator('main section').evaluateAll((all) => all.map((el) => el.getBoundingClientRect().top));
     const before = await rows();
