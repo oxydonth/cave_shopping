@@ -9,6 +9,8 @@
  */
 export const TAP_MS = 500;
 export const TAP_PX = 40;
+/** On what came after a wait, such as a preview: see below. */
+const LATE = '[data-late]';
 /** A finger that moves farther than this scrolls. */
 export const WOBBLE_PX = 10;
 
@@ -64,17 +66,27 @@ export function installTapGuard(on: Window = window): () => void {
   const note = (changes: MutationRecord[]) => {
     const at = performance.now();
     // The first page of all, and what follows a tap or a key at once, was asked for.
-    if (acted === null || at - acted < TAP_MS) return;
-    for (const { addedNodes } of changes)
-      for (const node of addedNodes) if (node instanceof Element) born.set(node, at);
+    const byItself = acted !== null && at - acted >= TAP_MS;
+    for (const { addedNodes } of changes) {
+      for (const node of addedNodes) {
+        if (!(node instanceof Element)) continue;
+        if (byItself) born.set(node, at);
+        // What is marked was waited for, however the finger drummed meanwhile.
+        for (const late of node.matches(LATE) ? [node] : node.querySelectorAll(LATE)) born.set(late, at);
+      }
+    }
   };
   const observer = new MutationObserver(note);
   observer.observe(on.document.body, { childList: true, subtree: true });
   const justAppeared = (target: Element) => {
     note(observer.takeRecords());
     const now = performance.now();
-    for (let element: Element | null = target; element; element = element.parentElement)
-      if (now - (born.get(element) ?? -Infinity) < TAP_MS) return true;
+    for (let element: Element | null = target; element; element = element.parentElement) {
+      if (now - (born.get(element) ?? -Infinity) >= TAP_MS) continue;
+      // Seen only once no tap has hit it for as long.
+      born.set(element, now);
+      return true;
+    }
     return false;
   };
   const onClick = (event: MouseEvent) => {
@@ -93,6 +105,7 @@ export function installTapGuard(on: Window = window): () => void {
       meaning: meaning(control),
       neighbours: neighbours(control),
     };
+    const fresh = justAppeared(target);
     const unmeant =
       last &&
       tap.at - last.at < TAP_MS &&
@@ -100,7 +113,7 @@ export function installTapGuard(on: Window = window): () => void {
       (tap.control === last.control
         ? tap.meaning !== last.meaning
         : last.neighbours.get(control) !== standing(control));
-    if (unmeant || justAppeared(target)) {
+    if (unmeant || fresh) {
       event.preventDefault();
       event.stopImmediatePropagation();
       return;

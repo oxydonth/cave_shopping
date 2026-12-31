@@ -28,6 +28,8 @@ interface Preview {
   choices: Choices;
   /** The data it was built from, to see whether the other phone changed it since. */
   stamp: string;
+  /** Which build it is: each preview is new on the page. */
+  run: number;
 }
 
 const stampOf = (plan: WeekPlan | null, input: WeekInput): string =>
@@ -129,6 +131,7 @@ export function BuildSheet({
   const saving = useRef(false);
   const navigate = useNavigate();
   const running = useRef<AbortController | null>(null);
+  const runs = useRef(0);
   /** What is being planned now, to see the data change meanwhile. */
   const planning = useRef<{ seed: number; choices: Choices; stamp: string } | null>(null);
   // Closing the sheet stops the planning.
@@ -179,7 +182,7 @@ export function BuildSheet({
       const result = await port.build(input, controller.signal);
       if (controller.signal.aborted) return;
       planning.current = null;
-      setPreview({ input, result, choices: chosen, stamp });
+      setPreview({ input, result, choices: chosen, stamp, run: ++runs.current });
     } catch (error) {
       if (controller.signal.aborted) return;
       console.error(error);
@@ -281,7 +284,13 @@ export function BuildSheet({
       onClose={onClose}
       footer={
         ready ? (
-          <Button variant="main" onClick={() => void apply(asking ? asking.then : undefined)}>
+          // A new button for each preview, and deaf at first (tapGuard).
+          <Button
+            key={ready.run}
+            data-late
+            variant="main"
+            onClick={() => void apply(asking ? asking.then : undefined)}
+          >
             {t(asking ? 'ui.week.replace' : 'ui.week.use')}
           </Button>
         ) : (
@@ -297,7 +306,7 @@ export function BuildSheet({
       {preview === 'busy' && <StateView loading />}
       {preview === 'failed' && <p role="alert">{t('ui.week.buildFailed')}</p>}
       {ready && built && (
-        <>
+        <div key={ready.run} data-late className={styles.contents}>
           {changed && <p role="alert">{t('ui.week.changedMeanwhile')}</p>}
           {asking && <p role="alert">{t('ui.week.replaces')}</p>}
           {problems.length > 0 && <p>{t('ui.week.closest')}</p>}
@@ -322,7 +331,7 @@ export function BuildSheet({
           >
             {t('ui.week.changeChoices')}
           </Button>
-        </>
+        </div>
       )}
       {(preview === null || preview === 'failed') && (
         <>

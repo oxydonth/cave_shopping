@@ -254,3 +254,7 @@
 header:has(.weekSwitch) h1 {
   flex-basis: auto;
 }
+
+.contents {
+  display: contents;
+}

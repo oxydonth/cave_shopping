@@ -1,10 +1,11 @@
 // The week page, its sheets and the swap screen on the fake port.
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { hideBar } from '../base/index.ts';
+import { installTapGuard, TAP_MS } from '../base/tapGuard.ts';
 import { createFakePort, FAKE_TODAY, type FakePort, type Scenario } from '../fake/index.tsx';
 import { planAt } from '../model/plans.ts';
 import { PortProvider } from '../port.ts';
@@ -582,5 +583,23 @@ describe('a build that takes a while', () => {
     await next(user);
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
     expect(built.mock.calls[0]![1].aborted).toBe(true);
+  });
+
+  it('shows a preview that takes no tap until the finger has rested', async () => {
+    const stop = installTapGuard();
+    const { port } = open();
+    slow(port);
+    const tap = (target: HTMLElement, x: number) => fireEvent.click(target, { detail: 1, clientX: x });
+    tap(screen.getByRole('radio', { name: 'Next week' }), 100);
+    tap(screen.getByRole('button', { name: 'Build a week' }), 500);
+    const use = await screen.findByRole('button', { name: 'Use this week' });
+    tap(use, 900);
+    await act(async () => {});
+    expect(port.changes).toHaveLength(0);
+    await new Promise((done) => setTimeout(done, TAP_MS + 50));
+    tap(use, 900);
+    await act(async () => {});
+    expect(port.changes).toHaveLength(1);
+    stop();
   });
 });

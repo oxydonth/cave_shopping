@@ -136,8 +136,34 @@ describe('the tap guard', () => {
     tap('Build', { wait: TAP_MS });
     await act(async () => void (await vi.advanceTimersByTimeAsync(900)));
     expect(tap('Use', { x: 300, wait: 60 })).toBe(false);
-    expect(tap('Use', { x: 300, wait: TAP_MS - 61 })).toBe(false);
-    tap('Use', { x: 300, wait: 2 });
+    // Seen only after a moment without a tap on it.
+    expect(tap('Use', { x: 300, wait: TAP_MS - 1 })).toBe(false);
+    expect(tap('Use', { x: 300, wait: 2 })).toBe(false);
+    tap('Use', { x: 300, wait: TAP_MS });
+    expect(taps()).toEqual(['use']);
+  });
+
+  it('takes no tap on what says it was waited for, also amid impatient taps', async () => {
+    function Waited() {
+      const [built, setBuilt] = useState(false);
+      return (
+        <>
+          <button onClick={() => setTimeout(() => setBuilt(true), 900)}>Build</button>
+          <p>Planning</p>
+          {built && (
+            <button data-late onClick={() => counted('use')}>
+              Use
+            </button>
+          )}
+        </>
+      );
+    }
+    render(<Waited />);
+    tap('Build', { wait: TAP_MS });
+    tap('Planning', { x: 300, wait: 850 });
+    await act(async () => void (await vi.advanceTimersByTimeAsync(50)));
+    expect(tap('Use', { x: 500, wait: 300 })).toBe(false);
+    tap('Use', { x: 500, wait: TAP_MS });
     expect(taps()).toEqual(['use']);
   });
 
