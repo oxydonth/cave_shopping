@@ -217,6 +217,8 @@ async function listening(handle: (socket: Socket) => void): Promise<number> {
   return (server.address() as AddressInfo).port;
 }
 
+const MB = 1024 * 1024;
+
 describe('a database with no room', () => {
   it('is "not reached", also for who waits for a free connection', async () => {
     // Takes the connection and says nothing.
@@ -299,6 +301,7 @@ async function started(options: string[] = []) {
   open.push(async () => rmSync(root, { recursive: true, force: true }));
   mkdirSync(path.join(root, 'app'));
   writeFileSync(path.join(root, 'app/index.html'), '<!doctype html>');
+  writeFileSync(path.join(root, 'app/big.js'), Buffer.alloc(8 * MB, 'x'));
   writeFileSync(path.join(root, 'release.json'), JSON.stringify({ version: '0.0.0' }));
   writeFileSync(path.join(root, 'headers.json'), JSON.stringify({ rules: [] }));
   writeFileSync(path.join(root, 'key'), randomBytes(32).toString('hex'));
@@ -358,6 +361,24 @@ describe('the program', () => {
     expect(Number(peak)).toBeLessThan(130 * 1024);
     expect(await statusOf(socket, '/', 'one')).toBe(200);
   }, 60_000);
+
+  it('sends a large file to many slow readers without holding it in memory', async () => {
+    const { program, socket } = await started(['--max-old-space-size=80']);
+    // Four accounts, each with as many as it may have on their way.
+    const readers = Array.from({ length: 4 * 24 }, (_, i) => {
+      const made = connect(socket);
+      made.on('error', () => {});
+      made.write(`GET /big.js HTTP/1.1\r\nhost: test\r\ntailscale-user-login: ${i % 4}\r\n\r\n`);
+      made.pause();
+      return made;
+    });
+    open.push(async () => readers.forEach((made) => made.destroy()));
+    await new Promise((done) => setTimeout(done, 2 * 1000));
+    const peak = /VmHWM:\s+(\d+)/.exec(readFileSync(`/proc/${program.pid}/status`, 'utf8'))![1];
+    console.log('MEASURED', peak);
+    // In kB; the container has 160 MB.
+    expect(Number(peak)).toBeLessThan(140 * 1024);
+  }, 30_000);
 
   it('closes a connection beyond the most it holds', async () => {
     const { socket } = await started();

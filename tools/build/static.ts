@@ -1,8 +1,9 @@
 // Serves the files of one build. Used by the server (server/app) and by the test
 // server (serve.mjs); WP5 keeps using it.
-import { readFileSync, readdirSync } from 'node:fs';
+import { closeSync, createReadStream, fstatSync, openSync, readFileSync, readdirSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
+import { pipeline } from 'node:stream';
 
 export interface HeaderRule {
   /** An exact path, or a prefix ending in `*`. */
@@ -64,6 +65,29 @@ export function send(
   response.end(response.req.method === 'HEAD' ? undefined : body);
 }
 
+/**
+ * Sends a file piece by piece, as fast as it is taken: held whole for every slow
+ * reader, the files would fill the memory. False if the file is not there.
+ */
+function sendFile(response: ServerResponse, headers: Record<string, string>, file: string): boolean {
+  let fd: number;
+  try {
+    fd = openSync(file, 'r');
+  } catch {
+    // Gone since the list was read.
+    return false;
+  }
+  response.writeHead(200, { ...headers, 'Content-Length': fstatSync(fd).size });
+  if (response.req.method !== 'HEAD') {
+    // A reader that goes away ends both; there is nobody to tell.
+    pipeline(createReadStream(file, { fd }), response, () => {});
+  } else {
+    closeSync(fd);
+    response.end();
+  }
+  return true;
+}
+
 export function requestPath(request: IncomingMessage): string | null {
   try {
     return decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname);
@@ -91,14 +115,8 @@ export function createStaticHandler({ files, rules, config }: StaticOptions) {
       return send(response, 200, { ...headers, 'Content-Type': contentType(urlPath) }, configBody);
     }
     const file = reads && urlPath !== null ? files.get(urlPath === '/' ? '/index.html' : urlPath) : undefined;
-    if (file !== undefined) {
-      let body: Buffer | undefined;
-      try {
-        body = readFileSync(file);
-      } catch {
-        // Gone since the list was read.
-      }
-      if (body) return send(response, 200, { ...headers, 'Content-Type': contentType(file) }, body);
+    if (file !== undefined && sendFile(response, { ...headers, 'Content-Type': contentType(file) }, file)) {
+      return;
     }
     // A missing file must not be remembered for a year.
     send(
