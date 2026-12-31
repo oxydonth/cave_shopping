@@ -124,9 +124,18 @@ describe('the first server', () => {
   });
 
   it('gives 404 outside app/', async () => {
-    for (const urlPath of ['/release.json', '/../release.json', '/%2e%2e/%2e%2e/etc/passwd', '/api/me']) {
+    for (const urlPath of [
+      '/release.json',
+      '/../release.json',
+      '/%2e%2e/%2e%2e/etc/passwd',
+      '/api/nothing',
+    ]) {
       expect((await get(server.socket, urlPath)).status, urlPath).toBe(404);
     }
+  });
+
+  it('answers /api/ only to who comes through the private network', async () => {
+    expect((await get(server.socket, '/api/me')).status).toBe(403);
   });
 
   it('opens its socket to the owner and the group only', () => {

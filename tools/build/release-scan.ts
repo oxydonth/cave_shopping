@@ -11,6 +11,7 @@ export const HOSTS = new Set<string>([
   'localhost', // react-router: a base for parsing relative addresses
   'react.dev', // React: addresses in error messages
   'reactrouter.com', // react-router: an address in an error message
+  'www.postgresql.org', // pg: an address in a warning about SSL modes
   'www.w3.org', // XML namespaces
 ]);
 
