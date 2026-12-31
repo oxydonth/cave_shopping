@@ -130,7 +130,48 @@ describe('how much is read', () => {
     expect([reply.status, reply.body]).toEqual([413, { error: 'too_large' }]);
   });
 
-  it('not on after the answer: the connection ends', async () => {
+  it('and drops the rest of a body that an answer overtook, so that the answer arrives', async () => {
+    const s = await serve();
+    const body = JSON.stringify(padded(100_000));
+    const socket = connect(s.port, '127.0.0.1');
+    open.push(async () => void socket.destroy());
+    let text = '';
+    socket.on('data', (part) => (text += part));
+    const head = (target: string, length: number) =>
+      [`POST ${target} HTTP/1.1`, 'host: test', ...headersOf(phone('one')), `content-length: ${length}`]
+        .join('\r\n')
+        .concat('\r\n\r\n');
+    // Signed out: answered before the body is asked for.
+    socket.write(head('/api/push', body.length) + body.slice(0, 1000));
+    await expect.poll(() => text).toContain('signed_out');
+    expect(text.toLowerCase()).not.toContain('connection: close');
+    // The rest is taken, and the connection serves what comes after it.
+    text = '';
+    socket.write(body.slice(1000) + head('/api/nothing', 2) + '{}');
+    await expect.poll(() => text).toContain('404 Not Found');
+  });
+
+  it('but no longer than a request may take, sent no further or byte by byte', async () => {
+    // The times of a request at a twentieth.
+    const limits = {
+      ...LIMITS,
+      headersTimeout: LIMITS.headersTimeout / 20,
+      requestTimeout: LIMITS.requestTimeout / 20,
+      connectionsCheckingInterval: LIMITS.connectionsCheckingInterval / 20,
+    };
+    const s = await serve({}, undefined, limits);
+    const longest = headersOf(phone('one'), `content-length: ${2 * 1024 * 1024}`);
+    for (const every of [null, 100]) {
+      const sent = unfinished(s.port, '/api/push', longest);
+      const trickle = every === null ? undefined : setInterval(() => sent.socket.write('x'), every);
+      const end = await sent.ended(6_000);
+      clearInterval(trickle);
+      expect(end).toMatchObject({ status: 'HTTP/1.1 401 Unauthorized', closed: true });
+      expect(end.after).toBeLessThan(3_000);
+    }
+  }, 15_000);
+
+  it('not on without end after the answer: the connection ends', async () => {
     const s = await serve();
     const from = phone('login of person-a');
     const chunked = headersOf(from, 'transfer-encoding: chunked');

@@ -5,7 +5,7 @@ import { request, type IncomingHttpHeaders, type OutgoingHttpHeaders } from 'nod
 import type { AddressInfo } from 'node:net';
 import type { Database, Transaction } from '../app/database.ts';
 import { scryptKey } from '../app/password.ts';
-import { appServer } from '../app/server.ts';
+import { appServer, type LIMITS } from '../app/server.ts';
 import { createService, type Options } from '../app/service.ts';
 import type { Status } from '../app/status.ts';
 import { databaseFor } from './app-database.ts';
@@ -73,6 +73,7 @@ export const wrapping =
 export async function serve(
   over: Partial<Options> = {},
   wrap: Wrap = (database) => database,
+  limits?: typeof LIMITS,
 ): Promise<Served> {
   const w = await world(prepared);
   open.push(() => w.db.close());
@@ -107,7 +108,7 @@ export async function serve(
         files: (_, response) => void response.writeHead(404).end('file'),
         ...over,
       });
-      const server = appServer(service.handle);
+      const server = appServer(service.handle, limits);
       await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
       served.port = (server.address() as AddressInfo).port;
       running = async () => {

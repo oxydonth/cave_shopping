@@ -109,6 +109,17 @@ export function createService(options: Options) {
     response.once('close', () => clearTimeout(late));
   }
 
+  /**
+   * What is still coming of a body after its answer is read and dropped: a
+   * connection that ends while a phone is still sending can lose the answer on the
+   * way. Only for a body longer than any that is taken, or of no told length, the
+   * connection ends. Either way the request has `requestTimeout` to arrive.
+   */
+  function drop(request: IncomingMessage, response: ServerResponse): void {
+    if (request.complete || Number(request.headers['content-length']) <= LARGE_BODY) request.resume();
+    else response.setHeader('Connection', 'close');
+  }
+
   const cookie = (value: string, seconds: number) =>
     `${COOKIE}=${value}; ${rules.cookieAttributes}; Max-Age=${seconds}`;
 
@@ -199,22 +210,17 @@ export function createService(options: Options) {
   async function api(request: IncomingMessage, response: ServerResponse, path: string): Promise<void> {
     const common = { ...headersFor(headers, path), ...rules.headers };
     const done: (() => void)[] = [];
-    // A body that has not all arrived is not waited for: the connection ends.
-    const close = () => {
-      if (request.complete) request.resume();
-      else response.setHeader('Connection', 'close');
-    };
     try {
       const made = await answer(request, path, done);
       if (made.set !== null) response.setHeader('Set-Cookie', made.set);
-      close();
+      drop(request, response);
       inTime(response);
       send(response, made.status, common, JSON.stringify(made.body));
     } catch (error) {
       const { status, code, state } = refusalOf(error);
       const known = API.some((r) => r.path === path) ? path : 'unknown';
       log(`${known} ${status}${state ? ` ${state}` : ''}`);
-      close();
+      drop(request, response);
       inTime(response);
       send(response, status, common, JSON.stringify({ error: code }));
     } finally {
@@ -231,7 +237,8 @@ export function createService(options: Options) {
         count(request, response);
       } catch {
         log(`${forApi ? 'api' : 'file'} 503`);
-        const common = { ...headersFor(headers, path ?? '/'), ...rules.headers, Connection: 'close' };
+        const common = { ...headersFor(headers, path ?? '/'), ...rules.headers };
+        drop(request, response);
         send(response, 503, common, JSON.stringify({ error: 'busy' }));
         return;
       }
