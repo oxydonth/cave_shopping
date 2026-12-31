@@ -552,14 +552,19 @@ async function copy(s: Served) {
   return image;
 }
 
-/** `caveshop restore`: the copy takes the database's place. */
-async function restore(s: Served, image: Awaited<ReturnType<typeof copy>>): Promise<void> {
+/**
+ * `caveshop restore`: the copy takes the database's place. Without `carried`, as
+ * if the epochs of the replaced database were forgotten.
+ */
+async function restore(s: Served, image: Awaited<ReturnType<typeof copy>>, carried = true): Promise<void> {
   const [old] = await asOwner(s.w.db, () =>
     rows<{ r: unknown }>(s.w.db, 'select private.list_epochs() as r'),
   );
   const db = await image.open();
   open.push(() => db.close());
-  await asOwner(db, () => db.query('select private.after_restore($1)', [JSON.stringify(old!.r)]));
+  await asOwner(db, () =>
+    db.query('select private.after_restore($1)', [JSON.stringify(carried ? old!.r : [])]),
+  );
   s.w = { ...s.w, db };
   await s.restart();
 }
@@ -635,7 +640,9 @@ describe('a restored copy, and "Delete all data"', () => {
 
   it("erases one's own weight after a wrong claim was taken back", async () => {
     const s = await serve();
-    const [a] = await pair(s);
+    const [a, b] = await pair(s);
+    const others = held(b, 'weight_entries');
+    expect(others.length).toBeGreaterThan(0);
     expect(held(a, 'weight_entries').length).toBeGreaterThan(0);
     a.online = false;
     await edit(
@@ -649,6 +656,9 @@ describe('a restored copy, and "Delete all data"', () => {
     expect(a.engine.snapshot().me).toBeNull();
     expect(a.engine.state().unsent).toBe(0);
     expect(await a.engine.undo('unknown')).toEqual({ ok: false, reason: 'unknown' });
+    // The other phone keeps its own.
+    await b.engine.sync();
+    expect(held(b, 'weight_entries')).toEqual(others);
   });
 
   it('brings nothing back after a wipe, not even from a phone that was offline', async () => {
@@ -695,6 +705,95 @@ describe('a restored copy, and "Delete all data"', () => {
     await b.engine.sync();
     expect([...(await onServer(s, 'pots')).keys()]).toEqual([id]);
   });
+});
+
+/**
+ * Entries are added, synced, copied, restored and deleted in any order. A record
+ * of its own says what the server and each phone must hold: after a restore, what
+ * the copy had and what a phone still has.
+ */
+async function lives(seed: number, carried = true): Promise<void> {
+  const random = seeded(seed);
+  const s = await serve();
+  const phones = await pair(s);
+  const kept = [new Set<string>(), new Set<string>()];
+  let server = new Set<string>();
+  const copies = [{ image: await copy(s), server: new Set<string>() }];
+  const trail: number[] = [];
+
+  const sync = async () => {
+    await settle(...phones);
+    server = new Set([...server, ...kept[0]!, ...kept[1]!]);
+    kept.forEach((mine) => server.forEach((id) => mine.add(id)));
+  };
+  const signInAgain = async () => {
+    for (const d of phones) {
+      await d.engine.sync();
+      await d.signIn();
+      await d.engine.sync();
+    }
+  };
+
+  for (let step = 0; step < 10; step++) {
+    const what = random(8);
+    trail.push(what);
+    if (what < 3) {
+      const [i, id] = [random(2), newId()];
+      await edit(phones[i]!, (tx) => void tx.put('pots', id, { name: 'entry' }));
+      kept[i]!.add(id);
+    } else if (what === 3) await sync();
+    else if (what === 4) copies.push({ image: await copy(s), server: new Set(server) });
+    else if (what < 7) {
+      const found = copies[random(copies.length)]!;
+      await restore(s, found.image, carried);
+      server = new Set(found.server);
+      await signInAgain();
+      await sync();
+    } else {
+      await sync();
+      await wipe(s, phones[0]);
+      server.clear();
+      kept.forEach((mine) => mine.clear());
+      for (const d of phones) {
+        await d.engine.forget();
+        expect(await d.signIn()).toBe(true);
+        await d.engine.sync();
+      }
+    }
+  }
+  await sync();
+
+  const entries = async () =>
+    [...(await onServer(s, 'pots')).values()].filter((p) => p.name === 'entry').map((p) => p.id);
+  const expected = [...server].sort();
+  const note = `seed ${seed} (${trail.join('')})`;
+  expect((await entries()).sort(), `${note}: server`).toEqual(expected);
+  for (const d of phones) {
+    const mine = held(d, 'pots').filter((p) => p.name === 'entry' && !p.deleted);
+    expect(mine.map((p) => p.id).sort(), `${note}: phone`).toEqual(expected);
+  }
+}
+
+const SEEDS = [1, 6, 8, 13, 18, 20];
+
+describe('copies, restores and wipes in any order', () => {
+  it('end with every entry that a copy or a phone still had', async () => {
+    for (const seed of SEEDS) {
+      await lives(seed);
+      await closeServed();
+    }
+  }, 300_000);
+
+  it('lose entries where a restore forgets the epochs of what it replaces', async () => {
+    await expect(
+      (async () => {
+        for (const seed of SEEDS) {
+          await lives(seed, false);
+          await closeServed();
+        }
+      })(),
+    ).rejects.toThrow(/seed \d+/);
+  }, 300_000);
 });
 
 // Weight on the phone -------------------------------------------------------------------
