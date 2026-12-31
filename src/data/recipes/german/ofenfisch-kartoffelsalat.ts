@@ -11,7 +11,7 @@ export default {
   items: [
     {
       ingredientId: 'potato-waxy',
-      grams: 600,
+      grams: 560,
     },
     {
       ingredientId: 'saithe-frozen',

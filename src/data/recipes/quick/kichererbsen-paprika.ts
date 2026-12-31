@@ -15,7 +15,7 @@ export default {
     },
     {
       ingredientId: 'rapeseed-oil',
-      grams: 10,
+      grams: 8,
     },
     {
       ingredientId: 'sweet-paprika',

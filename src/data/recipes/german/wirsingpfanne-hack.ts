@@ -15,7 +15,7 @@ export default {
     },
     {
       ingredientId: 'potato-waxy',
-      grams: 450,
+      grams: 420,
     },
     {
       ingredientId: 'beef-mince',

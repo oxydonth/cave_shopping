@@ -11,7 +11,7 @@ export default {
   items: [
     {
       ingredientId: 'potato-waxy',
-      grams: 800,
+      grams: 750,
     },
     {
       ingredientId: 'egg',

@@ -21,7 +21,7 @@ export default {
     },
     {
       ingredientId: 'rolled-oats',
-      grams: 110,
+      grams: 115,
     },
     {
       ingredientId: 'walnuts',

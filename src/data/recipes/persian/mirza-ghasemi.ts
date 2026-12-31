@@ -24,7 +24,7 @@ export default {
     },
     {
       ingredientId: 'flatbread',
-      grams: 140,
+      grams: 150,
       plate: true,
     },
     {

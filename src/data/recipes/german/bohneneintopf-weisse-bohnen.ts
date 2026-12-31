@@ -11,7 +11,7 @@ export default {
   items: [
     {
       ingredientId: 'potato-waxy',
-      grams: 500,
+      grams: 400,
     },
     {
       ingredientId: 'white-beans-can',
@@ -27,7 +27,7 @@ export default {
     },
     {
       ingredientId: 'rapeseed-oil',
-      grams: 24,
+      grams: 16,
     },
     {
       ingredientId: 'tomato-paste',

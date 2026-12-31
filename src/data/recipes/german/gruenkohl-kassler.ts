@@ -11,7 +11,7 @@ export default {
   items: [
     {
       ingredientId: 'potato-waxy',
-      grams: 500,
+      grams: 450,
     },
     {
       ingredientId: 'kale-frozen',

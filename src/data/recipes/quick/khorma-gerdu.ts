@@ -12,7 +12,7 @@ export default {
   items: [
     {
       ingredientId: 'dates',
-      grams: 100,
+      grams: 95,
       raw: true,
     },
     {

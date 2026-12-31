@@ -57,7 +57,7 @@ export default {
     },
     {
       ingredientId: 'dried-lime',
-      grams: 12,
+      grams: 15,
       group: 'main',
     },
     {

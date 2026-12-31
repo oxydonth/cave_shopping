@@ -43,7 +43,7 @@ export default {
     },
     {
       ingredientId: 'rapeseed-oil',
-      grams: 15,
+      grams: 20,
     },
     {
       ingredientId: 'salt',

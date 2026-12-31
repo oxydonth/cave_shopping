@@ -11,7 +11,7 @@ export default {
   items: [
     {
       ingredientId: 'potato-waxy',
-      grams: 600,
+      grams: 500,
     },
     {
       ingredientId: 'kidney-beans-can',
@@ -27,7 +27,7 @@ export default {
     },
     {
       ingredientId: 'rapeseed-oil',
-      grams: 20,
+      grams: 16,
     },
     {
       ingredientId: 'wine-vinegar',

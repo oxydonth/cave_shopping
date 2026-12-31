@@ -6,6 +6,5 @@
     "types": ["vite/client"]
   },
   "files": null,
-  "include": ["src"],
-  "exclude": ["src/data/recipes/tools/new-recipe.ts"]
+  "include": ["src"]
 }
