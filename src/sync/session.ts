@@ -1,0 +1,251 @@
+// `openSync`: the store, the engine and the calls of the account as one `Sync`
+// (WP-5 sections 4 to 6). What the server must agree to is asked there first, and
+// then taken into the store; everything else works without it.
+import { todayBerlin } from '../app/today.ts';
+import type { Id, LookupReply } from '../domain/types.ts';
+import { buildExport, type ExportKind } from './backup.ts';
+import { createEngine, SEND_LIMIT } from './engine.ts';
+import { NoStorage } from './errors.ts';
+import type { Reply, SignInReply, Sync } from './index.ts';
+import { eventStream } from './live.ts';
+import { newDevice } from './stamp.ts';
+import { openStore, STORE_NAME, type Store } from './store.ts';
+
+export interface SyncConfig {
+  /** Where the service is; empty where it also delivers the app. */
+  baseUrl: string;
+  /** The app's release: after an update, refused rows are tried again. */
+  release?: string;
+}
+
+/** What the browser gives; the tests give their own. */
+export interface SyncEnv {
+  fetch?: typeof fetch;
+  EventSource?: typeof EventSource;
+  /** Whose events start a sync; left out, the window. */
+  page?: Pick<Window, 'addEventListener' | 'removeEventListener'>;
+  /** The name of the phone's store. */
+  database?: string;
+}
+
+export interface OpenSync extends Sync {
+  /** Syncs now; what went wrong is in the state. */
+  sync(): Promise<void>;
+  close(): void;
+}
+
+/** How long a sign-out waits for what is unsent to be sent. */
+const SEND_FIRST = 10 * 1000;
+/** A sign-in waits for the sign-out before it, so this is short. */
+const SIGN_OUT_LIMIT = 10 * 1000;
+/** The queue of codes to look up (WP-15). */
+const CODES = 'cave_shopping:barcode:';
+
+function forgetCodes(): void {
+  try {
+    const storage = globalThis.localStorage;
+    const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i)!);
+    for (const key of keys) if (key.startsWith(CODES)) storage.removeItem(key);
+  } catch {
+    // A browser that gives no such storage holds none of them either.
+  }
+}
+
+/** So that the browser does not clear the store where room runs short. */
+function persist(): void {
+  void globalThis.navigator?.storage?.persist?.().catch(() => {});
+}
+
+/** Until `done` ends, or for `ms`. */
+async function within(done: Promise<unknown>, ms: number): Promise<void> {
+  let late: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([done, new Promise<void>((end) => (late = setTimeout(end, ms)))]);
+  clearTimeout(late);
+}
+
+export async function openSync(cfg: SyncConfig, env: SyncEnv = {}): Promise<OpenSync> {
+  const request = env.fetch ?? ((input, init) => fetch(input, init));
+
+  async function send(path: string, body?: object, limit = SEND_LIMIT) {
+    const posted = body && {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    };
+    const response = await request(cfg.baseUrl + path, {
+      ...posted,
+      cache: 'no-store',
+      // A sign-out is sent even where the app is closed right after.
+      keepalive: path === '/api/signout',
+      signal: AbortSignal.timeout(limit),
+    });
+    // A page of somebody else's, as in a hotel's network, is no answer.
+    const answer: unknown = await response.json().catch((error: unknown) => {
+      if (response.ok) throw error;
+      return {};
+    });
+    return { status: response.status, body: answer };
+  }
+
+  let store: Store;
+  try {
+    store = await openStore(newDevice, env.database ?? STORE_NAME);
+  } catch (error) {
+    throw new NoStorage(error);
+  }
+  const Source = env.EventSource ?? globalThis.EventSource;
+  const listen = Source && eventStream(`${cfg.baseUrl}/api/live`, Source);
+  const engine = await createEngine({ store, send, release: cfg.release, listen });
+
+  const account = () => engine.state().account;
+  // What a round could not do is in the state.
+  const sync = () => engine.sync().catch(() => {});
+
+  /** A sign-out on its way: it must not end what a sign-in after it begins. */
+  let leaving: Promise<unknown> = Promise.resolve();
+
+  /** A call that needs the session. Null: not reached, or the session has ended. */
+  async function ask(path: string, body: object) {
+    let reply;
+    try {
+      reply = await send(path, body);
+    } catch {
+      return null;
+    }
+    if (reply.status !== 401) return reply;
+    await engine.lapsed();
+    return null;
+  }
+
+  /** As `ask`, for what has no reply of its own to say that it did not get there. */
+  async function must<T>(path: string, body: object): Promise<T> {
+    const reply = await ask(path, body);
+    if (reply?.status !== 200) throw new Error('The server is not reached');
+    return reply.body as T;
+  }
+
+  /** For the calls that take the password. */
+  async function confirmed(path: string, body: object): Promise<Reply> {
+    if (account() === 'out') return 'wrong';
+    const reply = await ask(path, body);
+    if (reply?.status === 400) return 'wrong';
+    if (reply?.status !== 200) return 'offline';
+    const { result, waitSeconds } = reply.body as { result: string; waitSeconds: number };
+    if (result === 'wait') return { waitSeconds };
+    // `nothing`: there was no wipe left to settle.
+    return result === 'wrong' ? 'wrong' : 'ok';
+  }
+
+  async function exported(kind: ExportKind): Promise<File> {
+    await engine.look();
+    const { tables, me } = engine.shown();
+    return buildExport(tables, kind, me, todayBerlin());
+  }
+
+  const page = env.page ?? globalThis.window;
+  if (page) engine.start(page);
+  if (account() !== 'out') persist();
+
+  return {
+    state: engine.state,
+    onState: engine.onState,
+    snapshot: engine.snapshot,
+    subscribe: engine.subscribe,
+    onSynced: engine.onSynced,
+    edit: engine.edit,
+    undo: engine.undo,
+    keepWeightHere: engine.keepWeightHere,
+    sync,
+    close: engine.close,
+
+    async signIn(name, password, confirm): Promise<SignInReply> {
+      await leaving;
+      await engine.look();
+      // As the server reads it.
+      const typed = name.normalize('NFKC').trim();
+      // The entries here would be taken for the other person's.
+      if (engine.holds() !== null && engine.holds() !== typed) return 'otherPhone';
+      let reply;
+      try {
+        reply = await send('/api/signin', { name, password, confirm });
+      } catch {
+        return 'offline';
+      }
+      if (reply.status === 400) return 'wrong';
+      if (reply.status !== 200) return 'offline';
+      const { result, waitSeconds } = reply.body as { result: string; waitSeconds: number };
+      if (result === 'wait') return { waitSeconds };
+      if (result !== 'ok') return result as 'wrong' | 'confirmPhone' | 'otherPhone';
+      // Another tab was quicker, with someone else.
+      if (!(await engine.signedIn(typed))) return 'otherPhone';
+      persist();
+      void sync();
+      return 'ok';
+    },
+
+    async changePassword(current, next) {
+      return confirmed('/api/password', { current, next });
+    },
+
+    async signOut({ discardUnsent }) {
+      await engine.look();
+      // A tab that a newer app has overtaken cannot tell what is left.
+      if (account() === 'out' && !engine.outdated()) return 'ok';
+      if (!discardUnsent && engine.state().unsent > 0) {
+        await within(sync(), SEND_FIRST);
+        if (engine.state().unsent > 0) return 'unsent';
+      }
+      await engine.forget();
+      forgetCodes();
+      // Not waited for: the phone is signed out with or without the server.
+      leaving = send('/api/signout', {}, SIGN_OUT_LIMIT).catch(() => {});
+      return 'ok';
+    },
+
+    async claimPerson(id: Id) {
+      if (account() !== 'in') return false;
+      // The two may only just have been entered here.
+      await sync();
+      const { claimed } = await must<{ claimed: boolean }>('/api/claim', { personId: id });
+      if (!claimed) return false;
+      await engine.claimed(id);
+      await sync();
+      return true;
+    },
+
+    async setShare(on) {
+      if (account() !== 'in' || engine.snapshot().me === null) return false;
+      const { done } = await must<{ done: boolean }>('/api/share', { table: 'weight_entries', on });
+      if (done) await sync();
+      return done;
+    },
+
+    exportAll: () => exported('household'),
+    exportOwn: () => exported('weight'),
+
+    async deleteAll(password) {
+      const reply = await confirmed('/api/wipe', { password });
+      if (reply !== 'ok') return reply;
+      await engine.wiped();
+      forgetCodes();
+      await sync();
+      return 'ok';
+    },
+
+    async settleWipe(password, keep) {
+      const body = { password, wipes: engine.wipes(), keepDeleted: keep === 'deleted' };
+      const reply = await confirmed('/api/settle-wipe', body);
+      if (reply === 'ok') await sync();
+      return reply;
+    },
+
+    async lookupBarcode(code): Promise<LookupReply | { status: 'offline' }> {
+      if (!engine.snapshot().settings.onlineLookup) return { status: 'off' };
+      // The server goes by the household's switch as it has it.
+      await sync();
+      const reply = await ask('/api/barcode', { code });
+      if (!reply) return { status: 'offline' };
+      return reply.status === 200 ? (reply.body as LookupReply) : { status: 'error' };
+    },
+  };
+}

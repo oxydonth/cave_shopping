@@ -4,9 +4,11 @@ import type { SyncData } from './map.ts';
 import type { TableName } from './tables.ts';
 import type { Tx } from './tx.ts';
 
+export { NoStorage, NotErased } from './errors.ts';
 export { rowId } from './ids.ts';
 export type { SyncData } from './map.ts';
 export { openMemorySync, type MemorySync, type Sample, type SampleRow } from './memory.ts';
+export { openSync, type OpenSync, type SyncConfig } from './session.ts';
 export type { Row, Rows, TableName } from './tables.ts';
 export type { Tx } from './tx.ts';
 
@@ -54,7 +56,9 @@ export interface Sync {
   undo(opId: Id): Promise<UndoReply>;
   signIn(name: string, password: string, confirm?: true): Promise<SignInReply>;
   changePassword(current: string, next: string): Promise<Reply>;
+  /** Rejects with `NotErased` where the entries could not be erased; it stays signed in. */
   signOut(o: { discardUnsent: boolean }): Promise<Reply>;
+  /** False: taken. Rejects where the server is not reached, as `setShare` does. */
   claimPerson(id: Id): Promise<boolean>;
   setShare(on: boolean): Promise<boolean>;
   keepWeightHere(on: boolean): Promise<void>;
