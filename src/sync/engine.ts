@@ -77,6 +77,10 @@ export function fromServer(row: Record<string, unknown>): StoredRow {
 export const toServer = (row: StoredRow): Record<string, unknown> =>
   Object.fromEntries(Object.entries(row).map(([column, value]) => [snake(column), value]));
 
+/** Whether the phone's storage takes nothing more. */
+const noRoom = (error: unknown): boolean =>
+  (error as { name?: unknown } | null)?.name === 'QuotaExceededError';
+
 /** Rows that not everyone in the household may see: weight, goals, notes. */
 const isPrivate = (table: string): boolean => isTableName(table) && TABLES[table].read !== 'household';
 
@@ -199,7 +203,7 @@ export async function createEngine(options: EngineOptions) {
     const changed = new Set<string>();
     let stored = false;
     let told = false;
-    await store.change((draft) => {
+    const change = store.change((draft) => {
       // Asked here, where what other tabs stored is read.
       if (!always && !ours()) return;
       stored = true;
@@ -223,6 +227,11 @@ export async function createEngine(options: EngineOptions) {
         changed,
       );
       told = whose() !== was;
+    });
+    await change.catch((error: unknown) => {
+      if (noRoom(error)) server = 'storageFull';
+      refresh();
+      throw error;
     });
     refresh(changed);
     if (told) store.announce();
@@ -572,7 +581,7 @@ export async function createEngine(options: EngineOptions) {
         // A full server still says why.
         if (server === 'full') await readNotices().catch(() => {});
       } else {
-        server = error instanceof Again ? 'unreachable' : before;
+        server = noRoom(error) ? 'storageFull' : error instanceof Again ? 'unreachable' : before;
         throw error;
       }
     } finally {

@@ -154,7 +154,7 @@ A different `household_id` than the stored one counts as `reset`.
 1. One tab syncs at a time (Web Lock): 500 ms after an edit, app visible, back online, live signal, every 60 s while visible. Failures retry after 2 s, rising to 60 s. A tab knows whom it is for: account and identity are checked inside every change and before every send, and a tab of the former person shows and stores nothing. The tab that changes them tells the others.
 2. Pull all pages, then apply them in one transaction with the same group rule. Unsent stamps more than 2 minutes ahead of `server_now`, which the server would change, are moved back together by the same amount (`moveBack`) and stored before they are sent: the server gives a future stamp the time it arrives, so a second try would otherwise beat the other phone's entry. `Clock.correct` forgets times seen that are ahead of the server. Push the `dirty` rows, **the whole set sorted by table so that parents go first**, in calls of at most 500 rows and 1 MB.
 3. On reply take the server's row; clear `dirty` only if `rev` is unchanged, otherwise merge and stay `dirty`.
-4. A rejected row stays, is shown, and is retried after an edit or update; `23503` (parent missing) is retried at every sync. If a whole call is refused with 400 or 413, the phone halves it until the bad row is alone. **Nothing is dropped silently.** 507 gives `full`: entries stay on the phone. `put` removes NUL and half characters from all text.
+4. A rejected row stays, is shown, and is retried after an edit or update; `23503` (parent missing) is retried at every sync. If a whole call is refused with 400 or 413, the phone halves it until the bad row is alone. **Nothing is dropped silently.** 507 gives `full`: entries stay on the phone. A phone that can store nothing more says `storageFull`. `put` removes NUL and half characters from all text.
 5. After every pull with status `ok` or `restored`, erase the *other* person's weight rows unless that person shares; one's own follow the table in section 3. With "do not keep weight on this device" weight rows are dropped on arrival and stored ones erased, except unsent ones, which go after they are sent. Switching it off again sets the cursor to 0, so that old ones return.
 6. Tell WP6 which tables changed, so that `deriveList` runs.
 
@@ -184,7 +184,7 @@ interface Tx { put(table, idOrFixed, patch): Id; remove(table, id): void; auto(f
 interface SyncState { account: 'in' | 'out' | 'signInAgain'; wrongPerson: boolean;   // true: only the owner can correct "I am …"
   unsent: number; rejected: number; lastSync: string | null;
   notices: { code: string; since: string }[]; planConflicts: { weekStart: DateStr; planIds: Id[] }[]; overruled: Id[];
-  server: 'ok' | 'syncing' | 'offline' | 'unreachable' | 'full' | 'upgrade' | 'reset' | 'restored' | 'wipeUnknown' | 'noHousehold' }
+  server: 'ok' | 'syncing' | 'offline' | 'unreachable' | 'full' | 'storageFull' | 'upgrade' | 'reset' | 'restored' | 'wipeUnknown' | 'noHousehold' }
 type SignInReply = 'ok' | 'wrong' | 'confirmPhone' | 'otherPhone' | { waitSeconds: number } | 'offline';
 ```
 **`SyncData`: everything the screens may read.** WP6's `Snapshot` extends it. Step 1 creates all fields; each is empty until its package fills it.

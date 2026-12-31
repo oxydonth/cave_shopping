@@ -27,6 +27,8 @@ export interface SyncState {
     | 'offline'
     | 'unreachable'
     | 'full'
+    /** This phone's own storage takes nothing more. */
+    | 'storageFull'
     | 'upgrade'
     | 'reset'
     | 'restored'

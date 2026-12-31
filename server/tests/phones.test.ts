@@ -685,6 +685,24 @@ describe('what the server does not take', () => {
     expect(a.engine.state()).toMatchObject({ unsent: 0, rejected: 0 });
   });
 
+  it('says that the phone is full, instead of ok', async () => {
+    const s = await serve();
+    const [a] = await pair(s);
+    const full = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
+      throw new DOMException('no room', 'QuotaExceededError');
+    });
+    try {
+      await expect(a.engine.sync()).rejects.toThrow('no room');
+      expect(a.engine.state().server).toBe('storageFull');
+      await expect(edit(a, (tx) => void tx.put('pots', newId(), { name: 'new' }))).rejects.toThrow('no room');
+      expect(a.engine.state().server).toBe('storageFull');
+    } finally {
+      full.mockRestore();
+    }
+    await a.engine.sync();
+    expect(a.engine.state().server).toBe('ok');
+  });
+
   it('keeps entries while the server is full', async () => {
     const s = await serve();
     const [a, b] = await pair(s);
