@@ -14,6 +14,11 @@ export type Label = 'pork' | 'alcohol' | 'meat' | 'fish' | 'nuts' | 'gluten' | '
 // alcohol = drinks and foods made with them; vinegar of any kind does not count, and the screen where a
 // person excludes alcohol says so and offers to avoid vinegar as well
 
+// Little lactose, see docs/plans/lactose-free.md: a person can tick each group as fine
+export type LactoseGroup = 'butter' | 'ripened' | 'hidden';
+/** Recipe's food -> food used instead, for a whole pot. */
+export type Swaps = Record<Id, Id>;
+
 export interface Ingredient {
   id: Id;
   name: { de: string; en: string; fa?: string };
@@ -34,6 +39,10 @@ export interface Ingredient {
   retired?: true; // resolves in existing plans, never chosen for new batches
   rawAnimal?: true; // raw meat, poultry, mince or fish: strict dates and wording, never refrozen after thawing
   family?: string; // varieties a person sees as one food, e.g. all kinds of onion
+  versionOf?: Id; // a product of its own that replaces this food, such as lactose-free milk; one level only. Values, labels and family
+  // are inherited unless known. Built-in recipes never name one
+  lactose?: LactoseGroup | 'free'; // only with the label `lactose`. free = lactose-free product; the others =
+  // little lactose. Absent with the label = full lactose, the careful side
 }
 
 export interface Recipe {
@@ -71,7 +80,10 @@ export interface Person {
   excludedRecipes: Id[];
   avoids: Avoid[];
   usual: Partial<Record<'breakfast' | 'lunch' | 'snack', { recipeId: Id; servings: number }>>;
-} // eaten every day in this slot until
+  // Dairy only lactose-free, except the groups in `fine`. "No milk at all" is the label `lactose` in excludedLabels.
+  // Both come from the one stored field `people.milk`, through `milkRules` in milk.ts
+  lactoseFree?: { fine: LactoseGroup[] };
+} // `usual` is eaten every day in this slot until
 // changed; weekInput.ts turns it into `keep`, amount fixed. recipeId is the root; the newest version is used
 export interface Avoid {
   // the food selector: what one person does not want to eat
@@ -85,7 +97,15 @@ export interface Batch {
   scale: number;
   cookDate: DateStr;
   cooked?: boolean;
-} // recipeId and cooked merge together, cooked wins
+  // Same edible grams and marks as the recipe's food. A person may choose one (another meat); lactose-free
+  // versions are derived afterwards by deriveSwaps. Fixed once cooked
+  swaps?: Swaps;
+} // recipeId, cooked and swaps merge together, cooked wins
+/** Foods whose version would be new in a pot due today or earlier: "Which did you use?" */
+export interface Ask {
+  batchId: Id;
+  foods: Id[];
+}
 export interface Meal {
   personId: Id;
   date: DateStr;
@@ -175,6 +195,7 @@ export interface HouseholdItem {
   useBy: DateStr | null;
   grams?: number;
   thrownOn?: DateStr;
+  madeOf?: { recipeId: Id; swaps: Swaps }; // a kept portion: what went into it, so notFor can tell who must not eat it
 } // things no recipe uses; never planned with. grams: kept portions, cooked weight,
 // count towards the freezer; thrownOn: thrown away, for the trial
 export interface Need {

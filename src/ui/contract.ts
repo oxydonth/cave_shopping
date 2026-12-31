@@ -2,7 +2,7 @@
 // the stand-in of model/logic.ts until WP4 is.
 import type { Id, Problem, WeekPlan } from '../domain/types.ts';
 
-export type { Ask, LactoseGroup, Swaps } from './lactose.ts';
+export type { Ask, LactoseGroup, Swaps } from '../domain/types.ts';
 
 export type { Reply, SignInReply, SyncState, UndoReply } from '../sync/index.ts';
 export type { SyncData } from '../sync/index.ts';

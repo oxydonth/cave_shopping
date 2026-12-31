@@ -32,6 +32,21 @@ Stored in `people` as **one** merge group: `milk` (`all`, `lactoseFree`, `none`)
 
 **Empty** depends on one constant, `MILK_CHOICE` in `src/domain/milk.ts`, read by `map.ts` and the screens. `false` until step L4: the question is hidden, empty means "Everything", nothing is blocked. `true`: the question shows, empty means "Lactose-free", nothing ticked, Build is off until answered.
 
+### What the database stores
+
+Written first, for the WP5 part of L1. All four are empty (`null`) by default; types in `src/domain/types.ts`, arrays of the allowed words in `src/domain/milk.ts`.
+
+| Column | Type | Allowed | Merge group |
+|---|---|---|---|
+| `people.milk` | text | `null` = not answered, `all`, `lactoseFree`, `none` | `milk`, with `milk_fine` |
+| `people.milk_fine` | text[] | `butter`, `ripened`, `hidden`, each at most once. A list, perhaps empty, exactly when `milk` is `lactoseFree`; else `null` | `milk` |
+| `batches.swaps` | jsonb | Object, food id → food id, both not empty and never the same. `null` and `{}` both mean "as in the recipe"; `map.ts` leaves the field out then | that of `recipe_id`, `scale`, `cooked_on` |
+| `household_items.made_of` | jsonb | `{ "recipeId": id, "swaps": object as above }`, `swaps` always there, perhaps `{}`. `null` = "contents unknown" | one of its own, `madeOf` |
+
+A food id is a slug or a UUID of the household's own food. It is not checked against the list: another phone may know more foods. `exclusions` refuses the label `lactose`.
+
+`map.ts` calls `milkRules(row.milk, row.milkFine)`: `noMilk` adds the label `lactose` to `excludedLabels`, `lactoseFree` goes to `Person.lactoseFree`, and `answered: false` keeps Build off. The answer has to reach the screens as well; `PersonProfile` is the place.
+
 ## 3. Swaps
 
 `Batch.swaps` says what the pot uses instead; for ratings and variety it stays the same dish. **One product per pot, for everyone.**
