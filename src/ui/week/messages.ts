@@ -10,4 +10,6 @@ export default {
   'ui.week.dinner': 'Dinner',
   'ui.week.snack': 'Snack',
   'ui.week.swap': 'Swap',
+  'ui.week.problem': 'Something in this week does not fit.',
+  'ui.week.problemOn': 'Something does not fit on {day}.',
 } as const;

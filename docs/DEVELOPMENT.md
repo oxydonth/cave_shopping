@@ -53,15 +53,17 @@ Each interface package has a folder with `slot.tsx` (default export: an `AppSlot
 
 Each step of [WP-6](plans/WP-6.md) owns folders under `src/ui`. A folder has `messages.ts` (keys `ui.<folder>.*`), `routes.tsx` (every element inside `<PortGate>`; none in `status` and `eating-out`), and `index.ts` for what other folders may import. All are wired already: nobody edits `slot.tsx` or `messages.ts` one level up.
 
-| Step | Folders | Gives other folders |
-|---|---|---|
-| 2a | `start`, `settings` | – |
-| 2b | `week` | the route `week/swap` (`swapPath`) |
-| 2c | `recipe`, `weigh` | `MarkCooked`; `MealExtras` panels |
-| 2d | `list` | – |
-| 2e | `status` | `StatusArea` (top of week and list) |
-| 2f | `eating-out` | `EatOutButton` |
-| 2g | `foods` | `DontWant` |
+| Step | Folders | Other shared files it owns | Gives other folders (`index.ts`) |
+|---|---|---|---|
+| 2a | `start`, `settings` | – | – |
+| 2b | `week` | `model/swapCandidates.ts`, `model/mainAction.ts` | `weekInput`, `problemText`, route `week/swap` (`swapPath`) |
+| 2c | `recipe`, `weigh` | – | `MarkCooked` |
+| 2d | `list` | `model/deriveList.ts` | – |
+| 2e | `status` | `model/undo.ts` | `StatusArea` (top of week and list) |
+| 2f | `eating-out` | `model/eatingOut.ts` | `EatOutButton({date})` for a day header, `EatOutMealActions({planId, mealKey, onDone})` for the meal sheet |
+| 2g | `foods` | `model/foodFit.ts`, `model/foodChoice.ts` | `DontWant`, `FoodSelector({personId})`, `RulesPicker({personId})`, `ThisWeekSheet({open, onClose})` |
+
+What another step gives is already there as a stand-in with its final signature: use it, and let its owner fill it in. Panels of other packages (`MealExtras` and the rest) come from WP1's slot components.
 
 A screen, as in the example in each folder:
 
@@ -83,10 +85,10 @@ export function XScreen() {
 ```
 
 - **Base** (`base/index.ts`): `Screen`, `Button`, `LinkButton`, `Sheet`, `Rows`, `Row`, `CheckRow`, `Field`, `NumberField`, `SelectField`, `Stepper`, `Segments`, `Card`, `Badge`, `StateView`, `SyncLabel`, `DishName`, `ProductName`, `showBar`. `#/kit` in the e2e build shows them. Colours and sizes are the variables of `base/tokens.css`; own styles go in a CSS module in your folder, with logical properties.
-- **Planning logic** comes only from `model/logic.ts`: simple stand-ins until WP4 and WP11 are merged. **Types of unmerged packages** (snapshot, sync state) come from `port.ts`. **Today** is `useToday()`. Links: `paths.ts`; read a query with `new URLSearchParams(useLocation().search)` (`useSearchParams` fails the release check). Pure helpers of your step go in `model/<name>.ts`.
+- **Planning logic** comes only from `model/logic.ts` (WP4) and `model/inventory.ts` (WP11): stand-ins with the real signatures until those are merged; then they become re-exports. **Types of unmerged packages** come from `port.ts`. **Today** is `useToday()`. Links: `paths.ts`; read a query with `new URLSearchParams(useLocation().search)` (`useSearchParams` fails the release check).
 - **Tests** (`*.test.tsx` beside the screen) render inside `<PortProvider port={createFakePort('offline')} today={FAKE_TODAY}>`, with a router if there are links. `port.changes` records dispatches, `port.remote(change)` is the other phone, `port.replies` sets sign-in and `build` answers. Only tests may import `fake/`.
 - **In a browser:** `npm run build:e2e && node tools/build/serve.mjs dist-e2e 4174`, then `/?scenario=twoPlans&today=2027-01-06#/week` (names in `fake/scenarios.ts`). Add your routes to `SCREENS` in `tests/e2e/wp6-base.spec.ts`, or check them with the same helpers in your own spec. `SHOTS=<folder>` writes screenshots.
-- The fake port applies changes simply: it derives no list, and `rows` writes only the tables in its `FIELDS`. If you need more in a shared file, ask; do not work around it.
+- The fake port runs WP5's `openMemorySync` through `changes.ts`, so it refuses what the store refuses. It derives no list. If you need more in a shared file, ask; do not work around it.
 
 ## Tests
 
