@@ -176,6 +176,16 @@ describe('rules', () => {
     expect(() => checkRecipe(broken.ids[0]!, ctx)).not.toThrow();
   });
 
+  it('judge a plate food by the last word of its name', () => {
+    const seeds = food('seed', 'Leaf seed', 'Blattsaat', 500);
+    const known = { ...ctx, ingredients: new Map([...ingredients, ['seed', seeds]]) };
+    const recipe = also({ ingredientId: 'seed', grams: 5, plate: true }, 'Serve {seed} in a bowl.');
+    const named = (en: string) =>
+      checkRecipe({ ...recipe, title: { en, de: 'Topf' } }, known, { only: ['plateNamed'] });
+    expect(named('Leaf stew').map((f) => f.params)).toEqual([{ ingredientId: 'leaf' }]);
+    expect(named('Seed stew').map((f) => f.params)).toEqual([{ ingredientId: 'seed' }]);
+  });
+
   it('accept the plural of a food only as a whole word', () => {
     expect(found(change({ title: { en: 'Leaflet pot', de: 'Blattgold' } }), 'plateNamed')).toEqual([]);
     expect(found(change({ title: { en: 'Leafs', de: 'Topf' } }), 'plateNamed')).not.toEqual([]);

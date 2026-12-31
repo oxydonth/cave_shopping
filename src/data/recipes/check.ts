@@ -371,16 +371,18 @@ export const RULES: Record<RecipeRuleName, Rule> = {
     return perItem(r.items, (i) => {
       const name = ctx.ingredients.get(i.ingredientId)?.name;
       if (!i.plate || !name) return false;
-      return [name.en, name.de].some((full, language) =>
-        (
+      // Only the head noun counts: pumpkin seeds beside pumpkin soup are not the soup.
+      return [name.en, name.de].some((full, language) => {
+        const w = (
           full
             .split(/[,(]/)[0]!
             .toLowerCase()
             .match(/\p{L}{2,}/gu) ?? []
-        ).some((w) =>
-          before[language]!.some((t) => ['', 's', 'es', 'n'].some((end) => t === w + end || w === t + end)),
-        ),
-      );
+        ).at(-1);
+        return before[language]!.some((t) =>
+          ['', 's', 'es', 'n'].some((end) => t === w + end || w === t + end),
+        );
+      });
     });
   }),
   plateTwice: error('plateTwice', (r) => {
