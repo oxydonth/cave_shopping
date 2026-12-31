@@ -391,27 +391,8 @@ describe('what the app writes', () => {
         });
       // What a screen wrote itself is not taken for more than a pot holds. Not asked after eating
       // out: `eatOut` may move guests to a pot without sizing it anew, which the port then does.
-      const untouched = (step: string) => {
-        const shown = a.port.getSnapshot().plans;
-        for (const stored of a.engine.snapshot().plans) {
-          const now = shown.find((p) => p.id === stored.id)!;
-          if (now === stored) continue;
-          for (const batch of stored.batches)
-            console.log(
-              'DBG',
-              today,
-              step,
-              batch.cookDate,
-              batch.cooked,
-              JSON.stringify([
-                amounts(stored, batch.id),
-                amounts(now, batch.id),
-                stored.guests.filter((g) => g.batchId === batch.id),
-              ]),
-            );
-        }
-        expect(shown, `seed ${seed}: ${step}`).toBe(a.engine.snapshot().plans);
-      };
+      const untouched = (step: string) =>
+        expect(a.port.getSnapshot().plans, `seed ${seed}: ${step}`).toBe(a.engine.snapshot().plans);
 
       // Ids from the seed, so that a run can be repeated.
       const id = uuidV5(personA, `week ${seed}`);
