@@ -848,6 +848,33 @@ describe('signing out', () => {
     answer();
   }, 10_000);
 
+  it('leaves another tab signed out where the whole database was deleted', async () => {
+    const s = await serve();
+    const [a, tab] = await twoTabs(s);
+    const put = fullPhone();
+    await a.engine.forget();
+    put.mockRestore();
+    tab.calls.length = 0;
+    // Before anything is stored anew, so that nothing tells it who is signed in.
+    await tab.engine.sync();
+    expect(tab.engine.state().account).toBe('out');
+    expect(tab.calls).toEqual([]);
+    expect([...tab.store.contents.records.keys()]).toEqual([]);
+  });
+
+  it('starts no round during a sign-out', async () => {
+    const s = await serve();
+    const a = await device(s);
+    const seen: string[] = [];
+    a.engine.onState((state) => seen.push(state.server));
+    a.calls.length = 0;
+    const out = a.engine.forget();
+    const round = a.engine.sync();
+    await Promise.all([out, round]);
+    expect(seen).not.toContain('syncing');
+    expect(a.calls).toEqual([]);
+  });
+
   it('erases everything also where the phone is full', async () => {
     const s = await serve();
     const [a, tab] = await twoTabs(s);
