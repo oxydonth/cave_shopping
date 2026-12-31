@@ -90,7 +90,12 @@ function amount(n: number, small: Unit, large: Unit | undefined): string {
     : measure(whole, small, { useGrouping: 'min2' });
 }
 
+const UNDER: Record<Lang, string> = { en: 'under', de: 'unter', fa: 'کمتر از' };
+
+/** Small spices do not show as "0 g": "under 1 g", and up to 5 g in half grams. */
 export function formatWeight(grams: number, o?: { kg?: boolean }): string {
+  if (grams > 0 && grams < 1) return `${UNDER[getLang()]}\u00a0${measure(1, 'gram')}`;
+  if (grams >= 1 && grams <= 5) return measure(Math.round(grams * 2) / 2, 'gram');
   return amount(grams, 'gram', o?.kg ? 'kilogram' : undefined);
 }
 

@@ -128,6 +128,25 @@ describe('format', () => {
     expect(formatWeight(5)).toBe('5\u00a0g');
   });
 
+  it.each([
+    [0, '0 g', '0 g'],
+    [0.01, 'under 1 g', 'unter 1 g'],
+    [0.999, 'under 1 g', 'unter 1 g'],
+    [1, '1 g', '1 g'],
+    [1.24, '1 g', '1 g'],
+    [1.25, '1.5 g', '1,5 g'],
+    [4.74, '4.5 g', '4,5 g'],
+    [5, '5 g', '5 g'],
+    [5.4, '5 g', '5 g'],
+    [5.5, '6 g', '6 g'],
+  ])('shows %s g as %s', (grams, en, de) => {
+    const plain = (text: string) => text.replaceAll('\u00a0', ' ');
+    expect(plain(formatWeight(grams))).toBe(en);
+    setLang('de');
+    expect(plain(formatWeight(grams))).toBe(de);
+    setLang('en');
+  });
+
   it('shows the time in Berlin, in winter and summer', () => {
     expect(formatTime('2026-12-31T23:05:00Z')).toBe('00:05');
     expect(formatTime('2026-07-01T12:30:00Z')).toBe('14:30');
