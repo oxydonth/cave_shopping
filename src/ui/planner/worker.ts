@@ -1,5 +1,5 @@
 // Plans a week beside the page: seconds on a phone (WP-4). One input in, one reply out.
-// A meal out too: repairing the week takes about half a second on a slow phone.
+// A meal out too: repairing the week takes over 100 ms with the processor slowed six times.
 import '../../app/zod-setup.ts';
 import { buildWeek } from '../../logic/build.ts';
 import { eatOut } from '../../logic/eatOut.ts';
