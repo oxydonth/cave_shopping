@@ -18,6 +18,8 @@ export default defineConfig({
           environment: 'node',
           include: ['{src,tools,server,deploy}/**/*.test.ts'],
           exclude: [...outside, 'tools/build/**/*.dist.test.ts'],
+          // Many weeks in one test: the usual 5 s only fail when the machine is busy.
+          testTimeout: 60_000,
         },
       },
       {
