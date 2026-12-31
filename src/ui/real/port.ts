@@ -34,6 +34,8 @@ export interface Port extends AppPort {
   invalidate(): void;
   /** The other phone's changes are in: derive what follows, then tell `onSynced`. */
   synced(tables: ReadonlySet<TableName>): Promise<void>;
+  /** Derives the list again if the day has changed since it was last derived, or it never was. */
+  renew(): Promise<void>;
 }
 
 /** In the app in the planner's worker; Node, where the component tests run, has none. */
@@ -131,17 +133,25 @@ export function createRealPort(sync: Sync, options: PortOptions = {}): Port {
     return snapshot;
   };
 
-  /** What the list was last derived from. */
+  /** What the list was last derived from, and on which day. */
   let derivedFrom: string | null = null;
+  let derivedOn: DateStr | null = null;
   async function follow(fromSync: boolean): Promise<void> {
     const day = today();
     const inputs = listInputs(getSnapshot(), day);
     if (fromSync && !listOutOfDate && inputs === derivedFrom) return;
     const failed = !(await writeFollowing(sync, getSnapshot, day));
     derivedFrom = failed ? null : inputs;
+    derivedOn = failed ? null : day;
     if (failed === listOutOfDate) return;
     listOutOfDate = failed;
     invalidate();
+  }
+
+  async function renew(): Promise<void> {
+    if (today() === derivedOn) return;
+    invalidate();
+    await follow(false);
   }
 
   async function synced(tables: ReadonlySet<TableName>): Promise<void> {
@@ -164,6 +174,7 @@ export function createRealPort(sync: Sync, options: PortOptions = {}): Port {
   return {
     invalidate,
     synced,
+    renew,
     getSnapshot,
     subscribe: (cb) => {
       listeners.add(cb);
