@@ -32,6 +32,7 @@ import {
 import { newId, UndoRefused, type Snapshot } from '../../src/ui/port.ts';
 import type { Catalogue } from '../../src/ui/real/afterChange.ts';
 import { createRealPort, type Port } from '../../src/ui/real/port.ts';
+import { freezeLines, storeLine } from '../../src/ui/stock/freezing.ts';
 import { weekInput } from '../../src/ui/week/weekInput.ts';
 import { asOwner, rows } from './harness.ts';
 import {
@@ -709,6 +710,113 @@ describe('what a pot holds, over random days of two phones and an app from befor
       }
       await check();
       await closeServed();
+    }
+  });
+});
+
+// The freezer ------------------------------------------------------------------
+
+/** "Done shopping" for the whole week, the day before it starts. */
+async function shopped(s: Served) {
+  const made = await household(s);
+  const { a, b, id } = made;
+  const rows = () => a.port.getSnapshot().list.filter((r) => r.weekPlanId === id && r.list === 'week');
+  for (const row of rows()) await dispatch(a, { kind: 'checkItem', itemId: row.id, packs: row.packs });
+  const done = rows();
+  const items = done.map((r) => ({ id: r.id, chain: r.chain }));
+  const actions = boughtActions(done, a.port.getSnapshot().ingredients, today);
+  await dispatch(a, { kind: 'finishShopping', items, on: today, actions });
+  await settle(a, b);
+  return made;
+}
+
+const mince = { kind: 'freeze', ingredientId: 'beef-mince' } as const;
+const lineOf = (on: Phone) =>
+  freezeLines(on.port.getSnapshot(), today).find(
+    (l) => l.kind === mince.kind && l.ingredientId === mince.ingredientId,
+  );
+/** The button on the card. */
+async function freeze(on: Phone): Promise<void> {
+  const change = storeLine(on.port.getSnapshot(), today, mince, newId());
+  if (typeof change === 'string') throw new Error(change);
+  await on.port.dispatch(change);
+}
+const gramsOf = (on: Phone, place: 'fridge' | 'freezer') =>
+  on.port
+    .getSnapshot()
+    .stock.filter((i) => i.ingredientId === 'beef-mince' && i.place === place)
+    .reduce((sum, i) => sum + i.grams, 0);
+const meatAsked = (on: Phone) =>
+  on.port
+    .getSnapshot()
+    .list.filter((r) => r.source === 'plan' && !r.checked && !r.finished)
+    .flatMap((r) =>
+      on.port.getSnapshot().ingredients.get(r.ingredientId!)!.rawAnimal ? [r.ingredientId] : [],
+    );
+const stockOf = (on: Phone) => [...on.port.getSnapshot().stock].sort((x, y) => x.id.localeCompare(y.id));
+
+describe('two phones and the freezer', () => {
+  it('store a part as frozen once while the other phone cooks, and buy nothing again', async () => {
+    const s = await serve();
+    const { a, b, id } = await shopped(s);
+    today = START;
+    for (const on of [a, b]) expect(meatAsked(on)).toEqual([]);
+    const { grams } = lineOf(a)!;
+    const before = gramsOf(a, 'fridge');
+    a.online = b.online = false;
+    await freeze(a);
+    const first = planOf(b, id).batches.filter((batch) => batch.cookDate === today);
+    for (const batch of first) await cook(b, id, batch.id, 1000);
+    const cooked = before - gramsOf(b, 'fridge');
+    expect(cooked).toBeGreaterThan(0);
+    await settle(a, b);
+    for (const on of [a, b]) {
+      expect(gramsOf(on, 'freezer')).toBeCloseTo(grams, 3);
+      expect(gramsOf(on, 'fridge')).toBeCloseTo(before - grams - cooked, 3);
+      expect(lineOf(on)).toBeUndefined();
+      expect(meatAsked(on)).toEqual([]);
+    }
+    expect(stockOf(b)).toEqual(stockOf(a));
+  });
+
+  it('count one tap if both tap the same line', async () => {
+    const s = await serve();
+    const { a, b } = await shopped(s);
+    const { grams } = lineOf(a)!;
+    const before = gramsOf(a, 'fridge');
+    a.online = b.online = false;
+    await freeze(a);
+    await freeze(b);
+    await settle(a, b);
+    for (const on of [a, b]) {
+      expect(gramsOf(on, 'freezer')).toBeCloseTo(grams, 3);
+      expect(gramsOf(on, 'fridge')).toBeCloseTo(before - grams, 3);
+      expect(meatAsked(on)).toEqual([]);
+    }
+  });
+
+  it('keep the frozen food if the other phone eats the dish out meanwhile', async () => {
+    const s = await serve();
+    const { a, b, id } = await shopped(s);
+    const day = lineOf(a)!.day!;
+    const { grams } = lineOf(a)!;
+    a.online = b.online = false;
+    await freeze(a);
+    const plan = planOf(b, id);
+    const gone = new Set(plan.batches.filter((batch) => batch.cookDate === day).map((batch) => batch.id));
+    const meals = plan.meals.map((m) =>
+      gone.has(m.batchId!)
+        ? { personId: m.personId, date: m.date, slot: m.slot, kind: 'eatenOut' as const }
+        : m,
+    );
+    const batches = plan.batches.filter((batch) => !gone.has(batch.id));
+    const guests = plan.guests.filter((guest) => !gone.has(guest.batchId));
+    await dispatch(b, { kind: 'savePlan', plan: { ...plan, meals, batches, guests }, chains: [] });
+    await settle(a, b);
+    for (const on of [a, b]) {
+      expect(gramsOf(on, 'freezer')).toBeCloseTo(grams, 3);
+      expect(lineOf(on)).toBeUndefined();
+      expect(meatAsked(on)).toEqual([]);
     }
   });
 });
