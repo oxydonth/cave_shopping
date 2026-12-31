@@ -8,7 +8,7 @@ import { formatDate, formatKcal } from '../../i18n/format.ts';
 import { t } from '../../i18n/index.ts';
 import { Button, Card, LinkButton, Sheet, StateView } from '../base/index.ts';
 import { withChoices } from '../model/buildChoices.ts';
-import { addDays, mealKey, shopOpen, weekStartOf } from '../model/logic.ts';
+import { addDays, isByPlanner, mealKey, shopOpen, weekStartOf } from '../model/logic.ts';
 import { batchById, dayRows, dayTotals, members, weekDates } from '../model/weekView.ts';
 import { planAt } from '../model/plans.ts';
 import { preparePlanner } from '../planner/client.ts';
@@ -219,9 +219,9 @@ export function BuildSheet({
   /** From today until then the shops are closed. */
   const opens = ready?.input.nextOpenDay ?? today;
   const closed = (date: DateStr) => date >= today && date < opens;
-  // What nothing at home gave a dish for, and guests nobody cooks for then.
-  const chosen = new Set(ready?.input.keep.meals.map(mealKey));
-  const eatOutNow = meals.some((m) => m.kind === 'eatenOut' && closed(m.date) && !chosen.has(mealKey(m)));
+  // The closed days with a meal that nothing at home gives, and guests nobody cooks for then.
+  const without = [...new Set(meals.filter((m) => isByPlanner(m) && closed(m.date)).map((m) => m.date))];
+  without.sort();
   const alone = (ready?.input.guests ?? []).filter((g) => closed(g.date) && !hasDish(g.date, g.slot));
   // The shops open only after this week, and nothing at home gives a meal for the rest of it.
   const over = !!ready && opens > weekDates(weekStart)[6]! && !ahead.some((date) => hasDish(date));
@@ -335,7 +335,15 @@ export function BuildSheet({
         <div key={ready.run} data-late className={styles.contents}>
           {changed && <p role="alert">{t('ui.week.changedMeanwhile')}</p>}
           {asking && <p role="alert">{t('ui.week.replaces')}</p>}
-          {eatOutNow && <p>{t('ui.week.shopsClosed')}</p>}
+          {without.length > 0 && (
+            <p>
+              {without.length === 1 && without[0] === today
+                ? t('ui.week.shopsClosed')
+                : t('ui.week.shopsClosedOn', {
+                    days: without.map((date) => formatDate(date, 'weekday')).join(', '),
+                  })}
+            </p>
+          )}
           {alone.map((g) => (
             <p key={`${g.date}-${g.slot}`}>
               {t('ui.week.guestsNothing', { day: formatDate(g.date, 'weekday') })}

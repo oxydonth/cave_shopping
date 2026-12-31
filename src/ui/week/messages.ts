@@ -107,6 +107,7 @@ export default {
   'ui.week.closest': 'This is the closest week.',
   'ui.week.shopMoved': 'Shop on {day}: the shops are closed on {closed}.',
   'ui.week.shopsClosed': 'The shops are closed today: eat out, or cook from what is at home.',
+  'ui.week.shopsClosedOn': 'The shops are closed on {days}: eat out, or cook from what is at home.',
   'ui.week.shopsClosedRest': 'The shops stay closed until this week is over. Plan next week instead.',
   'ui.week.guestsNothing': 'Nothing is planned for the guests on {day}.',
   'ui.week.buildFailed': 'The week could not be built. Please try again.',

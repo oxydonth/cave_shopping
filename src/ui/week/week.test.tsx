@@ -637,6 +637,17 @@ describe('while the shops are closed', () => {
     expect(screen.getByText(/No plan for next week/)).toBeTruthy();
   });
 
+  it('names the closed day if that is not today', { timeout: 30_000 }, async () => {
+    // Saturday, a holiday: next week starts with a Sunday.
+    const { user } = on('2026-12-26');
+    await user.click(screen.getByRole('radio', { name: 'Next week' }));
+    await user.click(screen.getByRole('button', { name: 'Build a week' }));
+    await preview();
+    const sheet = within(screen.getByRole('dialog'));
+    expect(sheet.getByText(/shops are closed on .*Sunday.*: eat out/)).toBeTruthy();
+    expect(sheet.queryByText(/closed today/)).toBeNull();
+  });
+
   it('never offers a week without a single dish', { timeout: 30_000 }, async () => {
     const port = createFakePort('real');
     // Nobody can eat anything.

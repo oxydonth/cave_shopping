@@ -108,6 +108,7 @@ export default {
   'ui.week.closest': 'Näher kommt keine Woche an eure Wünsche.',
   'ui.week.shopMoved': 'Einkauf am {day}: Am {closed} sind die Läden zu.',
   'ui.week.shopsClosed': 'Heute sind die Läden zu: Esst auswärts oder kocht aus dem, was da ist.',
+  'ui.week.shopsClosedOn': 'Am {days} sind die Läden zu: Esst auswärts oder kocht aus dem, was da ist.',
   'ui.week.shopsClosedRest': 'Die Läden bleiben bis zum Ende der Woche zu. Plant lieber die nächste Woche.',
   'ui.week.guestsNothing': 'Für die Gäste am {day} ist nichts eingeplant.',
   'ui.week.buildFailed': 'Die Woche konnte nicht geplant werden. Bitte versuch es noch einmal.',
