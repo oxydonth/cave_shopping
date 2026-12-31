@@ -169,9 +169,33 @@ a.button.main {
   inset-block-start: 0;
   z-index: 1;
   block-size: 0;
+  /* Large text stops growing here, or the bar would reach past the title. */
+  font-size: min(1em, 5.5vw);
 }
 
 .sheetBar > * {
+  padding-inline: var(--gap);
+}
+
+/* Never taller than a title of one line: what stands below it stays free at any text
+   size. A long message is cut off on screen, and read out whole. */
+.sheetBar .undo {
+  box-sizing: border-box;
+  flex-wrap: nowrap;
+  max-block-size: calc(1rem + var(--gap) + var(--text-heading) * 1.5);
+  overflow: hidden;
+}
+
+.sheetBar .undo p {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.sheetBar .undo .button {
   padding-inline: var(--gap);
 }
 

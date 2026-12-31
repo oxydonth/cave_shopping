@@ -35,7 +35,14 @@ const covered = (page: Page) =>
       .filter((el) => !own.contains(el))
       .filter((el) => {
         const box = el.getBoundingClientRect();
-        return box.top < over.bottom && box.bottom > over.top;
+        // As far as it shows: what has scrolled out of its frame is not covered.
+        let [top, bottom] = [box.top, box.bottom];
+        for (let frame = el.parentElement; frame?.closest('dialog'); frame = frame.parentElement) {
+          if (getComputedStyle(frame).overflowY === 'visible') continue;
+          const room = frame.getBoundingClientRect();
+          [top, bottom] = [Math.max(top, room.top), Math.min(bottom, room.bottom)];
+        }
+        return top < bottom && top < over.bottom && bottom > over.top;
       })
       .map((el) => el.textContent);
   });
@@ -101,5 +108,25 @@ for (const phone of PHONES) {
     await page.clock.fastForward(BAR_GONE);
     await expect(bar(page)).toHaveCount(0);
     expect(await places(page)).toEqual(before);
+  });
+}
+
+for (const phone of [{ width: 320, height: 568 }, ...PHONES]) {
+  test(`the bar stays over the title in German at 200% text, ${phone.width} px`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('cave_shopping:lang', 'de'));
+    await page.setViewportSize(phone);
+    await open(page, '#/week');
+    await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+    const breakfast = today(page).getByRole('button', { name: /^Frühstück/ });
+    await breakfast.click();
+    await settle(page);
+    const sheet = page.getByRole('dialog');
+    await sheet.getByRole('button', { name: /^Täglich für .*Robin/ }).click();
+    const undo = sheet.getByRole('button', { name: 'Rückgängig' });
+    await expect(undo).toBeVisible();
+    expect(await covered(page)).toEqual([]);
+    const title = (await sheet.locator('h2').locator('..').boundingBox())!;
+    const button = (await undo.boundingBox())!;
+    expect(button.y + button.height).toBeLessThanOrEqual(title.y + title.height);
   });
 }
