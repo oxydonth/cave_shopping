@@ -218,16 +218,20 @@ describe('two phones at random', () => {
 
       const list = a.data().list;
       const open = unbought(a).filter((r) => r.source === 'plan');
-      expect(new Set(open.map((r) => r.ingredientId)).size, trace).toBe(open.length);
+      expect(new Set(open.map((r) => `${r.list}|${r.ingredientId}`)).size, trace).toBe(open.length);
       const own = list.filter((r) => r.source === 'manual').map((r) => r.text);
       expect(own.sort(), trace).toEqual([...typed].sort());
 
       // Every need is covered by the trolley and the open row; an open row is there
       // only while the trolley is not enough.
-      const need = new Map(missing(a).map((n) => [n.ingredientId, n.grams]));
-      for (const id of new Set([...need.keys(), ...open.map((r) => r.ingredientId!)])) {
-        const inCart = grams(trolley(a).filter((r) => r.ingredientId === id));
-        const rows = open.filter((r) => r.ingredientId === id);
+      // A top-up of a speciality food is a need of its own, on the other list.
+      const at = (r: ListItem) => `${r.list}|${r.ingredientId}`;
+      const need = new Map(
+        missing(a).map((n) => [`${n.refill ? 'stockUp' : 'week'}|${n.ingredientId}`, n.grams]),
+      );
+      for (const id of new Set([...need.keys(), ...open.map(at)])) {
+        const inCart = grams(trolley(a).filter((r) => at(r) === id));
+        const rows = open.filter((r) => at(r) === id);
         const wanted = need.get(id) ?? 0;
         if (wanted <= inCart + 0.5) expect(rows, `${id} twice, ${trace}`).toEqual([]);
         else expect(inCart + grams(rows), `${id} short, ${trace}`).toBeGreaterThanOrEqual(wanted - 0.5);

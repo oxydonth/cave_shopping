@@ -162,6 +162,9 @@ describe('a richer allocation', () => {
     };
     // The added row covers the refill, never what the week's dishes need.
     expect(derive(next, '2027-01-04', [along]).put.map((r) => r.list)).toEqual(['week']);
+    // One added to another week's trip does not count here.
+    const elsewhere = { ...along, weekPlanId: 'old' };
+    expect(derive(next, '2027-01-04', [elsewhere]).put.map((r) => r.list)).toEqual(['week', 'stockUp']);
   });
 
   it('marks the rows of which something goes into the freezer', () => {

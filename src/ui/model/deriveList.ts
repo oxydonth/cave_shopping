@@ -60,9 +60,14 @@ function inTrolley(rows: ListItem[], planId: Id, list: ListName, ingredientId: I
  * A speciality item taken along on this trip ("Add to this trip") is a row of its own
  * on the week's list: the column `list` of a row never changes.
  */
-export const takenAlong = (rows: ListItem[], ingredientId: Id): ListItem[] =>
+export const takenAlong = (rows: ListItem[], planId: Id | null, ingredientId: Id): ListItem[] =>
   rows.filter(
-    (r) => r.source === 'manual' && r.list === 'week' && r.ingredientId === ingredientId && !r.finished,
+    (r) =>
+      r.source === 'manual' &&
+      r.list === 'week' &&
+      r.weekPlanId === planId &&
+      r.ingredientId === ingredientId &&
+      !r.finished,
   );
 
 function samePacks(a: ListItem['packs'], b: ListItem['packs']): boolean {
@@ -141,7 +146,9 @@ export function deriveList(
     if (need) {
       const covered =
         inTrolley(rows, plan.id, list, ingredientId) +
-        (list === 'week' ? fromOlder(need) : gramsOf(takenAlong(rows, ingredientId).flatMap(packsOf)));
+        (list === 'week'
+          ? fromOlder(need)
+          : gramsOf(takenAlong(rows, plan.id, ingredientId).flatMap(packsOf)));
       rest = need.grams - covered;
     }
     if (!need || rest <= NEARLY) {

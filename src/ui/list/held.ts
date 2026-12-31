@@ -65,14 +65,19 @@ export function useHeldList() {
     const stopData = port.subscribe(() => {
       const next = port.getSnapshot().list;
       if (next === now) return;
-      before = now;
+      // What a sync brings may come in two steps: the rows themselves, then the list
+      // derived from them. Both belong to what was shown before the first.
+      if (!fresh) {
+        before = now;
+        // `onSynced` comes right after the data it is about.
+        setTimeout(() => (fresh = false));
+      }
       now = next;
       fresh = true;
-      // `onSynced` comes right after the data it is about.
-      setTimeout(() => (fresh = false));
     });
-    const stopSync = port.onSynced((tables) => {
-      if (!tables.has('list_items') || !fresh) return;
+    // Whatever tables it names: the list may have changed because the week did.
+    const stopSync = port.onSynced(() => {
+      if (!fresh) return;
       fresh = false;
       const [prior, next] = [before, now];
       setHeld((h) => hold(h, prior, next));

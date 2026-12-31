@@ -67,7 +67,7 @@ export function ListScreen() {
         r.list === 'stockUp' &&
         r.source === 'plan' &&
         !r.checked &&
-        takenAlong(live, r.ingredientId!).length > 0
+        takenAlong(live, r.weekPlanId, r.ingredientId!).length > 0
       ),
   );
   // What was just ticked or unticked is still where it was.
@@ -121,11 +121,13 @@ export function ListScreen() {
     ...patch,
   });
 
-  const takeAlong = (item: ListItem) => {
-    const { ingredientId, packs, neededGrams, weekPlanId } = item;
-    const row = manual({ ingredientId, packs, neededGrams, weekPlanId, list: 'week' });
-    const name = plainName(item, ingredientOf(item));
-    void save([row], [], t('ui.list.toTripDone', { name }));
+  const takeAlong = async (item: ListItem) => {
+    settle(true);
+    const opId = newId();
+    // The row it adds has this id.
+    touched(opId);
+    await port.dispatch({ opId, kind: 'addToTrip', itemId: item.id });
+    showBar({ message: t('ui.list.toTripDone', { name: plainName(item, ingredientOf(item)) }), undo: opId });
   };
 
   /** "Done shopping": what is ticked becomes stock and leaves the list. */
@@ -164,7 +166,7 @@ export function ListScreen() {
         hideBar();
         setMore(item.id);
       }}
-      onTake={item.list === 'stockUp' && item.source === 'plan' ? () => takeAlong(item) : undefined}
+      onTake={item.list === 'stockUp' && item.source === 'plan' ? () => void takeAlong(item) : undefined}
     />
   );
 
