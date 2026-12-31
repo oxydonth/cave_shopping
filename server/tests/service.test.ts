@@ -559,6 +559,24 @@ async function busyIsNoTry(s: Served, from: Phone, release: () => void): Promise
   expect((await signIn(s, from, 'person-a')).body).toEqual({ result: 'ok' });
 }
 
+/** How many passwords are hashed at the same time when five come at once. */
+async function atOnce(places?: (derive: Derive) => Places): Promise<number> {
+  let now = 0;
+  let most = 0;
+  const derive = async (password: string, salt: Uint8Array) => {
+    most = Math.max(most, ++now);
+    await new Promise((done) => setTimeout(done, 200));
+    now--;
+    return scryptKey(password, salt);
+  };
+  const s = await serve(places ? { places: places(derive) } : { derive });
+  const five = Array.from({ length: 5 }, (_, i) =>
+    signIn(s, phone(`login ${i}`), `invented ${i}`, 'a wrong guess'),
+  );
+  expect((await Promise.all(five)).map((reply) => reply.body)).toEqual(five.map(() => ({ result: 'wrong' })));
+  return most;
+}
+
 // Before the database is asked -----------------------------------------------------
 
 /** A database that notes its transactions, each of which first waits for `wait`. */
@@ -674,6 +692,11 @@ describe('the places in the hash queue', () => {
   it('cost no try when there is none', async () => {
     const { s, release } = await held();
     await busyIsNoTry(s, phone('login of person-a'), release);
+  }, 60_000);
+
+  it('try one password at a time', async () => {
+    expect(await atOnce()).toBe(1);
+    expect(await atOnce((derive) => () => ({ turn: at(derive), release: () => {} }))).toBeGreaterThan(1);
   }, 60_000);
 
   it('are taken and freed', () => {
