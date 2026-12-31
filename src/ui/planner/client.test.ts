@@ -87,4 +87,28 @@ describe('the planner', () => {
     expect(FakeWorker.all).toHaveLength(2);
     expect(FakeWorker.all[1]!.sent).toHaveLength(1);
   });
+
+  it('asks for a meal out in a second worker, which a build leaves alone', async () => {
+    const { planEatOut, planWeek, prepareEatOut } = await load();
+    prepareEatOut();
+    const args = ['plan', ['person']] as unknown as Parameters<typeof planEatOut>[0];
+    const asked = planEatOut(args);
+    void planWeek(input(1), never);
+    expect(running()).toHaveLength(2);
+    expect(FakeWorker.all[0]!.sent).toEqual([{ eatOut: args }]);
+    FakeWorker.all[0]!.onmessage!({ data: { options: [] } });
+    await expect(asked).resolves.toEqual({ options: [] });
+  });
+
+  it('says that a meal out failed, and starts another worker for the next', async () => {
+    const { planEatOut } = await load();
+    const args = [] as unknown as Parameters<typeof planEatOut>[0];
+    const thrown = planEatOut(args);
+    FakeWorker.all[0]!.onmessage!({ data: { error: 'Error: no week' } });
+    await expect(thrown).rejects.toThrow('no week');
+    const stopped = planEatOut(args);
+    FakeWorker.all[1]!.onerror!({ preventDefault: () => {} });
+    await expect(stopped).rejects.toThrow('stopped');
+    expect(running()).toHaveLength(0);
+  });
 });

@@ -11,8 +11,6 @@ let stop: ((reason: unknown) => void) | null = null;
 
 /** A second worker for meals out, so that a build never ends one, nor the other way round. */
 let eater: Worker | null = null;
-/** One meal out after the other: a worker has one `onmessage`. */
-let eating: Promise<unknown> = Promise.resolve();
 
 const newWorker = () => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
 
@@ -75,7 +73,8 @@ export function prepareEatOut(): void {
   if (typeof Worker !== 'undefined') eater ??= newWorker();
 }
 
-function ask(args: EatOutArgs): Promise<EatOutAnswer> {
+/** `eatOut` in a worker. One call at a time, as the worker has one `onmessage`. */
+export function planEatOut(args: EatOutArgs): Promise<EatOutAnswer> {
   return new Promise((resolve, reject) => {
     const running = (eater ??= newWorker());
     const fail = (reason: Error) => {
@@ -98,11 +97,4 @@ function ask(args: EatOutArgs): Promise<EatOutAnswer> {
       fail(error as Error);
     }
   });
-}
-
-/** `eatOut` in a worker. */
-export function planEatOut(args: EatOutArgs): Promise<EatOutAnswer> {
-  const next = eating.then(() => ask(args));
-  eating = next.catch(() => {});
-  return next;
 }
