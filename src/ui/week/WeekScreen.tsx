@@ -213,6 +213,10 @@ export function WeekScreen() {
           // Built at once with what the empty page had, if there is still no plan.
           start={planAt(port.getSnapshot(), shown.next ? weekStart : today) ? undefined : choices}
           onClose={() => setBuilding(false)}
+          onNext={() => {
+            setBuilding(false);
+            planNext();
+          }}
         />
       )}
     </Screen>

@@ -19,9 +19,14 @@ afterEach(() => {
 const NEXT = '2027-01-10';
 const DINNER_KEY = `person-a|${FAKE_TODAY}|dinner`;
 
-function open(scenario: Scenario = 'week', path = '/week', port: FakePort = createFakePort(scenario)) {
+function open(
+  scenario: Scenario = 'week',
+  path = '/week',
+  port: FakePort = createFakePort(scenario),
+  today = FAKE_TODAY,
+) {
   render(
-    <PortProvider port={port} today={FAKE_TODAY}>
+    <PortProvider port={port} today={today}>
       <RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />
     </PortProvider>,
   );
@@ -601,5 +606,46 @@ describe('a build that takes a while', () => {
     await act(async () => {});
     expect(port.changes).toHaveLength(1);
     stop();
+  });
+});
+
+describe('while the shops are closed', () => {
+  const on = (day: string) => open('real', '/week', createFakePort('real', { today: day }), day);
+  const preview = () => screen.findByRole('button', { name: 'Another suggestion' }, { timeout: 20_000 });
+
+  it('says why meals are eaten out, and whom nobody cooks for', { timeout: 30_000 }, async () => {
+    // A Sunday with nothing at home.
+    const { user } = on('2027-01-10');
+    await user.click(screen.getByText(/Guests at dinner/));
+    await user.click(screen.getByRole('button', { name: /More: .*Sunday/ }));
+    await user.click(screen.getByRole('button', { name: 'Build a week' }));
+    await preview();
+    const sheet = within(screen.getByRole('dialog'));
+    expect(sheet.getByText(/shops are closed today: eat out/)).toBeTruthy();
+    expect(sheet.getByText(/Nothing is planned for the guests on .*Sunday/)).toBeTruthy();
+    expect(sheet.getByRole('button', { name: 'Use this week' })).toBeTruthy();
+  });
+
+  it('turns to next week if nothing is left of this one', { timeout: 30_000 }, async () => {
+    // Christmas: the last day of the week is closed, as are the two days after it.
+    const { user } = on('2026-12-26');
+    await user.click(screen.getByRole('button', { name: 'Build a week' }));
+    const sheet = within(screen.getByRole('dialog'));
+    expect(await sheet.findByText(/Plan next week instead/, {}, { timeout: 20_000 })).toBeTruthy();
+    expect(sheet.queryByRole('button', { name: 'Use this week' })).toBeNull();
+    await user.click(sheet.getByRole('button', { name: 'Plan next week' }));
+    expect(screen.getByText(/No plan for next week/)).toBeTruthy();
+  });
+
+  it('never offers a week without a single dish', { timeout: 30_000 }, async () => {
+    const port = createFakePort('real');
+    // Nobody can eat anything.
+    const excludedRecipes = [...port.getSnapshot().recipes.keys()];
+    for (const { id } of port.getSnapshot().people)
+      await port.dispatch({ opId: `none-${id}`, kind: 'savePerson', id, patch: { excludedRecipes } });
+    const { user } = open('real', '/week', port);
+    await user.click(screen.getByRole('button', { name: 'Build a week' }));
+    await preview();
+    expect(screen.queryByRole('button', { name: 'Use this week' })).toBeNull();
   });
 });

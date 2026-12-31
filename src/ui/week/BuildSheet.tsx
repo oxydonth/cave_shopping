@@ -109,11 +109,14 @@ export function BuildSheet({
   weekStart,
   start,
   onClose,
+  onNext,
 }: {
   weekStart: DateStr;
   /** Already chosen on the page: planning starts at once. */
   start?: Choices | undefined;
   onClose: () => void;
+  /** Turns to next week instead, when nothing is left of this one. */
+  onNext: () => void;
 }) {
   const port = usePort();
   const today = useToday();
@@ -210,6 +213,20 @@ export function BuildSheet({
   const ready = preview !== null && typeof preview === 'object' ? preview : null;
   const built = ready && ('plan' in ready.result ? ready.result.plan : ready.result.closest);
   const problems: Problem[] = ready && 'closest' in ready.result ? ready.result.problems : [];
+  const meals = built?.meals ?? [];
+  const hasDish = (date: DateStr, slot?: string) =>
+    meals.some((m) => m.kind === 'batch' && m.date === date && (!slot || m.slot === slot));
+  /** From today until then the shops are closed. */
+  const opens = ready?.input.nextOpenDay ?? today;
+  const closed = (date: DateStr) => date >= today && date < opens;
+  // What nothing at home gave a dish for, and guests nobody cooks for then.
+  const chosen = new Set(ready?.input.keep.meals.map(mealKey));
+  const eatOutNow = meals.some((m) => m.kind === 'eatenOut' && closed(m.date) && !chosen.has(mealKey(m)));
+  const alone = (ready?.input.guests ?? []).filter((g) => closed(g.date) && !hasDish(g.date, g.slot));
+  // The shops open only after this week, and nothing at home gives a meal for the rest of it.
+  const over = !!ready && opens > weekDates(weekStart)[6]! && !ahead.some((date) => hasDish(date));
+  // A week without a single dish is never offered.
+  const usable = !over && meals.some((m) => m.kind === 'batch');
 
   /** `then`: the meal whose dish is chosen right after. */
   const apply = async (then?: string) => {
@@ -285,14 +302,22 @@ export function BuildSheet({
       footer={
         ready ? (
           // A new button for each preview, and deaf at first (tapGuard).
-          <Button
-            key={ready.run}
-            data-late
-            variant="main"
-            onClick={() => void apply(asking ? asking.then : undefined)}
-          >
-            {t(asking ? 'ui.week.replace' : 'ui.week.use')}
-          </Button>
+          over ? (
+            <Button key={ready.run} data-late variant="main" onClick={onNext}>
+              {t('ui.week.planNextDo')}
+            </Button>
+          ) : (
+            usable && (
+              <Button
+                key={ready.run}
+                data-late
+                variant="main"
+                onClick={() => void apply(asking ? asking.then : undefined)}
+              >
+                {t(asking ? 'ui.week.replace' : 'ui.week.use')}
+              </Button>
+            )
+          )
         ) : (
           preview !== 'busy' && (
             <Button variant="main" onClick={() => void build(seed, choices)}>
@@ -305,10 +330,17 @@ export function BuildSheet({
       {preview === 'busy' && <p aria-live="polite">{t('ui.week.planning')}</p>}
       {preview === 'busy' && <StateView loading />}
       {preview === 'failed' && <p role="alert">{t('ui.week.buildFailed')}</p>}
-      {ready && built && (
+      {over && <p>{t('ui.week.shopsClosedRest')}</p>}
+      {ready && built && !over && (
         <div key={ready.run} data-late className={styles.contents}>
           {changed && <p role="alert">{t('ui.week.changedMeanwhile')}</p>}
           {asking && <p role="alert">{t('ui.week.replaces')}</p>}
+          {eatOutNow && <p>{t('ui.week.shopsClosed')}</p>}
+          {alone.map((g) => (
+            <p key={`${g.date}-${g.slot}`}>
+              {t('ui.week.guestsNothing', { day: formatDate(g.date, 'weekday') })}
+            </p>
+          ))}
           {problems.length > 0 && <p>{t('ui.week.closest')}</p>}
           {[...notes].map(([text, problem]) => (
             <ProblemCard key={text} text={text} steps={stepsFor(problem)} />
