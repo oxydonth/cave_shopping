@@ -60,10 +60,11 @@ export function Sheet({
       </div>
       <div className={styles.sheetBody}>{children}</div>
       <div className={styles.sheetFooter}>
-        {hasPort && <BarOutlet sheet={titleId} />}
         {footer}
         <Button onClick={onClose}>{t('ui.common.close')}</Button>
       </div>
+      {/* Last, so that opening a sheet never puts the focus on "Undo". */}
+      <div className={styles.sheetBar}>{hasPort && <BarOutlet sheet={titleId} />}</div>
     </dialog>
   );
 }

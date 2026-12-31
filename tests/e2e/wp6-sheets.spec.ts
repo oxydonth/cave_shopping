@@ -1,0 +1,88 @@
+// A bar that comes or goes never moves what is in an open sheet, and covers no button:
+// the next tap meant for a button lands on that button.
+import type { Page } from '@playwright/test';
+import { TAP_MS } from '../../src/ui/base/tapGuard.ts';
+import { expect, test } from './fixtures.ts';
+
+// Longer than a bar stays.
+const BAR_GONE = 10_000;
+const PHONES = [
+  { width: 360, height: 640 },
+  { width: 412, height: 915 },
+];
+const today = (page: Page) => page.locator('section[data-date="2027-01-06"]');
+const bar = (page: Page) => page.getByRole('dialog').getByRole('status').filter({ hasText: 'Undo' });
+/** Past the guard against double taps and the list's own pause after a change. */
+const settle = (page: Page) => page.waitForTimeout(TAP_MS + 100);
+
+/** Where the title and every control of the open sheet are, the bar's own aside. */
+const places = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('dialog[open] :is(h2, button, a, input, output)')]
+      .filter((el) => !el.closest('[role="status"]'))
+      .map((el) => {
+        const box = el.getBoundingClientRect();
+        return `${el.tagName} ${Math.round(box.x)} ${Math.round(box.y)}`;
+      }),
+  );
+
+/** The controls of the sheet that the bar lies over. */
+const covered = (page: Page) =>
+  page.evaluate(() => {
+    const own = document.querySelector('dialog[open] [role="status"]')!;
+    const over = own.firstElementChild!.getBoundingClientRect();
+    return [...document.querySelectorAll('dialog[open] :is(button, a, input)')]
+      .filter((el) => !own.contains(el))
+      .filter((el) => {
+        const box = el.getBoundingClientRect();
+        return box.top < over.bottom && box.bottom > over.top;
+      })
+      .map((el) => el.textContent);
+  });
+
+async function open(page: Page, hash: string, scenario = 'week') {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.install();
+  await page.goto(`/?today=2027-01-06&scenario=${scenario}${hash}`);
+  await expect(page.locator('html[data-app-ready]')).toBeAttached();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await settle(page);
+}
+
+for (const phone of PHONES) {
+  test(`the bar of "Add" moves nothing in its sheet, ${phone.width} px`, async ({ page }) => {
+    await page.setViewportSize(phone);
+    await open(page, '#/list');
+    await page.getByRole('button', { name: '+ Add' }).click();
+    await settle(page);
+    const sheet = page.getByRole('dialog');
+    await sheet.getByRole('textbox').fill('Candles');
+    const before = await places(page);
+    await sheet.getByRole('textbox').press('Enter');
+    await expect(bar(page)).toHaveCount(1);
+    expect(await places(page)).toEqual(before);
+    expect(await covered(page)).toEqual([]);
+    await page.clock.fastForward(BAR_GONE);
+    await expect(bar(page)).toHaveCount(0);
+    expect(await places(page)).toEqual(before);
+  });
+
+  test(`a bar that leaves a meal sheet moves nothing, ${phone.width} px`, async ({ page }) => {
+    await page.setViewportSize(phone);
+    await open(page, '#/week');
+    await today(page)
+      .getByRole('button', { name: /^Breakfast/ })
+      .first()
+      .click();
+    await settle(page);
+    const sheet = page.getByRole('dialog');
+    await sheet.getByRole('button', { name: /Every day for .*Robin/ }).click();
+    await expect(bar(page)).toHaveCount(1);
+    await settle(page);
+    expect(await covered(page)).toEqual([]);
+    const before = await places(page);
+    await page.clock.fastForward(BAR_GONE);
+    await expect(bar(page)).toHaveCount(0);
+    expect(await places(page)).toEqual(before);
+  });
+}

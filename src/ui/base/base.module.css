@@ -161,6 +161,20 @@ a.button.main {
   padding-inline: 1rem;
 }
 
+/* The bar lies over the title and takes no room of its own: coming and going, it moves
+   nothing and covers no button. It stays in sight while a tall sheet scrolls. */
+.sheetBar {
+  order: -1;
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  block-size: 0;
+}
+
+.sheetBar > * {
+  padding-inline: var(--gap);
+}
+
 @keyframes rise {
   from {
     transform: translateY(2rem);
