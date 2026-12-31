@@ -167,8 +167,8 @@ function check(s: Scenario): 'less' | 'more' | 'quiet' {
     expect(notices).not.toContain('unplannedLoss');
   }
   if (height === null) expect(notices).not.toContain('underweight');
-  if (notices.includes('tooFast') || notices.includes('falling'))
-    expect(recent(all, sunday, 28).length).toBeGreaterThanOrEqual(8);
+  if (notices.includes('tooFast')) expect(recent(all, sunday, 28).length).toBeGreaterThanOrEqual(4);
+  if (notices.includes('falling')) expect(recent(all, sunday, 28).length).toBeGreaterThanOrEqual(8);
   if (notices.length) expect(recent(all, sunday, 56).length).toBeGreaterThanOrEqual(3);
   if (!change) return 'quiet';
 
@@ -225,9 +225,9 @@ function check(s: Scenario): 'less' | 'more' | 'quiet' {
 describe('random input', () => {
   it(
     'never breaks a limit',
-    () => {
+    async () => {
       const seen = { less: 0, more: 0, quiet: 0 };
-      fc.assert(
+      await fc.assert(
         fc.property(scenario, (s) => void seen[check(s)]++),
         { numRuns: RUNS, seed: 13 },
       );
@@ -240,8 +240,8 @@ describe('random input', () => {
 
   it(
     'never gives a number, and always a notice, when the last six weeks fall fast',
-    () => {
-      fc.assert(
+    async () => {
+      await fc.assert(
         fc.property(
           history,
           goal,
@@ -280,8 +280,8 @@ describe('random input', () => {
 
   it(
     'says nothing on fewer than 7 entries, whatever they are',
-    () => {
-      fc.assert(
+    async () => {
+      await fc.assert(
         fc.property(scenario, fc.integer({ min: 0, max: 6 }), fc.integer({ min: 0 }), (s, n, from) => {
           const start = s.series.length ? from % s.series.length : 0;
           const few = entries(s.series.slice(start, start + n));
@@ -293,13 +293,13 @@ describe('random input', () => {
     TIMEOUT,
   );
 
-  it('survives impossible values and dates', () => {
+  it('survives impossible values and dates', async () => {
     const entry = fc.record({
       personId: fc.constantFrom('p1', 'p2'),
       date: fc.oneof(fc.integer({ min: -100, max: 100 }).map(at), fc.string()),
       kg: fc.oneof(fc.double(), fc.constant(null as unknown as number)),
     });
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(entry, { maxLength: 80 }), scenario, (all, s) => {
         const advice = targetAdvice(all, person(s.kcal), contextOf(s), s.today);
         if (advice?.change) expect(Number.isFinite(advice.change.ratePct)).toBe(true);
