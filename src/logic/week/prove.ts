@@ -52,6 +52,8 @@ export function proveImpossible(kitchen: Kitchen): Problem[] {
   input.people.forEach((person, at) => {
     const target = plannedKcal(person);
     dates.forEach((date, day) => {
+      // What such a day lacks is eaten out, see closed.ts.
+      if (kitchen.isClosed(day)) return;
       // A meal out or a fixed amount can excuse a day, so only days that are all free are certain.
       let isCertain = true;
       const meals: Range[][] = [];

@@ -57,6 +57,8 @@ type Ingredients = ReadonlyMap<Id, Ingredient>;
 export interface ValidateOptions {
   /** The day the food is bought, if not the plan's `shoppingDay`; null = no trip, all must be at home. */
   tripDay?: DateStr | null;
+  /** While the shops are closed, the first day on which food can be bought, see `WeekInput`. */
+  nextOpenDay?: DateStr | undefined;
   /** The whole stock, food for the plans in `open` included. */
   stock?: StockItem[];
   /**
@@ -849,7 +851,10 @@ export function checkFreshness(
     guests: one.guests.filter((guest) => isGuests(guest.servings)),
   });
   const checked = usable(plan);
-  const { tripDay = plan.shoppingDay, freezerGrams = Infinity, from } = opts;
+  const { freezerGrams = Infinity, from, nextOpenDay = '' } = opts;
+  const { tripDay: wanted = plan.shoppingDay } = opts;
+  // While the shops are closed nothing is bought: not for the week, and not on the day.
+  const tripDay = wanted !== null && wanted < nextOpenDay ? nextOpenDay : wanted;
   const { byIngredient, shoppingDay, space, wantedSpace } = decide({
     plan: checked,
     open: opts.open.map(usable),
@@ -897,6 +902,10 @@ export function checkFreshness(
     for (const { use, freeze } of served.taken) if (freeze && use.own) freezing.add(use.batchId);
     for (const use of unserved) {
       if (!use.own) continue;
+      if (use.date < nextOpenDay) {
+        problems.push({ ...stale(use), code: 'shopsClosed' });
+        continue;
+      }
       if (waitsForNextTrip(use, served.unserved, frozenGoods)) continue;
       const how = keeping(ingredient, use.raw, use.garnish, use.day - shoppingDay);
       const isRefused = how === 'freeze' && (noFreeze || use.noFreeze);

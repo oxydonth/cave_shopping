@@ -124,6 +124,9 @@ export interface WeekInput {
   recipes: ReadonlyMap<Id, Recipe>;
   ingredients: ReadonlyMap<Id, Ingredient>;
   today: DateStr;
+  // Set while the shops are closed today: before this day nothing can be bought, so only food at home
+  // is planned with, and what that gives no dish for is a meal out
+  nextOpenDay?: DateStr;
   open: WeekPlan[]; // other plans with uncooked batches; their food is reserved, and this trip brings what they left for it
   stock: StockItem[]; // the whole stock, food for `open` included
   seed: number;

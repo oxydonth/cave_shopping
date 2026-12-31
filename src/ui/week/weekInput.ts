@@ -13,26 +13,30 @@ export interface WeekChoices {
   guests?: GuestMeal[];
 }
 
-/** The usual trip before the week, or in the middle of a week the next open day, today included. */
-function firstTrip(weekStart: DateStr, today: DateStr, settings: Settings): DateStr {
-  const region = settings.holidayRegion;
-  let trip = shoppingDayFor(weekStart, settings.shoppingWeekday, region);
-  if (trip >= today) return trip;
-  trip = today;
-  while (!shopOpen(trip, region)) trip = addDays(trip, 1);
-  return trip;
+/** The first day from today on which the shops are open. */
+function nextOpen(today: DateStr, region: string | null): DateStr {
+  let day = today;
+  while (!shopOpen(day, region)) day = addDays(day, 1);
+  return day;
 }
 
-/** The days before `first`: whatever is not in `meals` counts as skipped, or it would be planned. */
+/** The usual trip before the week, or in the middle of a week the next open day. */
+function firstTrip(weekStart: DateStr, today: DateStr, settings: Settings): DateStr {
+  const region = settings.holidayRegion;
+  const usual = shoppingDayFor(weekStart, settings.shoppingWeekday, region);
+  return usual >= today ? usual : nextOpen(today, region);
+}
+
+/** The days before today: whatever is not in `meals` counts as skipped, or it would be planned. */
 function skippedBefore(
-  first: DateStr,
+  today: DateStr,
   weekStart: DateStr,
   people: Snapshot['people'],
   meals: Meal[],
 ): Meal[] {
   const there = new Set(meals.map(mealKey));
   const skipped: Meal[] = [];
-  for (let n = 0; n < 7 && addDays(weekStart, n) < first; n++)
+  for (let n = 0; n < 7 && addDays(weekStart, n) < today; n++)
     for (const { id, slotShares } of people)
       for (const slot of SLOTS.filter((one) => slotShares[one] > 0)) {
         const meal: Meal = { personId: id, date: addDays(weekStart, n), slot, kind: 'skipped' };
@@ -57,10 +61,8 @@ export function weekInput(
   const used = new Set(meals.map((m) => m.batchId));
   const batches = plan?.batches.filter((b) => b.cooked || used.has(b.id)) ?? [];
   const shoppingDay = plan?.shoppingDay ?? firstTrip(weekStart, today, settings);
-  // A first week starts with its trip, unless that is after the week: before it there
-  // is nothing to cook with. The usual trip is before the week and skips nothing.
-  const waits = !plan && shoppingDay > today && shoppingDay <= addDays(weekStart, 6);
-  const first = waits ? shoppingDay : today;
+  // While the shops are closed only food at home is planned with, see `WeekInput`.
+  const opens = nextOpen(today, settings.holidayRegion);
   const open = s.plans.filter((p) => p.id !== plan?.id && p.batches.some((b) => !b.cooked));
   const freezer = settings.freezerWeek;
   return {
@@ -72,6 +74,7 @@ export function weekInput(
     ingredients,
     // The whole stock: `buildWeek` reserves the food of `open` itself.
     today,
+    ...(opens > today && { nextOpenDay: opens }),
     open,
     stock: s.stock,
     seed: choices.seed ?? 1,
@@ -79,7 +82,7 @@ export function weekInput(
     cookDays: choices.cookDays ?? 5,
     keep: choices.keep ?? {
       batches,
-      meals: [...meals, ...skippedBefore(first, weekStart, s.planningPeople, meals)],
+      meals: [...meals, ...skippedBefore(today, weekStart, s.planningPeople, meals)],
     },
     recentRecipes: [],
     guests: choices.guests ?? plan?.guests ?? [],

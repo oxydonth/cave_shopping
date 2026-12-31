@@ -24,6 +24,7 @@ import {
   outKcal,
   rowIsLeftOut,
   sumNutrients,
+  type BatchItem,
 } from '../nutrition.ts';
 import { freezerSpace, isFrozenGoods } from '../place.ts';
 import { allocate } from '../stock.ts';
@@ -62,6 +63,8 @@ export interface Usual {
   protein: number;
   /** Garnishes the person goes without. */
   without: Id[];
+  /** What the person gets of it. */
+  eaten: BatchItem[];
 }
 /** Where the food of a dish comes from if it is cooked on a certain day. */
 export interface Supply {
@@ -90,7 +93,10 @@ export type Kitchen = ReturnType<typeof openKitchen>;
 export function openKitchen(input: WeekInput, homeFirst = false) {
   const { people, recipes, ingredients, keep, guests } = input;
   const dates = weekDates(input.weekStart);
-  const buyDate = input.today > input.shoppingDay ? input.today : input.shoppingDay;
+  const opens = input.nextOpenDay ?? input.today;
+  /** Nothing is bought before the trip, nor while the shops are closed. */
+  const buyDate = [input.shoppingDay, input.today, opens].sort()[2]!;
+  const isClosed = (day: number): boolean => dates[day]! >= input.today && dates[day]! < opens;
 
   // ---------------------------------------------------------------- what is settled already
   const batchById = new Map(keep.batches.map((batch) => [batch.id, batch]));
@@ -120,45 +126,6 @@ export function openKitchen(input: WeekInput, homeFirst = false) {
     const all = nutrition(recipes.get(batch.recipeId)!, batch.scale, ingredients);
     return { kcal: all.kcal * meal.share, protein: all.protein * meal.share };
   };
-  /** The dish somebody eats in this slot every day. With guests everybody shares another one. */
-  const usualOf = people.map((person) =>
-    Object.fromEntries(
-      SLOTS.map((slot) => {
-        const usual = slot === 'dinner' ? undefined : person.usual[slot];
-        const recipe = usual && recipes.get(usual.recipeId);
-        if (!recipe || !(usual.servings > 0) || !isKnown({ recipes, ingredients }, recipe.id))
-          return [slot, null];
-        if (!isSound(recipe, ingredients)) return [slot, null];
-        const fit = fitFor(recipe, person, ingredients);
-        if (!fit.fits) return [slot, null];
-        const { servings } = usual;
-        const items = batchItems(recipe, servings / SERVINGS_AT_SCALE_1, ingredients);
-        const eaten = items.filter((item) => !rowIsLeftOut(items, item, fit.without));
-        const { kcal, protein } = sumNutrients(eaten, ingredients);
-        return [slot, { recipe, servings, kcal, protein, without: fit.without }];
-      }),
-    ),
-  ) as Record<Slot, Usual | null>[];
-  const usualAt = (person: number, day: number, slot: Slot): Usual | null =>
-    isOpen(person, day, slot) && guestsAt(day, slot).length === 0 ? usualOf[person]![slot] : null;
-
-  /** What a meal should bring, if the rest of the day is as settled as it is now. */
-  const targets = people.map((person, at) =>
-    dates.map((_, day) => {
-      let left = plannedKcal(person);
-      let shares = 0;
-      for (const slot of SLOTS) {
-        const eaten = isOpen(at, day, slot) ? usualAt(at, day, slot) : settled(at, day, slot);
-        if (eaten) left -= eaten.kcal;
-        else shares += person.slotShares[slot];
-      }
-      return Object.fromEntries(
-        SLOTS.map((slot) => [slot, Math.max(1, (left * person.slotShares[slot]) / (shares || 1))]),
-      ) as Record<Slot, number>;
-    }),
-  );
-  const targetOf = (person: number, day: number, slot: Slot): number => targets[person]![day]![slot];
-
   // ---------------------------------------------------------------- the food at home
   const reserved = {
     id: input.id,
@@ -189,6 +156,53 @@ export function openKitchen(input: WeekInput, homeFirst = false) {
         item.until >= day && !(raw && item.isCold && !isFrozenGoods(ingredient)) ? sum + item.grams : sum,
       0,
     );
+
+  /** The dish somebody eats in this slot every day. With guests everybody shares another one. */
+  const usualOf = people.map((person) =>
+    Object.fromEntries(
+      SLOTS.map((slot) => {
+        const usual = slot === 'dinner' ? undefined : person.usual[slot];
+        const recipe = usual && recipes.get(usual.recipeId);
+        if (!recipe || !(usual.servings > 0) || !isKnown({ recipes, ingredients }, recipe.id))
+          return [slot, null];
+        if (!isSound(recipe, ingredients)) return [slot, null];
+        const fit = fitFor(recipe, person, ingredients);
+        if (!fit.fits) return [slot, null];
+        const { servings } = usual;
+        const items = batchItems(recipe, servings / SERVINGS_AT_SCALE_1, ingredients);
+        const eaten = items.filter((item) => !rowIsLeftOut(items, item, fit.without));
+        const { kcal, protein } = sumNutrients(eaten, ingredients);
+        return [slot, { recipe, servings, kcal, protein, without: fit.without, eaten }];
+      }),
+    ),
+  ) as Record<Slot, Usual | null>[];
+  const usualAt = (person: number, day: number, slot: Slot): Usual | null => {
+    if (!isOpen(person, day, slot) || guestsAt(day, slot).length > 0) return null;
+    const usual = usualOf[person]![slot];
+    // While the shops are closed the dish of every day has to be at home.
+    const isThere = ({ ingredientId, grams, raw }: BatchItem): boolean => {
+      const food = ingredients.get(ingredientId)!;
+      return atHome(food, day, !!raw) >= grams / food.edibleShare;
+    };
+    return usual && (!isClosed(day) || usual.eaten.every(isThere)) ? usual : null;
+  };
+
+  /** What a meal should bring, if the rest of the day is as settled as it is now. */
+  const targets = people.map((person, at) =>
+    dates.map((_, day) => {
+      let left = plannedKcal(person);
+      let shares = 0;
+      for (const slot of SLOTS) {
+        const eaten = isOpen(at, day, slot) ? usualAt(at, day, slot) : settled(at, day, slot);
+        if (eaten) left -= eaten.kcal;
+        else shares += person.slotShares[slot];
+      }
+      return Object.fromEntries(
+        SLOTS.map((slot) => [slot, Math.max(1, (left * person.slotShares[slot]) / (shares || 1))]),
+      ) as Record<Slot, number>;
+    }),
+  );
+  const targetOf = (person: number, day: number, slot: Slot): number => targets[person]![day]![slot];
 
   // ---------------------------------------------------------------- the dishes
   const servingOf = (recipe: Recipe, person: number): Serving => {
@@ -305,7 +319,7 @@ export function openKitchen(input: WeekInput, homeFirst = false) {
   const supplyOf = (dish: Dish, day: number, slot: Slot): Supply => {
     let byDay = supplies.get(dish);
     if (!byDay) supplies.set(dish, (byDay = []));
-    const isBoughtThen = slot === 'dinner' && day === WEEK_DAYS - 1;
+    const isBoughtThen = slot === 'dinner' && day === WEEK_DAYS - 1 && dates[day]! >= buyDate;
     const found = byDay[isBoughtThen ? WEEK_DAYS : day];
     if (found) return found;
     const supply = supplyAt(dish, day, 1);
@@ -362,6 +376,7 @@ export function openKitchen(input: WeekInput, homeFirst = false) {
     from: firstOpen < input.today ? firstOpen : input.today,
     lacksFreezer,
     dates,
+    isClosed,
     dishes,
     isOpen,
     openFor,

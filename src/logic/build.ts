@@ -6,6 +6,7 @@ import type { Problem, WeekInput, WeekPlan } from '../domain/types.ts';
 import { mealKey } from './nutrition.ts';
 import { createPortioner } from './portions.ts';
 import { checkOptions, checkPeople, isGuests, validateWeek } from './validate.ts';
+import { planWhileClosed } from './week/closed.ts';
 import { draftWeek } from './week/draft.ts';
 import { fitPacks } from './week/fit-packs.ts';
 import { nameBatches } from './week/ids.ts';
@@ -43,7 +44,7 @@ const LAST_SOLVES = 6;
 const FOR_SEARCH = MAX_SOLVES - LAST_SWAPS - LAST_SOLVES;
 
 export function buildWeek(input: WeekInput): BuildResult {
-  return search(input).result;
+  return planWhileClosed(input, (given) => search(given).result);
 }
 
 /** With the number of solves, for tests. */

@@ -136,6 +136,7 @@ interface Keep { batches: Batch[]; meals: Meal[] }                   // `scale: 
 interface WeekInput { id: Id; weekStart: DateStr; shoppingDay: DateStr; people: Person[];
   recipes: ReadonlyMap<Id, Recipe>; ingredients: ReadonlyMap<Id, Ingredient>;
   today: DateStr; open: WeekPlan[];     // open: other plans with uncooked batches; their food is reserved, and this trip brings what they left for it
+  nextOpenDay?: DateStr;                // set while the shops are closed today: nothing is bought before it (see buildWeek)
   stock: StockItem[];                   // the whole stock, food for `open` included, as in eatOut
   seed: number; freezerGrams: number; cookDays: number; keep: Keep; recentRecipes: Id[] /* cooked in the last 3 weeks */;           // cookDays 3..7, default 5
   guests: GuestMeal[];         // `batchId` is ignored here and filled in by buildWeek
@@ -254,13 +255,16 @@ deriveSwaps(plan, people, recipes, ingredients, today): { plan: WeekPlan; ask: {
                                // Runs whenever the port calculates its snapshot; buildWeek, eatOut and WP9 call swapsFor for dishes they place
 notFor(recipe, swaps, person, ingredients): Id[];                                 // foods really in this pot that the person must not get; [] = fine
 validateWeek(plan, people, recipes, ingredients, opts: { tripDay?: DateStr | null; stock?: StockItem[]; freezerGrams?: number;
-  open: WeekPlan[]; today: DateStr; keep?: Keep; from?: DateStr; timeLimits?: WeekInput['timeLimits']; cookDays?: number; meatDinners?: WeekInput['meatDinners'] }): Problem[];
+  open: WeekPlan[]; today: DateStr; keep?: Keep; from?: DateStr; timeLimits?: WeekInput['timeLimits']; cookDays?: number; meatDinners?: WeekInput['meatDinners'];
+  nextOpenDay?: DateStr }): Problem[];   // as in WeekInput: food cooked before it that is not at home is `shopsClosed`
                                // later trip: fresh from that day; null = no trip, all must be covered; stock = what is at home counts
                                // open, today: as in WeekInput, always given; open is [] if there is no other plan. Without them the
                                // freezer limit would be checked without that week's last dinner
                                // keep, from: as for setPortions; what only they cause is a warning. eaten?: as in WeekInput. timeLimits, cookDays: checked only if given
 buildWeek(input: WeekInput): { plan: WeekPlan } | { impossible: Problem[]; proven: boolean; closest: WeekPlan; problems: Problem[] };
                                // closest is always usable; problems are its own, every relaxation included; impossible says why
+                               // nextOpenDay: from today until then only food at home is cooked; a meal that this gives nothing for
+                               // is `eatenOut` (counted like any meal out, so the others keep their size), and the week counts as found
 setPortions(plan, people, recipes, ingredients, opts?: { keep?: Keep; from?: DateStr }): { plan: WeekPlan; problems: Problem[] };
 eatOut(plan, who: Id[], date, slots: Slot[], as: 'eatenOut' | 'skipped', kcalAssumed: Record<string, number>, ctx: WeekInput & { bought: boolean }):
   { options: { plan: WeekPlan; move?: 'later' | 'freeze' | 'drop' | 'smaller'; problems: Problem[];

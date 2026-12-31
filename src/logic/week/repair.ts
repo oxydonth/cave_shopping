@@ -15,6 +15,7 @@ const NO_MOODS = new Map<Id, number>();
 /** Rules that no answer may break. */
 const HARD: ReadonlySet<string> = new Set([
   'notFresh',
+  'shopsClosed',
   'freezerFull',
   'repeated',
   'tooOld',
@@ -54,6 +55,7 @@ const weigh = (errors: readonly Problem[]): number =>
 export function createJudge(kitchen: Kitchen, portioner: Portioner) {
   const { people, recipes, ingredients, open, stock, today, freezerGrams, timeLimits, cookDays } =
     kitchen.input;
+  const { nextOpenDay } = kitchen.input;
   let solves = 0;
   /** Everything but freshness and the freezer. */
   const portion = (draft: WeekPlan, keep: Keep): Checked => {
@@ -77,6 +79,7 @@ export function createJudge(kitchen: Kitchen, portioner: Portioner) {
       open,
       stock,
       today,
+      nextOpenDay,
       freezerGrams,
       keep,
       from: kitchen.from,

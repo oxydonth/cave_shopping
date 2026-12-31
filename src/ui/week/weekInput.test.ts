@@ -1,6 +1,6 @@
 // privacy: sample-data. Robin and Kim and all their numbers are invented.
-// Starting in the middle of a week: the days that are over, and
-// those before the first trip, are neither planned nor asked about.
+// Starting in the middle of a week: the days that are over are neither planned nor asked
+// about, and while the shops are closed only food at home is planned with.
 import { describe, expect, it } from 'vitest';
 import type { DateStr, WeekPlan } from '../../domain/types.ts';
 import { buildWeek } from '../../logic/build.ts';
@@ -24,11 +24,31 @@ describe('the first week, in the middle of a week', () => {
     expect('problems' in result ? result.problems.filter((p) => p.severity === 'error') : []).toEqual([]);
     const { plan } = result as { plan: WeekPlan };
     expect(plan.batches.every((b) => b.cookDate >= trip)).toBe(true);
-    expect(plan.meals.every((m) => (m.kind === 'skipped') === m.date < trip)).toBe(true);
+    expect(plan.meals.every((m) => (m.kind === 'skipped') === m.date < today)).toBe(true);
+    // Nothing is at home here, so a closed day is eaten out.
+    expect(plan.meals.every((m) => (m.kind === 'eatenOut') === (m.date >= today && m.date < trip))).toBe(true);
     // Nobody has a snack in their day, and no target is missed by a day without a plan.
     expect(plan.meals.filter((m) => m.slot === 'snack')).toEqual([]);
     expect(dayTotals(s, plan, trip)).toHaveLength(2);
-    if (trip > WEEK) expect(dayTotals(s, plan, WEEK)).toEqual([]);
+    if (today > WEEK) expect(dayTotals(s, plan, WEEK)).toEqual([]);
+  });
+
+  it('plans a closed first day from the food at home', () => {
+    const { plan } = buildWeek(weekInput(s, '2027-01-11', WEEK)) as { plan: WeekPlan };
+    const first = plan.batches.find((b) => b.cookDate === '2027-01-11')!;
+    const stock = s.recipes.get(first.recipeId)!.items.map(({ ingredientId }, n) => ({
+      id: `lot-${n}`,
+      ingredientId,
+      grams: 5000,
+      opened: false,
+      useBy: '2027-01-15',
+      place: 'fridge' as const,
+      level: 'exact' as const,
+    }));
+    const input = weekInput({ ...s, stock }, WEEK, WEEK);
+    expect(input.nextOpenDay).toBe('2027-01-11');
+    const sunday = buildWeek(input) as { plan: WeekPlan };
+    expect(sunday.plan.batches.some((b) => b.cookDate === WEEK)).toBe(true);
   });
 
   it('shops before the week if that is still to come', () => {
