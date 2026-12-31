@@ -51,11 +51,12 @@ Kaufland branch test with two branches in different regions, neither the househo
 | Path | Content |
 |---|---|
 | `server/offers/main.ts` | The program, argument `kaufland` or `aldi-nord`. Settings, due check, fetch, read, check, write. The only file with clock and database; only `fetch.ts` uses the network |
-| `server/offers/fetch.ts`, `robots.ts` | `fetchPage(url, opts): Promise<{ text } \| { reason }>` with all limits below; `mayFetch(robotsText, path): boolean`. WP8's private evaluation uses both |
+| `server/offers/fetch.ts`, `robots.ts` | `fetchPage(url, opts): Promise<{ text } \| { reason }>` with all limits below; `visitShop(chain, opts)`, the requests of one run in order, `null` without a request for Kaufland without a branch code; `mayFetch(robotsText, path): boolean`. WP8's private evaluation uses both |
 | `server/offers/kaufland.ts`, `aldi.ts` | `readKaufland(html, branchList \| null, today): ReadResult`, `readAldi(html, week: 'current' \| 'next', today): ReadResult` |
 | `server/offers/pack.ts` | `parsePack(text): Pack \| null`, `parseBase(text): Base \| null`; for the readers `resolvePack({ text, priceCents, packCount, base, drainedGrams? }): { pack, compared, agreed }`, which also does the pack rules that need a price. No imports; the entry screen uses it too |
 | `server/offers/hints.ts` | `HINTS`, `type Hint`, `findHints(texts: string[]): Hint[]`, `readFat(title: string, texts: string[]): number \| undefined`. No imports; WP8 and the entry screen use it too |
-| `server/offers/food.ts`, `health.ts`, `schedule.ts` | `isFood(chain, sections, item: { title, packText, base })`; `checkHealth(result, history): { reason: Reason \| null; thin: boolean }`; `isDue(state, today)`, `coverage(result, thin, today): OfferCoverage[]` |
+| `server/offers/food.ts`, `health.ts`, `schedule.ts` | `isFood(chain, sections, item: { title, packText, base })`; `checkHealth(result, { foodCounts, today, week }): { reason: Reason \| null; thin: boolean }`; `isDue(state, today)`, `robotsDue(robotsAt, today)`, `coverage(page, thin, today): OfferCoverage[]`, one page at a time (`page` = `ReadResult` with `chain`, `week`, `checkedAt`), `withdrawIn(coverage)` |
+| `server/offers/offer.ts` | What both readers share: `ReadResult`, `Reason`, `ReadError` (`noData` or `wrongWeek`, thrown by a reader), cleaning and checking of one offer, its id |
 | `server/offers/testing/pages.ts` | Builds invented pages |
 | `src/ui/offer-entry/` | `slot.tsx`, `messages.ts`, `quickLine.ts`, `EntryScreen.tsx`, `SourceStatus.tsx`, `SourceSettings.tsx`, `shops.ts` (`shopKey`, `activeShops`, pure) |
 
@@ -120,14 +121,16 @@ The list holds article numbers and dates but no prices, so it cannot prove that 
 | `articleNo` | `klNr` | `objectID` |
 | `brand`, `title` | `title`, `subtitle`; if `subtitle` is empty, `title` is the product and there is no brand | `brandName`, `name` |
 | `priceCents` | `Math.round(price * 100)` | same, from `promotionPrices[0].priceValue` |
-| `usualCents` | `formattedOldPrice` if it is a plain number; with "UVP" or anything else `null` | `strikePrice.strikePriceValue` if there is no `strikePriceLabel`; with any label `null` |
+| `usualCents` | `formattedOldPrice` if it is a plain number; with "UVP" or anything else `null` | `strikePrice.strikePriceValue` if there is no `strikePrice.strikePriceLabel`; with any label `null` |
 | `packText` | `unit` | `salesUnit` |
 | `validFrom`, `validTo` | `salesFrom`, `salesTo` (weekend offers already carry just their day) | later of `validFromLocalDate` and the section's `startDate`; **earlier** of `validUntilLocalDate` and the section's `endDate` |
 | `hints` from | title, subtitle, `detailDescription`, pack text | name, short and long description, pack text; `isFreezing` adds `frozen` |
 
 - `usualCents` is for all `packCount` packs, exactly as printed. It is dropped if it is not above `priceCents`. The card offer uses `loyaltyFormattedOldPrice`.
 - Texts: decode entities, turn `&#x2028;` and line breaks into spaces, trim, cut at 120 characters. They are shown as plain text only.
-- **End dates:** if the new week's page still lists an Aldi item, it gets that section's dates as a new offer, so a real longer offer returns on Monday by itself. The same rule repairs one item dated a year too early. If no end date exists, use the Saturday of the start week and set `validToAssumed`.
+- **End dates:** if the new week's page still lists an Aldi item, it gets that section's dates as a new offer, so a real longer offer returns on Monday by itself. The same rule repairs one item dated a year too early. If no end date exists, use the Saturday of the start week and set `validToAssumed`. A missing end of an Aldi section counts as that too: the earlier of the item's end and Saturday, marked.
+- **Article numbers:** Kaufland writes a few with "_", stored as "-". The branch list is compared as written.
+- **In doubt, left out:** an Aldi price label that names a condition ("3 für 2", "App") and a card price that is unreadable or not below the price count as unread deals; an offer stated in two ways is a bad item. A drained weight that is not one number of grams leaves no pack.
 - **Id:** UUID v5 as in WP-5, from chain, article number, start date and condition. A second run updates instead of duplicating. Deposit is never part of the price.
 
 | Card and multi-buy prices | Result |
@@ -196,7 +199,7 @@ With g and ml, a point before three digits groups thousands ("1.000 g"); with kg
 | Structure | JSON path missing, wrong week |
 | Amount | current page: food offers under 40, or under 40% of the median of the last eight stored runs. Aldi preview: under 20 |
 | Prices | over 10% without a price, or under 90% agreement with the base price (from 20 comparisons) |
-| Items | over 10% in `badItems`, or no current-page offer valid this week |
+| Items | over 10% in `badItems`; no offer valid in the page's week (this week, for the preview the next) is `wrongWeek` |
 
 **Thin page:** 40% to 80% of the median, or fewer than two stored runs to compare with. Its offers are stored, coverage is `partial`, nothing is withdrawn. Thin runs count in the median, so a lasting change becomes normal after two to three weeks.
 
