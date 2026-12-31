@@ -5,6 +5,7 @@ import { formatDate, formatKcal, formatNumber, formatWeight } from '../../i18n/f
 import { t, tn } from '../../i18n/index.ts';
 import { Badge, DishName, Row, Rows } from '../base/index.ts';
 import { EatOutButton } from '../eating-out/index.ts';
+import { NotFor } from '../foods/index.ts';
 import { addDays, mealKey } from '../model/logic.ts';
 import { dayRows, dayTotals, mainDish, type DayRow, type DayTotal } from '../model/weekView.ts';
 import { useSnapshot } from '../port.ts';
@@ -65,6 +66,7 @@ function MealRow({ row, onClick }: { row: DayRow; onClick: () => void }) {
       detail={
         row.kind !== 'skipped' && (
           <>
+            <NotFor meals={row.people.map((p) => mealKey(p.meal))} />
             <span className={styles.portions}>
               {row.people.map((p) => (
                 <span key={p.id} className={p.me ? styles.me : undefined}>

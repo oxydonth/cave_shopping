@@ -4,6 +4,7 @@ import { SlotPanels } from '../../app/SlotPanels.tsx';
 import { formatDate, formatMinutes } from '../../i18n/format.ts';
 import { t, tn } from '../../i18n/index.ts';
 import { Card, DishName, LinkButton, Screen, StateView } from '../base/index.ts';
+import { NotFor } from '../foods/index.ts';
 import { personName } from '../model/names.ts';
 import { cookPath, weighPath } from '../paths.ts';
 import { stepsOf } from './Amounts.tsx';
@@ -38,6 +39,7 @@ export function RecipeScreen() {
         )
       }
     >
+      <NotFor batchId={batch?.id} />
       <div className={styles.facts}>
         <p>
           {t('ui.recipe.times', {

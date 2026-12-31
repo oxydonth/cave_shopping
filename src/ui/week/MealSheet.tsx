@@ -7,6 +7,7 @@ import { formatDate, formatKcal, formatWeight } from '../../i18n/format.ts';
 import { t } from '../../i18n/index.ts';
 import { LinkButton, Sheet, Stepper } from '../base/index.ts';
 import { EatOutMealActions } from '../eating-out/index.ts';
+import { NotFor } from '../foods/index.ts';
 import { addDays, createPortioner, mealKey } from '../model/logic.ts';
 import { planAt } from '../model/plans.ts';
 import { dayRows, type DayRow } from '../model/weekView.ts';
@@ -81,6 +82,7 @@ export function MealSheet({ mealKey: key, onClose }: { mealKey: string | null; o
       }
     >
       <p className={styles.muted}>{t('ui.week.mealWhen', { day: formatDate(date, 'weekday'), slot })}</p>
+      <NotFor meals={row.people.map((p) => mealKey(p.meal))} />
       {row.kind !== 'skipped' && (
         <ul className={styles.totals}>
           {row.people.map((p) => (
