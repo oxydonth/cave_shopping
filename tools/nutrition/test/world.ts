@@ -17,6 +17,8 @@ export interface Seed {
   labels: string[];
   family?: string;
   rawAnimal?: true;
+  infusion?: boolean;
+  noCookedRow?: string;
   other?: Record<string, unknown>;
   sources: Record<string, { key: string; quality: string } | undefined>;
 }
@@ -202,7 +204,7 @@ export function world(): World {
     matches,
     extract: { sha256: ARCHIVE_SHA256, foods },
     ranges,
-    lock: null,
+    lock: ranges,
     aliases,
     accepted: { shared: { milch: ['milk-1-5', 'milk-3-5'], milk: ['milk-1-5', 'milk-3-5'] } },
     ids: seeds.map((s) => s.id),

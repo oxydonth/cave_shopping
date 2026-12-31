@@ -245,8 +245,13 @@ describe('build', () => {
         w.accepted.shared!['weinessig'] = ['wine-vinegar', 'apple-vinegar'];
         w.accepted.shared!['wine vinegar'] = ['wine-vinegar', 'apple-vinegar'];
       }),
-      // An id that is not in ids.ts has no aisle either.
-    ).toEqual(['shape apple-vinegar aisle', 'names wine-vinegar family', 'names apple-vinegar family']);
+      // An id that is not in ids.ts has no aisle either, and no match.
+    ).toEqual([
+      'shape apple-vinegar aisle',
+      'names wine-vinegar family',
+      'names apple-vinegar family',
+      'sources apple-vinegar match',
+    ]);
   });
 
   it('keeps one clean alias list', () => {
@@ -354,9 +359,11 @@ describe('build', () => {
         const row = { kind: 'other', ref: 'x', sourceName, carbMethod: 'available' };
         seed('basmati-rice').other = { ...row, protein: 7, fat: 1, carbohydrate: 78, fibre: 1 };
         seed('basmati-rice').sources['nutrition'] = { key: 'usda:0', quality: 'published' };
+        seed('basmati-rice').noCookedRow = 'no BLS row';
       });
     expect(elsewhere('Rice, raw')).toEqual([]);
-    expect(elsewhere(undefined)).toEqual(['state basmati-rice sourceName']);
+    for (const blank of [undefined, '', '  '])
+      expect(elsewhere(blank)).toEqual(['state basmati-rice sourceName']);
     expect(failures((w) => (w.matches['basmati-rice']!.cookedCode = 'NOPE'))).toEqual([
       'sources basmati-rice cookedCode',
     ]);
@@ -395,5 +402,71 @@ describe('build', () => {
     expect(water('carrot', 93.8)).toEqual([]);
     expect(water('carrot', 94)).toEqual(['balance carrot']);
     expect(water('carrot', 78)).toEqual(['balance carrot']);
+  });
+
+  it('wants a reason where no cooked row checks the factor', () => {
+    const without = (reason?: string) =>
+      failures((w, seed) => {
+        delete w.matches['basmati-rice']!.cookedCode;
+        seed('basmati-rice').noCookedRow = reason;
+      });
+    for (const blank of [undefined, ' ']) expect(without(blank)).toEqual(['state basmati-rice noCookedRow']);
+    expect(without('no cooked row in the BLS')).toEqual([]);
+  });
+
+  it('refuses a match for an unknown id', () => {
+    expect(failures((w) => (w.matches['unicorn'] = w.matches['carrot']!))).toEqual(['sources unicorn match']);
+  });
+
+  it('wants the lock once a value has a source', () => {
+    expect(failures((w) => (w.lock = null))).toEqual(['expected ranges-lock lock']);
+    const empty = failures((w) => {
+      w.lock = null;
+      w.matches = {};
+    });
+    expect(empty).not.toContain('expected ranges-lock lock');
+  });
+
+  it('counts the one infusion as nothing and lets no other food use that', () => {
+    const tea = (change: (w: World, seed: Seed) => void = () => {}) => {
+      const w = world();
+      const seed: Seed = {
+        ...structuredClone(w.seeds.find((s) => s.id === 'basmati-rice')!),
+        id: 'black-tea',
+        name: { de: 'Schwarzer Tee', en: 'Black tea' },
+        infusion: true,
+      };
+      delete seed.family;
+      delete seed.cookedFactor;
+      delete seed.sources['cookedFactor'];
+      w.seeds.push(seed);
+      w.ids = [...w.ids!, 'black-tea'];
+      w.ranges['black-tea'] = { kcal: [0, 0], edibleShare: [0.95, 1] };
+      w.lock = w.ranges;
+      w.aliases['black-tea'] = ['tea'];
+      change(w, seed);
+      return build(w);
+    };
+    const failed = (change: (w: World, seed: Seed) => void) =>
+      tea(change).failed.map((f) => `${f.rule} ${f.id} ${String(f.values['field'])}`);
+    const result = tea();
+    expect(result.failed.filter((f) => f.id === 'black-tea')).toEqual([]);
+    expect(result.ingredients.find((i) => i.id === 'black-tea')).toMatchObject({
+      per100g: { kcal: 0, protein: 0, fat: 0, carbs: 0, fibre: 0, alcohol: 0 },
+      source: { kind: 'other', ref: 'infusion' },
+    });
+    expect(result.sources['black-tea']?.nutrition).toMatchObject({ key: 'infusion', quality: 'assumed' });
+    expect(failed((_, seed) => delete seed.infusion)).toContain('sources black-tea infusion');
+    expect(failed((_, seed) => (seed.state = 'ready'))).toContain('sources black-tea infusion');
+    expect(failed((w) => (w.matches['black-tea'] = w.matches['carrot']!))).toContain(
+      'sources black-tea infusion',
+    );
+    // The flag alone buys nothing: the food still needs its values.
+    const other = failed((w) => {
+      delete w.matches['basmati-rice'];
+      w.seeds.find((s) => s.id === 'basmati-rice')!.infusion = true;
+    });
+    expect(other).toContain('sources basmati-rice infusion');
+    expect(other).toContain('sources basmati-rice nutrition');
   });
 });

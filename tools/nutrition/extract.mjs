@@ -88,7 +88,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (process.argv[2] === 'candidates') {
     const wanted = process.argv.slice(3);
     for (const seed of input.seeds)
-      if (wanted.length === 0 || wanted.includes(seed.id))
+      if (!seed.infusion && (wanted.length === 0 || wanted.includes(seed.id)))
         console.log(
           JSON.stringify({
             id: seed.id,

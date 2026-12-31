@@ -41,6 +41,12 @@ export const LABEL_GROUPS = [
 
 export const expectedLabels = (id) => LABEL_GROUPS.find(([, ids]) => ids.includes(id))?.[0] ?? [];
 
+/**
+ * Bought dry and steeped, never eaten: they count as nothing. An exception to the
+ * nutrition table, for these ids only.
+ */
+export const INFUSIONS = ['black-tea'];
+
 /** What each name must say the food is without. */
 export const WITHOUT = Object.fromEntries(
   [

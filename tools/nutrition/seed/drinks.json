@@ -138,6 +138,7 @@
       "en": "Black tea, loose leaf"
     },
     "state": "dry",
+    "infusion": true,
     "search": {
       "de": "Tee schwarz trocken",
       "en": "tea black leaves"

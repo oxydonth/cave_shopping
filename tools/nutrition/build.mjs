@@ -9,6 +9,7 @@ import { FAMILIES, VINEGAR } from '../../src/data/ingredients/lists.ts';
 import { audit } from './lib/audit.mjs';
 import { ARCHIVE_SHA256 } from './lib/bls.mjs';
 import { fromBls, fromOther } from './lib/energy.mjs';
+import { INFUSIONS } from './lib/tables.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -21,7 +22,11 @@ function entryOf(seed, matches, extract, aisle) {
   let nutrition;
   let source = { kind: 'other', ref: '' };
   let nutritionSource;
-  if (match) {
+  if (seed.infusion && INFUSIONS.includes(seed.id)) {
+    nutrition = { per100g: { kcal: 0, protein: 0, fat: 0, carbs: 0, fibre: 0, alcohol: 0 } };
+    source = { kind: 'other', ref: 'infusion' };
+    nutritionSource = { key: 'infusion', quality: 'assumed', note: 'the leaves stay in the pot' };
+  } else if (match) {
     nutrition = food ? fromBls(food.values) : undefined;
     source = { kind: 'bls', ref: match.code };
     nutritionSource = food && {
@@ -89,6 +94,11 @@ export function build({
     .map((seed) => entryOf(seed, matches, extract, aisleOf(seed.id)))
     .sort((a, b) => at(a.seed.id) - at(b.seed.id));
   const findings = audit(entries, { ids, aisleOf, families, vinegar, ranges, lock, aliases, accepted });
+  for (const id of Object.keys(matches))
+    if (!ids.includes(id)) findings.push({ id, rule: 'sources', level: 'error', values: { field: 'match' } });
+  // The ranges are fixed before the first value is looked up.
+  if (!lock && (Object.keys(matches).length > 0 || seeds.some((seed) => seed.other)))
+    findings.push({ id: 'ranges-lock', rule: 'expected', level: 'error', values: { field: 'lock' } });
   // Rows from another archive than the reviewed one must not reach the app.
   if (
     (extract.sha256 !== undefined || Object.keys(extract.foods).length > 0) &&

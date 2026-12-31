@@ -171,11 +171,14 @@ function state({ seed, ingredient, sources, food, match }, ctx) {
 
   if (!STATES.includes(seed.state)) wrong('state');
   // The word and name checks of a row from elsewhere read its sourceName.
-  if (seed.other && !seed.other.sourceName) wrong('sourceName');
+  if (seed.other && !seed.other.sourceName?.trim()) wrong('sourceName');
   if (seed.state === 'raw' || seed.state === 'dry') {
     if (COOKING_DE.test(de) || COOKING_EN.test(en)) wrong('cooking word');
   }
   if (!sources.nutrition) return found;
+  // Without the cooked row nothing checks the factor, so say why there is none.
+  if (seed.state === 'dry' && ingredient.cookedFactor && !match?.cookedCode && !seed.noCookedRow?.trim())
+    wrong('noCookedRow');
   const fresh = ['meat', 'fish', 'produce', 'frozen'].includes(ctx.aisleOf(id));
   if (seed.state === 'raw' && fresh) {
     if (water !== null && water < 40) wrong('water', water);
@@ -190,6 +193,13 @@ function state({ seed, ingredient, sources, food, match }, ctx) {
     if (water !== null && outside(water, [50, 95]) && !excused) wrong('water', water);
   }
   return found;
+}
+
+function infusion({ seed, match }) {
+  const listed = tables.INFUSIONS.includes(seed.id);
+  if (Boolean(seed.infusion) === listed && !(listed && (seed.state !== 'dry' || seed.other || match)))
+    return [];
+  return [finding(seed.id, 'sources', { field: 'infusion' })];
 }
 
 const QUALITIES = ['published', 'label', 'analogue', 'assumed'];
@@ -268,7 +278,7 @@ function cooked({ seed, ingredient, cooked: food }) {
   return [warning(seed.id, 'cooked', { factor: ingredient.cookedFactor, ratio })];
 }
 
-const perEntry = [publishedEnergy, expected, limits, rawAnimal, labels, state, matched, sourced];
+const perEntry = [publishedEnergy, expected, limits, rawAnimal, labels, state, matched, sourced, infusion];
 const perEntryWarnings = [balance, otherEnergy, cooked];
 
 /** All findings. `ctx`: ids, aisleOf, families, vinegar, ranges, lock, aliases, accepted. */
