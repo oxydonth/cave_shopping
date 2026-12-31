@@ -58,7 +58,8 @@ interface Device {
   release?: string;
   /** As after the app was killed: only what is stored is left. */
   restart(): Promise<void>;
-  signIn(): Promise<boolean>;
+  /** As the person the phone was set up for, or as `as`. */
+  signIn(as?: string): Promise<boolean>;
 }
 
 let devices = 0;
@@ -111,10 +112,10 @@ async function appOn(
       d.engine.close();
       await begin();
     },
-    signIn: async () => {
-      const body = { name, password: passwordOf(name), confirm: true };
+    signIn: async (as = name) => {
+      const body = { name: as, password: passwordOf(as), confirm: true };
       expect((await call(s, d.from, '/api/signin', { body })).body).toEqual({ result: 'ok' });
-      return d.engine.signedIn(name);
+      return d.engine.signedIn(as);
     },
   } as unknown as Device;
   await begin();
@@ -291,6 +292,187 @@ describe('two phones, one of them often offline', () => {
     );
     await expect(histories(s, RUNS)).rejects.toThrow(/history \d+/);
   }, 120_000);
+});
+
+const PEOPLE: Record<string, string> = { 'person-a': personA, 'person-b': personB };
+
+/**
+ * Two phones with two tabs each, on which the person changes, with clocks that are
+ * a day or an hour wrong, lost replies, killed tabs and edits at any moment. What
+ * a tab took ends on the server, a tab of a former person takes nothing, and no
+ * phone keeps the weight of who signed out of it.
+ */
+async function households(s: Served, runs: number): Promise<void> {
+  const phones = [];
+  for (const person of Object.keys(PEOPLE)) {
+    const first = await device(s, person);
+    const second = await appOn(s, first.database, first.from, person);
+    const tabs = [first, second].map((d) => ({ d, person }));
+    phones.push({ person, tabs, from: first.from });
+  }
+  type Home = (typeof phones)[number];
+  type Open = Home['tabs'][number];
+  /** The names of the pots that were taken, and who may rename each. */
+  const pots = new Map<string, { name: string; phone: Home }>();
+  const weights = new Map<string, number>();
+  let made = 0;
+
+  /** A tab of the person the phone has takes it; any other takes nothing. */
+  const take = async (phone: Home, tab: Open, fn: (tx: Tx) => void): Promise<boolean> => {
+    const current = tab.person === phone.person;
+    try {
+      await edit(tab.d, fn);
+    } catch (error) {
+      expect([current, String(error)]).toEqual([false, 'Error: Not signed in']);
+      return false;
+    }
+    expect(current, 'a tab of a former person took an entry').toBe(true);
+    return true;
+  };
+  const add = async (phone: Home, tab: Open) => {
+    const id = newId();
+    const name = `entry ${++made}`;
+    if (await take(phone, tab, (tx) => void tx.put('pots', id, { name }))) pots.set(id, { name, phone });
+  };
+  const rename = async (phone: Home, tab: Open) => {
+    await tab.d.store.look();
+    const id = [...pots].find(([id, pot]) => pot.phone === phone && row(tab.d, 'pots', id))?.[0];
+    const name = `entry ${++made}`;
+    if (id && (await take(phone, tab, (tx) => void tx.put('pots', id, { name }))))
+      pots.set(id, { name, phone });
+  };
+  const weigh = async (phone: Home, tab: Open) => {
+    const personId = PEOPLE[tab.person]!;
+    const date = new Date(Date.UTC(2028, 0, ++made)).toISOString().slice(0, 10);
+    const kg = 50 + (made % 40);
+    if (await take(phone, tab, (tx) => void tx.put('weight_entries', { personId, date }, { kg }))) {
+      weights.set(`${personId} ${date}`, kg);
+    }
+  };
+
+  const reach = (phone: Home) => {
+    for (const { d } of phone.tabs) {
+      d.online = true;
+      d.lose = null;
+      d.during = null;
+      d.changing = null;
+    }
+  };
+  /** Sends all, signs out, and the other person signs in on the same phone. */
+  const changePerson = async (phone: Home, tab: Open) => {
+    if (tab.person !== phone.person) return;
+    reach(phone);
+    await tab.d.engine.sync();
+    expect(tab.d.engine.state()).toMatchObject({ server: expect.stringMatching(/ok|restored/), unsent: 0 });
+    expect((await call(s, phone.from, '/api/signout', { body: {} })).status).toBe(200);
+    await tab.d.engine.forget();
+    const next = Object.keys(PEOPLE).find((person) => person !== phone.person)!;
+    // The phone's network account changes with the person.
+    phone.from.login = `login of ${next}`;
+    phone.person = next;
+    tab.person = next;
+    expect(await tab.d.signIn(next)).toBe(true);
+    await tab.d.engine.sync();
+  };
+
+  for (let history = 0; history < runs; history++) {
+    const random = seeded(history + 1);
+    const trail: string[] = [];
+    try {
+      for (let step = 0; step < 14; step++) {
+        const at = random(2);
+        const phone = phones[at]!;
+        const which = random(2);
+        const tab = phone.tabs[which]!;
+        const other = phone.tabs[1 - which]!;
+        const what = random(13);
+        trail.push(`${at}${which}:${what}`);
+        if (what < 2) await add(phone, tab);
+        else if (what === 2) await rename(phone, tab);
+        else if (what === 3) await weigh(phone, tab);
+        else if (what === 4) {
+          const online = !tab.d.online;
+          for (const { d } of phone.tabs) d.online = online;
+        } else if (what === 5) {
+          const skew = [-86_400_000, -50_000, 0, 50_000, 3_600_000][random(5)]!;
+          for (const { d } of phone.tabs) d.skew = skew;
+        } else if (what === 6) {
+          const lost = random(2) ? 'reply' : 'request';
+          tab.d.lose = (path) => (path === '/api/push' ? lost : null);
+        } else if (what === 7) {
+          await tab.d.restart();
+          tab.person = phone.person;
+        } else if (what === 8) await tab.d.engine.sync();
+        else if (what === 9) await changePerson(phone, tab);
+        else if (what === 10) {
+          const path = ['/api/pull', '/api/push', '/api/me'][random(3)]!;
+          const [by, then] = [random(2) ? tab : other, random(3)];
+          tab.d.during = async (answered) => {
+            if (answered !== path) return;
+            tab.d.during = null;
+            if (then === 0) await changePerson(phone, other);
+            else await (then === 1 ? add : weigh)(phone, by);
+          };
+          await tab.d.engine.sync();
+          tab.d.during = null;
+        } else {
+          let count = 0;
+          let taken: Promise<void> | null = null;
+          const [by, before] = [random(2) ? tab : other, random(6)];
+          await add(phone, tab);
+          tab.d.changing = () => {
+            if (count++ !== before) return;
+            tab.d.changing = null;
+            taken = add(phone, by);
+          };
+          await tab.d.engine.sync();
+          tab.d.changing = null;
+          await taken;
+        }
+      }
+
+      for (const phone of phones) {
+        reach(phone);
+        for (const tab of phone.tabs) {
+          await tab.d.restart();
+          tab.person = phone.person;
+        }
+      }
+      for (const phone of [...phones, phones[0]!]) await phone.tabs[0]!.d.engine.sync();
+      const server = await onServer(s, 'pots');
+      for (const [id, { name }] of pots) {
+        expect(server.get(id)?.name, `${name} on the server`).toBe(name);
+        for (const { tabs } of phones) expect(row(tabs[0]!.d, 'pots', id), name).toEqual(server.get(id));
+      }
+      const stored = [...(await onServer(s, 'weight_entries')).values()];
+      const found = new Map(stored.map((w) => [`${String(w.personId)} ${String(w.date)}`, Number(w.kg)]));
+      for (const [key, kg] of weights) expect(found.get(key), `weight ${key}`).toBe(kg);
+      for (const { person, tabs } of phones) {
+        const { d } = tabs[0]!;
+        expect(d.engine.state()).toMatchObject({ unsent: 0, rejected: 0 });
+        expect(d.store.contents.meta.identity).toMatchObject({ name: person, personId: PEOPLE[person] });
+        expect(held(d, 'weight_entries').filter((w) => w.personId !== PEOPLE[person])).toEqual([]);
+      }
+    } catch (error) {
+      throw new Error(`history ${history} (${trail.join(' ')})`, { cause: error });
+    }
+  }
+}
+
+describe('two phones with two tabs, and people who change', () => {
+  afterEach(() => void vi.unstubAllGlobals());
+
+  it.each([
+    ['whose tabs tell each other', true],
+    ['whose tabs hear nothing', false],
+  ])(
+    `lose and leak nothing, ${RUNS / 2} histories, %s`,
+    async (_, told) => {
+      if (!told) vi.stubGlobal('BroadcastChannel', undefined);
+      await households(await serve(), RUNS / 2);
+    },
+    RUNS * 1_000 + 30_000,
+  );
 });
 
 // Fixed cases ------------------------------------------------------------------------
@@ -1129,6 +1311,46 @@ describe('what the app sees', () => {
     expect(b.engine.snapshot().pots.map((p) => p.name)).toContain('new');
     expect(b.engine.state().lastSync).toMatch(/^\d{4}-\d\d-\d\dT/);
     expect(await a.engine.signedIn('person-b')).toBe(false);
+  });
+
+  it('erases the phone only when a sync under way has ended', async () => {
+    const s = await serve();
+    const [a] = await pair(s);
+    let answer!: () => void;
+    const held = new Promise<void>((done) => (answer = done));
+    a.during = async (path) => {
+      if (path !== '/api/pull') return;
+      a.during = null;
+      await held;
+    };
+    const round = a.engine.sync();
+    await vi.waitFor(() => expect(a.during).toBeNull());
+    let gone = false;
+    const forgotten = a.engine.forget().then(() => (gone = true));
+    await new Promise((done) => setTimeout(done, 200));
+    expect(gone).toBe(false);
+    answer();
+    await Promise.all([round, forgotten]);
+    expect([...a.store.contents.records.keys()]).toEqual([]);
+    expect(a.engine.state().account).toBe('out');
+  });
+
+  it('takes and sends nothing where the server is of another household', async () => {
+    const s = await serve();
+    const [a] = await pair(s);
+    // As a server that was set up anew at the same address.
+    await a.store.change((draft) => {
+      draft.meta({ identity: { ...a.store.contents.meta.identity!, householdId: newId() } });
+    });
+    const id = newId();
+    await edit(a, (tx) => void tx.put('pots', id, { name: 'of the other one' }));
+    const before = [...a.store.contents.records];
+    a.calls.length = 0;
+    await a.engine.sync();
+    expect(a.engine.state()).toMatchObject({ server: 'reset', unsent: 1 });
+    expect(a.calls.map((c) => c.path)).toEqual(['/api/pull']);
+    expect([...a.store.contents.records]).toEqual(before);
+    expect((await onServer(s, 'pots')).has(id)).toBe(false);
   });
 
   it('keeps an unsent entry and its undo step over a restart', async () => {
