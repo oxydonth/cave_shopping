@@ -40,5 +40,12 @@ export function withTastes(input: WeekInput): { input: WeekInput; refused: Meal[
     if (without.length === 0) delete next.without;
     meals.push(next);
   }
-  return { input: { ...input, keep: { ...keep, meals } }, refused };
+  // A dish that is not cooked yet and has lost everybody is not cooked at all. One that never had meals
+  // was chosen for its day and stays.
+  const lost = new Set(refused.map((meal) => meal.batchId));
+  const used = new Set(meals.map((meal) => meal.batchId));
+  const left = keep.batches.filter(
+    (batch) => fixed.ready(batch) || !lost.has(batch.id) || used.has(batch.id),
+  );
+  return { input: { ...input, keep: { batches: left, meals } }, refused };
 }

@@ -15,7 +15,7 @@ import { dishId, mealKey } from './nutrition.ts';
 export interface Fixed {
   /** Before the day of the change: eaten already. */
   past(date: DateStr): boolean;
-  /** Known to be eaten: before that day, or named as eaten. A cooked dish may still be waiting. */
+  /** Known to be eaten: before that day, or on it if named as eaten. A cooked dish may still be waiting. */
   eaten(meal: Meal): boolean;
   /** The dish is ready, so nothing can be left out of the pot. */
   ready(batch: Batch): boolean;
@@ -46,7 +46,7 @@ export function fixedParts(
     !!cooked || isPast(cookDate) || (batches.get(id)?.scale ?? 0) > 0 || shared.has(id);
   return {
     past: isPast,
-    eaten: (meal) => isPast(meal.date) || eaten.includes(mealKey(meal)),
+    eaten: (meal) => isPast(meal.date) || (meal.date === from && eaten.includes(mealKey(meal))),
     ready: ({ cooked, cookDate }) => !!cooked || isPast(cookDate),
     batch,
     dish: (one) => batch(one) || batches.has(one.id),

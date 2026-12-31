@@ -187,6 +187,69 @@ describe('a week that has begun', () => {
     };
     const at = (plan: WeekPlan, one: Meal) => plan.meals.find((meal) => mealKey(meal) === mealKey(one));
 
+    it('takes no meal of a later day as eaten, whoever says so', { timeout: 60_000 }, () => {
+      let count = 0;
+      for (let seed = 1; seed <= runs(50); seed++) {
+        const { later } = allCooked(seed);
+        const next = later.keep.meals.find((meal) => meal.personId === 'person-a' && meal.date > later.today);
+        const pot = later.keep.batches.find((batch) => batch.id === next?.batchId);
+        const [label] = pot ? recipeLabels(recipes.get(pot.recipeId)!, ingredients) : [];
+        if (!next || !label) continue;
+        count++;
+        const people = two({ excludedLabels: [label] });
+        const input = { ...later, people, eaten: [mealKey(next)] };
+        const { plan, problems } = built(input);
+        expect(at(plan, next)?.batchId, `seed ${seed}`).not.toBe(next.batchId);
+        expect(problems.filter((one) => one.code === 'excluded' && one.date! > later.today)).toEqual([]);
+        // The check does not believe it either.
+        expect(check({ ...plan, batches: later.keep.batches, meals: [next] }, input)).toContainEqual(
+          expect.objectContaining({ code: 'excluded', severity: 'error', date: next.date }),
+        );
+      }
+      expect(count).toBeGreaterThan(0);
+    });
+
+    it('cooks no usual breakfast that its person now excludes', { timeout: 60_000 }, () => {
+      const usual = [...recipes.values()].find(
+        (recipe) =>
+          recipe.slots.includes('breakfast') && recipeLabels(recipe, ingredients).includes('lactose'),
+      )!;
+      const eats = { usual: { breakfast: { recipeId: usual.id, servings: 1 } } };
+      let hits = 0;
+      const count = runs(40);
+      for (let seed = 1; seed <= count; seed++) {
+        const input = weekInput(seed, two(eats), real);
+        const plan = found(input);
+        const later = midweek(input, plan, 1 + (seed % 4));
+        const meals = plan.meals.filter(
+          (meal) => meal.personId === 'person-a' && meal.slot === 'breakfast' && meal.date >= later.today,
+        );
+        const pots = plan.batches.filter((batch) => meals.some((meal) => meal.batchId === batch.id));
+        expect(pots.length).toBeGreaterThan(0);
+        const keep = {
+          batches: [...later.keep.batches, ...pots],
+          meals: [...later.keep.meals, ...meals],
+        };
+        const {
+          plan: next,
+          problems,
+          isFound,
+        } = built({
+          ...later,
+          keep,
+          people: two({ ...eats, excludedLabels: ['lactose'] }),
+        });
+        if (isFound) hits++;
+        expect(problems.filter((one) => one.code === 'excluded' && one.severity === 'error')).toEqual([]);
+        for (const batch of next.batches.filter(({ cookDate }) => cookDate >= later.today))
+          expect(
+            next.meals.some((meal) => meal.batchId === batch.id),
+            `seed ${seed}`,
+          ).toBe(true);
+      }
+      expect(hits / count).toBeGreaterThan(0.8);
+    });
+
     it("leaves a new dislike off tonight's plate", { timeout: 60_000 }, () => {
       let count = 0;
       for (let seed = 1; seed <= runs(50); seed++) {
