@@ -1,4 +1,5 @@
 // Plans a week beside the page: seconds on a phone (WP-4). One input in, one reply out.
+import '../../app/zod-setup.ts';
 import { buildWeek } from '../../logic/build.ts';
 import type { WeekInput } from '../../domain/types.ts';
 import type { BuildResult } from '../contract.ts';
