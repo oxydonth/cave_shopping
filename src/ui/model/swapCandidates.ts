@@ -312,9 +312,10 @@ export function swapCandidates(input: SwapInput): Swaps {
     if (joined.some((c) => c.recipeId === others[at]!.recipeId)) others.splice(at, 1);
 
   // A dish that breaks something is only offered if there is no other.
-  const clean = [...joined, ...rest.filter((c) => !c.off.length)];
-  if (!clean.length) return { candidates: rest.slice(0, SWAPS_SHOWN), others };
+  const clean = rest.filter((c) => !c.off.length);
+  const offer = (dishes: SwapCandidate[]) => [...joined, ...dishes].slice(0, SWAPS_SHOWN);
+  if (!clean.length) return { candidates: offer(rest), others };
   for (const c of rest)
     if (c.off.length) others.push({ recipeId: c.recipeId, because: [], problem: c.off[0]! });
-  return { candidates: clean.slice(0, SWAPS_SHOWN), others };
+  return { candidates: offer(clean), others };
 }

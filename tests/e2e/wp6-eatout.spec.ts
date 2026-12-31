@@ -187,6 +187,20 @@ test('every state for the eye', async ({ page }) => {
   await shot(page, '11-meal-out-again');
 });
 
+test('home again after eating out alone: the other one\u2019s dish comes first', async ({ page }) => {
+  await open(page);
+  await click(header(page));
+  await click(cell(page, 0, 0));
+  await expect(bar(page)).toBeVisible();
+  await click(todaySection(page).getByRole('button', { name: /^Dinner.*out/i }));
+  await click(page.getByRole('button', { name: words.en.atHome }));
+  await expect(page.locator('main li').first()).toContainText(/Kim.*dish/);
+  // Other dishes are still there to choose.
+  expect(await page.locator('main li').count()).toBeGreaterThan(1);
+  await calm(page);
+  await shot(page, '13-home-again');
+});
+
 test('the meal sheet of a planned dish', async ({ page }) => {
   await open(page);
   await click(dinnerRow(page));

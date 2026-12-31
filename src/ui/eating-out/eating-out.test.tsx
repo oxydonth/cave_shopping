@@ -266,6 +266,8 @@ describe('home again', () => {
     await user.click(dialog().getByRole('button', { name: 'Eat at home after all' }));
     const first = screen.getAllByRole('list')[0]!.querySelector('button')!;
     expect(first.textContent!.replace(/[\u2066-\u2069]/g, '')).toContain('Kim’s dish');
+    // The other dishes are still offered.
+    expect(within(screen.getAllByRole('list').at(-1)!).getAllByRole('button').length).toBeGreaterThan(1);
     await user.click(first);
     const plan = thisWeek(port);
     expect(mealOf(plan, 'person-a', 'dinner')).toMatchObject({ kind: 'batch', batchId: kims });
