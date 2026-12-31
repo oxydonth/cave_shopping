@@ -12,6 +12,7 @@ import { choosePacks, packsTotal } from './packs.ts';
 import { WEEK_START, person, weekInput } from './test/inputs.ts';
 import { runs } from './test/random-week.ts';
 import { validateWeek } from './validate.ts';
+import { withTastes } from './week/tastes.ts';
 
 const real = { recipes, ingredients };
 const day = (n: number) => addDays(WEEK_START, n);
@@ -207,6 +208,24 @@ describe('a week that has begun', () => {
         );
       }
       expect(count).toBeGreaterThan(0);
+    });
+
+    it('keeps a pot that is not cooked yet for whoever may still eat from it', () => {
+      const dish = [...recipes.values()].find((recipe) =>
+        recipeLabels(recipe, ingredients).includes('lactose'),
+      )!;
+      const [excludes, stays] = ['person-a', 'person-b'].map((personId): Meal => {
+        return { personId, date: day(2), slot: 'dinner', kind: 'batch', batchId: 'shared', share: 0.5 };
+      });
+      const batches = [{ id: 'shared', recipeId: dish.id, cookDate: day(2), scale: 1 }];
+      const input = weekInput(1, two({ excludedLabels: ['lactose'] }), {
+        ...real,
+        keep: { batches, meals: [excludes!, stays!] },
+      });
+      const { input: next, refused } = withTastes(input);
+      expect(refused).toEqual([excludes]);
+      expect(next.keep.meals).toEqual([stays]);
+      expect(next.keep.batches).toEqual(batches);
     });
 
     it('cooks no usual breakfast that its person now excludes', { timeout: 60_000 }, () => {
