@@ -1,3 +1,18 @@
 export default {
   'stock.title': 'Stock',
+  'stock.freeze.today': 'Freeze today: {what}, for {day}',
+  'stock.freeze.lastFor': 'Use or freeze today: {what}, for {day}',
+  'stock.freeze.last': 'Use or freeze today: {what}',
+  'stock.freeze.useToday': 'Use today: {what}',
+  'stock.freeze.noRoom': 'No room in the freezer: {what} keeps until {day}.',
+  'stock.freeze.thaw': 'Take out of the freezer, into the fridge: {what}, for {day}',
+  'stock.freeze.past': 'Past its date. Throw it away: {what}',
+  'stock.freeze.frozen': 'Frozen',
+  'stock.freeze.thawed': 'In the fridge',
+  'stock.freeze.threw': 'Threw away',
+  'stock.freeze.frozenBar': 'Stored as frozen.',
+  'stock.freeze.thawedBar': 'Stored as in the fridge.',
+  'stock.freeze.threwBar': 'Stored as thrown away.',
+  'stock.freeze.gone': 'Already stored.',
+  'stock.freeze.failed': 'Could not be saved.',
 } as const;
