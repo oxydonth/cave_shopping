@@ -1,0 +1,833 @@
+{
+  "onion": {
+    "kcal": [25, 50],
+    "edibleShare": [0.85, 0.95],
+    "gramsPerPiece": [80, 125]
+  },
+  "red-onion": {
+    "kcal": [28, 55],
+    "edibleShare": [0.85, 0.95],
+    "gramsPerPiece": [80, 125]
+  },
+  "spring-onion": {
+    "kcal": [20, 50],
+    "edibleShare": [0.75, 0.9]
+  },
+  "leek": {
+    "kcal": [20, 45],
+    "edibleShare": [0.55, 0.7],
+    "gramsPerPiece": [200, 320]
+  },
+  "garlic": {
+    "kcal": [115, 155],
+    "edibleShare": [0.8, 0.9],
+    "gramsPerPiece": [40, 64]
+  },
+  "potato-waxy": {
+    "kcal": [65, 90],
+    "edibleShare": [0.75, 0.9],
+    "gramsPerPiece": [80, 125]
+  },
+  "potato-floury": {
+    "kcal": [65, 95],
+    "edibleShare": [0.75, 0.9],
+    "gramsPerPiece": [95, 150]
+  },
+  "carrot": {
+    "kcal": [25, 50],
+    "edibleShare": [0.75, 0.9],
+    "gramsPerPiece": [70, 110]
+  },
+  "celeriac": {
+    "kcal": [18, 50],
+    "edibleShare": [0.65, 0.8],
+    "gramsPerPiece": [550, 880]
+  },
+  "celery": {
+    "kcal": [8, 30],
+    "edibleShare": [0.65, 0.8]
+  },
+  "kohlrabi": {
+    "kcal": [18, 45],
+    "edibleShare": [0.6, 0.75],
+    "gramsPerPiece": [300, 480]
+  },
+  "white-cabbage": {
+    "kcal": [18, 45],
+    "edibleShare": [0.75, 0.85],
+    "gramsPerPiece": [1100, 1750]
+  },
+  "red-cabbage": {
+    "kcal": [18, 48],
+    "edibleShare": [0.75, 0.85],
+    "gramsPerPiece": [1100, 1750]
+  },
+  "savoy-cabbage": {
+    "kcal": [20, 55],
+    "edibleShare": [0.65, 0.8],
+    "gramsPerPiece": [800, 1250]
+  },
+  "cauliflower": {
+    "kcal": [18, 45],
+    "edibleShare": [0.55, 0.7],
+    "gramsPerPiece": [800, 1250]
+  },
+  "broccoli": {
+    "kcal": [22, 55],
+    "edibleShare": [0.55, 0.7],
+    "gramsPerPiece": [400, 640]
+  },
+  "brussels-sprouts": {
+    "kcal": [30, 70],
+    "edibleShare": [0.7, 0.85]
+  },
+  "spinach": {
+    "kcal": [10, 40],
+    "edibleShare": [0.75, 0.9]
+  },
+  "lettuce": {
+    "kcal": [8, 30],
+    "edibleShare": [0.65, 0.8],
+    "gramsPerPiece": [280, 440]
+  },
+  "cucumber": {
+    "kcal": [8, 30],
+    "edibleShare": [0.85, 1],
+    "gramsPerPiece": [320, 500]
+  },
+  "tomato": {
+    "kcal": [12, 35],
+    "edibleShare": [0.9, 1],
+    "gramsPerPiece": [75, 120]
+  },
+  "cherry-tomato": {
+    "kcal": [15, 45],
+    "edibleShare": [0.95, 1]
+  },
+  "bell-pepper": {
+    "kcal": [18, 48],
+    "edibleShare": [0.75, 0.85],
+    "gramsPerPiece": [130, 200]
+  },
+  "chilli": {
+    "kcal": [20, 60],
+    "edibleShare": [0.75, 0.9],
+    "gramsPerPiece": [9, 14]
+  },
+  "courgette": {
+    "kcal": [14, 35],
+    "edibleShare": [0.85, 0.95],
+    "gramsPerPiece": [190, 300]
+  },
+  "aubergine": {
+    "kcal": [15, 38],
+    "edibleShare": [0.8, 0.9],
+    "gramsPerPiece": [240, 380]
+  },
+  "hokkaido-squash": {
+    "kcal": [25, 65],
+    "edibleShare": [0.75, 0.85],
+    "gramsPerPiece": [900, 1400]
+  },
+  "green-beans": {
+    "kcal": [20, 50],
+    "edibleShare": [0.85, 1]
+  },
+  "mushrooms": {
+    "kcal": [12, 35],
+    "edibleShare": [0.85, 1]
+  },
+  "radish": {
+    "kcal": [8, 30],
+    "edibleShare": [0.55, 0.7]
+  },
+  "beetroot": {
+    "kcal": [25, 55],
+    "edibleShare": [0.75, 0.85],
+    "gramsPerPiece": [120, 190]
+  },
+  "white-asparagus": {
+    "kcal": [12, 32],
+    "edibleShare": [0.65, 0.8]
+  },
+  "parsley": {
+    "kcal": [30, 65],
+    "edibleShare": [0.65, 0.8]
+  },
+  "coriander-leaf": {
+    "kcal": [20, 55],
+    "edibleShare": [0.7, 0.85]
+  },
+  "dill": {
+    "kcal": [30, 70],
+    "edibleShare": [0.65, 0.8]
+  },
+  "mint": {
+    "kcal": [35, 75],
+    "edibleShare": [0.55, 0.7]
+  },
+  "chives": {
+    "kcal": [20, 45],
+    "edibleShare": [0.85, 1]
+  },
+  "basil": {
+    "kcal": [20, 60],
+    "edibleShare": [0.6, 0.75]
+  },
+  "apple": {
+    "kcal": [45, 70],
+    "edibleShare": [0.85, 0.95],
+    "gramsPerPiece": [125, 200]
+  },
+  "banana": {
+    "kcal": [80, 110],
+    "edibleShare": [0.6, 0.7],
+    "gramsPerPiece": [145, 230]
+  },
+  "lemon": {
+    "kcal": [20, 55],
+    "edibleShare": [0.55, 0.7],
+    "gramsPerPiece": [95, 150]
+  },
+  "orange": {
+    "kcal": [35, 60],
+    "edibleShare": [0.65, 0.75],
+    "gramsPerPiece": [170, 270]
+  },
+  "pomegranate": {
+    "kcal": [65, 100],
+    "edibleShare": [0.5, 0.65],
+    "gramsPerPiece": [240, 380]
+  },
+  "mixed-rye-bread": {
+    "kcal": [200, 250],
+    "edibleShare": [0.95, 1]
+  },
+  "wholemeal-bread": {
+    "kcal": [180, 240],
+    "edibleShare": [0.95, 1]
+  },
+  "toast-bread": {
+    "kcal": [240, 290],
+    "edibleShare": [0.95, 1]
+  },
+  "wheat-roll": {
+    "kcal": [240, 300],
+    "edibleShare": [0.95, 1],
+    "gramsPerPiece": [50, 75]
+  },
+  "flatbread": {
+    "kcal": [225, 285],
+    "edibleShare": [0.95, 1]
+  },
+  "lavash": {
+    "kcal": [240, 310],
+    "edibleShare": [0.95, 1]
+  },
+  "beef-mince": {
+    "kcal": [190, 250],
+    "edibleShare": [0.95, 1]
+  },
+  "mixed-mince": {
+    "kcal": [210, 280],
+    "edibleShare": [0.95, 1]
+  },
+  "lamb-mince": {
+    "kcal": [210, 280],
+    "edibleShare": [0.95, 1]
+  },
+  "beef-stewing": {
+    "kcal": [110, 150],
+    "edibleShare": [0.95, 1]
+  },
+  "beef-roulade": {
+    "kcal": [105, 145],
+    "edibleShare": [0.95, 1]
+  },
+  "lamb-shoulder": {
+    "kcal": [150, 202],
+    "edibleShare": [0.95, 1]
+  },
+  "lamb-shank": {
+    "kcal": [150, 202],
+    "edibleShare": [0.65, 0.75]
+  },
+  "pork-shoulder": {
+    "kcal": [150, 202],
+    "edibleShare": [0.95, 1]
+  },
+  "pork-loin": {
+    "kcal": [105, 145],
+    "edibleShare": [0.95, 1]
+  },
+  "pork-neck": {
+    "kcal": [165, 223],
+    "edibleShare": [0.95, 1]
+  },
+  "kassler": {
+    "kcal": [110, 150],
+    "edibleShare": [0.95, 1]
+  },
+  "bacon": {
+    "kcal": [240, 320],
+    "edibleShare": [0.95, 1]
+  },
+  "ham-cooked": {
+    "kcal": [100, 140],
+    "edibleShare": [0.95, 1]
+  },
+  "bratwurst": {
+    "kcal": [255, 340],
+    "edibleShare": [0.95, 1],
+    "gramsPerPiece": [80, 125]
+  },
+  "wiener-sausage": {
+    "kcal": [240, 320],
+    "edibleShare": [0.95, 1],
+    "gramsPerPiece": [40, 64]
+  },
+  "chicken-breast": {
+    "kcal": [95, 130],
+    "edibleShare": [0.95, 1]
+  },
+  "chicken-breast-sliced": {
+    "kcal": [90, 130],
+    "edibleShare": [0.95, 1]
+  },
+  "chicken-thigh": {
+    "kcal": [105, 145],
+    "edibleShare": [0.95, 1]
+  },
+  "chicken-whole": {
+    "kcal": [160, 215],
+    "edibleShare": [0.6, 0.7],
+    "gramsPerPiece": [1000, 1600]
+  },
+  "turkey-breast": {
+    "kcal": [95, 130],
+    "edibleShare": [0.95, 1]
+  },
+  "salmon-fillet": {
+    "kcal": [170, 230],
+    "edibleShare": [0.85, 0.95]
+  },
+  "trout": {
+    "kcal": [101, 141],
+    "edibleShare": [0.5, 0.65],
+    "gramsPerPiece": [240, 380]
+  },
+  "smoked-salmon": {
+    "kcal": [145, 195],
+    "edibleShare": [0.95, 1]
+  },
+  "egg": {
+    "kcal": [125, 160],
+    "edibleShare": [0.85, 0.95],
+    "gramsPerPiece": [55, 65]
+  },
+  "milk-1-5": {
+    "kcal": [40, 55],
+    "edibleShare": [0.95, 1]
+  },
+  "milk-3-5": {
+    "kcal": [58, 72],
+    "edibleShare": [0.95, 1]
+  },
+  "oat-drink": {
+    "kcal": [35, 65],
+    "edibleShare": [0.95, 1]
+  },
+  "yoghurt-1-5": {
+    "kcal": [40, 60],
+    "edibleShare": [0.95, 1]
+  },
+  "yoghurt-3-5": {
+    "kcal": [58, 78],
+    "edibleShare": [0.95, 1]
+  },
+  "greek-yoghurt": {
+    "kcal": [105, 140],
+    "edibleShare": [0.95, 1]
+  },
+  "quark-low-fat": {
+    "kcal": [60, 85],
+    "edibleShare": [0.95, 1]
+  },
+  "cream": {
+    "kcal": [275, 320],
+    "edibleShare": [0.95, 1]
+  },
+  "sour-cream": {
+    "kcal": [105, 135],
+    "edibleShare": [0.95, 1]
+  },
+  "creme-fraiche": {
+    "kcal": [270, 320],
+    "edibleShare": [0.95, 1]
+  },
+  "butter": {
+    "kcal": [710, 780],
+    "edibleShare": [0.95, 1]
+  },
+  "gouda": {
+    "kcal": [330, 390],
+    "edibleShare": [0.95, 1]
+  },
+  "emmental": {
+    "kcal": [350, 420],
+    "edibleShare": [0.95, 1]
+  },
+  "parmesan": {
+    "kcal": [360, 440],
+    "edibleShare": [0.95, 1]
+  },
+  "feta": {
+    "kcal": [240, 310],
+    "edibleShare": [0.95, 1]
+  },
+  "mozzarella": {
+    "kcal": [230, 300],
+    "edibleShare": [0.95, 1]
+  },
+  "cream-cheese": {
+    "kcal": [225, 300],
+    "edibleShare": [0.95, 1]
+  },
+  "spaetzle-fresh": {
+    "kcal": [160, 215],
+    "edibleShare": [0.95, 1]
+  },
+  "potato-dumpling-dough": {
+    "kcal": [90, 130],
+    "edibleShare": [0.95, 1]
+  },
+  "basmati-rice": {
+    "kcal": [335, 365],
+    "edibleShare": [0.95, 1]
+  },
+  "parboiled-rice": {
+    "kcal": [335, 365],
+    "edibleShare": [0.95, 1]
+  },
+  "round-rice": {
+    "kcal": [335, 365],
+    "edibleShare": [0.95, 1]
+  },
+  "spaghetti": {
+    "kcal": [335, 375],
+    "edibleShare": [0.95, 1]
+  },
+  "short-pasta": {
+    "kcal": [335, 375],
+    "edibleShare": [0.95, 1]
+  },
+  "egg-noodles": {
+    "kcal": [345, 390],
+    "edibleShare": [0.95, 1]
+  },
+  "pearl-barley": {
+    "kcal": [320, 365],
+    "edibleShare": [0.95, 1]
+  },
+  "brown-lentils-dry": {
+    "kcal": [290, 355],
+    "edibleShare": [0.95, 1]
+  },
+  "red-lentils-dry": {
+    "kcal": [300, 360],
+    "edibleShare": [0.95, 1]
+  },
+  "yellow-split-peas-dry": {
+    "kcal": [300, 365],
+    "edibleShare": [0.95, 1]
+  },
+  "chickpeas-dry": {
+    "kcal": [300, 380],
+    "edibleShare": [0.95, 1]
+  },
+  "kidney-beans-dry": {
+    "kcal": [280, 350],
+    "edibleShare": [0.95, 1]
+  },
+  "white-beans-dry": {
+    "kcal": [280, 350],
+    "edibleShare": [0.95, 1]
+  },
+  "mung-beans-dry": {
+    "kcal": [280, 350],
+    "edibleShare": [0.95, 1]
+  },
+  "pinto-beans-dry": {
+    "kcal": [280, 350],
+    "edibleShare": [0.95, 1]
+  },
+  "chickpeas-can": {
+    "kcal": [110, 150],
+    "edibleShare": [0.95, 1]
+  },
+  "kidney-beans-can": {
+    "kcal": [95, 135],
+    "edibleShare": [0.95, 1]
+  },
+  "sweetcorn-can": {
+    "kcal": [70, 110],
+    "edibleShare": [0.95, 1]
+  },
+  "chopped-tomatoes": {
+    "kcal": [18, 40],
+    "edibleShare": [0.95, 1]
+  },
+  "passata": {
+    "kcal": [22, 48],
+    "edibleShare": [0.95, 1]
+  },
+  "tomato-paste": {
+    "kcal": [75, 115],
+    "edibleShare": [0.95, 1]
+  },
+  "sauerkraut": {
+    "kcal": [12, 35],
+    "edibleShare": [0.95, 1]
+  },
+  "red-cabbage-jar": {
+    "kcal": [35, 75],
+    "edibleShare": [0.95, 1]
+  },
+  "gherkins": {
+    "kcal": [10, 45],
+    "edibleShare": [0.95, 1]
+  },
+  "olives": {
+    "kcal": [130, 175],
+    "edibleShare": [0.95, 1]
+  },
+  "sour-cherries-jar": {
+    "kcal": [55, 95],
+    "edibleShare": [0.95, 1]
+  },
+  "tuna-can": {
+    "kcal": [95, 135],
+    "edibleShare": [0.95, 1]
+  },
+  "white-beans-can": {
+    "kcal": [80, 120],
+    "edibleShare": [0.95, 1]
+  },
+  "capers": {
+    "kcal": [20, 55],
+    "edibleShare": [0.95, 1]
+  },
+  "apple-sauce": {
+    "kcal": [40, 70],
+    "edibleShare": [0.95, 1]
+  },
+  "wheat-flour": {
+    "kcal": [330, 365],
+    "edibleShare": [0.95, 1]
+  },
+  "semolina": {
+    "kcal": [330, 370],
+    "edibleShare": [0.95, 1]
+  },
+  "cornstarch": {
+    "kcal": [335, 385],
+    "edibleShare": [0.95, 1]
+  },
+  "breadcrumbs": {
+    "kcal": [340, 390],
+    "edibleShare": [0.95, 1]
+  },
+  "sugar": {
+    "kcal": [385, 405],
+    "edibleShare": [0.95, 1]
+  },
+  "vanilla-sugar": {
+    "kcal": [380, 405],
+    "edibleShare": [0.95, 1]
+  },
+  "baking-powder": {
+    "kcal": [90, 130],
+    "edibleShare": [0.95, 1]
+  },
+  "dry-yeast": {
+    "kcal": [300, 400],
+    "edibleShare": [0.95, 1]
+  },
+  "cocoa": {
+    "kcal": [320, 370],
+    "edibleShare": [0.95, 1]
+  },
+  "rolled-oats": {
+    "kcal": [355, 390],
+    "edibleShare": [0.95, 1]
+  },
+  "honey": {
+    "kcal": [300, 345],
+    "edibleShare": [0.95, 1]
+  },
+  "jam": {
+    "kcal": [230, 290],
+    "edibleShare": [0.95, 1]
+  },
+  "peanut-butter": {
+    "kcal": [580, 660],
+    "edibleShare": [0.95, 1]
+  },
+  "walnuts": {
+    "kcal": [650, 730],
+    "edibleShare": [0.95, 1]
+  },
+  "almonds": {
+    "kcal": [580, 660],
+    "edibleShare": [0.95, 1]
+  },
+  "sesame": {
+    "kcal": [560, 650],
+    "edibleShare": [0.95, 1]
+  },
+  "raisins": {
+    "kcal": [280, 330],
+    "edibleShare": [0.95, 1]
+  },
+  "dates": {
+    "kcal": [260, 320],
+    "edibleShare": [0.95, 1]
+  },
+  "dried-apricots": {
+    "kcal": [230, 300],
+    "edibleShare": [0.95, 1]
+  },
+  "prunes": {
+    "kcal": [220, 290],
+    "edibleShare": [0.95, 1]
+  },
+  "pumpkin-seeds": {
+    "kcal": [540, 630],
+    "edibleShare": [0.95, 1]
+  },
+  "rapeseed-oil": {
+    "kcal": [870, 902],
+    "edibleShare": [0.95, 1]
+  },
+  "olive-oil": {
+    "kcal": [870, 902],
+    "edibleShare": [0.95, 1]
+  },
+  "sunflower-oil": {
+    "kcal": [870, 902],
+    "edibleShare": [0.95, 1]
+  },
+  "ghee": {
+    "kcal": [860, 902],
+    "edibleShare": [0.95, 1]
+  },
+  "wine-vinegar": {
+    "kcal": [10, 40],
+    "edibleShare": [0.95, 1]
+  },
+  "mustard": {
+    "kcal": [80, 120],
+    "edibleShare": [0.95, 1]
+  },
+  "mayonnaise": {
+    "kcal": [700, 770],
+    "edibleShare": [0.95, 1]
+  },
+  "tahini": {
+    "kcal": [580, 670],
+    "edibleShare": [0.95, 1]
+  },
+  "vegetable-broth-powder": {
+    "kcal": [180, 240],
+    "edibleShare": [0.95, 1]
+  },
+  "salt": {
+    "kcal": [0, 5],
+    "edibleShare": [0.95, 1]
+  },
+  "black-pepper": {
+    "kcal": [250, 330],
+    "edibleShare": [0.95, 1]
+  },
+  "sweet-paprika": {
+    "kcal": [280, 370],
+    "edibleShare": [0.95, 1]
+  },
+  "chilli-flakes": {
+    "kcal": [280, 370],
+    "edibleShare": [0.95, 1]
+  },
+  "caraway": {
+    "kcal": [320, 410],
+    "edibleShare": [0.95, 1]
+  },
+  "cumin": {
+    "kcal": [380, 470],
+    "edibleShare": [0.95, 1]
+  },
+  "cinnamon": {
+    "kcal": [240, 320],
+    "edibleShare": [0.95, 1]
+  },
+  "turmeric": {
+    "kcal": [280, 370],
+    "edibleShare": [0.95, 1]
+  },
+  "nutmeg": {
+    "kcal": [440, 550],
+    "edibleShare": [0.95, 1]
+  },
+  "bay-leaf": {
+    "kcal": [300, 390],
+    "edibleShare": [0.95, 1]
+  },
+  "marjoram": {
+    "kcal": [260, 340],
+    "edibleShare": [0.95, 1]
+  },
+  "thyme": {
+    "kcal": [260, 340],
+    "edibleShare": [0.95, 1]
+  },
+  "oregano": {
+    "kcal": [250, 330],
+    "edibleShare": [0.95, 1]
+  },
+  "juniper": {
+    "kcal": [285, 375],
+    "edibleShare": [0.95, 1]
+  },
+  "peas-frozen": {
+    "kcal": [60, 100],
+    "edibleShare": [0.95, 1]
+  },
+  "spinach-frozen": {
+    "kcal": [14, 45],
+    "edibleShare": [0.95, 1]
+  },
+  "broad-beans-frozen": {
+    "kcal": [55, 95],
+    "edibleShare": [0.95, 1]
+  },
+  "kale-frozen": {
+    "kcal": [25, 65],
+    "edibleShare": [0.95, 1]
+  },
+  "berries-frozen": {
+    "kcal": [30, 70],
+    "edibleShare": [0.95, 1]
+  },
+  "saithe-frozen": {
+    "kcal": [70, 100],
+    "edibleShare": [0.95, 1]
+  },
+  "prawns-frozen": {
+    "kcal": [60, 95],
+    "edibleShare": [0.95, 1]
+  },
+  "green-beans-frozen": {
+    "kcal": [22, 55],
+    "edibleShare": [0.95, 1]
+  },
+  "white-wine": {
+    "kcal": [60, 85],
+    "edibleShare": [0.95, 1]
+  },
+  "red-wine": {
+    "kcal": [65, 95],
+    "edibleShare": [0.95, 1]
+  },
+  "beer": {
+    "kcal": [35, 55],
+    "edibleShare": [0.95, 1]
+  },
+  "black-tea": {
+    "kcal": [0, 0],
+    "edibleShare": [0.95, 1]
+  },
+  "saffron": {
+    "kcal": [310, 400],
+    "edibleShare": [0.95, 1]
+  },
+  "dried-lime": {
+    "kcal": [200, 260],
+    "edibleShare": [0.95, 1],
+    "gramsPerPiece": [4, 6]
+  },
+  "barberries": {
+    "kcal": [270, 350],
+    "edibleShare": [0.95, 1]
+  },
+  "sumac": {
+    "kcal": [260, 340],
+    "edibleShare": [0.95, 1]
+  },
+  "pomegranate-molasses": {
+    "kcal": [250, 330],
+    "edibleShare": [0.95, 1]
+  },
+  "verjuice": {
+    "kcal": [15, 55],
+    "edibleShare": [0.95, 1]
+  },
+  "rose-water": {
+    "kcal": [0, 10],
+    "edibleShare": [0.95, 1]
+  },
+  "golpar": {
+    "kcal": [260, 340],
+    "edibleShare": [0.95, 1]
+  },
+  "advieh": {
+    "kcal": [260, 345],
+    "edibleShare": [0.95, 1]
+  },
+  "cardamom": {
+    "kcal": [280, 370],
+    "edibleShare": [0.95, 1]
+  },
+  "dried-mint": {
+    "kcal": [260, 340],
+    "edibleShare": [0.95, 1]
+  },
+  "dried-fenugreek-leaf": {
+    "kcal": [230, 310],
+    "edibleShare": [0.95, 1]
+  },
+  "dried-dill": {
+    "kcal": [250, 330],
+    "edibleShare": [0.95, 1]
+  },
+  "ghormeh-herbs-dry": {
+    "kcal": [230, 310],
+    "edibleShare": [0.95, 1]
+  },
+  "kashk": {
+    "kcal": [90, 130],
+    "edibleShare": [0.95, 1]
+  },
+  "reshteh": {
+    "kcal": [320, 370],
+    "edibleShare": [0.95, 1]
+  },
+  "pistachio-slivers": {
+    "kcal": [560, 650],
+    "edibleShare": [0.95, 1]
+  },
+  "almond-slivers": {
+    "kcal": [580, 670],
+    "edibleShare": [0.95, 1]
+  },
+  "orange-peel-slivers": {
+    "kcal": [210, 280],
+    "edibleShare": [0.95, 1]
+  },
+  "broad-beans-dry": {
+    "kcal": [290, 365],
+    "edibleShare": [0.95, 1]
+  },
+  "tamarind-paste": {
+    "kcal": [200, 270],
+    "edibleShare": [0.95, 1]
+  }
+}

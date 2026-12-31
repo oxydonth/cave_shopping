@@ -366,7 +366,7 @@ Errors fail the build. Warnings need a `note` in `matches.json`, otherwise they 
 2. Reader, parser and `build.mjs`, against an invented workbook made by the test. *Parallel with 1 and 3.*
 3. Seeds and `ranges.json` in four groups: produce; meat, fish and dairy; grains, cans, baking and breakfast; the rest. *Parallel, one file per aisle, no BLS needed.* Each group first checks in two chains that its "ohne …" versions exist. Opus reviews ranges and names against this plan.
 4. `aliases.ts` for all ids, drafted by Sonnet, checked by Opus and then by a fluent Persian reader. *Parallel; needs only the ids. Early, since WP8, WP11 and WP12 start from it.*
-5. **Gate: ranges fixed.** The download is approved and the file checked (see "Facts checked"). Commit the hash and `ranges.lock.json` before anyone looks up values. Tests use 15 rows marked `invented`.
+5. **Gate: ranges fixed.** The download is approved and the file checked (see "Facts checked"). Commit the hash (`ARCHIVE_SHA256` in `lib/bls.mjs`) and `ranges.lock.json` before anyone looks up values. Tests use 15 rows marked `invented`.
 6. Candidates, Haiku, Opus, open cases.
 7. Build, resolve all findings, spot-check 20 random ids by hand against the workbook.
 

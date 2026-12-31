@@ -176,3 +176,11 @@ describe('the expected ranges', () => {
     expect(holds(id, value)).toBe(false);
   });
 });
+
+describe('the gate', () => {
+  it('has a locked range for every id, and none has moved since', () => {
+    expect(sorted(Object.keys(input.lock!))).toEqual(sorted([...INGREDIENT_IDS]));
+    const { findings } = build({ ...input, matches: {}, extract: { foods: {} }, aliases: {} });
+    expect(findings.filter((f) => f.rule === 'expected')).toEqual([]);
+  });
+});
