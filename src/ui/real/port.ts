@@ -4,9 +4,9 @@
 import { todayBerlin } from '../../app/today.ts';
 import { ingredients } from '../../data/ingredients/index.ts';
 import { recipes } from '../../data/recipes/index.ts';
-import type { DateStr, WeekInput, WeekPlan } from '../../domain/types.ts';
+import type { DateStr, WeekInput } from '../../domain/types.ts';
 import type { Sync, TableName } from '../../sync/index.ts';
-import { applyChange, writeFollowing } from '../changes.ts';
+import { applyChange, writeFollowing, type ShownPot } from '../changes.ts';
 import type { BuildResult } from '../contract.ts';
 import { currentPlans } from '../model/deriveList.ts';
 import { stockItems } from '../model/inventory.ts';
@@ -78,7 +78,7 @@ export function createRealPort(sync: Sync, options: PortOptions = {}): Port {
       people: PlanningPerson[],
       day: DateStr,
     ) => {
-      const shown = portioned({ plans, planInfo, settings, stock }, people, catalogue, day);
+      const shown = portioned({ plans, planInfo }, people, catalogue);
       const data = { plans: shown, planInfo, settings, stock };
       return { plans: shown, problems: problemsOf(data, people, catalogue, day) };
     },
@@ -195,15 +195,17 @@ export function createRealPort(sync: Sync, options: PortOptions = {}): Port {
   };
 
   /**
-   * The weeks whose shown amounts are not the stored ones and whose pot is cooked now: what
-   * was cooked is what was shown, so it is stored in the same step.
+   * The pots cooked now that are shown in other amounts than stored: what was cooked is what was
+   * shown, so it is stored in the same step.
    */
-  function shownInstead(change: Change): WeekPlan[] {
+  function shownInstead(change: Change): ShownPot[] {
     if (change.kind !== 'cookBatch') return [];
     const cooked = new Set(change.batches.map((b) => b.batchId));
-    const stored = new Set(sync.snapshot().plans);
-    return getSnapshot().plans.filter(
-      (plan) => !stored.has(plan) && plan.batches.some((b) => cooked.has(b.id)),
+    const stored = new Set(sync.snapshot().plans.flatMap((plan) => plan.batches));
+    return getSnapshot().plans.flatMap(({ id: planId, batches, meals }) =>
+      batches
+        .filter((batch) => cooked.has(batch.id) && !stored.has(batch))
+        .map((batch) => ({ planId, batch, meals: meals.filter((m) => m.batchId === batch.id) })),
     );
   }
 }

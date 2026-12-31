@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { WeekPlan } from '../../domain/types.ts';
 import { type MemorySync, type Sync } from '../../sync/index.ts';
 import * as invented from '../fake/data.ts';
+import { applyChange } from '../changes.ts';
 import { createFakePort, FAKE_TODAY } from '../fake/port.ts';
 import { openStore, setupOf, type Scenario } from '../fake/scenarios.ts';
 import '../list/routes.tsx';
@@ -324,6 +325,25 @@ describe('the real port alone', () => {
     const s = port.getSnapshot();
     expect(plan(s)).toEqual(was);
     expect(s.problems[was.id]!.map((p) => p.code)).toContain('dayOver');
+  });
+
+  it('stores nothing of a shown pot that is another one by now', async () => {
+    const { port, store } = await built();
+    const stored = () => store.snapshot().plans[0]!;
+    const { id: planId, batches, meals } = plan(port.getSnapshot());
+    const [first, second] = batches.filter((b) => !b.cooked);
+    const of = (id: string) => meals.filter((m) => m.batchId === id);
+    const cookNone = { opId: '', kind: 'cookBatch' as const, batches: [], logs: [] };
+    const was = store.snapshot().plans;
+    // The other phone swapped its dish, or gave one of its meals another pot.
+    const otherDish = { planId, batch: { ...first!, recipeId: 'another', scale: 9 }, meals: of(first!.id) };
+    const moved = { planId, batch: second!, meals: of(first!.id).map((m) => ({ ...m, share: 0.5 })) };
+    await applyChange(store, { ...cookNone, opId: op() }, today, [otherDish, moved]);
+    expect(stored()).toEqual(was[0]);
+    await applyChange(store, { ...cookNone, opId: op() }, today, [
+      { planId, batch: { ...first!, scale: 9 }, meals: of(first!.id) },
+    ]);
+    expect(stored().batches.find((b) => b.id === first!.id)!.scale).toBe(9);
   });
 
   it('names the dish it does not know among the problems of the week', async () => {

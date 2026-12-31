@@ -1,9 +1,17 @@
 // What the port works out again after every change and every sync (WP-6, "People for
 // planning" and "After a sync that merged two edits"): amounts that no longer fit, the
 // problems of each week and, through `writeFollowing`, the shopping list.
-import type { DateStr, Id, Ingredient, Problem, Recipe, WeekPlan } from '../../domain/types.ts';
+import type { Batch, DateStr, Id, Ingredient, Meal, Problem, Recipe, WeekPlan } from '../../domain/types.ts';
 import { currentPlans, openPlans } from '../model/deriveList.ts';
-import { addDays, createPortioner, shopOpen, validateWeek } from '../model/logic.ts';
+import {
+  addDays,
+  createPortioner,
+  guestShare,
+  mealKey,
+  shopOpen,
+  validateWeek,
+  type Portioner,
+} from '../model/logic.ts';
 import type { PlanningPerson, Snapshot } from '../port.ts';
 
 export interface Catalogue {
@@ -39,35 +47,76 @@ function check(
   });
 }
 
-const errorsOf = (problems: Problem[]) => problems.filter((p) => p.severity === 'error');
+/** Less too much than this is a matter of rounding. */
+const TOO_MUCH = 1 + 1e-6;
+
+const eatingFrom = (plan: WeekPlan, batchId: Id): Meal[] =>
+  plan.meals.filter((meal) => meal.kind === 'batch' && meal.batchId === batchId);
+
+/** The part of a pot that its meals and guests ask for. */
+function asked(plan: WeekPlan, batch: Batch): number {
+  let sum = 0;
+  for (const guest of plan.guests) if (guest.batchId === batch.id) sum += guestShare(guest, batch.scale);
+  for (const meal of eatingFrom(plan, batch.id)) sum += meal.share ?? 0;
+  return sum;
+}
 
 /**
- * The plans with amounts that add up. Where the shares of a pot do not, as after both phones
- * added guests, `solve` gives the amounts anew, from today on. The same data gives the same
- * result, so both phones show the same without writing it. It cannot be written as the app's
- * own change: that never beats what a person saved. A screen that saves the week stores it.
- * Pots due today or earlier may be on the stove: they keep their amounts. Anything else that
- * no longer fits, such as after a new target, changes no plan by itself.
+ * This pot worked out anew, by itself: whatever else its eaters have on those days counts as a
+ * usual meal. So the result depends on no other pot's amounts, and on no day.
+ */
+function solveAlone(plan: WeekPlan, batch: Batch, portioner: Portioner): WeekPlan {
+  const mine = eatingFrom(plan, batch.id);
+  const days = new Set(mine.map((meal) => `${meal.personId}|${meal.date}`));
+  const beside = plan.meals
+    .filter((meal) => !mine.includes(meal) && days.has(`${meal.personId}|${meal.date}`))
+    .map((meal): Meal => {
+      if (meal.kind !== 'batch') return meal;
+      const { personId, date, slot } = meal;
+      return { personId, date, slot, kind: 'eatenOut' };
+    });
+  const guests = plan.guests.filter((guest) => guest.batchId === batch.id);
+  return portioner.solve({ ...plan, batches: [batch], meals: [...mine, ...beside], guests }).plan;
+}
+
+/**
+ * The plans as they are shown and cooked. A pot that is not cooked and of which more is asked than
+ * it holds, as after both phones added guests, gets new amounts. They follow from the stored rows
+ * alone, so both phones show the same, on every day, without writing it: the app's own change never
+ * beats what a person saved. Cooking the pot stores them, and so does a screen that saves the week.
+ *
+ * A meal with no share at all marks a pot that a screen left so on purpose: guests who joined
+ * a dish that was cooked already without being marked.
  */
 export function portioned(
-  data: Stored,
+  data: Pick<Snapshot, 'plans' | 'planInfo'>,
   people: PlanningPerson[],
-  catalogue: Catalogue,
-  today: DateStr,
+  { recipes, ingredients }: Catalogue,
 ): WeekPlan[] {
+  let portioner: Portioner | undefined;
   const changed = new Map<Id, WeekPlan>();
-  for (const plan of running(data, today)) {
-    const errors = errorsOf(check(plan, data, people, catalogue, today));
-    const later = new Set(plan.batches.filter((b) => !b.cooked && b.cookDate > today).map((b) => b.id));
-    if (!errors.some((p) => p.code === 'sharesWrong' && later.has(p.batchId ?? ''))) continue;
-    const keep = {
-      batches: plan.batches.filter((b) => !later.has(b.id)),
-      meals: plan.meals.filter((m) => m.kind !== 'batch' || !later.has(m.batchId ?? '')),
-    };
-    const portioner = createPortioner(people, catalogue.recipes, catalogue.ingredients);
-    const solved = portioner.solve(plan, { from: today, keep }).plan;
-    if (errorsOf(check(solved, data, people, catalogue, today)).length < errors.length)
-      changed.set(plan.id, solved);
+  for (const stored of currentPlans(data)) {
+    let plan = stored;
+    for (const batch of stored.batches) {
+      if (batch.cooked || !(asked(stored, batch) > TOO_MUCH)) continue;
+      if (eatingFrom(stored, batch.id).some((meal) => meal.share === 0)) continue;
+      portioner ??= createPortioner(people, recipes, ingredients);
+      const solved = solveAlone(stored, batch, portioner);
+      const made = solved.batches[0]!;
+      // Of an unknown dish nothing can be worked out.
+      if (!(asked(solved, made) <= TOO_MUCH)) continue;
+      const meals = new Map(eatingFrom(solved, batch.id).map((meal) => [mealKey(meal), meal]));
+      plan = {
+        ...plan,
+        batches: plan.batches.map((one) => (one.id === batch.id ? { ...one, scale: made.scale } : one)),
+        meals: plan.meals.map((meal) => {
+          const found = meals.get(mealKey(meal));
+          // As `saveWeek` stores it.
+          return found ? { ...found, share: Math.min(1, found.share!) } : meal;
+        }),
+      };
+    }
+    if (plan !== stored) changed.set(stored.id, plan);
   }
   return changed.size === 0 ? data.plans : data.plans.map((plan) => changed.get(plan.id) ?? plan);
 }

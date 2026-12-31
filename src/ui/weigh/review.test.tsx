@@ -170,10 +170,9 @@ describe('a dish swapped under the cook', () => {
 });
 
 describe('plates', () => {
-  // The pot is due today: of a later one, amounts that do not add up are set right.
   const guests = (port: FakePort, scale: number, shares: [number, number]) =>
     change(port, (plan) => ({
-      batches: plan.batches.map((b) => (b.id === BATCH ? { ...b, scale, cookDate: FAKE_TODAY } : b)),
+      batches: plan.batches.map((b) => (b.id === BATCH ? { ...b, scale } : b)),
       meals: plan.meals.map((m) =>
         m.batchId === BATCH ? { ...m, share: shares[m.personId === 'person-a' ? 0 : 1] } : m,
       ),
@@ -203,6 +202,13 @@ describe('plates', () => {
 
   it('shrinks every plate when more is planned than the pot holds', async () => {
     const port = createFakePort();
+    // Cooked already: of a pot still to cook, more would be cooked instead.
+    await port.remote({
+      opId: 'cooked',
+      kind: 'cookBatch',
+      batches: [{ batchId: BATCH, uses: [] }],
+      logs: [{ batchId: BATCH, group: '', cookedOn: FAKE_TODAY, netGrams: null, potId: null }],
+    });
     // Both phones added guests: twice the pot is asked for.
     await guests(port, 1, [0.55, 0.45]);
     show(port);

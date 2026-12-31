@@ -133,8 +133,6 @@ describe('weighing', () => {
       kind: 'savePlan',
       plan: {
         ...plan,
-        // Due today: of a later pot, amounts that do not add up are set right.
-        batches: plan.batches.map((b) => (b.id === BATCH ? { ...b, cookDate: FAKE_TODAY } : b)),
         meals: plan.meals.map((m) =>
           m.batchId === BATCH && m.personId === 'person-b' ? { ...m, without: ['barberry'] } : m,
         ),
@@ -147,6 +145,13 @@ describe('weighing', () => {
   it('says who goes without, and lists the guests', async () => {
     const port = createFakePort();
     await withGuests(port);
+    // Cooked already: of a pot still to cook, more would be cooked for the guests.
+    await port.remote({
+      opId: 'cooked',
+      kind: 'cookBatch',
+      batches: [{ batchId: BATCH, uses: [] }],
+      logs: [{ batchId: BATCH, group: '', cookedOn: FAKE_TODAY, netGrams: null, potId: null }],
+    });
     show(port);
     expect(text()).toContain('+ Berberitzen –, without');
     expect(text()).toContain('Guests, Saturday dinner: 2 servings');

@@ -1,5 +1,5 @@
 // What a `Change` does to the store of WP5: the port runs it on whatever `Sync` it is given.
-import type { DateStr, Id, Label, WeekPlan, Write } from '../domain/types.ts';
+import type { Batch, DateStr, Id, Label, Meal, WeekPlan, Write } from '../domain/types.ts';
 import { rowId, type Sync, type TableName, type Tx } from '../sync/index.ts';
 import type { SyncData } from './contract.ts';
 import { toWrites } from './model/inventory.ts';
@@ -85,12 +85,38 @@ function savePlan(tx: Tx, data: SyncData, plan: WeekPlan, chains: string[] | und
   tx.saveWeek(plan, chains ?? data.planInfo.get(plan.id)?.chains ?? []);
 }
 
+/** A pot with the meals eaten from it, in other amounts than stored. */
+export interface ShownPot {
+  planId: Id;
+  batch: Batch;
+  meals: Meal[];
+}
+
+/**
+ * The amounts of a pot and nothing else: a whole week saved here would take back what the other
+ * phone did to it meanwhile. Nothing is written if the pot has another dish by now, or is cooked.
+ */
+function savePot(tx: Tx, data: SyncData, { planId, batch, meals }: ShownPot) {
+  const plan = data.plans.find((p) => p.id === planId);
+  const now = plan?.batches.find((b) => b.id === batch.id);
+  if (!plan || !now || now.cooked || now.recipeId !== batch.recipeId) return;
+  tx.put('batches', batch.id, { scale: batch.scale });
+  for (const { personId, date, slot, share, without } of meals) {
+    const eats = plan.meals.some(
+      (m) => m.personId === personId && m.date === date && m.slot === slot && m.batchId === batch.id,
+    );
+    if (!eats) continue;
+    const patch = { share: share ?? null, without: without ?? null };
+    tx.put('meals', { planId, personId, date, slot }, patch);
+  }
+}
+
 function edit(
   tx: Tx,
   data: SyncData,
   change: Exclude<Change, { kind: 'undo' }>,
   today: DateStr,
-  shown: WeekPlan[],
+  shown: ShownPot[],
 ) {
   switch (change.kind) {
     case 'savePerson':
@@ -183,7 +209,7 @@ function edit(
       return tx.finishShopping(items, change.on, writes);
     }
     case 'cookBatch': {
-      for (const plan of shown) savePlan(tx, data, plan, undefined);
+      for (const pot of shown) savePot(tx, data, pot);
       const plans = data.plans;
       const done = new Set(plans.flatMap((p) => p.batches).flatMap((b) => (b.cooked ? [b.id] : [])));
       for (const { batchId, uses } of change.batches) {
@@ -217,12 +243,12 @@ function edit(
   }
 }
 
-/** `shown`: weeks to store as the screen showed them, in the same step as a `cookBatch`. */
+/** `shown`: pots to store as the screen showed them, in the same step as a `cookBatch`. */
 export async function applyChange(
   sync: Sync,
   change: Change,
   today: DateStr,
-  shown: WeekPlan[] = [],
+  shown: ShownPot[] = [],
 ): Promise<void> {
   if (change.kind === 'undo') {
     const reply = await sync.undo(change.of);
