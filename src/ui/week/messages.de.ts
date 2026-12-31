@@ -58,6 +58,7 @@ export default {
   'ui.week.atHome': 'Vorhanden: {food}',
   'ui.week.top': 'Die besten drei',
   'ui.week.more': 'Weitere Gerichte',
+  'ui.week.theirs': 'wie bei {name}',
   'ui.week.why.soon': 'bald verbrauchen: {food}',
   'ui.week.why.all': 'alles da',
   'ui.week.why.quick': 'schnell',

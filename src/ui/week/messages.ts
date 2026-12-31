@@ -57,6 +57,7 @@ export default {
   'ui.week.atHome': 'At home: {food}',
   'ui.week.top': 'Best three',
   'ui.week.more': 'More dishes',
+  'ui.week.theirs': '{name}’s dish',
   'ui.week.why.soon': 'uses the {food} soon',
   'ui.week.why.all': 'all at home',
   'ui.week.why.quick': 'quick',

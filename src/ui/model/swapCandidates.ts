@@ -46,6 +46,8 @@ export interface SwapCandidate {
   kcalChange: Record<Id, number>;
   /** What the swap would newly break. Empty, unless no dish at all fits without. */
   off: Problem[];
+  /** Set on the dish that somebody else has at that meal already: their pot, shared. */
+  joins?: Id;
 }
 export interface Swaps {
   candidates: SwapCandidate[];
@@ -198,6 +200,48 @@ export function swapCandidates(input: SwapInput): Swaps {
     const before = known.get(sameMiss(p));
     return !before || (p.code === 'repeated' && (p.actual ?? 0) > (before.actual ?? 0));
   };
+  /** The dish on these meals, with its portions; `null` if it would break something that matters. */
+  function offered(
+    recipe: Recipe,
+    batches: WeekPlan['batches'],
+    moved: Meal[],
+    without: SwapCandidate['without'],
+  ): SwapCandidate | null {
+    const replaced = new Map(moved.map((m) => [mealKey(m), m]));
+    const changed: WeekPlan = {
+      ...plan,
+      batches,
+      meals: [
+        ...plan.meals.map((m) => replaced.get(mealKey(m)) ?? m),
+        ...moved.filter((n) => !plan.meals.some((m) => mealKey(m) === mealKey(n))),
+      ],
+    };
+    const solved = portioner.solve(changed, { from: today });
+    const off = solved.problems.filter(isNew);
+    const hard = off.find((p) => !SOFT.includes(p.code));
+    if (hard) {
+      others.push({ recipeId: recipe.id, because: [], problem: hard });
+      return null;
+    }
+    const next = solved.plan;
+    return {
+      recipeId: recipe.id,
+      plan: next,
+      without,
+      missing: 0,
+      atHome: [],
+      usesSoon: [],
+      kcal: Object.fromEntries(
+        next.meals
+          .filter((m) => m.date === meal.date && m.slot === meal.slot)
+          .filter((m) => eaters.some((p) => p.id === m.personId))
+          .map((m) => [m.personId, mealNutrition(next, mealKey(m), s.recipes, s.ingredients, s.people).kcal]),
+      ),
+      minutes: recipe.minutes.total,
+      kcalChange: Object.fromEntries(eaters.map((p) => [p.id, day(next, p.id) - day(plan, p.id)])),
+      off,
+    };
+  }
   const dishes = new Set<Id>();
   const candidates = ranked.flatMap((option): SwapCandidate[] => {
     const recipe = s.recipes.get(option.recipeId)!;
@@ -213,60 +257,64 @@ export function swapCandidates(input: SwapInput): Swaps {
     const fresh = { ...batch, id: own, recipeId: recipe.id };
     // What another dish used in the pot does not carry over.
     delete fresh.swaps;
-    const replaced = new Map(moved.map((m) => [mealKey(m), m]));
-    const changed: WeekPlan = {
-      ...plan,
-      batches: only
-        ? [...plan.batches, { ...fresh, scale: batch.scale / 2 }]
-        : open
-          ? [...plan.batches, fresh]
-          : plan.batches.map((b) => (b.id === batch.id ? fresh : b)),
-      meals: [
-        ...plan.meals.map((m) => replaced.get(mealKey(m)) ?? m),
-        ...moved.filter((n) => !plan.meals.some((m) => mealKey(m) === mealKey(n))),
-      ],
-    };
-    const solved = portioner.solve(changed, { from: today });
-    const off = solved.problems.filter(isNew);
-    const hard = off.find((p) => !SOFT.includes(p.code));
-    if (hard) {
-      others.push({ recipeId: recipe.id, because: [], problem: hard });
-      return [];
-    }
-    const next = solved.plan;
+    const batches = only
+      ? [...plan.batches, { ...fresh, scale: batch.scale / 2 }]
+      : open
+        ? [...plan.batches, fresh]
+        : plan.batches.map((b) => (b.id === batch.id ? fresh : b));
+    const found = offered(recipe, batches, moved, option.without);
+    if (!found) return [];
     const short = new Set(option.missing.map((m) => m.ingredientId));
     const atHome = [...recipe.items]
       .sort((a, b) => b.grams - a.grams)
       .map((i) => i.ingredientId)
       .filter((id) => !short.has(id) && s.ingredients.get(id)?.aisle !== 'oils');
-    return [
-      {
-        recipeId: recipe.id,
-        plan: next,
-        without: option.without,
-        missing: option.missing.length,
-        atHome,
-        usesSoon: option.usesSoon,
-        kcal: Object.fromEntries(
-          next.meals
-            .filter((m) => m.date === meal.date && m.slot === meal.slot)
-            .filter((m) => eaters.some((p) => p.id === m.personId))
-            .map((m) => [
-              m.personId,
-              mealNutrition(next, mealKey(m), s.recipes, s.ingredients, s.people).kcal,
-            ]),
-        ),
-        minutes: recipe.minutes.total,
-        kcalChange: Object.fromEntries(eaters.map((p) => [p.id, day(next, p.id) - day(plan, p.id)])),
-        off,
-      },
-    ];
+    return [{ ...found, missing: option.missing.length, atHome, usesSoon: option.usesSoon }];
   });
   candidates.sort(bySwapOrder);
+
+  // Somebody who was out, or has no dish, is first offered what the others have at this meal.
+  // Not for "use it sooner": their food is planned already.
+  const pots =
+    !open || until !== undefined
+      ? []
+      : plan.batches.filter(
+          (b) =>
+            plan.meals.some((m) => m.batchId === b.id && m.date === meal.date && m.slot === meal.slot) &&
+            !eating.some((m) => m.batchId === b.id),
+        );
+  const joined = pots.flatMap((pot): SwapCandidate[] => {
+    const recipe = s.recipes.get(pot.recipeId);
+    if (!recipe || (recipeId !== undefined && recipe.id !== recipeId)) return [];
+    const by = eaters.map((p) => ({ personId: p.id, ...fitFor(recipe, p, s.ingredients) }));
+    if (by.some((f) => f.because.length) || diffDays(pot.cookDate, meal.date) > recipe.leftovers.days)
+      return [];
+    const moved = eating.map((m) => {
+      const without = by.find((f) => f.personId === m.personId)!.without;
+      const next: Meal = { ...m, batchId: pot.id, without };
+      if (!without.length) delete next.without;
+      return next;
+    });
+    const candidate = offered(
+      recipe,
+      plan.batches,
+      moved,
+      by.flatMap((f) => (f.without.length ? [{ personId: f.personId, ingredientIds: f.without }] : [])),
+    );
+    const host = plan.meals.find((m) => m.batchId === pot.id && m.date === meal.date && m.slot === meal.slot);
+    // Its food is planned already.
+    return candidate ? [{ ...candidate, missing: 0, atHome: [], joins: host!.personId }] : [];
+  });
+  const taken = new Set(joined.map((c) => dishId(s.recipes.get(c.recipeId)!)));
+  const rest = candidates.filter((c) => !taken.has(dishId(s.recipes.get(c.recipeId)!)));
+  // Not also named among the other dishes, say for its time: it is cooked anyway.
+  for (let at = others.length - 1; at >= 0; at--)
+    if (joined.some((c) => c.recipeId === others[at]!.recipeId)) others.splice(at, 1);
+
   // A dish that breaks something is only offered if there is no other.
-  const clean = candidates.filter((c) => !c.off.length);
-  if (!clean.length) return { candidates: candidates.slice(0, SWAPS_SHOWN), others };
-  for (const c of candidates)
+  const clean = [...joined, ...rest.filter((c) => !c.off.length)];
+  if (!clean.length) return { candidates: rest.slice(0, SWAPS_SHOWN), others };
+  for (const c of rest)
     if (c.off.length) others.push({ recipeId: c.recipeId, because: [], problem: c.off[0]! });
   return { candidates: clean.slice(0, SWAPS_SHOWN), others };
 }

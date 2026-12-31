@@ -239,6 +239,23 @@ function fixed(move: NonNullable<EatOutOption['move']>, problems: Problem[] = []
   };
 }
 
+describe('home again', () => {
+  it('is first offered the dish the other one has at that meal, from the same pot', async () => {
+    const { port, user } = open('week', await listed());
+    await tapCell(user, 'Dinner, Robin, eat out');
+    const kims = mealOf(thisWeek(port), 'person-b', 'dinner').batchId;
+    await user.click(today().getByRole('button', { name: /^Dinner.*(out)/i }));
+    await user.click(dialog().getByRole('button', { name: 'Eat at home after all' }));
+    const first = screen.getAllByRole('list')[0]!.querySelector('button')!;
+    expect(first.textContent!.replace(/[\u2066-\u2069]/g, '')).toContain('Kim’s dish');
+    await user.click(first);
+    const plan = thisWeek(port);
+    expect(mealOf(plan, 'person-a', 'dinner')).toMatchObject({ kind: 'batch', batchId: kims });
+    const shares = plan.meals.filter((m) => m.batchId === kims).reduce((sum, m) => sum + m.share!, 0);
+    expect(shares).toBeCloseTo(1, 2);
+  });
+});
+
 describe('the bar', () => {
   it.each([
     ['later', false, /moves to .*Friday.*\./],

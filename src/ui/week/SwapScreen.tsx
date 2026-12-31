@@ -229,9 +229,16 @@ export function SwapScreen() {
         </p>
       </div>
       {!candidates.length && <StateView text={t('ui.week.noSwaps')} />}
-      {!!candidates[0]?.off.length && <p className={styles.muted}>{t('ui.week.closestSwaps')}</p>}
+      {!!candidates.find((c) => !c.joins)?.off.length && (
+        <p className={styles.muted}>{t('ui.week.closestSwaps')}</p>
+      )}
       {[candidates.slice(0, BEST), candidates.slice(BEST)].map((group, n) => {
         const reasons = n === 0 ? swapReasons(group) : [];
+        const badge = (c: SwapCandidate, i: number) => {
+          const name = c.joins && members(s).find((m) => m.id === c.joins)?.name;
+          if (name) return <Badge>{t('ui.week.theirs', { name })}</Badge>;
+          return reasons[i] && <Badge>{why(reasons[i])}</Badge>;
+        };
         const label = t(n === 0 ? 'ui.week.top' : 'ui.week.more');
         return (
           group.length > 0 && (
@@ -243,7 +250,7 @@ export function SwapScreen() {
                     key={c.recipeId}
                     title={<DishName recipe={s.recipes.get(c.recipeId)!} />}
                     detail={detail(c)}
-                    badges={reasons[i] && <Badge>{why(reasons[i])}</Badge>}
+                    badges={badge(c, i)}
                     onClick={() => void take(c.plan, c.recipeId, date!, key)}
                   />
                 ))}
