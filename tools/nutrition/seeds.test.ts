@@ -142,7 +142,7 @@ describe('the seeds', () => {
       .split('\n')
       .map((line) => line.split('|').map((cell) => cell.trim()))
       .filter((cells) => /^`[a-z0-9-]+`$/.test(cells[1] ?? '') && /^\d+–\d+$/.test(cells[5] ?? ''));
-    expect(dishes).toHaveLength(76);
+    expect(dishes).toHaveLength(85);
     for (const cells of dishes) {
       const items = cells[4]!.split(', ').map((item) => item.split(' ')[0]!);
       const found = new Set(items.flatMap((id) => seed(id).labels));

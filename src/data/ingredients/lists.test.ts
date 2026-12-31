@@ -31,7 +31,7 @@ describe('the fixed lists', () => {
   it('hold every id that the recipes use', () => {
     const appendix = section(recipePlan, '## Appendix: ingredient ids used');
     const used = rows(appendix.slice(appendix.indexOf(':')), /`([a-z0-9-]+)`/g).map(([id]) => id!);
-    expect(used).toHaveLength(110);
+    expect(used).toHaveLength(114);
     expect(used.filter((id) => !INGREDIENT_IDS.includes(id))).toEqual([]);
   });
 
