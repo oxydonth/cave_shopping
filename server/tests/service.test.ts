@@ -483,6 +483,12 @@ async function held(unlimited = false) {
   return { s: await serve(over), release };
 }
 
+/** Left waiting when a test fails, it must not fail a second time on closing. */
+const inBackground = <T>(reply: Promise<T>): Promise<T> => {
+  reply.catch(() => {});
+  return reply;
+};
+
 const soon = <T>(reply: Promise<T>): Promise<T | 'still waiting'> =>
   Promise.race([reply, new Promise<'still waiting'>((done) => setTimeout(done, 2 * 1000, 'still waiting'))]);
 
@@ -494,10 +500,10 @@ async function fiveWaitAtMost(unlimited = false): Promise<void> {
   const { s, release } = await held(unlimited);
   const waiting = [];
   for (let i = 0; i < 5; i++) {
-    waiting.push(signIn(s, phone(`login ${i}`), `invented ${i}`, 'a wrong guess'));
+    waiting.push(inBackground(signIn(s, phone(`login ${i}`), `invented ${i}`, 'a wrong guess')));
     await counted(s, i + 1);
   }
-  const sixth = signIn(s, phone('login of person-a'), 'person-a');
+  const sixth = inBackground(signIn(s, phone('login of person-a'), 'person-a'));
   const reply = await soon(sixth);
   // It was not counted.
   expect(await attempts(s)).toBe(5);
@@ -511,13 +517,13 @@ async function fiveWaitAtMost(unlimited = false): Promise<void> {
 async function onePlaceForEach(unlimited = false): Promise<void> {
   const { s, release } = await held(unlimited);
   const other = 'login of another';
-  const first = signIn(s, phone(other), 'invented', 'a wrong guess');
+  const first = inBackground(signIn(s, phone(other), 'invented', 'a wrong guess'));
   await counted(s, 1);
   // Names invented by the same network account find no room, and count for nothing.
   const more = [];
   for (let i = 0; i < 3; i++)
-    more.push(await soon(signIn(s, phone(other), `invented ${i}`, 'a wrong guess')));
-  const owner = signIn(s, phone('login of person-a'), 'person-a');
+    more.push(await soon(inBackground(signIn(s, phone(other), `invented ${i}`, 'a wrong guess'))));
+  const owner = inBackground(signIn(s, phone('login of person-a'), 'person-a'));
   release();
   await first;
   expect((await owner).body).toEqual({ result: 'ok' });
@@ -526,7 +532,7 @@ async function onePlaceForEach(unlimited = false): Promise<void> {
 }
 
 async function busyIsNoTry(s: Served, from: Phone, release: () => void): Promise<void> {
-  const holding = signIn(s, phone(from.login), 'person-a', 'a wrong guess');
+  const holding = inBackground(signIn(s, phone(from.login), 'person-a', 'a wrong guess'));
   await counted(s, 1);
   for (let i = 0; i < 6; i++) {
     expect((await signIn(s, phone(from.login), 'person-a')).body).toEqual({ error: 'busy' });
