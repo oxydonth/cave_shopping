@@ -309,6 +309,7 @@ All test data is invented, because online logs are public.
 
 ## 9. Risks and known limits
 - Two edits of the same group: the later one wins. A clock changed while offline can order edits wrongly.
+- Some thousands of connections held open from inside the private network can keep the other person out for a few seconds. Accepted.
 - What the app service sees, a hijacked app service sees too. The session rule stops it only from inventing a user.
 - While sharing is on, the other phone has a copy; it is erased at that phone's next sync. A jump in `seq` hints that something private changed, not what.
 - Allergies and avoided foods can be read **and changed** by both people. Planning needs them on both phones, and either may set up the other; this is intended.
