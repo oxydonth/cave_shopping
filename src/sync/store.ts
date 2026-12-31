@@ -48,6 +48,8 @@ export interface Meta {
   lastSync: string | null;
   /** The release that last looked at the refused rows. */
   release: string | null;
+  /** Signed out, and the server may not have ended the session yet. */
+  unended: boolean;
 }
 
 export const keyOf = (table: string, id: string): string => `${table}/${id}`;
@@ -139,6 +141,7 @@ const fresh = (device: string): Meta => ({
   keepsWeight: true,
   lastSync: null,
   release: null,
+  unended: false,
 });
 
 /** How long the database may take to open. */

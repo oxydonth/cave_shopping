@@ -120,6 +120,21 @@ interface Answered {
   took: number;
 }
 
+let turn: Promise<unknown> = Promise.resolve();
+
+/**
+ * Runs `fn` after the other calls that set the session's cookie, also those of
+ * other tabs, where the browser can tell of them. Whoever is answered 401 asks
+ * once more after them: the new cookie may only just be arriving.
+ */
+export function inTurn<T>(fn: () => Promise<T>): Promise<T> {
+  const locks = (globalThis.navigator as { locks?: LockManager } | undefined)?.locks;
+  if (locks) return locks.request('cave_shopping:session', fn) as Promise<T>;
+  const mine = turn.then(fn);
+  turn = mine.catch(() => {});
+  return mine;
+}
+
 export async function createEngine(options: EngineOptions) {
   const { store, send, now = Date.now, release, merge = mergeRow, sendLimit = SEND_LIMIT } = options;
   const seen = options.seen ?? (() => globalThis.document?.visibilityState !== 'hidden');
@@ -405,19 +420,13 @@ export async function createEngine(options: EngineOptions) {
   /** Each gives up waiting for one request under way: at a sign-out. */
   const waits = new Set<(why: Stop) => void>();
 
-  /** `body` is made after the look at the store, from what is there then. */
-  async function call(path: string, body?: () => object): Promise<Answered> {
-    // Before every send, also without a word from the tab that changed it.
-    if (await store.look()) refresh();
-    if (leaving || !ours()) throw new Stop(null);
-    let reply;
+  /** What `fn` gives, unless a sign-out or `sendLimit` comes first. */
+  async function waited<T>(fn: () => Promise<T>): Promise<T> {
     let late: ReturnType<typeof setTimeout> | undefined;
     let giveUp!: (why: Stop) => void;
-    const sent = now();
-    const began = performance.now();
     try {
-      reply = await Promise.race([
-        send(path, body?.()),
+      return await Promise.race([
+        fn(),
         new Promise<never>((_, fail) => {
           waits.add((giveUp = fail));
           late = setTimeout(() => fail(new Stop('unreachable')), sendLimit);
@@ -429,17 +438,34 @@ export async function createEngine(options: EngineOptions) {
       clearTimeout(late);
       waits.delete(giveUp);
     }
-    const received = now();
-    // The longer of the two: the clock may be set during the request, and
-    // `performance.now` may sleep with the phone.
-    const took = Math.max(received - sent, Math.ceil(performance.now() - began));
+  }
+
+  /** `body` is made after the look at the store, from what is there then. */
+  async function call(path: string, body?: () => object): Promise<Answered> {
+    async function once(): Promise<Answered> {
+      // Before every send, also without a word from the tab that changed it.
+      if (await store.look()) refresh();
+      if (leaving || !ours()) throw new Stop(null);
+      const sent = now();
+      const began = performance.now();
+      const reply = await waited(() => send(path, body?.()));
+      const received = now();
+      // The longer of the two: the clock may be set during the request, and
+      // `performance.now` may sleep with the phone.
+      return { ...reply, received, took: Math.max(received - sent, Math.ceil(performance.now() - began)) };
+    }
+    let reply = await once();
+    if (reply.status === 401) {
+      // Perhaps only because the session's cookie was just being renewed.
+      await waited(() => inTurn(async () => {}));
+      reply = await once();
+    }
     if (reply.status === 401) {
       await keep((draft) => draft.meta({ account: 'signInAgain' }));
       throw new Stop(null);
     }
     if (reply.status === 507) throw new Stop('full');
-    if (reply.status === 400 || reply.status === 413 || reply.status === 200)
-      return { ...reply, received, took };
+    if (reply.status === 400 || reply.status === 413 || reply.status === 200) return reply;
     throw new Stop('unreachable');
   }
 
@@ -755,10 +781,14 @@ export async function createEngine(options: EngineOptions) {
   const mayErase = () => meta().identity === null || ours();
 
   async function eraseAll(): Promise<void> {
+    // With the erasing, or not at all: the server has not heard of this yet.
+    const erased = (draft: Draft) => {
+      if (!mayErase()) return;
+      draft.clear();
+      draft.meta({ unended: true });
+    };
     try {
-      await write((draft) => {
-        if (mayErase()) draft.clear();
-      }, true);
+      await write(erased, true);
     } catch {
       if (!mayErase()) return;
       // Not even that can be stored, as on a full phone: the whole database goes.
@@ -767,6 +797,8 @@ export async function createEngine(options: EngineOptions) {
       } catch (also) {
         throw new NotErased(also);
       }
+      // The delete made room, where the phone was full.
+      await store.change((draft) => draft.meta({ unended: true })).catch(() => {});
       store.announce();
     }
   }
@@ -854,7 +886,9 @@ export async function createEngine(options: EngineOptions) {
           overruled.clear();
         }
         mine = name;
-        draft.meta({ account: 'in', identity: identity ?? { name, householdId: null, personId: null } });
+        // The server ends the session that the cookie named before.
+        const known = identity ?? { name, householdId: null, personId: null };
+        draft.meta({ account: 'in', unended: false, identity: known });
       }, true);
       refresh();
       return !taken;
@@ -868,9 +902,11 @@ export async function createEngine(options: EngineOptions) {
       halted(async () => {
         try {
           await write((draft) => {
-            const { identity, keepsWeight } = meta();
+            // The clock and the time of the last sync tell nothing of the data.
+            const { identity, keepsWeight, correction, lastSync } = meta();
             draft.clear();
-            draft.meta({ account: 'in', keepsWeight, identity: identity && { ...identity, personId: null } });
+            draft.meta({ account: 'in', keepsWeight, correction, lastSync });
+            draft.meta({ identity: identity && { ...identity, personId: null } });
           });
         } catch {
           await eraseAll();
@@ -893,6 +929,12 @@ export async function createEngine(options: EngineOptions) {
     /** The server took "I am …". */
     async claimed(personId: Id): Promise<void> {
       await write((draft) => draft.meta({ identity: { ...meta().identity!, personId } }));
+    },
+
+    /** Whether the phone is signed out and the server may not know it. */
+    unended: () => meta().account === 'out' && meta().unended === true,
+    async ended(): Promise<void> {
+      await write((draft) => draft.meta({ unended: false }), true);
     },
 
     /** The server no longer knows the session. */

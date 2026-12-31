@@ -4,7 +4,7 @@
 import { todayBerlin } from '../app/today.ts';
 import type { Id, LookupReply } from '../domain/types.ts';
 import { buildExport, type ExportKind } from './backup.ts';
-import { createEngine, SEND_LIMIT } from './engine.ts';
+import { createEngine, inTurn, SEND_LIMIT } from './engine.ts';
 import { NoStorage } from './errors.ts';
 import type { Reply, SignInReply, Sync } from './index.ts';
 import { eventStream } from './live.ts';
@@ -103,11 +103,24 @@ export async function openSync(cfg: SyncConfig, env: SyncEnv = {}): Promise<Open
   // What a round could not do is in the state.
   const sync = () => engine.sync().catch(() => {});
 
-  /** A sign-out on its way: it must not end what a sign-in after it begins. */
-  let leaving: Promise<unknown> = Promise.resolve();
+  /**
+   * The sign-out that has not reached the server, whose session would last for
+   * months. In turn with signing in: after that it would end the new session.
+   */
+  const endSession = () =>
+    inTurn(async () => {
+      await engine.look();
+      if (!engine.unended()) return;
+      const reply = await send('/api/signout', {}, SIGN_OUT_LIMIT);
+      // 401: the session is gone already.
+      if (reply.status === 200 || reply.status === 401) await engine.ended();
+    }).catch(() => {});
 
-  /** A call that needs the session. Null: not reached, or the session has ended. */
-  async function ask(path: string, body: object) {
+  /**
+   * A call that needs the session. Null: not reached, or the session has ended.
+   * `again`: a 401 may only mean that the cookie was just being renewed.
+   */
+  async function ask(path: string, body: object, again = true) {
     let reply;
     try {
       reply = await send(path, body);
@@ -115,6 +128,10 @@ export async function openSync(cfg: SyncConfig, env: SyncEnv = {}): Promise<Open
       return null;
     }
     if (reply.status !== 401) return reply;
+    if (again) {
+      await inTurn(async () => {});
+      return ask(path, body, false);
+    }
     await engine.lapsed();
     return null;
   }
@@ -127,9 +144,9 @@ export async function openSync(cfg: SyncConfig, env: SyncEnv = {}): Promise<Open
   }
 
   /** For the calls that take the password. */
-  async function confirmed(path: string, body: object): Promise<Reply> {
+  async function confirmed(path: string, body: object, again = true): Promise<Reply> {
     if (account() === 'out') return 'wrong';
-    const reply = await ask(path, body);
+    const reply = await ask(path, body, again);
     if (reply?.status === 400) return 'wrong';
     if (reply?.status !== 200) return 'offline';
     const { result, waitSeconds } = reply.body as { result: string; waitSeconds: number };
@@ -145,7 +162,13 @@ export async function openSync(cfg: SyncConfig, env: SyncEnv = {}): Promise<Open
   }
 
   const page = env.page ?? globalThis.window;
-  if (page) engine.start(page);
+  const retry = () => void endSession();
+  if (page) {
+    engine.start(page);
+    page.addEventListener('online', retry);
+    page.addEventListener('visibilitychange', retry);
+  }
+  retry();
   if (account() !== 'out') persist();
 
   return {
@@ -158,41 +181,47 @@ export async function openSync(cfg: SyncConfig, env: SyncEnv = {}): Promise<Open
     undo: engine.undo,
     keepWeightHere: engine.keepWeightHere,
     sync,
-    close: engine.close,
-
-    async signIn(name, password, confirm): Promise<SignInReply> {
-      await leaving;
-      await engine.look();
-      // As the server reads it.
-      const typed = name.normalize('NFKC').trim();
-      // The entries here would be taken for the other person's.
-      if (engine.holds() !== null && engine.holds() !== typed) return 'otherPhone';
-      let reply;
-      try {
-        reply = await send('/api/signin', { name, password, confirm });
-      } catch {
-        return 'offline';
-      }
-      if (reply.status === 400) return 'wrong';
-      if (reply.status !== 200) return 'offline';
-      const { result, waitSeconds } = reply.body as { result: string; waitSeconds: number };
-      if (result === 'wait') return { waitSeconds };
-      if (result !== 'ok') return result as 'wrong' | 'confirmPhone' | 'otherPhone';
-      // Another tab was quicker, with someone else.
-      if (!(await engine.signedIn(typed))) return 'otherPhone';
-      persist();
-      void sync();
-      return 'ok';
+    close() {
+      page?.removeEventListener('online', retry);
+      page?.removeEventListener('visibilitychange', retry);
+      engine.close();
     },
+
+    signIn: (name, password, confirm) =>
+      inTurn(async (): Promise<SignInReply> => {
+        await engine.look();
+        // As the server reads it.
+        const typed = name.normalize('NFKC').trim();
+        // The entries here would be taken for the other person's.
+        if (engine.holds() !== null && engine.holds() !== typed) return 'otherPhone';
+        let reply;
+        try {
+          reply = await send('/api/signin', { name, password, confirm });
+        } catch {
+          return 'offline';
+        }
+        if (reply.status === 400) return 'wrong';
+        if (reply.status !== 200) return 'offline';
+        const { result, waitSeconds } = reply.body as { result: string; waitSeconds: number };
+        if (result === 'wait') return { waitSeconds };
+        if (result !== 'ok') return result as 'wrong' | 'confirmPhone' | 'otherPhone';
+        // Another tab was quicker, with someone else.
+        if (!(await engine.signedIn(typed))) return 'otherPhone';
+        persist();
+        void sync();
+        return 'ok';
+      }),
 
     async changePassword(current, next) {
       // As the server counts it, which would only say that the request is wrong.
       if (account() !== 'out' && [...next.normalize('NFKC')].length < MIN_PASSWORD) return 'tooShort';
-      return confirmed('/api/password', { current, next });
+      // In turn: who is answered 401 meanwhile waits for the new cookie.
+      return inTurn(() => confirmed('/api/password', { current, next }, false));
     },
 
     async signOut({ discardUnsent }) {
-      await engine.look();
+      // A tab that a newer app has overtaken can not look: erasing fails below.
+      await engine.look().catch(() => {});
       // A tab that a newer app has overtaken cannot tell what is left.
       if (account() === 'out' && !engine.outdated()) return 'ok';
       if (!discardUnsent && engine.state().unsent > 0) {
@@ -202,7 +231,7 @@ export async function openSync(cfg: SyncConfig, env: SyncEnv = {}): Promise<Open
       await engine.forget();
       forgetCodes();
       // Not waited for: the phone is signed out with or without the server.
-      leaving = send('/api/signout', {}, SIGN_OUT_LIMIT).catch(() => {});
+      retry();
       return 'ok';
     },
 

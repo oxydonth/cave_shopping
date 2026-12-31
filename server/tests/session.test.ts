@@ -14,6 +14,7 @@ import {
   type Sync,
   type Tx,
 } from '../../src/sync/index.ts';
+import { STORE_VERSION } from '../../src/sync/store-version.ts';
 import { API, type ApiRoute } from '../app/routes.ts';
 import { asOwner, rows } from './harness.ts';
 import {
@@ -49,6 +50,12 @@ interface Net {
   portal?: boolean;
   /** A request waits for this before it is sent. */
   hold: ((url: string) => Promise<void> | null) | null;
+  /** The server has answered; the answer, with its cookie, arrives after this. */
+  late?: (url: string) => Promise<void> | null;
+  /** Answers with this status in the server's place. */
+  status?: (url: string) => number | null;
+  /** How every request was to be made, by address. */
+  made?: Map<string, RequestInit>;
   /** Every request made: its address and what was sent. */
   asked: { url: string; body?: string }[];
 }
@@ -59,6 +66,8 @@ interface Rig {
   from: Phone;
   /** The name of the phone's store. */
   database: string;
+  /** What the app hears of the browser. */
+  page: EventTarget;
 }
 
 let phones = 0;
@@ -68,14 +77,22 @@ async function app(s: Served, name = 'person-a', like: Partial<Rig> & { live?: t
   const from = like.from ?? phone(`login of ${name}`);
   const database = like.database ?? `session-${++phones}`;
   const net: Net = like.net ?? { online: true, hold: null, asked: [] };
+  const page = new EventTarget();
   const request = (async (input, init) => {
     const url = String(input);
     const body = init?.body as string | undefined;
     net.asked.push({ url, body });
+    net.made?.set(url, init!);
     await net.hold?.(url);
     if (!net.online) throw new TypeError('Failed to fetch');
     if (net.portal) return new Response('<!doctype html><title>Welcome</title>');
-    const reply = await call(s, from, url, { method: init?.method ?? 'GET', raw: body });
+    const status = net.status?.(url);
+    if (status) return new Response('{}', { status });
+    // As a browser: the cookie is taken along, and changes when the answer is here.
+    const jar = { ...from };
+    const reply = await call(s, jar, url, { method: init?.method ?? 'GET', raw: body });
+    await net.late?.(url);
+    if (reply.headers['set-cookie']) from.cookie = jar.cookie;
     return new Response(JSON.stringify(reply.body), { status: reply.status });
   }) as typeof fetch;
   const sync = await openSync(
@@ -83,12 +100,12 @@ async function app(s: Served, name = 'person-a', like: Partial<Rig> & { live?: t
     {
       fetch: request,
       database,
-      page: new EventTarget() as unknown as Window,
+      page: page as unknown as Window,
       EventSource: like.live && eventSource(s, from),
     },
   );
   open.push(async () => sync.close());
-  return { sync, net, from, database };
+  return { sync, net, from, database, page };
 }
 
 const signIn = (rig: Rig, name: string, password = passwordOf(name)) => rig.sync.signIn(name, password, true);
@@ -208,6 +225,7 @@ async function story(sync: Sync, settle: () => Promise<unknown>): Promise<unknow
     tx.put('people', SECOND, { position: 2, displayName: 'Two', language: 'de' });
   });
   await note('two people');
+  await note('shared before "I am"', await sync.setShare(true));
   await note('"I am"', await sync.claimPerson(FIRST));
   await note('again', await sync.claimPerson(FIRST));
   await note('the other too', await sync.claimPerson(SECOND));
@@ -324,7 +342,12 @@ describe('a phone without its server', () => {
     expect(a.sync.state()).toMatchObject({ account: 'out', unsent: 0, lastSync: null });
     expect(a.sync.snapshot()).toMatchObject({ me: null, pots: [] });
     expect(await signIn(a, 'person-a')).toBe('offline');
+    // Nobody is signed in, so that there is nothing to tell the server, also later.
+    a.net.asked.length = 0;
     expect(await a.sync.signOut({ discardUnsent: false })).toBe('ok');
+    a.page.dispatchEvent(new Event('online'));
+    await new Promise((done) => setTimeout(done, 200));
+    expect(a.net.asked).toEqual([]);
     a.net.online = true;
     expect(await signIn(a, 'person-a')).toBe('ok');
     await a.sync.sync();
@@ -478,6 +501,17 @@ describe('signing out', () => {
     await vi.waitFor(async () => expect(await sql(s, 'select 1 from private.sessions')).toHaveLength(0));
   });
 
+  it('knows of what another tab has entered and not sent', async () => {
+    vi.stubGlobal('BroadcastChannel', undefined);
+    const s = await serve();
+    const a = await signedIn(s);
+    const tab = await app(s, 'person-a', a);
+    await tab.sync.sync();
+    a.net.online = false;
+    await addPot(tab, 'in the other tab');
+    expect(await a.sync.signOut({ discardUnsent: false })).toBe('unsent');
+  });
+
   it('erases without the server, when told to', async () => {
     const s = await serve();
     const a = await signedIn(s);
@@ -497,7 +531,7 @@ describe('signing out', () => {
     a.net.asked.length = 0;
     const next = signIn(a, 'person-a');
     await new Promise((done) => setTimeout(done, 200));
-    expect(a.net.asked).toEqual([]);
+    expect(a.net.asked.map((r) => r.url)).not.toContain('/api/signin');
     release();
     expect(await next).toBe('ok');
     await a.sync.sync();
@@ -607,6 +641,186 @@ describe('the live stream of openSync', () => {
   });
 });
 
+describe('a sign-out that did not reach the server', () => {
+  const sessions = (s: Served) => sql(s, 'select 1 from private.sessions');
+
+  async function signedOutOffline(s: Served) {
+    const a = await signedIn(s);
+    a.net.online = false;
+    expect(await a.sync.signOut({ discardUnsent: true })).toBe('ok');
+    // Until the try that fails here is over.
+    await vi.waitFor(() => expect(a.net.asked.map((r) => r.url)).toContain('/api/signout'));
+    expect(await sessions(s)).toHaveLength(1);
+    a.net.online = true;
+    a.net.asked.length = 0;
+    return a;
+  }
+
+  /** What the phone's store holds besides rows. */
+  async function kept(database: string): Promise<Record<string, unknown>> {
+    const db = await openDB(database);
+    const meta = (await db.get('kv', 'meta')) as Record<string, unknown>;
+    db.close();
+    return meta;
+  }
+
+  it('keeps no more of the account than that one is still to be sent', async () => {
+    const s = await serve();
+    const a = await signedOutOffline(s);
+    expect(await stored(a.database)).toBe('[]');
+    expect(await kept(a.database)).toMatchObject({
+      account: 'out',
+      identity: null,
+      cursor: 0,
+      epoch: null,
+      wipes: [],
+      lastSync: null,
+      unended: true,
+    });
+  });
+
+  it.each(['online', 'visibilitychange'])('is sent on "%s"', async (event) => {
+    const s = await serve();
+    const a = await signedOutOffline(s);
+    a.page.dispatchEvent(new Event(event));
+    await vi.waitFor(async () => expect(await sessions(s)).toHaveLength(0));
+    await vi.waitFor(async () => expect(await kept(a.database)).toMatchObject({ unended: false }));
+    // Once: there is nothing left to say.
+    a.net.asked.length = 0;
+    a.page.dispatchEvent(new Event(event));
+    await new Promise((done) => setTimeout(done, 200));
+    expect(a.net.asked).toEqual([]);
+  });
+
+  it('is not sent by an app that was closed', async () => {
+    const s = await serve();
+    const a = await signedOutOffline(s);
+    a.sync.close();
+    a.page.dispatchEvent(new Event('online'));
+    a.page.dispatchEvent(new Event('visibilitychange'));
+    await new Promise((done) => setTimeout(done, 200));
+    expect(a.net.asked).toEqual([]);
+  });
+
+  it('is sent when the app is opened again', async () => {
+    const s = await serve();
+    const a = await signedOutOffline(s);
+    a.sync.close();
+    await app(s, 'person-a', a);
+    await vi.waitFor(async () => expect(await sessions(s)).toHaveLength(0));
+  });
+
+  it('is kept while the server does not take it, and dropped where the session is gone', async () => {
+    const s = await serve();
+    const a = await signedOutOffline(s);
+    a.net.status = () => 503;
+    a.page.dispatchEvent(new Event('online'));
+    await vi.waitFor(() => expect(a.net.asked).toHaveLength(1));
+    expect(await kept(a.database)).toMatchObject({ unended: true });
+    a.net.status = undefined;
+    await sql(s, 'delete from private.sessions');
+    a.page.dispatchEvent(new Event('online'));
+    await vi.waitFor(async () => expect(await kept(a.database)).toMatchObject({ unended: false }));
+  });
+
+  it('is not sent after a sign-in, which ends the old session itself', async () => {
+    const s = await serve();
+    const a = await signedOutOffline(s);
+    expect(await signIn(a, 'person-a')).toBe('ok');
+    a.page.dispatchEvent(new Event('online'));
+    await a.sync.sync();
+    expect(await sessions(s)).toHaveLength(1);
+    expect(a.net.asked.map((r) => r.url)).not.toContain('/api/signout');
+    expect(a.sync.state()).toMatchObject({ account: 'in', server: 'ok' });
+    expect(await kept(a.database)).toMatchObject({ unended: false });
+  });
+
+  it('is not sent into a sign-in that is under way', async () => {
+    const s = await serve();
+    const a = await signedOutOffline(s);
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    a.net.late = (url) => (url === '/api/signin' ? held : null);
+    const next = signIn(a, 'person-a');
+    await vi.waitFor(() => expect(a.net.asked.map((r) => r.url)).toContain('/api/signin'));
+    a.page.dispatchEvent(new Event('online'));
+    await new Promise((done) => setTimeout(done, 200));
+    release();
+    expect(await next).toBe('ok');
+    await a.sync.sync();
+    expect(a.net.asked.map((r) => r.url)).not.toContain('/api/signout');
+    expect(a.sync.state()).toMatchObject({ account: 'in', server: 'ok' });
+  });
+
+  it('is remembered where the store had to be deleted to erase it', async () => {
+    const s = await serve();
+    const a = await signedIn(s);
+    a.net.online = false;
+    // The erasing finds no room; deleting the database makes some.
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(() => {
+      throw new DOMException('no room', 'QuotaExceededError');
+    });
+    expect(await a.sync.signOut({ discardUnsent: true })).toBe('ok');
+    expect(await stored(a.database)).toBe('[]');
+    expect(await kept(a.database)).toMatchObject({ unended: true });
+  });
+});
+
+describe('a reply that sets the cookie and is late', () => {
+  /** A password change whose answer waits for `meanwhile`. */
+  async function changing(s: Served, a: Rig, meanwhile: () => Promise<unknown>) {
+    const states: string[] = [];
+    a.sync.onState((state) => states.push(state.account));
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    let served = () => {};
+    const ended = new Promise<void>((done) => (served = done));
+    a.net.late = (url) => {
+      if (url !== '/api/password') return null;
+      served();
+      return held;
+    };
+    const changed = a.sync.changePassword(passwordOf('person-a'), passwordOf('a new one'));
+    // The server has ended the old session, and the new cookie is on its way.
+    await ended;
+    const other = meanwhile();
+    await new Promise((done) => setTimeout(done, 200));
+    release();
+    expect(await changed).toBe('ok');
+    await other;
+    return states;
+  }
+
+  it('does not sign out a round that asked with the old one', async () => {
+    const s = await serve();
+    const a = await signedIn(s);
+    const states = await changing(s, a, () => a.sync.sync());
+    expect(states).not.toContain('signInAgain');
+    expect(a.sync.state()).toMatchObject({ account: 'in', server: 'ok' });
+  });
+
+  it('nor a call of the account', async () => {
+    const s = await serve();
+    const a = await signedIn(s);
+    let done: boolean | undefined;
+    const states = await changing(s, a, async () => (done = await a.sync.setShare(true)));
+    expect(done).toBe(true);
+    expect(states).not.toContain('signInAgain');
+  });
+
+  it('nor another tab', async () => {
+    const s = await serve();
+    const a = await signedIn(s);
+    const tab = await app(s, 'person-a', a);
+    const states: string[] = [];
+    tab.sync.onState((state) => states.push(state.account));
+    await changing(s, a, () => tab.sync.sync());
+    expect(states).not.toContain('signInAgain');
+    await tab.sync.sync();
+    expect(tab.sync.state()).toMatchObject({ account: 'in', server: 'ok' });
+  });
+});
+
 describe('a new password', () => {
   it('that is too short is told apart from a wrong one, and no try is counted', async () => {
     const s = await serve();
@@ -629,6 +843,239 @@ describe('a new password', () => {
     expect(await a.sync.changePassword(passwordOf('person-a'), 'x'.repeat(201))).toBe('wrong');
     const out = await app(s, 'person-a', { from: phone('login of person-a') });
     expect(await signIn(out, 'x'.repeat(101), passwordOf('person-a'))).toBe('wrong');
+  });
+});
+
+describe('a pause after too many tries', () => {
+  it('is no yes: nothing is deleted or settled, and nobody is signed in', async () => {
+    const s = await serve();
+    const a = await signedIn(s);
+    const had = pots(a);
+    for (let i = 0; i < 5; i++) expect(await a.sync.deleteAll('not the password')).toBe('wrong');
+    const paused = { waitSeconds: expect.any(Number) as number };
+    expect(await a.sync.deleteAll(passwordOf('person-a'))).toEqual(paused);
+    expect(await a.sync.settleWipe(passwordOf('person-a'), 'deleted')).toEqual(paused);
+    expect(await a.sync.changePassword(passwordOf('person-a'), passwordOf('a new one'))).toEqual(paused);
+    await a.sync.sync();
+    expect(pots(a)).toEqual(had);
+    expect(await serverPots(s)).toEqual(had);
+    const tablet = await app(s, 'person-a', { from: phone('login of person-a') });
+    for (let i = 0; i < 5; i++) await signIn(tablet, 'person-a', 'not the password');
+    expect(await signIn(tablet, 'person-a')).toEqual(paused);
+    expect(tablet.sync.state().account).toBe('out');
+  });
+});
+
+describe('what openSync asks of the browser', () => {
+  it('goes to the service it is told of, stores nothing of a reply, and lasts past the app only to sign out', async () => {
+    const s = await serve();
+    const net: Net = { online: true, hold: null, asked: [], made: new Map() };
+    const from = phone('login of person-a');
+    const base = 'https://home.test';
+    const page = new EventTarget();
+    const streams: string[] = [];
+    class Source {
+      constructor(url: string) {
+        streams.push(url);
+      }
+      close() {}
+    }
+    const request = (async (input, init) => {
+      const url = String(input);
+      expect(url.startsWith(`${base}/api/`)).toBe(true);
+      net.made!.set(url.slice(base.length), init!);
+      const reply = await call(s, from, url.slice(base.length), {
+        method: init?.method ?? 'GET',
+        raw: init?.body as string | undefined,
+      });
+      return new Response(JSON.stringify(reply.body), { status: reply.status });
+    }) as typeof fetch;
+    const sync = await openSync(
+      { baseUrl: base, release: '2.0.0' },
+      {
+        fetch: request,
+        database: 'asks',
+        page: page as unknown as Window,
+        EventSource: Source as unknown as typeof EventSource,
+      },
+    );
+    open.push(async () => sync.close());
+    expect(await sync.signIn('person-a', passwordOf('person-a'), true)).toBe('ok');
+    await sync.sync();
+    await vi.waitFor(() => expect(streams).toContain(`${base}/api/live`));
+    const db = await openDB('asks');
+    expect(await db.get('kv', 'meta')).toMatchObject({ release: '2.0.0' });
+    db.close();
+    expect(await sync.signOut({ discardUnsent: false })).toBe('ok');
+    await vi.waitFor(() => expect(net.made!.has('/api/signout')).toBe(true));
+    for (const [path, init] of net.made!) {
+      expect([path, init.cache, init.keepalive]).toEqual([path, 'no-store', path === '/api/signout']);
+      expect(init.signal).toBeInstanceOf(AbortSignal);
+    }
+  });
+
+  it('syncs when the phone is online again, and hears nothing more once closed', async () => {
+    const s = await serve();
+    const a = await signedIn(s);
+    a.net.online = false;
+    await addPot(a, 'waits for the net');
+    await a.sync.sync();
+    a.net.online = true;
+    a.page.dispatchEvent(new Event('online'));
+    await vi.waitFor(async () => expect(await serverPots(s)).toContain('waits for the net'));
+    await a.sync.sync();
+    a.sync.close();
+    a.net.asked.length = 0;
+    a.page.dispatchEvent(new Event('online'));
+    a.page.dispatchEvent(new Event('visibilitychange'));
+    await new Promise((done) => setTimeout(done, 200));
+    expect(a.net.asked).toEqual([]);
+  });
+
+  it('syncs by itself after a sign-in', async () => {
+    const s = await serve();
+    const a = await app(s);
+    expect(await signIn(a, 'person-a')).toBe('ok');
+    await vi.waitFor(() => expect(a.sync.state().lastSync).not.toBeNull());
+  });
+});
+
+describe('an answer that is none', () => {
+  it.each([502, 503])('%i: nothing is taken as done', async (status) => {
+    const s = await serve();
+    const a = await signedIn(s);
+    const out = await app(s, 'person-a', { from: phone('login of person-a') });
+    const had = pots(a);
+    a.net.status = () => status;
+    out.net.status = () => status;
+    expect(await a.sync.deleteAll(passwordOf('person-a'))).toBe('offline');
+    expect(await a.sync.settleWipe(passwordOf('person-a'), 'deleted')).toBe('offline');
+    expect(await a.sync.changePassword(passwordOf('person-a'), passwordOf('a new one'))).toBe('offline');
+    expect(await signIn(out, 'person-a')).toBe('offline');
+    await expect(a.sync.setShare(true)).rejects.toThrow('not reached');
+    await a.sync.sync();
+    expect(a.sync.state()).toMatchObject({ account: 'in', server: 'unreachable' });
+    expect(pots(a)).toEqual(had);
+  });
+
+  it('also where a proxy puts a page of its own in its place', async () => {
+    const s = await serve();
+    const net: Net = { online: true, hold: null, asked: [] };
+    const a = await signedIn(s, 'person-a', { net });
+    a.sync.close();
+    const sync = await openSync(
+      { baseUrl: '' },
+      {
+        fetch: (async () => new Response('<!doctype html>', { status: 502 })) as typeof fetch,
+        database: a.database,
+      },
+    );
+    open.push(async () => sync.close());
+    await sync.sync();
+    expect(sync.state()).toMatchObject({ account: 'in', server: 'unreachable' });
+  });
+});
+
+describe('after a call that changed the server', () => {
+  it('pulls what follows from it, without being asked', async () => {
+    const s = await serve();
+    await emptyHousehold(s, ['pulls-a', 'pulls-b']);
+    const a = await signedIn(s, 'pulls-a');
+    await edit(a, (tx) => void tx.put('people', FIRST, { position: 1, displayName: 'One', language: 'en' }));
+    /** Whether a pull came after the call to `path`. */
+    const pulled = async (path: string, fn: () => Promise<unknown>) => {
+      a.net.asked.length = 0;
+      await fn();
+      const asked = a.net.asked.map((r) => r.url);
+      expect(asked).toContain(path);
+      expect(asked.slice(asked.indexOf(path))).toContain('/api/pull');
+    };
+    await pulled('/api/claim', () => a.sync.claimPerson(FIRST));
+    await pulled('/api/share', () => a.sync.setShare(true));
+    await pulled('/api/wipe', () => a.sync.deleteAll(passwordOf('pulls-a')));
+    await pulled('/api/settle-wipe', () => a.sync.settleWipe(passwordOf('pulls-a'), 'deleted'));
+  });
+
+  it('knows who the person is, also where nothing can be pulled after it', async () => {
+    const s = await serve();
+    await emptyHousehold(s, ['knows-a', 'knows-b']);
+    const a = await signedIn(s, 'knows-a');
+    await edit(a, (tx) => void tx.put('people', FIRST, { position: 1, displayName: 'One', language: 'en' }));
+    await a.sync.sync();
+    let claimed = false;
+    a.net.status = (url) => {
+      claimed ||= url === '/api/claim';
+      return claimed && url === '/api/pull' ? 503 : null;
+    };
+    expect(await a.sync.claimPerson(FIRST)).toBe(true);
+    expect(a.sync.snapshot().me).toBe(FIRST);
+  });
+
+  it('still knows when it last synced after "Delete all data", also if the server is gone then', async () => {
+    const s = await serve();
+    const a = await signedIn(s);
+    const synced = a.sync.state().lastSync;
+    a.net.late = (url) => {
+      if (url === '/api/wipe') a.net.online = false;
+      return null;
+    };
+    expect(await a.sync.deleteAll(passwordOf('person-a'))).toBe('ok');
+    expect(a.sync.state()).toMatchObject({ account: 'in', server: 'offline', lastSync: synced });
+  });
+});
+
+describe('two tabs of one phone', () => {
+  it('export what the other has stored', async () => {
+    vi.stubGlobal('BroadcastChannel', undefined);
+    const s = await serve();
+    const a = await signedIn(s);
+    const tab = await app(s, 'person-a', a);
+    await tab.sync.sync();
+    await addPot(a, 'from the first tab');
+    expect(await (await tab.sync.exportAll()).text()).toContain('from the first tab');
+  });
+
+  it('keep another account out without asking the server', async () => {
+    vi.stubGlobal('BroadcastChannel', undefined);
+    const s = await serve();
+    const a = await app(s);
+    const tab = await app(s, 'person-a', a);
+    expect(await signIn(a, 'person-a')).toBe('ok');
+    a.net.asked.length = 0;
+    expect(await signIn(tab, 'person-b')).toBe('otherPhone');
+    expect(a.net.asked.map((r) => r.url)).not.toContain('/api/signin');
+  });
+});
+
+describe('a phone whose storage fails in other ways', () => {
+  it('still starts as a new release where nothing can be stored', async () => {
+    const s = await serve();
+    const a = await signedIn(s);
+    a.sync.close();
+    fullPhone();
+    const sync = await openSync({ baseUrl: '', release: 'the next' }, { database: a.database });
+    open.push(async () => sync.close());
+    expect(sync.state()).toMatchObject({ account: 'in', server: 'storageFull' });
+  });
+
+  it('empties the phone after "Delete all data", if need be with the whole store', async () => {
+    const s = await serve();
+    const a = await signedIn(s);
+    a.net.late = (url) => {
+      if (url === '/api/wipe') fullPhone();
+      return null;
+    };
+    expect(await a.sync.deleteAll(passwordOf('person-a'))).toBe('ok');
+    expect(a.sync.snapshot().pots).toEqual([]);
+    expect(await stored(a.database)).toBe('[]');
+  });
+
+  it('can not sign out under a newer app, and says so', async () => {
+    const s = await serve();
+    const a = await signedIn(s);
+    const newer = await openDB(a.database, STORE_VERSION + 1);
+    open.push(async () => newer.close());
+    await expect(a.sync.signOut({ discardUnsent: true })).rejects.toBeInstanceOf(NotErased);
   });
 });
 
