@@ -6,7 +6,15 @@ import { mealKey } from '../model/logic.ts';
 import { usePort, useSnapshot, useToday } from '../port.ts';
 import { Effects } from './Effects.tsx';
 import { Estimate } from './Estimate.tsx';
-import { changeChoice, isCurrent, setChanging, useChanging, useLastMealOut, type Done } from './meals.ts';
+import {
+  changeChoice,
+  isCurrent,
+  setChanging,
+  useChanging,
+  useLastMealOut,
+  useRenewed,
+  type Done,
+} from './meals.ts';
 import { told } from './told.ts';
 import styles from './eating-out.module.css';
 
@@ -21,6 +29,7 @@ function ChangeSheet({ done }: { done: Done }) {
   const port = usePort();
   const today = useToday();
   const s = useSnapshot((snapshot) => snapshot);
+  useRenewed(port, today, s, done);
   const { date, who, slots, as, kcalAssumed } = done.request;
   const close = () => setChanging(false);
   const pick = (choice: Parameters<typeof changeChoice>[3]) => {

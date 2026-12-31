@@ -523,6 +523,7 @@ describe('"Change"', () => {
 
   it('keeps the first answer if saving another fails', async () => {
     const port = await listed();
+    const before = asStored(port);
     const { user } = open('week', port);
     await tapCell(user, 'Dinner, Both, eat out');
     const first = asStored(port);
@@ -537,8 +538,120 @@ describe('"Change"', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     await user.click(within(dialog().getAllByRole('listitem').at(-1)!).getByRole('button'));
     await act(() => new Promise((done) => setTimeout(done)));
-    expect(bar()).toBe('That could not be saved. Nothing has changed.');
+    expect(bar()).toContain('That could not be saved. Nothing has changed.');
     expect(asStored(port)).toEqual(first);
+    // The first answer is still one to take back.
+    await user.click(inBar('Undo'));
+    await act(() => new Promise((done) => setTimeout(done)));
+    expect(asStored(port)).toEqual(before);
     vi.mocked(console.error).mockRestore();
+  });
+
+  it('says that the meal out is gone if not even the first answer can be saved again', async () => {
+    const port = await listed();
+    const before = asStored(port);
+    const { user } = open('week', port);
+    await tapCell(user, 'Dinner, Both, eat out');
+    await user.click(inBar('Change'));
+    const dispatch = port.dispatch.bind(port);
+    const spy = vi.spyOn(port, 'dispatch').mockImplementation((change) => {
+      return change.kind === 'savePlan' ? Promise.reject(new Error('full')) : dispatch(change);
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await user.click(within(dialog().getAllByRole('listitem').at(-1)!).getByRole('button'));
+    await act(() => new Promise((done) => setTimeout(done)));
+    expect(asStored(port).meals).toEqual(before.meals);
+    expect(bar()).toContain('the week is as it was before. Please enter it again.');
+    expect(bar()).not.toContain('Nothing has changed');
+    spy.mockRestore();
+    await user.click(inBar('Try again'));
+    await act(() => new Promise((done) => setTimeout(done)));
+    expect(mealOf(thisWeek(port), 'person-a', 'dinner').kind).toBe('eatenOut');
+    vi.mocked(console.error).mockRestore();
+  });
+
+  it('keeps what the other phone changed while another estimate was worked out', async () => {
+    const port = await listed();
+    const { user } = open('week', port);
+    await tapCell(user, 'Dinner, Both, eat out');
+    await user.click(inBar('Change'));
+    const guest = { date: '2027-01-09', slot: 'dinner' as const, batchId: '', servings: 2 };
+    planner.mockImplementationOnce(async (args) => {
+      const plan = thisWeek(port);
+      await port.remote({
+        opId: 'far',
+        kind: 'savePlan',
+        plan: { ...plan, guests: [guest] },
+        chains: [],
+      });
+      return real(args);
+    });
+    await user.click(dialog().getByRole('button', { name: /Light/ }));
+    await act(() => new Promise((done) => setTimeout(done)));
+    expect(bar()).toContain('The week has changed since. Nothing was changed.');
+    expect(thisWeek(port).guests).toHaveLength(1);
+    expect(mealOf(thisWeek(port), 'person-a', 'dinner').kcalAssumed).toBeUndefined();
+  });
+});
+
+describe('what an answer does besides', () => {
+  /** The text of the chosen answer under "Change". */
+  const chosen = () =>
+    dialog()
+      .getAllByRole('listitem')[0]!
+      .textContent!.replace(/[\u2066-\u2069]/g, '');
+
+  it('names what is no longer to buy, and nothing as to buy, when a dish is dropped', async () => {
+    // Every dish goes, so whatever was to buy no longer is.
+    planner.mockImplementation(async (args) => {
+      const { options } = await fixed('drop')(args);
+      const { plan } = options[0]!;
+      const meals = plan.meals.filter((m) => m.kind !== 'batch');
+      return { options: [{ ...options[0]!, plan: { ...plan, batches: [], meals } }] };
+    });
+    const { user } = open('week', await listed());
+    await tapCell(user, 'Dinner, Both, eat out');
+    await user.click(inBar('Change'));
+    expect(chosen()).toContain('No longer to buy: ');
+    expect(chosen()).not.toContain('To buy as well');
+  });
+
+  it('calls nothing "no longer to buy" once all is ticked, and asks again', async () => {
+    const port = await listed();
+    const { user } = open('week', port);
+    await tapCell(user, 'Dinner, Both, eat out');
+    await act(() => tickAll(port));
+    await user.click(inBar('Change'));
+    await act(() => new Promise((done) => setTimeout(done)));
+    expect(planner).toHaveBeenCalledTimes(2);
+    expect(planner.mock.calls[1]![0][6].bought).toBe(true);
+    expect(dialog().getByRole('list', { name: 'What to do' }).textContent).not.toContain('No longer to buy');
+  });
+
+  it('names a dish that gives way, and guests who are not cooked for any more', async () => {
+    const port = await listed();
+    const guest = { date: FAKE_TODAY, slot: 'dinner' as const, batchId: '', servings: 2 };
+    const { batchId } = mealOf(thisWeek(port), 'person-a', 'dinner');
+    const plan = thisWeek(port);
+    await port.dispatch({
+      opId: 'guests',
+      kind: 'savePlan',
+      plan: { ...plan, guests: [{ ...guest, batchId: batchId! }] },
+      chains: [],
+    });
+    const later = plan.batches.find((b) => b.id !== batchId && plan.meals.some((m) => m.batchId === b.id))!;
+    const other = [...port.getSnapshot().recipes.values()].find((r) => r.id !== later.recipeId)!;
+    planner.mockImplementation(async (args) => {
+      const { options } = await fixed('drop')(args);
+      const [{ plan: next }] = options as [EatOutOption];
+      const batches = next.batches.map((b) => (b.id === later.id ? { ...b, recipeId: other.id } : b));
+      return { options: [{ ...options[0]!, plan: { ...next, batches, guests: [] } }] };
+    });
+    const { user } = open('week', port);
+    await tapCell(user, 'Dinner, Both, eat out');
+    await user.click(inBar('Change'));
+    const old = port.getSnapshot().recipes.get(later.recipeId)!;
+    expect(chosen()).toContain(`${other.title.en} instead of ${old.title.en}.`);
+    expect(chosen()).toContain('No guests to cook for on Wednesday any more.');
   });
 });

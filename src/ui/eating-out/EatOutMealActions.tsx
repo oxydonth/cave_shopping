@@ -12,7 +12,15 @@ import { prepareEatOut } from '../planner/client.ts';
 import { usePort, useSnapshot, useToday } from '../port.ts';
 import { Effects } from './Effects.tsx';
 import { Estimate } from './Estimate.tsx';
-import { eatOutNow, estimatesOf, isCurrent, setChanging, useLastMealOut, type Request } from './meals.ts';
+import {
+  eatOutNow,
+  estimatesOf,
+  isCurrent,
+  setChanging,
+  useLastMealOut,
+  useRenewed,
+  type Request,
+} from './meals.ts';
 import styles from './eating-out.module.css';
 
 export function EatOutMealActions({
@@ -31,6 +39,7 @@ export function EatOutMealActions({
   const s = useSnapshot((snapshot) => snapshot);
   const done = useLastMealOut();
   useEffect(prepareEatOut, []);
+  useRenewed(port, today, s, done);
   const plan = s.plans.find((p) => p.id === planId);
   if (!plan) return null;
   const [, date, slot] = key.split('|') as [Id, string, Slot];

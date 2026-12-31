@@ -46,6 +46,10 @@ export default {
   'ui.eatingOut.alsoBuy': 'To buy as well: {food}.',
   'ui.eatingOut.more.one': 'one more',
   'ui.eatingOut.more.other': '{count} more',
+  'ui.eatingOut.instead': '{day}: {dish} instead of {old}.',
+  'ui.eatingOut.noGuests': 'No guests to cook for on {day} any more.',
+  'ui.eatingOut.lost': 'That could not be saved, and the week is as it was before. Please enter it again.',
+  'ui.eatingOut.again': 'Try again',
   'ui.eatingOut.notSaved': 'That could not be saved. Nothing has changed.',
   'ui.eatingOut.changedSince': 'The week has changed since. Nothing was changed.',
 } as const;

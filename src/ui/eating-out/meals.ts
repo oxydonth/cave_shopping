@@ -1,6 +1,6 @@
 // From a tap to a stored week (WP-6, "Eating out and skipping"): `eatOut` in the planner's
 // worker, its best answer saved as one step with a bar, and "Change" to another answer.
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import type { DateStr, Id, Slot, StockItem, WeekPlan } from '../../domain/types.ts';
 import { t } from '../../i18n/index.ts';
 import { showBar } from '../base/index.ts';
@@ -31,7 +31,9 @@ export interface Done {
   saved: string;
   options: EatOutOption[];
   chosen: number;
-  /** What `eatOut` was given, for the effect of each answer on the list. */
+  /** What had been ticked when `eatOut` was asked: see `useRenewed`. */
+  trolley: string;
+  /** What `eatOut` was given: its answers name lots of this stock. */
   context: { stock: StockItem[]; open: WeekPlan[]; freezerGrams: number };
 }
 
@@ -50,9 +52,16 @@ export function context(s: Snapshot, today: DateStr, plan: WeekPlan): EatOutCont
 }
 
 const stored = (s: Snapshot, date: DateStr): string => JSON.stringify(planAt(s, date) ?? null);
+/** The rows that count as bought. */
+const trolley = (s: Snapshot): string =>
+  JSON.stringify(
+    s.list
+      .filter((r) => r.checked || r.finished)
+      .map((r) => r.id)
+      .sort(),
+  );
 /** What an answer depends on that the other phone may change at any time. */
-const seen = (s: Snapshot, date: DateStr): string =>
-  stored(s, date) + JSON.stringify(s.list.filter((r) => r.checked || r.finished).map((r) => r.id));
+const seen = (s: Snapshot, date: DateStr): string => stored(s, date) + trolley(s);
 
 export const isCurrent = (s: Snapshot, done: Done): boolean => stored(s, done.request.date) === done.saved;
 
@@ -96,13 +105,15 @@ export function setChanging(open: boolean): void {
   tell();
 }
 
+const offerChange = () => ({ label: t('ui.eatingOut.change'), onClick: () => setChanging(true) });
+
 function announce(port: AppPort, done: Done): void {
   last = done;
   tell();
   showBar({
     message: told(port.getSnapshot(), done, done.options[done.chosen]!),
     undo: done.opId,
-    actions: [{ label: t('ui.eatingOut.change'), onClick: () => setChanging(true) }],
+    actions: [offerChange()],
   });
 }
 
@@ -124,10 +135,58 @@ export const eatOutNow = (port: AppPort, today: DateStr, request: Request): Prom
     if (JSON.stringify(best!.plan) === JSON.stringify(plan)) return;
     const opId = await store(port, best!.plan);
     const saved = stored(port.getSnapshot(), request.date);
-    const { stock, open, freezerGrams } = given;
-    const kept = { stock, open, freezerGrams };
-    announce(port, { opId, request, before: plan, saved, options, chosen: 0, context: kept });
+    const bought = trolley(port.getSnapshot());
+    announce(port, {
+      opId,
+      request,
+      before: plan,
+      saved,
+      options,
+      chosen: 0,
+      trolley: bought,
+      context: used(given),
+    });
   });
+
+const used = ({ stock, open, freezerGrams }: EatOutContext) => ({ stock, open, freezerGrams });
+
+/**
+ * The answers as the kitchen stands now, in the order they were shown in, so that no row moves; new
+ * ones come last. The chosen one keeps the week that is stored.
+ */
+function renewed(done: Done, found: EatOutOption[]): Pick<Done, 'options' | 'chosen'> {
+  const kept = done.options[done.chosen]!;
+  const byMove = new Map(found.map((o) => [o.move, o]));
+  const options = done.options.flatMap((old, at) => {
+    const now = byMove.get(old.move);
+    byMove.delete(old.move);
+    if (at !== done.chosen) return now ? [now] : [];
+    return [now ? { ...now, plan: old.plan, problems: old.problems } : old];
+  });
+  options.push(...byMove.values());
+  return { options, chosen: options.findIndex((o) => o.move === kept.move) };
+}
+
+/** Asks `eatOut` again once something has been ticked since: what was to buy may be at home by now. */
+export function useRenewed(port: AppPort, today: DateStr, s: Snapshot, done: Done | null): void {
+  const isStale = !!done && isCurrent(s, done) && trolley(s) !== done.trolley;
+  useEffect(() => {
+    if (!isStale) return;
+    void inTurn(async () => {
+      if (last !== done) return;
+      let next: Done = { ...done, trolley: trolley(port.getSnapshot()) };
+      try {
+        const { options, given } = await ask(port, today, done.request, done.before);
+        next = { ...next, ...renewed(done, options), context: used(given) };
+      } catch (error) {
+        // The old answers stay; nothing was to be saved.
+        console.error(error);
+      }
+      last = next;
+      tell();
+    });
+  }, [isStale, done, port, today]);
+}
 
 /**
  * Another answer, or another estimate, in place of the first: the first is taken back and the new one
@@ -141,21 +200,23 @@ export const changeChoice = (
 ): Promise<void> =>
   inTurn(async () => {
     const tooLate = () => showBar({ message: t('ui.eatingOut.changedSince') });
-    if (!isCurrent(port.getSnapshot(), done)) return tooLate();
-    let { options, request, context: kept } = done;
+    let { options, request, context: kept, trolley: bought } = done;
     let chosen = 'option' in pick ? pick.option : done.chosen;
     if ('kcalAssumed' in pick) {
       request = { ...request, kcalAssumed: pick.kcalAssumed };
       const found = await ask(port, today, request, done.before);
       options = found.options;
-      const { stock, open, freezerGrams } = found.given;
-      kept = { stock, open, freezerGrams };
+      kept = used(found.given);
+      bought = trolley(port.getSnapshot());
       // The same thing with the dish, if it is still a choice.
       chosen = Math.max(
         0,
         options.findIndex((o) => o.move === done.options[done.chosen]!.move),
       );
     }
+    // Only now: the other phone may have changed the week while the answer was worked out. Undo
+    // alone would not see a change to rows that the meal out did not touch.
+    if (!isCurrent(port.getSnapshot(), done)) return tooLate();
     try {
       await port.dispatch({ opId: newId(), kind: 'undo', of: done.opId });
     } catch (error) {
@@ -166,14 +227,32 @@ export const changeChoice = (
     try {
       opId = await store(port, options[chosen]!.plan);
     } catch (error) {
-      // Back to the answer that was stored, so that a failed save changes nothing.
-      const again = await store(port, done.options[done.chosen]!.plan);
-      last = { ...done, opId: again, saved: stored(port.getSnapshot(), request.date) };
-      throw error;
+      console.error(error);
+      return putBack(port, today, done);
     }
     const saved = stored(port.getSnapshot(), request.date);
-    announce(port, { ...done, opId, request, saved, options, chosen, context: kept });
+    announce(port, { ...done, opId, request, saved, options, chosen, context: kept, trolley: bought });
   });
+
+/** The new choice could not be saved after the first was taken back: the first is saved again. */
+async function putBack(port: AppPort, today: DateStr, done: Done): Promise<void> {
+  try {
+    const opId = await store(port, done.options[done.chosen]!.plan);
+    last = { ...done, opId, saved: stored(port.getSnapshot(), done.request.date) };
+    tell();
+    showBar({ message: t('ui.eatingOut.notSaved'), undo: opId, actions: [offerChange()] });
+  } catch (error) {
+    console.error(error);
+    last = null;
+    tell();
+    // Now the meal out is gone, and that is what has to be said.
+    const again = () => void eatOutNow(port, today, done.request);
+    showBar({
+      message: t('ui.eatingOut.lost'),
+      actions: [{ label: t('ui.eatingOut.again'), onClick: again }],
+    });
+  }
+}
 
 /** The estimates that meals out in this choice already have, so that a second tap keeps them. */
 export function estimatesOf(plan: WeekPlan, who: Id[], date: DateStr, slots: Slot[]): Record<string, number> {

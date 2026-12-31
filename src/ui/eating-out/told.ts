@@ -3,7 +3,7 @@
 import type { DateStr, Id, Meal, WeekPlan } from '../../domain/types.ts';
 import { formatDate, formatWeight } from '../../i18n/format.ts';
 import { t, tn } from '../../i18n/index.ts';
-import { addDays, needs, nutrition, type EatOutOption } from '../model/logic.ts';
+import { addDays, needs, nutrition, type EatOutContext, type EatOutOption } from '../model/logic.ts';
 import { dishTitle } from '../model/names.ts';
 import type { Snapshot } from '../port.ts';
 import { problemText } from '../week/index.ts';
@@ -87,10 +87,41 @@ const few = (lines: string[]): string[] =>
     ? [...lines.slice(0, MOST - 1), tn('ui.eatingOut.more', lines.length - MOST + 1)]
     : lines;
 
-/** What becomes of the food, what changes on the list, and what is off afterwards. */
-export function effects(s: Snapshot, today: DateStr, done: Done, option: EatOutOption): string[] {
-  const { stock, open, freezerGrams } = done.context;
-  const ingredientOf = new Map(stock.map((item) => [item.id, item.ingredientId]));
+/** Dishes that take the place of others, and guests who are not fed any more. */
+function otherDishes(s: Snapshot, { before }: Done, option: EatOutOption): string[] {
+  const dishes = (plan: WeekPlan) => {
+    const recipeOf = new Map(plan.batches.map((batch) => [batch.id, batch.recipeId]));
+    return new Map(
+      plan.meals.flatMap((m) => {
+        const recipe = m.kind === 'batch' ? s.recipes.get(recipeOf.get(m.batchId!) ?? '') : undefined;
+        return recipe ? [[at(m), dishTitle(recipe)] as const] : [];
+      }),
+    );
+  };
+  const [was, is] = [dishes(before), dishes(option.plan)];
+  const replaced = [...is.keys()].sort().flatMap((key) => {
+    const [old, dish] = [was.get(key), is.get(key)!];
+    if (!old || old === dish) return [];
+    return t('ui.eatingOut.instead', { day: weekday(key.split('|')[0]!), dish, old });
+  });
+  const unfed = before.guests
+    .filter((g) => !option.plan.guests.some((h) => h.date === g.date && h.slot === g.slot))
+    .map((g) => t('ui.eatingOut.noGuests', { day: weekday(g.date) }));
+  return [...few([...new Set(replaced)]), ...new Set(unfed)];
+}
+
+/**
+ * What becomes of the food, which other dishes and guests are hit, what changes on the list, and what
+ * is off afterwards. `now` is the kitchen as it stands: things may have been bought since.
+ */
+export function effects(
+  s: Snapshot,
+  today: DateStr,
+  done: Done,
+  option: EatOutOption,
+  now: EatOutContext,
+): string[] {
+  const ingredientOf = new Map(done.context.stock.map((item) => [item.id, item.ingredientId]));
   const name = (ingredientId: Id) => inSentence(foodName(s.ingredients, ingredientId));
   const amount = (ingredientId: Id, grams: number) => `${formatWeight(grams)} ${name(ingredientId)}`;
 
@@ -129,12 +160,17 @@ export function effects(s: Snapshot, today: DateStr, done: Done, option: EatOutO
       ),
   );
 
-  const wanted = (plan: Done['before']) =>
+  const { stock, open, freezerGrams } = now;
+  const wanted = (plan: WeekPlan) =>
     needs(plan, stock, s.recipes, s.ingredients, today, { open, freezerGrams })
       .filter((need) => !need.refill)
       .map((need) => need.ingredientId);
   const [was, is] = [new Set(wanted(done.before)), new Set(wanted(option.plan))];
-  const gone = [...was].filter((id) => !is.has(id));
+  // What is in the trolley was bought, and once everything is, nothing is left not to buy.
+  const rows = s.list.filter((row) => row.weekPlanId === done.before.id);
+  const bought = new Set(rows.flatMap((row) => (row.checked || row.finished ? [row.ingredientId] : [])));
+  const shopped = bought.size > 0 && rows.every((row) => row.checked || row.finished);
+  const gone = shopped ? [] : [...was].filter((id) => !is.has(id) && !bought.has(id));
   const added = [...is].filter((id) => !was.has(id));
   const named = (ids: Id[]) => few(ids.map(name)).join(BETWEEN);
 
@@ -145,6 +181,7 @@ export function effects(s: Snapshot, today: DateStr, done: Done, option: EatOutO
       ? [t('ui.eatingOut.freezeToday', { food: [...frozen].map(([id, g]) => amount(id, g)).join(BETWEEN) })]
       : []),
     ...portions,
+    ...otherDishes(s, done, option),
     ...(atHome.length ? [t('ui.eatingOut.atHome', { food: atHome.join(BETWEEN) })] : []),
     ...(gone.length ? [t('ui.eatingOut.notToBuy', { food: named(gone) })] : []),
     ...(added.length ? [t('ui.eatingOut.alsoBuy', { food: named(added) })] : []),
