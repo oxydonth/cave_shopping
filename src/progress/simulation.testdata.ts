@@ -152,6 +152,8 @@ export function simulate(name: string, generator: Generator): void {
         expect(share(generator, { ...row, event: planned(6) }, unplanned)).toBeGreaterThanOrEqual(
           atLeast(0.95),
         );
+        const told = (s: Seen) => s.notice.size > 0;
+        expect(share(generator, { ...row, event: planned(6) }, told)).toBeGreaterThanOrEqual(atLeast(0.99));
       },
       TIMEOUT,
     );
@@ -162,6 +164,30 @@ export function simulate(name: string, generator: Generator): void {
         const row: Row = { goal: 'lose', rate: -0.75 };
         expect(share(generator, row, (s) => s.notice.has('tooFast'))).toBeLessThanOrEqual(atMost(0.12));
         expect(share(generator, row, anyChange)).toBeLessThanOrEqual(atMost(0.005));
+      },
+      TIMEOUT,
+    );
+
+    it(
+      'holds the same for somebody who weighs once a week',
+      () => {
+        const told = (rate: number) => {
+          let count = 0;
+          for (let i = 0; i < HALF_YEARS; i++) {
+            const row: Row = { goal: 'lose', rate };
+            const weeks = new Map(halfYear(generator, row, i).series.map((p) => [Math.floor(p.day / 7), p]));
+            const all = entries([...weeks.values()]);
+            for (let day = 7; day <= DAYS; day += 7) {
+              if (targetAdvice(all, person(), context('lose'), at(day))?.notices.includes('tooFast')) {
+                count++;
+                break;
+              }
+            }
+          }
+          return count / HALF_YEARS;
+        };
+        expect(told(-0.75)).toBeLessThanOrEqual(atMost(0.12));
+        expect(told(-2)).toBeGreaterThanOrEqual(atLeast(0.99));
       },
       TIMEOUT,
     );

@@ -82,9 +82,21 @@ describe('a suggestion', () => {
 });
 
 describe('the floor, the yearly room and the body', () => {
-  it('goes down to 1,500 and no further', () => {
-    expect(judge({ kcal: 1600 }).change).toMatchObject({ from: 1600, to: 1500 });
-    expect(judge({ kcal: 1590 })).toMatchObject({ state: 'limitFloor', change: null });
+  it('keeps the planned food, the target less the buffer, at 1,500 or more', () => {
+    expect(judge({ kcal: 1700 }).change).toMatchObject({ from: 1700, to: 1600 });
+    expect(judge({ kcal: 1690 })).toMatchObject({ state: 'limitFloor', change: null });
+  });
+
+  it('names no number for a target already below the floor, not even "more"', () => {
+    for (const series of [line(-0.35), line(0.6), []]) {
+      expect(judge({ series, kcal: 1490 })).toMatchObject({ state: 'belowFloor', change: null });
+    }
+    expect(judge({ series: line(-0.35), kcal: 1500 }).change).toMatchObject({ to: 1600 });
+  });
+
+  it('counts reductions made by hand', () => {
+    const notes = [note(-90, 2600, 'seen'), note(-60, 2300, 'seen')];
+    expect(judge({ ctx: { notes } })).toMatchObject({ state: 'limitYear', change: null });
   });
 
   it('allows three accepted reductions in 26 weeks, not a fourth', () => {
@@ -356,5 +368,73 @@ describe('faults found in review', () => {
   it('does not wait for ever after "No thanks" that is newer than a change', () => {
     const notes = [note(-80, 2400, 'seen'), note(-40, 2300, 'seen'), note(-35, 2400, 'declined')];
     expect(judge({ ctx: { notes } }).change).not.toBeNull();
+  });
+});
+
+describe('few weigh-ins', () => {
+  // once a week, losing `rate` % a week
+  const weekly = (rate: number) => line(rate, 0, 62).filter((p) => p.day % 7 === 6);
+  const lose = { goals: context('lose').goals };
+
+  it('tells a fast loss after four weekly weigh-ins, twice in a row', () => {
+    expect(judge({ series: weekly(-2), ctx: lose }).notices).toEqual(['tooFast']);
+    expect(judge({ series: weekly(-0.5), ctx: lose }).notices).toEqual([]);
+  });
+
+  it('is not misled by one mistyped value', () => {
+    for (let wrong = 0; wrong < 9; wrong++) {
+      for (const factor of [0.75, 1.3]) {
+        const series = weekly(0).map((p, i) => (i === wrong ? { ...p, kg: p.kg * factor } : p));
+        expect(judge({ series, ctx: lose }).notices).not.toContain('tooFast');
+      }
+    }
+  });
+
+  it('needs four entries over 21 days', () => {
+    const three = weekly(-2).filter((p) => p.day !== 48);
+    expect(judge({ series: three, ctx: lose }).notices).toEqual([]);
+  });
+});
+
+describe('a short "lose"', () => {
+  const series = [...line(0, -100, -30, 85), ...line(0)];
+  const flip = (days: number) => ({
+    goals: [
+      { date: at(-200), goal: 'hold' as const },
+      { date: at(63 - days), goal: 'lose' as const },
+      { date: at(63), goal: 'hold' as const },
+    ],
+  });
+
+  it('under 14 days neither ends nor restarts the other checks', () => {
+    for (const days of [1, 13]) {
+      expect(judge({ series, ctx: flip(days) }).notices).toContain('unplannedLoss');
+    }
+    expect(judge({ series, ctx: flip(14) }).notices).toEqual([]);
+  });
+
+  it('under 14 days so far does not silence them', () => {
+    const goals = flip(5).goals.slice(0, 2);
+    expect(judge({ series, ctx: { goals } }).notices).toContain('unplannedLoss');
+  });
+});
+
+describe('regaining after a loss', () => {
+  // 10% down, level for three months, then up 0.6% a week
+  const series = (up: number) => [
+    ...line(0, 0, 30),
+    ...line(0, 31, 90, 67.5),
+    ...line(0, 91, 200, 67.5),
+    ...line(up, 0, 62, 67.5).map((p) => ({ ...p, day: p.day + 201 })),
+  ];
+
+  it('gets no "less" while the trend is 5% or more under its highest level', () => {
+    expect(judge({ series: series(0.4), today: at(264) })).toMatchObject({ change: null });
+    expect(adviceState(entries(series(0.4)), person(), context('hold'), at(264))).toBe('recentLoss');
+  });
+
+  it('gets one once the trend is back within 5%', () => {
+    const back = [...line(0, 0, 30, 70), ...series(0.6).filter((p) => p.day > 30)];
+    expect(judge({ series: back, today: at(264) }).change).toMatchObject({ to: 2200 });
   });
 });

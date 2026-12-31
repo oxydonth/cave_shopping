@@ -53,6 +53,12 @@ export const LIMITS = {
   lossDays: 28,
   lossEntries: 8,
   lossSpanDays: 18,
+  sparseEntries: 4, // fewer than lossEntries: for someone who weighs about weekly
+  sparseSpanDays: 21,
+  sparseMargin: 1.5, // and how much steeper than the limit their slope must be
+  shortLoseDays: 14, // a shorter "lose" neither ends nor restarts the other checks
+  regainDays: 182, // no "less" for "hold" and "gain" while this far
+  regainPct: 5, // below the highest level of these days
   tooFastPct: 1,
   tooFastKg: 1,
   fallingPct: 0.5,
@@ -97,6 +103,7 @@ export type AdviceState =
   | 'limitFloor' // a target at the floor,
   | 'limitYear' // or the reductions of the last 26 weeks
   | 'onTrack'
+  | 'belowFloor' // the target is under the floor: no number, medical care
   | 'advice';
 
 type Direction = -1 | 0 | 1; // less, nothing, more
@@ -106,6 +113,7 @@ interface Data {
   goals: { day: number; goal: Goal }[]; // sorted
   heightM: number | null;
   sunday: number;
+  today: number;
 }
 
 const byDate = <T extends { date: DateStr }>(rows: readonly T[]) =>
@@ -122,17 +130,30 @@ function prepare(entries: readonly WeightEntry[], person: Person, ctx: AdviceCon
     heightM:
       height !== null && height >= LIMITS.minHeightCm && height <= LIMITS.maxHeightCm ? height / 100 : null,
     sunday,
+    today: dayNumber(today),
   };
 }
 
+/**
+ * The goals without the phases of "lose" that lasted, up to `today`, less than
+ * two weeks.
+ */
+function lasting(goals: Data['goals'], today: number): Data['goals'] {
+  const starts = goals.filter((g, i) => g.goal !== goals[i - 1]?.goal);
+  return starts.filter(
+    (g, i) => g.goal !== 'lose' || (starts[i + 1]?.day ?? today) - g.day >= LIMITS.shortLoseDays,
+  );
+}
+
 /** The newest goal row up to that day. */
-const goalOn = (data: Data, day: number): Goal => data.goals.findLast((g) => g.day <= day)?.goal ?? 'none';
+const goalOn = (goals: Data['goals'], day: number): Goal =>
+  goals.findLast((g) => g.day <= day)?.goal ?? 'none';
 
 /** The last day up to `day` on which the goal stopped being "lose". */
-function loseEnded(data: Data, day: number): number | null {
+function loseEnded(goals: Data['goals'], day: number): number | null {
   let ended: number | null = null;
   let before: Goal = 'none';
-  for (const g of data.goals) {
+  for (const g of goals) {
     if (g.day > day) break;
     if (before === 'lose' && g.goal !== 'lose') ended = g.day;
     before = g.goal;
@@ -143,18 +164,46 @@ function loseEnded(data: Data, day: number): number | null {
 const between = (list: readonly Point[], after: number, upTo: number) =>
   list.filter((p) => p.day > after && p.day <= upTo);
 
-/** The slope of the last 28 days, only if the data suffices for a notice. */
-function lossSlope(list: readonly Point[], sunday: number): Slope | null {
+/** The entries of the last 28 days, if the newest is recent and they span `spanDays`. */
+function lossWindow(
+  list: readonly Point[],
+  sunday: number,
+  entries: number,
+  spanDays: number,
+): Point[] | null {
   const w = between(list, sunday - LIMITS.lossDays, sunday);
-  if (w.length < LIMITS.lossEntries) return null;
+  if (w.length < entries) return null;
   const last = w.at(-1)!.day;
-  if (last - w[0]!.day < LIMITS.lossSpanDays || sunday - last > LIMITS.newestDays) return null;
-  return fitSlope(w, sunday);
+  return last - w[0]!.day < spanDays || sunday - last > LIMITS.newestDays ? null : w;
 }
 
+/** The slope of the last 28 days, only if the data suffices for a notice. */
+function lossSlope(list: readonly Point[], sunday: number): Slope | null {
+  const w = lossWindow(list, sunday, LIMITS.lossEntries, LIMITS.lossSpanDays);
+  return w && fitSlope(w, sunday);
+}
+
+const tooSteep = (pct: number, level: number) =>
+  pct < -Math.min(LIMITS.tooFastPct, (100 * LIMITS.tooFastKg) / level);
+
+/**
+ * With enough entries the whole range must be too steep. With only a few the
+ * range says little, so the slope must stay too steep without any one of them:
+ * one mistyped value then raises no notice.
+ */
 function fastOn(data: Data, sunday: number): boolean {
   const s = lossSlope(data.list, sunday);
-  return !!s && s.highPct < -Math.min(LIMITS.tooFastPct, (100 * LIMITS.tooFastKg) / s.level);
+  if (s) return tooSteep(s.highPct, s.level);
+  const few = lossWindow(data.list, sunday, LIMITS.sparseEntries, LIMITS.sparseSpanDays);
+  if (!few || few.length >= LIMITS.lossEntries) return false;
+  return [-1, ...few.keys()].every((left) => {
+    const fit = fitSlope(
+      few.filter((_, i) => i !== left),
+      sunday,
+    );
+    // with all of them the margin, without any one the limit itself
+    return !!fit && tooSteep(left < 0 ? fit.pct / LIMITS.sparseMargin : fit.pct, fit.level);
+  });
 }
 
 const tooFast = (data: Data, sunday: number) => fastOn(data, sunday) && fastOn(data, sunday - 7);
@@ -202,8 +251,9 @@ function lossNotices(data: Data, sunday: number, asOf: number): Notice[] {
   const notices: Notice[] = [];
   const fast = tooFast(data, sunday);
   if (fast) notices.push('tooFast');
-  if (goalOn(data, asOf) !== 'lose') {
-    const ended = loseEnded(data, asOf);
+  const goals = lasting(data.goals, data.today);
+  if (goalOn(goals, asOf) !== 'lose') {
+    const ended = loseEnded(goals, asOf);
     if (!fast && fallingOn(data, sunday, ended) && fallingOn(data, sunday - 7, ended))
       notices.push('falling');
     if (unplannedOn(data, sunday, ended) && unplannedOn(data, sunday - 7, ended))
@@ -298,13 +348,30 @@ function reductions(ctx: AdviceContext, today: number): number {
   return sum;
 }
 
-function mayLower(data: Data, person: Person, ctx: AdviceContext, today: number): AdviceState {
+/** Still well below the highest level of the last half year: regaining after a loss. */
+function regaining(data: Data): boolean {
+  const current = recentLevel(data, data.sunday);
+  if (current === null) return false;
+  let highest = -Infinity;
+  for (let day = data.sunday; day > data.sunday - LIMITS.regainDays; day -= 7) {
+    const at = data.list.findLastIndex((p) => p.day <= day);
+    // one entry alone may be a typo
+    if (at < TREND.levelEntries - 1 || data.list[at]!.day <= data.sunday - LIMITS.regainDays) break;
+    highest = Math.max(highest, robustLevel(data.list, at)!);
+  }
+  return current <= highest * (1 - LIMITS.regainPct / 100);
+}
+
+function mayLower(data: Data, person: Person, ctx: AdviceContext, goal: Goal, today: number): AdviceState {
   // Raw notices: one that the person has hidden counts too.
   for (let k = 0; k < LIMITS.lossFreeWeeks; k++) {
     const sunday = data.sunday - 7 * k;
     if (lossNotices(data, sunday, sunday).length) return 'recentLoss';
   }
-  if (!(person.dailyKcal - LIMITS.stepKcal >= LIMITS.floorKcal)) return 'limitFloor';
+  if (goal !== 'lose' && regaining(data)) return 'recentLoss';
+  // Planned meals aim at the target less the buffer: the floor holds for them.
+  const planned = person.dailyKcal - Math.max(0, person.bufferKcal);
+  if (!(planned - LIMITS.stepKcal >= LIMITS.floorKcal)) return 'limitFloor';
   if (!(reductions(ctx, today) + LIMITS.stepKcal <= LIMITS.maxReductionKcal)) return 'limitYear';
   if (data.heightM === null) return 'limitHeight';
   const kg = recentLevel(data, data.sunday);
@@ -321,7 +388,9 @@ function suggestion(
   const no = (state: AdviceState) => ({ state, change: null });
   if (ctx.on !== true) return no('off');
   const today = dayNumber(todayDate);
-  const goal = goalOn(data, today);
+  // Not even "more": a number for such a target belongs to medical care.
+  if (person.dailyKcal < LIMITS.floorKcal) return no('belowFloor');
+  const goal = goalOn(data.goals, today);
   if (goal === 'none') return no('noGoal');
 
   // A target that the notes do not know yet was changed at some unknown time.
@@ -355,7 +424,7 @@ function suggestion(
   if (direction(earlier, data.sunday - 7, goal) !== way || tooFast(data, data.sunday - 7))
     return no('unclear');
   if (way === -1) {
-    const state = mayLower(data, person, ctx, today);
+    const state = mayLower(data, person, ctx, goal, today);
     if (state !== 'advice') return no(state);
   }
   if (!Number.isFinite(person.dailyKcal)) return no('limitFloor');

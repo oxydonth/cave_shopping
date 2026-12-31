@@ -143,9 +143,11 @@ function check(s: Scenario): 'less' | 'more' | 'quiet' {
   const height = s.heightCm !== null && s.heightCm >= 100 && s.heightCm <= 250 ? s.heightCm / 100 : null;
 
   expect(state === 'advice').toBe(!!advice?.change);
+  if (s.on && s.kcal < 1500) expect(advice?.change ?? null).toBeNull();
   if (!advice) return 'quiet';
   const { notices, change } = advice;
-  if (current === 'lose') {
+  // a "lose" under two weeks old silences nothing
+  if (current === 'lose' && goalAt(ctx, addDays(s.today, -14)) === 'lose' && ctx.goals.length === 1) {
     expect(notices).not.toContain('falling');
     expect(notices).not.toContain('unplannedLoss');
   }
@@ -191,7 +193,7 @@ function check(s: Scenario): 'less' | 'more' | 'quiet' {
     expect(current).not.toBe('lose');
     return 'more';
   }
-  expect(change.to).toBeGreaterThanOrEqual(1500);
+  expect(change.to - 100).toBeGreaterThanOrEqual(1500); // the buffer of these notes
   expect(height).not.toBeNull();
   // no scatter brings the lowest reading of two weeks this far above the trend
   const lowest = Math.min(...recent(all, sunday, 14).map((e) => e.kg));
