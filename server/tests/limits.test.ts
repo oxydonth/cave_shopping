@@ -4,6 +4,7 @@
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { request } from 'node:http';
 import { connect, createServer, type AddressInfo, type Server, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -232,35 +233,64 @@ function pretend(said: (statement: string) => void) {
   };
 }
 
-describe('the program', () => {
-  it('ends at once when told to, also with a connection to the database open', async () => {
-    let checked!: () => void;
-    const committed = new Promise<void>((done) => (checked = done));
-    const port = await listening(pretend((statement) => statement === 'commit' && checked()));
-    const root = mkdtempSync(path.join(tmpdir(), 'app-'));
-    open.push(async () => rmSync(root, { recursive: true, force: true }));
-    mkdirSync(path.join(root, 'app'));
-    writeFileSync(path.join(root, 'app/index.html'), '<!doctype html>');
-    writeFileSync(path.join(root, 'release.json'), JSON.stringify({ version: '0.0.0' }));
-    writeFileSync(path.join(root, 'headers.json'), JSON.stringify({ rules: [] }));
-    writeFileSync(path.join(root, 'key'), randomBytes(32).toString('hex'));
-    const program = spawn(process.execPath, [path.resolve('server/app/main.ts')], {
-      env: {
-        PATH: process.env.PATH,
-        APP_ROOT: root,
-        APP_SOCKET: path.join(root, 's'),
-        APP_ORIGIN: ORIGIN,
-        HEADER_KEY_FILE: path.join(root, 'key'),
-        DB_PASSWORD_FILE: path.join(root, 'none'),
-        PGHOST: '127.0.0.1',
-        PGPORT: String(port),
-        PGDATABASE: 'pretended',
-      },
-      stdio: 'ignore',
+/** The service as it is started in its container, beside a pretended database. */
+async function started(options: string[] = []) {
+  let checked!: () => void;
+  const ready = new Promise<void>((done) => (checked = done));
+  const port = await listening(pretend((statement) => statement === 'commit' && checked()));
+  const root = mkdtempSync(path.join(tmpdir(), 'app-'));
+  open.push(async () => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(path.join(root, 'app'));
+  writeFileSync(path.join(root, 'app/index.html'), '<!doctype html>');
+  writeFileSync(path.join(root, 'release.json'), JSON.stringify({ version: '0.0.0' }));
+  writeFileSync(path.join(root, 'headers.json'), JSON.stringify({ rules: [] }));
+  writeFileSync(path.join(root, 'key'), randomBytes(32).toString('hex'));
+  const socket = path.join(root, 's');
+  const program = spawn(process.execPath, [...options, path.resolve('server/app/main.ts')], {
+    env: {
+      PATH: process.env.PATH,
+      APP_ROOT: root,
+      APP_SOCKET: socket,
+      APP_ORIGIN: ORIGIN,
+      HEADER_KEY_FILE: path.join(root, 'key'),
+      DB_PASSWORD_FILE: path.join(root, 'none'),
+      PGHOST: '127.0.0.1',
+      PGPORT: String(port),
+      PGDATABASE: 'pretended',
+    },
+    stdio: 'ignore',
+  });
+  const ended = new Promise<number | null>((done) => program.on('exit', done));
+  // Its own child, and nothing else, should a test leave it running.
+  open.push(async () => void program.kill('SIGKILL'));
+  await ready;
+  return { program, socket, ended };
+}
+
+/** The status of one request to the program; 0 if it got no answer. */
+const statusOf = (socketPath: string, target: string, login: string, body?: string) =>
+  new Promise<number>((resolve) => {
+    const headers = { 'tailscale-user-login': login, origin: ORIGIN, 'content-type': 'application/json' };
+    const method = body === undefined ? 'GET' : 'POST';
+    const sent = request({ socketPath, path: target, method, headers }, (response) => {
+      response.resume();
+      resolve(response.statusCode!);
     });
-    const ended = new Promise<number | null>((done) => program.on('exit', done));
-    open.push(async () => void program.kill('SIGKILL'));
-    await committed;
+    sent.on('error', () => resolve(0));
+    sent.end(body);
+  });
+
+describe('the program', () => {
+  it('stands three sign-ins of very many values in a heap of 80 MB', async () => {
+    const { socket } = await started(['--max-old-space-size=80']);
+    const body = `{"name":"n","password":"p","x":[${'{},'.repeat(690_000)}{}]}`;
+    const attacks = ['one', 'two', 'three'].map((login) => statusOf(socket, '/api/signin', login, body));
+    expect(await Promise.all(attacks)).toEqual([413, 413, 413]);
+    expect(await statusOf(socket, '/', 'one')).toBe(200);
+  }, 30_000);
+
+  it('ends at once when told to, also with a connection to the database open', async () => {
+    const { program, ended } = await started();
     const told = Date.now();
     program.kill('SIGTERM');
     expect(await ended).toBe(0);
