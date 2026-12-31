@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import type { Lot, Move } from '../../domain/types.ts';
 import { createFakePort, FAKE_TODAY } from '../fake/index.tsx';
 import { weekInput } from '../week/index.ts';
-import { boughtActions, planningStock, searchItems } from './inventory.ts';
+import { boughtActions, frozenThisWeek, planningStock, searchItems } from './inventory.ts';
 import { mealKey } from './logic.ts';
 import { planAt } from './plans.ts';
 import { swapCandidates } from './swapCandidates.ts';
@@ -19,6 +20,13 @@ describe('the shared stand-ins', () => {
   it('enters one lot per bought pack', () => {
     const item = { ...s.list[0]!, checked: true, checkedPacks: [{ grams: 500, count: 2 }] };
     expect(boughtActions([item], s.ingredients, FAKE_TODAY)).toHaveLength(2);
+  });
+
+  it('counts the room in the freezer, three times the weight for bread', () => {
+    const fixed = { gotOn: FAKE_TODAY, place: 'freezer' as const, movedOn: null };
+    const lot = { id: 'l', ingredientId: 'bread', ...fixed } as Lot;
+    const move = { lotId: 'l', kind: 'add', ref: 'r', op: 'o', grams: 100, stamp: '1' } as Move;
+    expect(frozenThisWeek([lot], [move], [], s.ingredients, FAKE_TODAY)).toBe(300);
   });
 
   it('finds a food by its German name', () => {

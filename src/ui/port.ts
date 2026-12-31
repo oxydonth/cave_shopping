@@ -42,6 +42,8 @@ export type PlanningPerson = Person & { readonly planningOnly: true };
 export interface Snapshot extends SyncData {
   /** docs/plans/lactose-free.md: pots due today or earlier whose version is not known. */
   ask?: Ask[];
+  /** The list writer failed: the list does not follow the last change. */
+  listOutOfDate?: boolean;
   planningPeople: PlanningPerson[];
   recipes: ReadonlyMap<Id, Recipe>;
   ingredients: ReadonlyMap<Id, Ingredient>;

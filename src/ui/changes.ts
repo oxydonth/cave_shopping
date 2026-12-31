@@ -225,9 +225,18 @@ export async function applyChange(sync: Sync, change: Change, today: DateStr): P
  * included. It is a write of its own, as `Tx` cannot read what its own transaction
  * changed; `silent`, so that it is no undo step. One Undo still takes both back:
  * the change is undone and the list derived again (WP-6, "Undo").
+ *
+ * `false`: the writer threw and wrote nothing. The change is stored all the same, so
+ * nothing is rejected; the port sets `listOutOfDate` until a later run succeeds.
  */
-export async function writeFollowing(sync: Sync, snapshot: () => Snapshot, today: DateStr): Promise<void> {
+export async function writeFollowing(sync: Sync, snapshot: () => Snapshot, today: DateStr): Promise<boolean> {
   const write = getListWriter();
-  if (!write || sync.state().account === 'out') return;
-  await sync.edit(newId(), (tx) => write(tx, snapshot(), today), { silent: true });
+  if (!write || sync.state().account === 'out') return true;
+  try {
+    await sync.edit(newId(), (tx) => write(tx, snapshot(), today), { silent: true });
+    return true;
+  } catch (error) {
+    console.error(error);
+    return false;
+  }
 }

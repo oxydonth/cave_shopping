@@ -17,7 +17,7 @@ import type {
 } from '../../domain/types.ts';
 // Not from the index: that would put the whole sync engine into the release.
 import { rowId } from '../../sync/ids.ts';
-import { defaultPlace } from '../../logic/place.ts';
+import { defaultPlace, freezerSpace } from '../../logic/place.ts';
 import type { CookUses } from '../contract.ts';
 import { allocate, dishId, fitFor, itemsForBatch } from './logic.ts';
 
@@ -177,7 +177,7 @@ export function planningStock(
   return allocate(own, stock, recipes, ingredients, today, { open }).free;
 }
 
-/** Grams that went into the freezer since `from`, the plan's shopping day. */
+/** Room (`freezerSpace`) taken by what went into the freezer since `from`, the plan's shopping day. */
 export function frozenThisWeek(
   lots: Lot[],
   moves: Move[],
@@ -186,7 +186,10 @@ export function frozenThisWeek(
   from: DateStr,
 ): number {
   const fresh = lots.filter((l) => l.place === 'freezer' && (l.movedOn ?? l.gotOn) >= from);
-  const food = stockItems(fresh, moves, ingredients, from).reduce((a, s) => a + s.grams, 0);
+  const food = stockItems(fresh, moves, ingredients, from).reduce(
+    (a, s) => a + freezerSpace(ingredients.get(s.ingredientId)!, s.grams),
+    0,
+  );
   return notes.filter((n) => n.place === 'freezer' && !n.thrownOn).reduce((a, n) => a + (n.grams ?? 0), food);
 }
 

@@ -1,14 +1,21 @@
 // A port on WP5's `openMemorySync`: what the store refuses, this port refuses. The
 // list is not derived again: that is `deriveList`, step 2d.
 import type { DateStr, Id } from '../../domain/types.ts';
-import { openMemorySync, type MemorySync, type TableName, type Tx } from '../../sync/index.ts';
+import { type MemorySync, type TableName, type Tx } from '../../sync/index.ts';
 import { applyChange, writeFollowing } from '../changes.ts';
 import { stockItems } from '../model/inventory.ts';
 import { allocate } from '../model/logic.ts';
 import { newId, type AppPort, type Change, type Snapshot, type SyncState } from '../port.ts';
 import { ingredients, recipes } from './data.ts';
 import type { FakeSetup } from './scenarios.ts';
-import { closestProblems, rowsOf, setupOf, withSwaps, type FakeReplies, type Scenario } from './scenarios.ts';
+import {
+  closestProblems,
+  openStore,
+  setupOf,
+  withSwaps,
+  type FakeReplies,
+  type Scenario,
+} from './scenarios.ts';
 import { makeWeek } from './week.ts';
 
 export interface FakePort extends AppPort {
@@ -56,18 +63,14 @@ export function createFakePort(
 ): FakePort {
   const setup = setupOf(scenario, today);
   let ticks = 0;
-  const sync = openMemorySync({
-    me: setup.me,
-    signedIn: setup.signedIn,
-    rows: rowsOf(setup, today),
-    now: () => Date.parse(`${today}T12:00:00Z`) + ticks++,
-  });
+  const sync = openStore(setup, today, () => Date.parse(`${today}T12:00:00Z`) + ticks++);
   let override = setup.sync;
   let problems = setup.problems;
   let snapshot: Snapshot | null = null;
   const listeners = new Set<() => void>();
   const synced = new Set<(tables: ReadonlySet<string>) => void>();
   const changes: Change[] = [];
+  let listOutOfDate = false;
   const replies: FakeReplies = {
     signIn: 'ok',
     claimPerson: true,
@@ -114,6 +117,7 @@ export function createFakePort(
     const plan = [...data.plans].sort((a, b) => b.weekStart.localeCompare(a.weekStart))[0];
     return {
       ...data,
+      listOutOfDate,
       ask: setup.ask.filter(
         (a) => !data.plans.some((p) => p.batches.some((b) => b.id === a.batchId && b.cooked)),
       ),
@@ -132,6 +136,12 @@ export function createFakePort(
   };
 
   const getSnapshot = () => (snapshot ??= derive());
+  const follow = async () => {
+    const failed = !(await writeFollowing(sync, getSnapshot, today));
+    if (failed === listOutOfDate) return;
+    listOutOfDate = failed;
+    changed();
+  };
 
   return {
     changes,
@@ -149,13 +159,13 @@ export function createFakePort(
       changes.push(change);
       await applyChange(sync, change, today);
       remember(change);
-      await writeFollowing(sync, getSnapshot, today);
+      await follow();
     },
     async remote(change) {
       const tables = new Set<TableName>();
       await applyChange(watch(sync, tables), change, today);
       remember(change);
-      await writeFollowing(sync, getSnapshot, today);
+      await follow();
       for (const listener of synced) listener(tables);
     },
     set(patch) {

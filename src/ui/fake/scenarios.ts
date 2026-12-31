@@ -4,12 +4,13 @@ import type {
   DateStr,
   HouseholdItem,
   Id,
+  ListItem,
   Person,
   Problem,
   StockItem,
   WeekPlan,
 } from '../../domain/types.ts';
-import type { SampleRow } from '../../sync/index.ts';
+import { openMemorySync, rowId, type MemorySync, type SampleRow } from '../../sync/index.ts';
 import type { Ask, Reply, Swaps, SyncState } from '../contract.ts';
 import { addDays, weekStartOf } from '../model/logic.ts';
 import { recipes } from './data.ts';
@@ -170,17 +171,54 @@ export const withSwaps = (plan: WeekPlan, swaps: Record<Id, Swaps>): WeekPlan =>
   batches: plan.batches.map((b) => (swaps[b.id] ? { ...b, swaps: swaps[b.id]! } : b)),
 });
 
-export function rowsOf(s: FakeSetup, today: DateStr): SampleRow[] {
+/** The list the app has calculated for these plans. */
+export function plannedList(s: FakeSetup, today: DateStr): ListItem[] {
   const [first] = s.plans;
+  if (!first) return [];
+  const items = [
+    ...makeList(withSwaps(first, s.swaps), s.stock, today, s.chains),
+    // A later week has its own rows; a second plan of the same week has none.
+    ...s.plans
+      .filter((p) => p.weekStart !== first.weekStart)
+      .flatMap((p) => makeList(p, s.stock, today, s.chains, [first])),
+  ];
+  // The id the app gives a calculated row, so that each plan has its own.
+  return items.map((item) => {
+    const { weekPlanId: planId, list, ingredientId, part } = item;
+    return { ...item, id: rowId('list_items', { planId, source: 'plan', list, ingredientId, part }) };
+  });
+}
+
+/**
+ * The store of a scenario. The planned rows are written by the app itself, as
+ * `writeList` does: a row seeded as a person's would never follow the plan.
+ */
+export function openStore(s: FakeSetup, today: DateStr, now?: () => number): MemorySync {
+  const sync = openMemorySync({
+    me: s.me,
+    signedIn: s.signedIn,
+    rows: rowsOf(s, today),
+    ...(now && { now }),
+  });
+  const rows = listRows(plannedList(s, today));
+  // The memory store writes before the promise is returned.
+  if (rows.length) {
+    void sync.edit(
+      'seed',
+      (tx) => tx.auto((auto) => rows.forEach((r) => auto.put('list_items', r.id!, r.patch))),
+      {
+        silent: true,
+      },
+    );
+  }
+  return sync;
+}
+
+export function rowsOf(s: FakeSetup, today: DateStr): SampleRow[] {
   return [
     ...(s.people === 'none' ? [] : peopleRows(s.people === 'set')),
     ...(s.household ? householdRows() : []),
     ...s.plans.flatMap((plan) => planRows(plan)),
-    ...(first ? listRows(makeList(withSwaps(first, s.swaps), s.stock, today, s.chains)) : []),
-    // A later week has its own rows; a second plan of the same week has none.
-    ...s.plans
-      .filter((p) => p.weekStart !== first?.weekStart)
-      .flatMap((p) => listRows(makeList(p, s.stock, today, s.chains, [first!]))),
     ...Object.keys(s.madeOf).map((id): SampleRow => ({
       table: 'household_items',
       id,

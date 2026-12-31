@@ -57,31 +57,39 @@ export type Fit = fit.Fit & {
   checkPack?: Id[];
 };
 
-/** The recipes with the pot's `swaps` applied, as that pot is cooked. */
+/**
+ * The plan and recipes with the pot's `swaps` applied, as that pot is cooked. A
+ * meal's `without` keeps the recipe's id (ARCHITECTURE.md), so it is swapped too:
+ * who goes without yoghurt gets no lactose-free yoghurt either.
+ */
 function cooked(
   plan: WeekPlan,
   batch: Batch | undefined,
   recipes: ReadonlyMap<Id, Recipe>,
-): ReadonlyMap<Id, Recipe> {
-  const recipe = batch?.swaps && recipes.get(batch.recipeId);
-  if (!recipe) return recipes;
-  const items = recipe.items.map((r) => ({
-    ...r,
-    ingredientId: batch.swaps![r.ingredientId] ?? r.ingredientId,
-  }));
-  return new Map(recipes).set(recipe.id, { ...recipe, items });
+): { plan: WeekPlan; recipes: ReadonlyMap<Id, Recipe> } {
+  const swaps = batch?.swaps;
+  const recipe = swaps && recipes.get(batch.recipeId);
+  if (!recipe) return { plan, recipes };
+  const swap = (id: Id) => swaps[id] ?? id;
+  const items = recipe.items.map((r) => ({ ...r, ingredientId: swap(r.ingredientId) }));
+  const meals = plan.meals.map((m) =>
+    m.batchId === batch.id && m.without ? { ...m, without: m.without.map(swap) } : m,
+  );
+  return { plan: { ...plan, meals }, recipes: new Map(recipes).set(recipe.id, { ...recipe, items }) };
 }
 
 export const mealNutrition: typeof amounts.mealNutrition = (plan, key, recipes, ingredients, people) => {
   const meal = plan.meals.find((m) => amounts.mealKey(m) === key);
   const batch = plan.batches.find((b) => b.id === meal?.batchId);
-  return amounts.mealNutrition(plan, key, cooked(plan, batch, recipes), ingredients, people);
+  const pot = cooked(plan, batch, recipes);
+  return amounts.mealNutrition(pot.plan, key, pot.recipes, ingredients, people);
 };
 
 export function itemsForBatch(...args: Parameters<typeof amounts.itemsForBatch>): CookItem[] {
   const [plan, batchId, recipes, ingredients] = args;
   const batch = plan.batches.find((b) => b.id === batchId);
-  const rows: CookItem[] = amounts.itemsForBatch(plan, batchId, cooked(plan, batch, recipes), ingredients);
+  const pot = cooked(plan, batch, recipes);
+  const rows: CookItem[] = amounts.itemsForBatch(pot.plan, batchId, pot.recipes, ingredients);
   const swaps = Object.entries(batch?.swaps ?? {});
   return rows.map((row) => {
     const from = swaps.find(([, to]) => to === row.ingredientId)?.[0];

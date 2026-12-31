@@ -8,9 +8,11 @@ export function StatusArea() {
   const port = usePort();
   const today = useToday();
   const sync = useSnapshot((s) => s.sync);
+  const stale = useSnapshot((s) => s.listOutOfDate);
   return (
     <>
       <SyncLabel sync={sync} today={today} />
+      {stale && <p role="status">{t('ui.status.listOutOfDate')}</p>}
       {sync.planConflicts.map((conflict) => (
         <Card
           key={conflict.weekStart}

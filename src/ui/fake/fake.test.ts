@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { allocate, itemsForBatch, mealKey } from '../model/logic.ts';
+import { allocate, itemsForBatch, mealKey, mealNutrition } from '../model/logic.ts';
 import { setListWriter, UndoRefused, type ListWriter } from '../port.ts';
 import { createFakePort, FAKE_TODAY, SCENARIO_NAMES } from './index.tsx';
 
@@ -220,7 +220,44 @@ it('adds a stock-up row to this trip once, without touching the row', async () =
 });
 
 describe('what the list step registers', () => {
-  afterEach(() => setListWriter(null));
+  afterEach(() => {
+    setListWriter(null);
+    vi.restoreAllMocks();
+  });
+
+  it('may throw: the change and Undo stand, and the list says it is out of date', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    let broken = true;
+    setListWriter(() => {
+      if (broken) throw new Error('broken');
+    });
+    const port = createFakePort();
+    await port.dispatch({ opId: 'a', kind: 'saveSettings', patch: { freezerGrams: 0 } });
+    expect(port.getSnapshot().settings.freezerGrams).toBe(0);
+    expect(port.getSnapshot().listOutOfDate).toBe(true);
+    await port.dispatch({ opId: 'u', kind: 'undo', of: 'a' });
+    expect(port.getSnapshot().settings.freezerGrams).toBe(1500);
+    expect(port.getSnapshot().listOutOfDate).toBe(true);
+    expect(logged).toHaveBeenCalled();
+    broken = false;
+    await port.dispatch({ opId: 'b', kind: 'saveSettings', patch: { freezerGrams: 0 } });
+    expect(port.getSnapshot().listOutOfDate).toBe(false);
+  });
+
+  it('can change and drop the planned rows of a scenario', async () => {
+    const port = createFakePort();
+    const [first, second] = port.getSnapshot().list;
+    setListWriter((tx) =>
+      tx.auto((auto) => {
+        auto.put('list_items', first!.id, { packs: [{ grams: 7, count: 7 }] });
+        auto.remove('list_items', second!.id);
+      }),
+    );
+    await port.dispatch({ opId: 'a', kind: 'saveSettings', patch: { freezerGrams: 0 } });
+    const list = port.getSnapshot().list;
+    expect(list.find((i) => i.id === first!.id)!.packs).toEqual([{ grams: 7, count: 7 }]);
+    expect(list.map((i) => i.id)).not.toContain(second!.id);
+  });
 
   /** One row of its own, saying which dish is cooked first: as `writeList`, by `auto`. */
   const writer: ListWriter = (tx, s) =>
@@ -251,4 +288,24 @@ describe('what the list step registers', () => {
     await port.remote({ opId: 'r', kind: 'savePlan', plan: swapped, chains: [] });
     expect(derived()).toBe('ash');
   });
+});
+
+it('gives nobody the swapped version of a food they go without', () => {
+  const s = createFakePort('lactoseFree').getSnapshot();
+  const plan = s.plans[0]!;
+  // A pot where the yoghurt is added on the plate.
+  const batch = plan.batches.find((b) => b.swaps && b.recipeId === 'ash')!;
+  const [first] = plan.meals.filter((m) => m.batchId === batch.id);
+  const without = {
+    ...plan,
+    meals: plan.meals.map((m) => (m === first ? { ...m, without: ['yoghurt'] } : m)),
+  };
+  const yoghurt = (of: typeof plan) =>
+    itemsForBatch(of, batch.id, s.recipes, s.ingredients).find((r) => r.insteadOf === 'yoghurt')!;
+  expect(yoghurt(plan).plate!.map((p) => p.mealKey)).toContain(mealKey(first!));
+  expect(yoghurt(without).plate!.map((p) => p.mealKey)).not.toContain(mealKey(first!));
+  expect(yoghurt(without).grams).toBeLessThan(yoghurt(plan).grams);
+  const kcal = (of: typeof plan) =>
+    mealNutrition(of, mealKey(first!), s.recipes, s.ingredients, s.people).kcal;
+  expect(kcal(without)).toBeLessThan(kcal(plan));
 });

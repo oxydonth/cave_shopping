@@ -2,10 +2,10 @@
 // twice: by hand on `openMemorySync`, and as a `Change` of the port.
 import { describe, expect, it } from 'vitest';
 import type { CookLog } from '../../domain/types.ts';
-import { openMemorySync, type MemorySync, type Tx } from '../../sync/index.ts';
+import { type MemorySync, type Tx } from '../../sync/index.ts';
 import type { Change } from '../port.ts';
 import { createFakePort, FAKE_TODAY, type FakePort } from './index.tsx';
-import { rowsOf, setupOf } from './scenarios.ts';
+import { openStore, setupOf } from './scenarios.ts';
 
 interface Store {
   read(): ReturnType<MemorySync['snapshot']>;
@@ -15,7 +15,7 @@ interface Store {
 
 const seed = (scenario: 'week' | 'secondPhone') => {
   const setup = setupOf(scenario, FAKE_TODAY);
-  return openMemorySync({ me: setup.me, rows: rowsOf(setup, FAKE_TODAY) });
+  return openStore(setup, FAKE_TODAY);
 };
 
 /** The same change written directly against the interface of src/sync. */
