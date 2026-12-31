@@ -86,16 +86,19 @@ export interface Store {
 const STORES = ['rows', 'rejected', 'undo', 'kv'] as const;
 type Tx = IDBPTransaction<unknown, (typeof STORES)[number][], 'readwrite'>;
 
+/** What each version adds. `rows` is never cleared: it may hold the only copy. */
+export function upgradeStore(db: IDBPDatabase, from: number): void {
+  if (from < 1) {
+    db.createObjectStore('rows', { keyPath: ['table', 'id'] });
+    db.createObjectStore('rejected', { keyPath: ['table', 'id'] });
+    db.createObjectStore('undo', { keyPath: 'n' });
+    db.createObjectStore('kv');
+  }
+}
+
 export function openDatabase(name: string = STORE_NAME): Promise<IDBPDatabase> {
   return openDB(name, STORE_VERSION, {
-    upgrade(db, from) {
-      if (from < 1) {
-        db.createObjectStore('rows', { keyPath: ['table', 'id'] });
-        db.createObjectStore('rejected', { keyPath: ['table', 'id'] });
-        db.createObjectStore('undo', { keyPath: 'n' });
-        db.createObjectStore('kv');
-      }
-    },
+    upgrade: (db, from) => upgradeStore(db, from),
     // A newer app in another tab wants to upgrade: make way.
     blocking(_, __, event) {
       (event.target as IDBDatabase).close();
