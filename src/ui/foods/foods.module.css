@@ -1,0 +1,15 @@
+.error {
+  color: var(--bad);
+}
+
+/* Two answers of the same size. */
+.equal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap);
+}
+
+.equal button {
+  flex: 1 1 9rem;
+  min-block-size: var(--row);
+}

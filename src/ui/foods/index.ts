@@ -2,4 +2,5 @@
 export { DontWant } from './DontWant.tsx';
 export { FoodSelector } from './FoodSelector.tsx';
 export { RulesPicker } from './RulesPicker.tsx';
+export { labelName, RULES, ruleNames } from './rules.ts';
 export { ThisWeekSheet } from './ThisWeekSheet.tsx';
