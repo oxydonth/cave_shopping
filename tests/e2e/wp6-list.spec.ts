@@ -184,3 +184,48 @@ test('two quick taps at neighbouring places tick what was shown there', async ({
   await expect(trolley(page).getByRole('listitem')).toHaveCount(2);
   for (const name of names) await expect(trolley(page).getByText(name).first()).toBeVisible();
 });
+
+test('the stock-up list and "Add to this trip" fit a narrow phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(page);
+  await page.getByRole('radio', { name: 'Stock-up (1)' }).check({ force: true });
+  await shot(page, 'stockup-320');
+  expect.soft(await sizes(page), 'stock-up').toEqual([]);
+  expect.soft(await accessibility(page), 'stock-up').toEqual([]);
+  await page.getByRole('button', { name: 'Add to this trip' }).click();
+  await expect(page.getByRole('radio', { name: /Stock-up/ })).toBeHidden();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('radio', { name: 'Stock-up (1)' })).toBeVisible();
+});
+
+test('taking less than asked leaves the rest on the list, Undo takes both back', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await open(page);
+  const eggs = boxOf(page, /Eier/);
+  await page.getByRole('button', { name: /More for .Eier/ }).click();
+  await page.getByRole('button', { name: /^Less: / }).click();
+  await page.getByRole('button', { name: 'Got this' }).click();
+  await expect(eggs).toHaveCount(2);
+  await shot(page, 'rest-row');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(eggs).toHaveCount(1);
+  await expect(eggs).not.toBeChecked();
+});
+
+for (const scenario of ['twoShops', 'nextWeek', 'noPlan', 'offline', 'twoPlans']) {
+  test(`the list in the state ${scenario}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 360, height: 640 });
+    await open(page, scenario);
+    // The fake state is derived only after a first change.
+    if (scenario === 'nextWeek') {
+      await page.getByRole('button', { name: '+ Add' }).click();
+      await page.getByRole('textbox').fill('Kerzen');
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Escape');
+    }
+    await shot(page, `state-${scenario}`);
+    expect.soft(await sizes(page)).toEqual([]);
+    expect.soft(await accessibility(page)).toEqual([]);
+  });
+}
