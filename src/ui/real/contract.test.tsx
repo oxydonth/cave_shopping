@@ -412,6 +412,27 @@ describe('the real port alone', () => {
     expect(edit).toHaveBeenCalledTimes(2);
   });
 
+  it('tries a list that could not be written again, with the next sync and later that day', async () => {
+    const store = openStore(setupOf('week', today), today);
+    const port = createRealPort(store, { today: () => today, catalogue: invented });
+    const row = openRow(port.getSnapshot());
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const full = new Error('No space left');
+    const edit = vi.spyOn(store, 'edit').mockRejectedValueOnce(full).mockRejectedValueOnce(full);
+    store.receive([{ table: 'list_items', id: row.id, patch: { checked: true } }]);
+    await settled();
+    expect(port.getSnapshot().listOutOfDate).toBe(true);
+    // Nothing that people entered.
+    store.receive([{ table: 'list_items', id: row.id, patch: { neededG: 1 } }]);
+    await settled();
+    expect(edit).toHaveBeenCalledTimes(2);
+    await port.renew();
+    expect(edit).toHaveBeenCalledTimes(3);
+    expect(port.getSnapshot().listOutOfDate).toBe(false);
+    await port.renew();
+    expect(edit).toHaveBeenCalledTimes(3);
+  });
+
   it('derives once after the first sync of a session, even if that brought nothing', async () => {
     const store = openStore(setupOf('week', today), today);
     let lastSync: string | null = null;
