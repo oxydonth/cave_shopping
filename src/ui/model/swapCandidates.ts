@@ -34,6 +34,12 @@ export interface SwapCandidate {
   without: { personId: Id; ingredientIds: Id[] }[];
   /** Ingredients not at home; 0: "all at home". */
   missing: number;
+  /** Ingredients at home, the largest amount first; oils are not worth naming. */
+  atHome: Id[];
+  /** Of those, what should be used soon. */
+  usesSoon: Id[];
+  /** kcal of this meal with the new dish, by person. */
+  kcal: Record<Id, number>;
   minutes: number;
   /** Change of kcal of the tapped day, by person. */
   kcalChange: Record<Id, number>;
@@ -185,12 +191,28 @@ export function swapCandidates(input: SwapInput): Swaps {
     // A dish that breaks something is not offered.
     if (solved.problems.some((p) => !known.has(JSON.stringify(p)))) return [];
     const next = solved.plan;
+    const short = new Set(option.missing.map((m) => m.ingredientId));
+    const atHome = [...recipe.items]
+      .sort((a, b) => b.grams - a.grams)
+      .map((i) => i.ingredientId)
+      .filter((id) => !short.has(id) && s.ingredients.get(id)?.aisle !== 'oils');
     return [
       {
         recipeId: recipe.id,
         plan: next,
         without: option.without,
         missing: option.missing.length,
+        atHome,
+        usesSoon: option.usesSoon,
+        kcal: Object.fromEntries(
+          next.meals
+            .filter((m) => m.date === meal.date && m.slot === meal.slot)
+            .filter((m) => eaters.some((p) => p.id === m.personId))
+            .map((m) => [
+              m.personId,
+              mealNutrition(next, mealKey(m), s.recipes, s.ingredients, s.people).kcal,
+            ]),
+        ),
         minutes: recipe.minutes.total,
         kcalChange: Object.fromEntries(eaters.map((p) => [p.id, day(next, p.id) - day(plan, p.id)])),
       },

@@ -110,8 +110,9 @@ test('next week is built with two taps and can be taken back', async ({ page }) 
   await page.setViewportSize({ width: 360, height: 640 });
   await open(page);
   await page.getByText('Next week', { exact: true }).click();
+  await check(page, 'next-week-empty');
+  // What is chosen on the page is used at once.
   await page.getByRole('button', { name: 'Build a week' }).click();
-  await page.getByRole('button', { name: 'Build', exact: true }).click();
   await page.getByRole('button', { name: 'Use this week' }).click();
   await expect(page.getByRole('button', { name: /Sunday/ })).toBeVisible();
   await check(page, 'next-week');

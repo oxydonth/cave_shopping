@@ -3,19 +3,23 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import type { Id, Meal, WeekPlan } from '../../domain/types.ts';
-import { formatDate, formatKcal, formatMinutes } from '../../i18n/format.ts';
+import { formatDate, formatKcal, formatMinutes, formatNumber } from '../../i18n/format.ts';
 import { t, tn } from '../../i18n/index.ts';
-import { Button, DishName, Row, Rows, Screen, StateView } from '../base/index.ts';
+import { Badge, Button, DishName, Row, Rows, Screen, StateView } from '../base/index.ts';
 import { diffDays, mealKey, SLOTS } from '../model/logic.ts';
 import { dishTitle, personName } from '../model/names.ts';
 import { planAt } from '../model/plans.ts';
 import { swapCandidates, swapTarget, type SwapCandidate, type Swaps } from '../model/swapCandidates.ts';
+import { swapReasons, type Reason } from '../model/swapReason.ts';
 import { members } from '../model/weekView.ts';
 import { usePort, useSnapshot, useToday, type Snapshot } from '../port.ts';
 import { foodName, foodNames, inSentence } from './names.ts';
 import { rememberWeek } from './remember.ts';
 import { savePlan } from './savePlan.ts';
 import styles from './week.module.css';
+
+/** How many stand on top, with a reason each. */
+const BEST = 3;
 
 /** "Wednesday dinner", one per meal of the dish, however many eat it. */
 function mealsOf(plan: WeekPlan, batchId: Id, only: Id | undefined): string {
@@ -100,29 +104,34 @@ export function SwapScreen() {
     </Screen>
   );
 
+  const colour = (id: Id) => (id === s.people[0]?.id ? styles.personA : styles.personB);
   const detail = (c: SwapCandidate) => (
     <>
-      <span className={styles.line}>
-        {t('ui.week.minutes', { time: formatMinutes(c.minutes) })} ·{' '}
-        {c.missing ? tn('ui.week.missing', c.missing) : t('ui.week.allAtHome')}
-      </span>
-      <span className={styles.summary}>
+      {/* The new calories as in the day view, the difference behind. */}
+      <span className={styles.portions}>
         {members(s)
-          .filter((m) => m.id in c.kcalChange)
+          .filter((m) => m.id in c.kcal)
           .map((m) => {
             const change = Math.round(c.kcalChange[m.id]!);
             return (
-              <span key={m.id}>
-                {change
-                  ? t('ui.week.kcalChange', {
-                      name: m.name,
-                      change: `${change > 0 ? '+' : '−'}${formatKcal(Math.abs(change))}`,
-                    })
-                  : t('ui.week.kcalSame', { name: m.name })}
+              <span key={m.id} className={m.me ? styles.me : undefined}>
+                <span className={colour(m.id)}>{m.name}</span> {formatKcal(c.kcal[m.id]!)}{' '}
+                <span className={styles.change}>
+                  ({change ? formatNumber(change, { signed: true }) : t('ui.week.same')})
+                </span>
               </span>
             );
           })}
       </span>
+      <span className={styles.line}>
+        {t('ui.week.minutes', { time: formatMinutes(c.minutes) })} ·{' '}
+        {c.missing ? tn('ui.week.missing', c.missing) : t('ui.week.allAtHome')}
+      </span>
+      {c.atHome.length > 0 && (
+        <span className={styles.line}>
+          {t('ui.week.atHome', { food: foodNames(s.ingredients, c.atHome.slice(0, 3)) })}
+        </span>
+      )}
       {c.without.map((w) => (
         <span key={w.personId} className={styles.line}>
           {t('ui.week.personWithout', {
@@ -133,6 +142,10 @@ export function SwapScreen() {
       ))}
     </>
   );
+  const why = (reason: Reason) =>
+    'food' in reason
+      ? t(`ui.week.why.${reason.why}`, { food: inSentence(foodName(s.ingredients, reason.food)) })
+      : t(`ui.week.why.${reason.why}`);
 
   // Opened with a dish: which meal should it replace?
   if (!key && chosen) {
@@ -206,16 +219,28 @@ export function SwapScreen() {
         </p>
       </div>
       {!candidates.length && <StateView text={t('ui.week.noSwaps')} />}
-      <Rows>
-        {candidates.map((c) => (
-          <Row
-            key={c.recipeId}
-            title={<DishName recipe={s.recipes.get(c.recipeId)!} />}
-            detail={detail(c)}
-            onClick={() => void take(c.plan, c.recipeId, date!)}
-          />
-        ))}
-      </Rows>
+      {[candidates.slice(0, BEST), candidates.slice(BEST)].map((group, n) => {
+        const reasons = n === 0 ? swapReasons(group) : [];
+        const label = t(n === 0 ? 'ui.week.top' : 'ui.week.more');
+        return (
+          group.length > 0 && (
+            <section key={label} className={styles.stack}>
+              <h3 className={styles.group}>{label}</h3>
+              <Rows label={label}>
+                {group.map((c, i) => (
+                  <Row
+                    key={c.recipeId}
+                    title={<DishName recipe={s.recipes.get(c.recipeId)!} />}
+                    detail={detail(c)}
+                    badges={reasons[i] && <Badge>{why(reasons[i])}</Badge>}
+                    onClick={() => void take(c.plan, c.recipeId, date!)}
+                  />
+                ))}
+              </Rows>
+            </section>
+          )
+        );
+      })}
       <Others others={others} snapshot={s} />
     </>,
   );

@@ -224,3 +224,28 @@
   margin: 0;
   font-size: var(--text-row);
 }
+
+.change {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.group {
+  margin: 0;
+  font-size: var(--text);
+}
+
+/* "Mark as cooked" is the main thing to do in the sheet of a dish. */
+.primary button {
+  inline-size: 100%;
+  min-block-size: var(--row);
+  border-color: var(--action);
+  background: var(--action);
+  color: var(--on-action);
+  font-weight: 700;
+}
+
+/* The label of the stepper leaves room for both buttons on the smallest phone. */
+.narrow > div > span:first-child {
+  flex-basis: 5rem;
+}

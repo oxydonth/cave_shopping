@@ -46,7 +46,21 @@ export function MealSheet({ mealKey: key, onClose }: { mealKey: string | null; o
   // "How was it?" stays here for three days.
   const extras = recipe && row.cooked && date <= today && date >= addDays(today, -3);
   return (
-    <Sheet open title={dishOrState(row)} onClose={onClose}>
+    <Sheet
+      open
+      title={dishOrState(row)}
+      onClose={onClose}
+      footer={
+        recipe &&
+        batch &&
+        !row.cooked &&
+        batch.cookDate <= today && (
+          <div className={styles.primary}>
+            <MarkCooked batchId={batch.id} />
+          </div>
+        )
+      }
+    >
       <p className={styles.muted}>{t('ui.week.mealWhen', { day: formatDate(date, 'weekday'), slot })}</p>
       {row.kind !== 'skipped' && (
         <ul className={styles.totals}>
@@ -67,14 +81,15 @@ export function MealSheet({ mealKey: key, onClose }: { mealKey: string | null; o
         </div>
       )}
       {open && recipe && (
-        <Stepper
-          label={t('ui.week.guests')}
-          value={row.guests}
-          max={12}
-          onChange={(n) => void setGuests(port, plan, row, today, n)}
-        />
+        <div className={styles.narrow}>
+          <Stepper
+            label={t('ui.week.guests')}
+            value={row.guests}
+            max={12}
+            onChange={(n) => void setGuests(port, plan, row, today, n)}
+          />
+        </div>
       )}
-      {recipe && batch && !row.cooked && batch.cookDate <= today && <MarkCooked batchId={batch.id} />}
       {open && <EveryDay row={row} />}
       {open && !recipe && row.kind === 'batch' && (
         <LinkButton to={swapPath({ mealKey: row.key })}>{t('ui.week.choose')}</LinkButton>

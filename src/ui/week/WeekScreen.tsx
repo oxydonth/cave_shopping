@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { usePanels } from '../../app/SlotPanels.tsx';
 import { formatDate } from '../../i18n/format.ts';
 import { t } from '../../i18n/index.ts';
-import { Button, hideBar, LinkButton, Screen, Segments, StateView } from '../base/index.ts';
+import { Button, hideBar, LinkButton, Screen, Segments } from '../base/index.ts';
 import { mainAction } from '../model/mainAction.ts';
 import { addDays, weekStartOf } from '../model/logic.ts';
 import { dishTitle } from '../model/names.ts';
@@ -13,6 +13,7 @@ import { weekDates } from '../model/weekView.ts';
 import { cookPath, weighPath } from '../paths.ts';
 import { usePort, useSnapshot, useToday } from '../port.ts';
 import { StatusArea } from '../status/index.ts';
+import { BuildForm, initialChoices, type Choices } from './BuildForm.tsx';
 import { BuildSheet } from './BuildSheet.tsx';
 import { Day } from './Day.tsx';
 import { MealSheet } from './MealSheet.tsx';
@@ -29,6 +30,8 @@ export function WeekScreen() {
   const [meal, setMeal] = useState<string | null>(null);
   const [building, setBuilding] = useState(false);
   const page = useRef<HTMLDivElement>(null);
+  // What is chosen on the page of an empty week, by its first day.
+  const [draft, setDraft] = useState<{ week: string; choices: Choices } | null>(null);
 
   const thisStart = planAt(s, today)?.weekStart ?? weekStartOf(today, s.settings.shoppingWeekday);
   const weekStart = shown.next ? addDays(thisStart, 7) : thisStart;
@@ -43,6 +46,9 @@ export function WeekScreen() {
 
   const action = mainAction(s, plan, today);
   const dish = action?.kind === 'cook' ? s.recipes.get(action.recipeId) : undefined;
+
+  const choices =
+    draft?.week === weekStart ? draft.choices : initialChoices(s, today, weekStart, plan ?? null);
 
   // Back from a recipe or the swap screen: the open day is in view again.
   const atStart = useRef(shown.day);
@@ -128,7 +134,20 @@ export function WeekScreen() {
             {cards.slice(2)}
           </details>
         )}
-        {!plan && <StateView text={t(shown.next ? 'ui.week.noneNext' : 'ui.week.none')} />}
+        {!plan && (
+          <>
+            <div>
+              <p>{t(shown.next ? 'ui.week.noneNext' : 'ui.week.none')}</p>
+              <p className={styles.muted}>{t('ui.week.buildDoes')}</p>
+            </div>
+            <BuildForm
+              weekStart={weekStart}
+              plan={null}
+              choices={choices}
+              change={(patch) => setDraft({ week: weekStart, choices: { ...choices, ...patch } })}
+            />
+          </>
+        )}
         {past.length > 0 && (
           <button
             type="button"
@@ -153,7 +172,12 @@ export function WeekScreen() {
       </div>
       <MealSheet mealKey={meal} onClose={() => setMeal(null)} />
       {building && (
-        <BuildSheet weekStart={weekStart} plan={plan ?? null} onClose={() => setBuilding(false)} />
+        <BuildSheet
+          weekStart={weekStart}
+          plan={plan ?? null}
+          start={plan ? undefined : choices}
+          onClose={() => setBuilding(false)}
+        />
       )}
     </Screen>
   );

@@ -2,26 +2,17 @@
 // the old plan stays until "Use this week".
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import type {
-  DateStr,
-  GuestMeal,
-  Id,
-  Problem,
-  Slot,
-  WeekInput,
-  WeekPlan,
-  Write,
-} from '../../domain/types.ts';
+import type { DateStr, GuestMeal, Problem, WeekInput, WeekPlan, Write } from '../../domain/types.ts';
 import { rowId } from '../../sync/ids.ts';
 import { formatDate, formatKcal } from '../../i18n/format.ts';
 import { t } from '../../i18n/index.ts';
-import { Button, Card, DishName, LinkButton, Segments, Sheet, StateView, Stepper } from '../base/index.ts';
-import { mealsOut, withChoices } from '../model/buildChoices.ts';
+import { Button, Card, LinkButton, Sheet, StateView } from '../base/index.ts';
+import { withChoices } from '../model/buildChoices.ts';
 import { addDays, mealKey, shopOpen, weekStartOf } from '../model/logic.ts';
-import { planAt } from '../model/plans.ts';
 import { batchById, dayRows, dayTotals, members, weekDates } from '../model/weekView.ts';
 import { FOODS_PATH, swapPath } from '../paths.ts';
 import { getBuilder, usePort, useSnapshot, useToday, type BuildResult, type Snapshot } from '../port.ts';
+import { BuildForm, initialChoices, type Choices } from './BuildForm.tsx';
 import { dishOrState, useColour } from './Day.tsx';
 import { problemText } from './problemText.ts';
 import { rememberWeek } from './remember.ts';
@@ -29,41 +20,9 @@ import { savePlan } from './savePlan.ts';
 import styles from './week.module.css';
 import { weekInput } from './weekInput.ts';
 
-interface Choices {
-  cookDays: number;
-  out: Set<string>;
-  /** Servings at dinner, by day. */
-  guests: Record<DateStr, number>;
-  stay: Set<Id>;
-  freezerFull: boolean;
-}
-
 interface Preview {
   input: WeekInput;
   result: BuildResult;
-}
-
-const toggled = <T,>(set: ReadonlySet<T>, value: T): Set<T> => {
-  const next = new Set(set);
-  if (!next.delete(value)) next.add(value);
-  return next;
-};
-
-function Check({
-  label,
-  checked,
-  onChange,
-}: {
-  label: React.ReactNode;
-  checked: boolean;
-  onChange: () => void;
-}) {
-  return (
-    <label className={styles.check}>
-      <input type="checkbox" checked={checked} onChange={onChange} />
-      <span>{label}</span>
-    </label>
-  );
 }
 
 /** Every day of the new week with its dishes and both calorie sums. */
@@ -138,28 +97,22 @@ function ProblemCard({ text, steps }: { text: string; steps: Step[] }) {
 export function BuildSheet({
   weekStart,
   plan,
+  start,
   onClose,
 }: {
   weekStart: DateStr;
   /** The plan of that week, if it is built again. */
   plan: WeekPlan | null;
+  /** Already chosen on the page: planning starts at once. */
+  start?: Choices | undefined;
   onClose: () => void;
 }) {
   const port = usePort();
   const today = useToday();
   const s = useSnapshot((snapshot) => snapshot);
   const freezer = s.settings.freezerWeek;
-  const [choices, setChoices] = useState<Choices>(() => ({
-    cookDays: 5,
-    out: mealsOut(planAt(s, addDays(weekStart, -7)), plan, today),
-    guests: Object.fromEntries(
-      (plan?.guests ?? []).filter((g) => g.slot === 'dinner').map((g) => [g.date, g.servings]),
-    ),
-    stay: new Set(),
-    freezerFull: freezer?.weekStart === weekStart && freezer.grams === 0,
-  }));
+  const [choices, setChoices] = useState<Choices>(() => start ?? initialChoices(s, today, weekStart, plan));
   const change = (patch: Partial<Choices>) => setChoices((c) => ({ ...c, ...patch }));
-  const [outSlot, setOutSlot] = useState<Slot>('dinner');
   const [seed, setSeed] = useState(1);
   const [preview, setPreview] = useState<Preview | 'busy' | 'failed' | null>(null);
   const [asking, setAsking] = useState<false | { then: string | undefined }>(false);
@@ -168,10 +121,8 @@ export function BuildSheet({
   // Closing the sheet stops the planning.
   useEffect(() => () => running.current?.abort(), []);
 
-  const days = weekDates(weekStart);
-  const ahead = days.filter((d) => d >= today);
+  const ahead = weekDates(weekStart).filter((d) => d >= today);
   const people = members(s);
-  const stayable = (plan?.batches ?? []).filter((b) => !b.cooked && b.cookDate >= today);
 
   const build = async (next: number, chosen: Choices) => {
     setSeed(next);
@@ -211,6 +162,14 @@ export function BuildSheet({
       if (!controller.signal.aborted) setPreview('failed');
     }
   };
+
+  // Once, with what the page already had.
+  useEffect(() => {
+    if (!start) return;
+    const soon = setTimeout(() => void build(1, start));
+    return () => clearTimeout(soon);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const ready = preview !== null && typeof preview === 'object' ? preview : null;
   const built = ready && ('plan' in ready.result ? ready.result.plan : ready.result.closest);
@@ -322,86 +281,7 @@ export function BuildSheet({
       )}
       {(preview === null || preview === 'failed') && (
         <>
-          <p className={styles.muted}>{t('ui.week.weekFrom', { day: formatDate(weekStart, 'day') })}</p>
-          <Stepper
-            label={t('ui.week.cookDays')}
-            value={choices.cookDays}
-            min={3}
-            max={7}
-            onChange={(cookDays) => change({ cookDays })}
-          />
-          <details className={styles.details}>
-            <summary>{t('ui.week.out', { count: choices.out.size })}</summary>
-            <Segments
-              label={t('ui.week.outMeal')}
-              hideLabel
-              options={(['dinner', 'lunch', 'breakfast'] as const).map((value) => ({
-                value,
-                label: t(`ui.week.${value}`),
-              }))}
-              value={outSlot}
-              onChange={setOutSlot}
-            />
-            {ahead.map((date) => (
-              <fieldset key={date} className={styles.checks}>
-                <legend>{formatDate(date, 'weekday')}</legend>
-                {people.map((p) => {
-                  const key = mealKey({ personId: p.id, date, slot: outSlot });
-                  return (
-                    <Check
-                      key={p.id}
-                      label={p.name}
-                      checked={choices.out.has(key)}
-                      onChange={() => change({ out: toggled(choices.out, key) })}
-                    />
-                  );
-                })}
-              </fieldset>
-            ))}
-          </details>
-          <details className={styles.details}>
-            <summary>
-              {t('ui.week.guestsAt', {
-                count: Object.values(choices.guests).reduce((a, b) => a + b, 0),
-              })}
-            </summary>
-            {ahead.map((date) => (
-              <Stepper
-                key={date}
-                label={formatDate(date, 'weekday')}
-                value={choices.guests[date] ?? 0}
-                max={12}
-                onChange={(n) => change({ guests: { ...choices.guests, [date]: n } })}
-              />
-            ))}
-          </details>
-          {stayable.length > 0 && (
-            <details className={styles.details}>
-              <summary>{t('ui.week.keep', { count: choices.stay.size })}</summary>
-              {stayable.map((batch) => {
-                const recipe = s.recipes.get(batch.recipeId);
-                return (
-                  recipe && (
-                    <Check
-                      key={batch.id}
-                      label={
-                        <>
-                          {formatDate(batch.cookDate, 'weekday')}: <DishName recipe={recipe} />
-                        </>
-                      }
-                      checked={choices.stay.has(batch.id)}
-                      onChange={() => change({ stay: toggled(choices.stay, batch.id) })}
-                    />
-                  )
-                );
-              })}
-            </details>
-          )}
-          <Check
-            label={t('ui.week.freezerFull')}
-            checked={choices.freezerFull}
-            onChange={() => change({ freezerFull: !choices.freezerFull })}
-          />
+          <BuildForm weekStart={weekStart} plan={plan} choices={choices} change={change} />
         </>
       )}
     </Sheet>
