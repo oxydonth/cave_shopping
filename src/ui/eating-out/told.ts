@@ -166,11 +166,10 @@ export function effects(
       .filter((need) => !need.refill)
       .map((need) => need.ingredientId);
   const [was, is] = [new Set(wanted(done.before)), new Set(wanted(option.plan))];
-  // What is in the trolley was bought, and once everything is, nothing is left not to buy.
+  // Once all on the week's list is in the trolley, nothing is left that one could not buy.
   const rows = s.list.filter((row) => row.weekPlanId === done.before.id);
-  const bought = new Set(rows.flatMap((row) => (row.checked || row.finished ? [row.ingredientId] : [])));
-  const shopped = bought.size > 0 && rows.every((row) => row.checked || row.finished);
-  const gone = shopped ? [] : [...was].filter((id) => !is.has(id) && !bought.has(id));
+  const shopped = rows.length > 0 && rows.every((row) => row.checked || row.finished);
+  const gone = shopped ? [] : [...was].filter((id) => !is.has(id));
   const added = [...is].filter((id) => !was.has(id));
   const named = (ids: Id[]) => few(ids.map(name)).join(BETWEEN);
 

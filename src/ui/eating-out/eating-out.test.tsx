@@ -601,14 +601,17 @@ describe('what an answer does besides', () => {
       .getAllByRole('listitem')[0]!
       .textContent!.replace(/[\u2066-\u2069]/g, '');
 
-  it('names what is no longer to buy, and nothing as to buy, when a dish is dropped', async () => {
-    // Every dish goes, so whatever was to buy no longer is.
-    planner.mockImplementation(async (args) => {
-      const { options } = await fixed('drop')(args);
-      const { plan } = options[0]!;
-      const meals = plan.meals.filter((m) => m.kind !== 'batch');
-      return { options: [{ ...options[0]!, plan: { ...plan, batches: [], meals } }] };
-    });
+  /** All dishes go but one, so something stays on the list. */
+  const allButOne = async (args: EatOutArgs) => {
+    const { options } = await fixed('drop')(args);
+    const { plan } = options[0]!;
+    const batches = plan.batches.slice(-1);
+    const meals = plan.meals.filter((m) => m.kind !== 'batch' || m.batchId === batches[0]!.id);
+    return { options: [{ ...options[0]!, plan: { ...plan, batches, meals } }] };
+  };
+
+  it('names what is no longer to buy, and nothing as to buy, when dishes are dropped', async () => {
+    planner.mockImplementation(allButOne);
     const { user } = open('week', await listed());
     await tapCell(user, 'Dinner, Both, eat out');
     await user.click(inBar('Change'));
@@ -617,6 +620,7 @@ describe('what an answer does besides', () => {
   });
 
   it('calls nothing "no longer to buy" once all is ticked, and asks again', async () => {
+    planner.mockImplementation(allButOne);
     const port = await listed();
     const { user } = open('week', port);
     await tapCell(user, 'Dinner, Both, eat out');
@@ -625,7 +629,7 @@ describe('what an answer does besides', () => {
     await act(() => new Promise((done) => setTimeout(done)));
     expect(planner).toHaveBeenCalledTimes(2);
     expect(planner.mock.calls[1]![0][6].bought).toBe(true);
-    expect(dialog().getByRole('list', { name: 'What to do' }).textContent).not.toContain('No longer to buy');
+    expect(chosen()).not.toContain('No longer to buy');
   });
 
   it('names a dish that gives way, and guests who are not cooked for any more', async () => {
