@@ -1,0 +1,45 @@
+// Every address of the service besides the app's files. WP15 adds its line for
+// /api/barcode, WP16 the one for /status/.
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import {
+  changePassword,
+  claim,
+  me,
+  pull,
+  push,
+  settleWipe,
+  share,
+  signIn,
+  signOut,
+  wipe,
+  type Handler,
+} from './handlers.ts';
+
+export interface ApiRoute {
+  method: 'GET' | 'POST';
+  path: string;
+  handle: Handler;
+  /** Answered without a session. */
+  open?: true;
+  /** Refused while the server is full. */
+  stores?: true;
+}
+
+export const API: ApiRoute[] = [
+  { method: 'POST', path: '/api/signin', handle: signIn, open: true },
+  { method: 'POST', path: '/api/signout', handle: signOut },
+  { method: 'POST', path: '/api/password', handle: changePassword },
+  { method: 'GET', path: '/api/me', handle: me },
+  { method: 'POST', path: '/api/claim', handle: claim },
+  { method: 'POST', path: '/api/share', handle: share },
+  { method: 'POST', path: '/api/pull', handle: pull },
+  { method: 'POST', path: '/api/push', handle: push, stores: true },
+  { method: 'POST', path: '/api/wipe', handle: wipe },
+  { method: 'POST', path: '/api/settle-wipe', handle: settleWipe },
+];
+
+/** Outside /api/ and its checks, so that they work while the database is down. */
+export const OUTSIDE: {
+  path: string;
+  handle: (request: IncomingMessage, response: ServerResponse) => void;
+}[] = [];
