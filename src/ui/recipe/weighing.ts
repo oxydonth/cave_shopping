@@ -3,7 +3,7 @@
 // from wherever it is tapped.
 import type { CookLog, Id } from '../../domain/types.ts';
 import { parseNumber } from '../../i18n/format.ts';
-import { dishId, itemsForBatch } from '../model/logic.ts';
+import { dishId, isKnown, itemsForBatch } from '../model/logic.ts';
 import { DAY_ONLY, findBatch, groupOf, lastPot, potGroups } from '../model/recipeView.ts';
 import { useSnapshot } from '../port.ts';
 import { readCooking, type PotDraft } from './cookStore.ts';
@@ -23,7 +23,7 @@ export function useWeighing(batchId: Id, typed: Readonly<Record<string, PotDraft
   const s = useSnapshot((snapshot) => snapshot);
   const found = findBatch(s.plans, batchId);
   const recipe = found && s.recipes.get(found.batch.recipeId);
-  if (!found || !recipe) return null;
+  if (!found || !recipe || !isKnown(s, recipe.id)) return null;
   const { plan, batch } = found;
   const stored = readCooking(batchId, recipe.id).pots ?? {};
   const items = itemsForBatch(plan, batchId, s.recipes, s.ingredients);

@@ -2,7 +2,7 @@
 // `logic.ts`, texts are put together by the screens.
 import type { Batch, DateStr, Id, Meal, Recipe, Slot, WeekPlan } from '../../domain/types.ts';
 import type { Snapshot } from '../port.ts';
-import { addDays, itemsForBatch, mealKey, mealNutrition, SLOTS } from './logic.ts';
+import { addDays, isKnown, itemsForBatch, mealKey, mealNutrition, SLOTS } from './logic.ts';
 import { personName } from './names.ts';
 
 /** WP-4: how far a day may be from what planned meals aim at and still be "on target". */
@@ -47,6 +47,8 @@ export interface DayRow {
   leftovers: boolean;
   cooked: boolean;
   guests: number;
+  /** This phone does not know the dish, or one of its foods: nothing of it can be calculated. */
+  unknown?: { name?: Recipe };
   /** No dish was left for this meal: nothing is planned, and it is not marked as out. */
   missing?: true;
 }
@@ -80,7 +82,9 @@ export function dayRows(s: Snapshot, plan: WeekPlan, date: DateStr): DayRow[] {
       if (!planned && !usual) continue;
       const meal: Meal = planned ?? { personId: member.id, date, slot, kind: 'batch' };
       const batch = meal.kind === 'batch' ? batchById(plan, meal.batchId) : undefined;
-      const recipe = batch && s.recipes.get(batch.recipeId);
+      const dish = batch && s.recipes.get(batch.recipeId);
+      const unknown = batch !== undefined && !isKnown(s, batch.recipeId);
+      const recipe = unknown ? undefined : dish;
       const group = `${slot}|${meal.kind}|${meal.batchId ?? ''}|${!planned}`;
       let row = rows.get(group);
       if (!row) {
@@ -90,6 +94,7 @@ export function dayRows(s: Snapshot, plan: WeekPlan, date: DateStr): DayRow[] {
           kind: meal.kind,
           ...(batch && { batch }),
           ...(recipe && { recipe }),
+          ...(unknown && { unknown: dish ? { name: dish } : {} }),
           people: [],
           all: false,
           leftovers: batch !== undefined && batch.cookDate < date,
@@ -121,6 +126,8 @@ export interface DayTotal extends Member {
   kcal: number;
   /** kcal above (+) or below (−) what planned meals aim at; 0: on target. */
   off: number;
+  /** A dish nobody here can calculate is not in `kcal`: it is more, and no target can be judged. */
+  more?: true;
 }
 
 /** Of each person with a meal on this day; where all are skipped, there is no target to miss. */
@@ -130,6 +137,8 @@ export function dayTotals(s: Snapshot, plan: WeekPlan, date: DateStr): DayTotal[
     const own = rows.flatMap((r) => r.people).filter((p) => p.id === member.id);
     if (!own.length) return [];
     const kcal = own.reduce((sum, p) => sum + p.kcal, 0);
+    const more = rows.some((r) => r.unknown && r.people.some((p) => p.id === member.id));
+    if (more) return [{ ...member, kcal, off: 0, more }];
     const person = s.people.find((p) => p.id === member.id)!;
     const target = person.dailyKcal - person.bufferKcal;
     const off = Math.abs(kcal - target) <= DAY_TOLERANCE * target ? 0 : kcal - target;

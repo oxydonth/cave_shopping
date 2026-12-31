@@ -149,7 +149,7 @@ export function swapCandidates(input: SwapInput): Swaps {
   const days = Math.max(0, ...eating.map((m) => diffDays(batch.cookDate, m.date)));
   const fits = [...s.recipes.values()].flatMap((recipe) => {
     if (recipeId !== undefined && recipe.id !== recipeId) return [];
-    if (recipe.retired || (now && dishId(recipe) === dishId(now))) return [];
+    if (recipe.retired || !isKnown(s, recipe.id) || (now && dishId(recipe) === dishId(now))) return [];
     // A breakfast is not offered for a dinner.
     if (!eating.every((m) => serves(recipe, m.slot, m.date > batch.cookDate))) return [];
     const by = eaters.map((p) => ({ personId: p.id, ...fitFor(recipe, p, s.ingredients) }));

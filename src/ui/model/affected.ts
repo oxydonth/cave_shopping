@@ -3,7 +3,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import type { Batch, DateStr, Id, Meal, Recipe } from '../../domain/types.ts';
 import { usePort, useSnapshot, useToday, type Snapshot } from '../port.ts';
-import { fitFor, mealKey, SLOTS, type Fit } from './logic.ts';
+import { fitFor, isKnown, mealKey, SLOTS, type Fit } from './logic.ts';
 import { planAt } from './plans.ts';
 import { batchById } from './weekView.ts';
 
@@ -29,7 +29,8 @@ export function affectedMeals(
       const batch = meal.kind === 'batch' ? batchById(plan, meal.batchId) : undefined;
       const recipe = batch && s.recipes.get(batch.recipeId);
       const person = s.people.find((p) => p.id === meal.personId);
-      if (!recipe || !person || planAt(s, meal.date) !== plan) return [];
+      // What an unknown dish holds nobody here can say: the pages say that instead.
+      if (!recipe || !isKnown(s, recipe.id) || !person || planAt(s, meal.date) !== plan) return [];
       if (meal.date < today && !(late && !batch.cooked)) return [];
       // As the pot is cooked: lactose-free yoghurt instead of yoghurt.
       const inPot = (id: Id) => batch.swaps?.[id] ?? id;
