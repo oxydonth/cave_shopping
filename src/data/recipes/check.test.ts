@@ -150,6 +150,9 @@ const broken: Record<RecipeRuleName, Recipe[]> = {
   eggSet: [
     also({ ingredientId: 'yolk', grams: 100 }, 'Boil {yolk} for 5 minutes.'),
     also({ ingredientId: 'yolk', grams: 100 }, 'Fry {yolk} and leave the middle runny.'),
+    also({ ingredientId: 'yolk', grams: 100 }, 'Fry {yolk}. No need to wait until whites and yolks are set.'),
+    also({ ingredientId: 'yolk', grams: 100 }, 'Boil {yolk} for six minutes.'),
+    also({ ingredientId: 'yolk', grams: 100 }, 'Fry {yolk} with the yolks still liquid.'),
   ],
   proseFood: [step(0, 'Wash the moss.')],
   cookEarly: [also({ ingredientId: 'shank', grams: 200 })],
@@ -197,6 +200,11 @@ describe('rules', () => {
       'Do not rush. Fry {shank} until no pink is left.',
     );
     expect(found(cut, 'doneness')).toEqual([]);
+    const stir = also({ ingredientId: 'shank', grams: 200 }, 'Do not stop until no pink is left in {shank}.');
+    expect(found(stir, 'doneness')).toEqual([]);
+    expect(eggs('Boil {yolk} for twelve minutes until set.')).toEqual([]);
+    expect(found(step(0, 'Mash until it turns to moss.'), 'proseFood')).toEqual([]);
+    expect(found(step(0, 'Cut two root halves.'), 'typedAmount')).toEqual([]);
   });
 
   it('change levels and run only what is asked', () => {

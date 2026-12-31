@@ -54,8 +54,16 @@ export interface Words {
   numbers: string[];
   measures: string[];
   sizes: string[];
+  /** Take a sign back: "no need to wait until …". */
   negations: string[];
+  /** Take "runny" back: "no longer runny". */
+  nots: string[];
   runny: string[];
+  set: string[];
+  /** A food after these is a likeness, not an ingredient: "turns to cream". */
+  likeness: string[];
+  /** A food before these is a shape, not an amount: "two tomato halves". */
+  shapes: string[];
 }
 export interface Classes {
   canBeRaw: Set<Id>;
@@ -165,26 +173,23 @@ export const WORDS_EN: Words = {
   ],
   sizes: ['small', 'large', 'big', 'medium', 'whole', 'more'],
   negations: [
-    'do not',
-    "don't",
-    'no need',
-    'need not',
-    'not necessary',
-    'never',
-    'without waiting',
-    'skip',
-    'no longer',
-    'not',
+    ...['no need', 'need not', 'not necessary', 'not have to', "don't have to", 'do not wait', "don't wait"],
+    ...['never wait', 'not wait', 'without waiting', 'skip waiting'],
   ],
+  nots: ['not', 'no longer', 'never', 'no', "don't"],
+  set: ['set', 'firm'],
+  likeness: ['turns to', 'turn to', 'turns into', 'turn into', 'to a', 'into a', 'like', 'like a'],
+  shapes: ['halves', 'quarters', 'wedges'],
   runny: [
-    'runny',
-    'soft-boiled',
-    'soft boiled',
-    'soft yolk',
-    'soft yolks',
-    'jammy',
-    'barely set',
-    'half set',
+    ...['runny', 'soft-boiled', 'soft boiled', 'soft yolk', 'soft yolks', 'jammy', 'barely set', 'half set'],
+    ...[
+      'still liquid',
+      'liquid yolk',
+      'liquid yolks',
+      'yolk is liquid',
+      'yolks are liquid',
+      'still soft inside',
+    ],
   ],
 };
 
@@ -241,7 +246,7 @@ const has = (text: string, words: string[]) =>
 const sentences = (step: string) => step.split(/(?<=[.!?;])\s+/);
 
 /** The words of the sign, and whether a sentence takes them back ("no need to wait until …"). */
-function signs(steps: string[], sign: string[], ctx: RuleContext): { said: boolean; denied: boolean } {
+function signs(steps: string[], sign: string[], negations: string[]): { said: boolean; denied: boolean } {
   const found = { said: false, denied: false };
   if (sign.length === 0) return found;
   for (const sentence of steps.flatMap(sentences)) {
@@ -252,7 +257,7 @@ function signs(steps: string[], sign: string[], ctx: RuleContext): { said: boole
       .slice(0, at)
       .split(/[,:;(]/)
       .at(-1)!;
-    if (has(clause, ctx.words.negations)) found.denied = true;
+    if (has(clause, negations)) found.denied = true;
     else found.said = true;
   }
   return found;
@@ -390,7 +395,10 @@ export const RULES: Record<RecipeRuleName, Rule> = {
     const typed = [
       new RegExp(`${digits}\\s*${anyOf(ctx.words.units)}`, 'iu'),
       new RegExp(`${numbers}[\\s-]+${anyOf(ctx.words.measures)}`, 'iu'),
-      new RegExp(`${numbers}\\s+(?:${anyOf(ctx.words.sizes)}\\s+)?${anyOf(foods)}`, 'iu'),
+      new RegExp(
+        `${numbers}\\s+(?:${anyOf(ctx.words.sizes)}\\s+)?${anyOf(foods)}(?!\\s+${anyOf(ctx.words.shapes)})`,
+        'iu',
+      ),
     ];
     return r.steps.flatMap((s, step) => (typed.some((t) => t.test(prose(s))) ? [{ step: step + 1 }] : []));
   }),
@@ -521,7 +529,7 @@ export const RULES: Record<RecipeRuleName, Rule> = {
       : [],
   ),
   doneness: error('doneness', (r, ctx) => {
-    const sign = signs(r.steps, ctx.words.done, ctx);
+    const sign = signs(r.steps, ctx.words.done, ctx.words.negations);
     return sign.said && !sign.denied
       ? []
       : perItem(r.items, (i) => ctx.ingredients.get(i.ingredientId)?.rawAnimal === true);
@@ -530,13 +538,19 @@ export const RULES: Record<RecipeRuleName, Rule> = {
   eggSet: warning('eggSet', (r, ctx) => {
     const eggs = r.items.filter((i) => ctx.classes.egg.has(i.ingredientId));
     if (eggs.length === 0) return [];
-    const runny = signs(r.steps, ctx.words.runny, ctx).said;
+    const runny =
+      signs(r.steps, ctx.words.runny, ctx.words.nots).said ||
+      signs(r.steps, ctx.words.set, ctx.words.negations).denied;
+    // "six minutes" counts like "6 minutes": the words for numbers start at one.
+    const counted = ctx.words.numbers.slice(0, MIN_BOILED_EGG - 1);
+    const duration = new RegExp(`(\\d+|${counted.map(escape).join('|')})[\\s-]*(?:minutes?|Minuten)`, 'i');
     const short = r.steps.some(
       (s) =>
         eggs.some((i) => names(s, i.ingredientId)) &&
         sentences(s).some((part) => {
-          const minutes = /(\d+)\s*(?:minutes?|Minuten)/i.exec(part);
-          return !!minutes && Number(minutes[1]) < MIN_BOILED_EGG && has(part, ctx.words.boil);
+          const minutes = duration.exec(part)?.[1]?.toLowerCase();
+          if (!minutes || !has(part, ctx.words.boil)) return false;
+          return (/\d/.test(minutes) ? Number(minutes) : counted.indexOf(minutes) + 1) < MIN_BOILED_EGG;
         }),
     );
     return runny || short ? eggs.map((i) => ({ ingredientId: i.ingredientId })) : [];
@@ -566,6 +580,8 @@ export const RULES: Record<RecipeRuleName, Rule> = {
         for (let length = longest; length > 0; length--) {
           const id = unlisted.get(words.slice(at, at + length).join(' '));
           if (!id) continue;
+          const before = ` ${words.slice(Math.max(0, at - 2), at).join(' ')}`;
+          if (ctx.words.likeness.some((l) => before.endsWith(` ${l}`))) continue;
           if (!found.has(id)) found.set(id, step + 1);
           at += length - 1;
           break;
