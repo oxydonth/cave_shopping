@@ -37,6 +37,7 @@ export function Totals({ totals }: { totals: DayTotal[] }) {
 
 export function dishOrState(row: DayRow) {
   if (row.recipe) return <DishName recipe={row.recipe} />;
+  if (row.missing) return t('ui.week.chooseOrOut');
   if (row.kind === 'eatenOut') return t('ui.week.eatingOut');
   return t(row.kind === 'skipped' ? 'ui.week.skipped' : 'ui.week.noDish');
 }
@@ -64,7 +65,8 @@ function MealRow({ row, onClick }: { row: DayRow; onClick: () => void }) {
         </span>
       }
       detail={
-        row.kind !== 'skipped' && (
+        row.kind !== 'skipped' &&
+        !row.missing && (
           <>
             <NotFor meals={row.people.map((p) => mealKey(p.meal))} />
             <span className={styles.portions}>

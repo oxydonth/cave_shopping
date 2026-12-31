@@ -16,6 +16,7 @@ export default {
   'ui.week.eatingOut': 'Auswärts',
   'ui.week.skipped': 'Ausgelassen',
   'ui.week.noDish': 'Kein Gericht',
+  'ui.week.chooseOrOut': 'Gericht wählen oder auswärts essen',
   'ui.week.breakfast': 'Frühstück',
   'ui.week.lunch': 'Mittagessen',
   'ui.week.dinner': 'Abendessen',

@@ -264,6 +264,22 @@ describe('the bar', () => {
     expect(dialog().getByText(/Robin.*900/)).toBeTruthy();
   });
 
+  it('shows a meal that was left without a dish: choose one, or eat out', async () => {
+    planner.mockImplementationOnce(([plan, , date]) => {
+      const meals = plan.meals.filter((m) => !(m.date === date && m.slot === 'lunch'));
+      return Promise.resolve({
+        options: [{ plan: { ...plan, meals }, move: 'drop' as const, problems: [] }],
+      });
+    });
+    const { port, user } = open('week', await listed());
+    await tapCell(user, 'Dinner, Both, eat out');
+    await user.click(today().getByRole('button', { name: /Choose a dish or eat out/ }));
+    expect(dialog().getByRole('link', { name: /Choose/ })).toBeTruthy();
+    await user.click(dialog().getByRole('button', { name: plain('Eat out: Kim') }));
+    await act(() => new Promise((done) => setTimeout(done)));
+    expect(mealOf(thisWeek(port), 'person-b', 'lunch').kind).toBe('eatenOut');
+  });
+
   it('says that a save failed, and nothing has changed', async () => {
     const port = await listed();
     const { user } = open('week', port);
@@ -434,5 +450,26 @@ describe('"Change"', () => {
     expect(dialog().getByText('The week has changed since. Nothing was changed.')).toBeTruthy();
     expect(dialog().queryByRole('listitem')).toBeNull();
     expect(saves(port)).toHaveLength(1);
+  });
+
+  it('keeps the first answer if saving another fails', async () => {
+    const port = await listed();
+    const { user } = open('week', port);
+    await tapCell(user, 'Dinner, Both, eat out');
+    const first = asStored(port);
+    await user.click(inBar('Change'));
+    const dispatch = port.dispatch.bind(port);
+    let failed = false;
+    vi.spyOn(port, 'dispatch').mockImplementation((change) => {
+      if (change.kind !== 'savePlan' || failed) return dispatch(change);
+      failed = true;
+      return Promise.reject(new Error('full'));
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await user.click(within(dialog().getAllByRole('listitem').at(-1)!).getByRole('button'));
+    await act(() => new Promise((done) => setTimeout(done)));
+    expect(bar()).toBe('That could not be saved. Nothing has changed.');
+    expect(asStored(port)).toEqual(first);
+    vi.mocked(console.error).mockRestore();
   });
 });

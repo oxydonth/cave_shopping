@@ -47,6 +47,8 @@ export interface DayRow {
   leftovers: boolean;
   cooked: boolean;
   guests: number;
+  /** No dish was left for this meal: nothing is planned, and it is not marked as out. */
+  missing?: true;
 }
 
 export const batchById = (plan: WeekPlan, id: Id | undefined): Batch | undefined =>
@@ -72,11 +74,14 @@ export function dayRows(s: Snapshot, plan: WeekPlan, date: DateStr): DayRow[] {
   const rows = new Map<string, DayRow>();
   for (const slot of SLOTS) {
     for (const member of household) {
-      const meal = plan.meals.find((m) => m.date === date && m.slot === slot && m.personId === member.id);
-      if (!meal) continue;
+      const planned = plan.meals.find((m) => m.date === date && m.slot === slot && m.personId === member.id);
+      // Usually eaten and not in the plan: it stays open until a dish or a meal out is chosen (WP-4).
+      const usual = s.people.find((p) => p.id === member.id)!.slotShares[slot] > 0;
+      if (!planned && !usual) continue;
+      const meal: Meal = planned ?? { personId: member.id, date, slot, kind: 'batch' };
       const batch = meal.kind === 'batch' ? batchById(plan, meal.batchId) : undefined;
       const recipe = batch && s.recipes.get(batch.recipeId);
-      const group = `${slot}|${meal.kind}|${meal.batchId ?? ''}`;
+      const group = `${slot}|${meal.kind}|${meal.batchId ?? ''}|${!planned}`;
       let row = rows.get(group);
       if (!row) {
         row = {
@@ -92,11 +97,12 @@ export function dayRows(s: Snapshot, plan: WeekPlan, date: DateStr): DayRow[] {
           guests: plan.guests
             .filter((g) => g.date === date && g.slot === slot && g.batchId === meal.batchId)
             .reduce((sum, g) => sum + g.servings, 0),
+          ...(!planned && { missing: true }),
         };
         rows.set(group, row);
       }
       // A meal whose dish is gone has no numbers.
-      const known = meal.kind !== 'batch' || recipe !== undefined;
+      const known = planned && (meal.kind !== 'batch' || recipe !== undefined);
       const grams = batch?.cooked && recipe ? plateWeight(s, plan, meal) : undefined;
       row.people.push({
         ...member,

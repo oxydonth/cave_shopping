@@ -15,6 +15,7 @@ export default {
   'ui.week.eatingOut': 'Eating out',
   'ui.week.skipped': 'Skipped',
   'ui.week.noDish': 'No dish',
+  'ui.week.chooseOrOut': 'Choose a dish or eat out',
   'ui.week.breakfast': 'Breakfast',
   'ui.week.lunch': 'Lunch',
   'ui.week.dinner': 'Dinner',

@@ -83,7 +83,7 @@ export function MealSheet({ mealKey: key, onClose }: { mealKey: string | null; o
     >
       <p className={styles.muted}>{t('ui.week.mealWhen', { day: formatDate(date, 'weekday'), slot })}</p>
       <NotFor meals={row.people.map((p) => mealKey(p.meal))} />
-      {row.kind !== 'skipped' && (
+      {row.kind !== 'skipped' && !row.missing && (
         <ul className={styles.totals}>
           {row.people.map((p) => (
             <li key={p.id} className={colour(p.id)}>
