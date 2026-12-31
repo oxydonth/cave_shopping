@@ -456,6 +456,23 @@ describe('the program', () => {
     expect(Number(peak)).toBeLessThan(140 * 1024);
   }, 30_000);
 
+  it('lets another in soon after a flood that keeps its connections', async () => {
+    const { socket } = await started();
+    const flood = Array.from({ length: 3 * 1000 }, () => {
+      const made = connect(socket);
+      made.on('error', () => {});
+      made.on('data', () => {});
+      made.write('GET /api/me HTTP/1.1\r\nhost: test\r\ntailscale-user-login: one\r\n\r\n');
+      return made;
+    });
+    open.push(async () => flood.forEach((made) => made.destroy()));
+    const began = Date.now();
+    const answered = () => statusOf(socket, '/api/me', 'two');
+    await expect.poll(answered, { timeout: 10_000, interval: 100 }).toBe(401);
+    console.log('MEASURED', Date.now() - began);
+    expect(Date.now() - began).toBeLessThan(4_000);
+  }, 30_000);
+
   it('closes a connection beyond the most it holds', async () => {
     const { socket } = await started();
     let closed = 0;
