@@ -4,7 +4,7 @@ import { useId, useRef } from 'react';
 import { formatDate, formatWeight } from '../../i18n/format.ts';
 import { t } from '../../i18n/index.ts';
 import { Button, Card, showBar } from '../base/index.ts';
-import { newId, usePort, useSnapshot, useToday } from '../port.ts';
+import { newId, usePort, useSnapshot, useSnapshotIfAny, useToday } from '../port.ts';
 import { foodName, inSentence } from '../week/names.ts';
 import { freezeLines, storeLine, type Line, type LineKind } from './freezing.ts';
 import styles from './freeze.module.css';
@@ -19,13 +19,13 @@ const hasButton = (kind: LineKind): kind is keyof typeof BUTTON => kind in BUTTO
 
 export const useHasFreezeLines = (): boolean => {
   const today = useToday();
-  return useSnapshot((s) => freezeLines(s, today).length > 0);
+  return useSnapshotIfAny((s) => freezeLines(s, today).length > 0) ?? false;
 };
 
 /** Above the list only once something was put away today: before that the rows are what counts. */
 export const useFreezeAfterShopping = (): boolean => {
   const today = useToday();
-  const bought = useSnapshot((s) => s.list.some((row) => row.finished?.on === today));
+  const bought = useSnapshotIfAny((s) => s.list.some((row) => row.finished?.on === today)) ?? false;
   return useHasFreezeLines() && bought;
 };
 

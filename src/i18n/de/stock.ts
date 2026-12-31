@@ -1,3 +1,18 @@
 export default {
   'stock.title': 'Vorrat',
+  'stock.freeze.today': 'Heute einfrieren: {what}, für {day}',
+  'stock.freeze.lastFor': 'Heute verbrauchen oder einfrieren: {what}, für {day}',
+  'stock.freeze.last': 'Heute verbrauchen oder einfrieren: {what}',
+  'stock.freeze.useToday': 'Heute verbrauchen: {what}',
+  'stock.freeze.noRoom': 'Kein Platz im Gefrierfach: {what} hält bis {day}.',
+  'stock.freeze.thaw': 'Aus dem Gefrierfach in den Kühlschrank: {what}, für {day}',
+  'stock.freeze.past': 'Abgelaufen. Bitte wegwerfen: {what}',
+  'stock.freeze.frozen': 'Eingefroren',
+  'stock.freeze.thawed': 'Im Kühlschrank',
+  'stock.freeze.threw': 'Weggeworfen',
+  'stock.freeze.frozenBar': 'Als eingefroren gespeichert.',
+  'stock.freeze.thawedBar': 'Als im Kühlschrank gespeichert.',
+  'stock.freeze.threwBar': 'Als weggeworfen gespeichert.',
+  'stock.freeze.gone': 'Ist schon gespeichert.',
+  'stock.freeze.failed': 'Konnte nicht gespeichert werden.',
 } as const;

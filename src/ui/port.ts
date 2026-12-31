@@ -166,6 +166,17 @@ export function useToday(): DateStr {
   return useContext(PortContext)?.today ?? todayBerlin();
 }
 
+const none = () => null;
+const never = () => () => {};
+
+/** `null` without a port: a panel is also asked about outside the app's own screens. */
+export function useSnapshotIfAny<T>(selector: (snapshot: Snapshot) => T): T | null {
+  const value = useContext(PortContext);
+  const view = value?.view ?? value?.port.getSnapshot ?? none;
+  const snapshot = useSyncExternalStore(value?.port.subscribe ?? never, view);
+  return snapshot && selector(snapshot);
+}
+
 /** The snapshot keeps its identity until something changes, so the selector may build new values. */
 export function useSnapshot<T>(selector: (snapshot: Snapshot) => T): T {
   const port = usePort();
