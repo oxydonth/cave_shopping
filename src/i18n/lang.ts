@@ -3,8 +3,10 @@ import { useSyncExternalStore } from 'react';
 export type Lang = 'en' | 'de' | 'fa';
 
 const KEY = 'cave_shopping:lang';
-// Persian is postponed: a phone set to it is not switched to it.
-const FROM_PHONE: readonly Lang[] = ['en', 'de'];
+// The languages whose texts are released: only these are picked from the phone, so
+// that English text is never announced or formatted as another language. Step 1 of
+// WP14 takes this list from released.ts.
+const FROM_PHONE: readonly Lang[] = ['en'];
 
 let current: Lang | undefined;
 const listeners = new Set<() => void>();

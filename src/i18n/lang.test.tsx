@@ -16,13 +16,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it('takes the first offered language of the phone', async () => {
-  phone('fr-FR', 'fa-IR', 'de-AT', 'en-US');
-  expect((await load()).getLang()).toBe('de');
-});
-
-it('is English if the phone offers nothing known', async () => {
-  phone('fa-IR', 'fr');
+it('picks no language from the phone whose texts are not released', async () => {
+  phone('de-AT', 'fa-IR', 'en-US');
   expect((await load()).getLang()).toBe('en');
 });
 
@@ -37,7 +32,7 @@ it('keeps the choice across a reload, before the language of the phone', async (
 it('ignores a stored value that is no language', async () => {
   phone('de');
   localStorage.setItem(KEY, 'xx');
-  expect((await load()).getLang()).toBe('de');
+  expect((await load()).getLang()).toBe('en');
 });
 
 it('sets the language and direction of the page', async () => {
