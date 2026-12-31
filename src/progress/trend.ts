@@ -14,6 +14,8 @@ export const TREND = {
   minSpreadPct: 0.4, // of body weight
   errorInflation: 1.47, // neighbouring days are alike
   z: 1.96,
+  levelDays: 28,
+  levelEntries: 4,
 } as const;
 
 /** One entry as a day number. */
@@ -37,7 +39,8 @@ export function points(entries: readonly WeightEntry[]): Point[] {
   for (const e of entries) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date)) continue;
     const day = dayNumber(e.date);
-    if (!Number.isInteger(day)) continue;
+    // A day that does not exist, such as 29 February 2031, would otherwise move to the next month.
+    if (!Number.isInteger(day) || dateOfDay(day) !== e.date) continue;
     if (typeof e.kg === 'number' && e.kg >= TREND.minKg && e.kg <= TREND.maxKg) byDay.set(day, e.kg);
     else byDay.delete(day);
   }
@@ -149,4 +152,16 @@ export function slope(entries: readonly WeightEntry[], today: DateStr, days: num
     points(entries).filter((p) => p.day <= end && p.day > end - days),
     end,
   );
+}
+
+/**
+ * The level at entry `end` that one mistyped entry cannot move: Theil-Sen over
+ * the 28 days up to it, over the last 7 entries if those days hold under 4.
+ */
+export function robustLevel(list: readonly Point[], end: number): number | null {
+  if (end < 0) return null;
+  const last = list[end]!.day;
+  let w = list.slice(0, end + 1).filter((p) => p.day > last - TREND.levelDays);
+  if (w.length < TREND.levelEntries) w = list.slice(Math.max(0, end - 6), end + 1);
+  return fitSlope(w, last)?.level ?? median(w.map((p) => p.kg));
 }

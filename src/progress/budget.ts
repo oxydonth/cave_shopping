@@ -122,12 +122,17 @@ export function monthViewWith(input: MonthInput, rules: BudgetRules): MonthView 
   const missing = { trips: 0, drafts: 0, predictedCents: 0, unknown: 0 };
   const compared = { trips: 0, plannedCents: 0, paidCents: 0, notComparable: 0 };
   const draftsWithTrip = new Set<Id>();
+  // beside a finished slip: what the draft will add is not known
+  const extraDrafts = new Set<Id>();
   for (const trip of input.trips) {
     if (!inMonth(trip.on)) continue;
     const all = receiptsOf(trip, input.receipts);
     const drafts = all.filter((r) => r.state === 'draft');
-    for (const d of drafts) draftsWithTrip.add(d.id);
     const done = all.filter((r) => r.state === 'done');
+    for (const d of drafts) {
+      draftsWithTrip.add(d.id);
+      if (done.length) extraDrafts.add(d.id);
+    }
     // A draft is a missing receipt, even if someone said "Nothing bought".
     if (!done.length && !drafts.length && trip.nothingBought) continue;
     if (!done.length) {
@@ -152,7 +157,7 @@ export function monthViewWith(input: MonthInput, rules: BudgetRules): MonthView 
     // A draft of this month's trip counts here, whatever date was typed so far.
     if (r.state !== 'draft' || !(linked || inMonth(r.date))) continue;
     missing.drafts++;
-    if (!linked) missing.unknown++;
+    if (!linked || extraDrafts.has(r.id)) missing.unknown++;
   }
 
   const atLeast = missing.trips + missing.drafts > 0;

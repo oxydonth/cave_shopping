@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { at, entries } from './fixtures.testdata.ts';
 import { first } from './series.testdata.ts';
 import type { Reading } from './series.testdata.ts';
-import { slope, trendLine } from './trend.ts';
+import { points, slope, trendLine } from './trend.ts';
 
 const daily = (from: number, to: number, kg: (day: number) => number = () => 70): Reading[] =>
   Array.from({ length: to - from + 1 }, (_, i) => ({ day: from + i, kg: kg(from + i) }));
@@ -34,6 +34,12 @@ describe('trendLine', () => {
     const all = trendLine(series);
     const half = trendLine(series.slice(0, 40));
     expect(all.slice(0, half.length)).toEqual(half);
+  });
+
+  it('leaves out a day that does not exist', () => {
+    const real = [{ personId: 'p1', date: '2031-03-01', kg: 70 }];
+    const more = ['2031-02-29', '2031-13-01', '2031-04-31'].map((date) => ({ personId: 'p1', date, kg: 99 }));
+    expect(points([...real, ...more])).toEqual(points(real));
   });
 
   it('takes one entry a day, the later one, and drops deleted or impossible ones', () => {

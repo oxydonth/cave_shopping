@@ -141,6 +141,11 @@ describe('monthView', () => {
     expect(view({ trips: [trip({ nothingBought: true })] }).atLeast).toBe(false);
   });
 
+  it('does not put a figure on a draft beside a finished slip', () => {
+    const result = view({ trips: [trip()], receipts: [receipt('a'), receipt('b', { state: 'draft' })] });
+    expect(result.missing).toEqual({ trips: 0, drafts: 1, predictedCents: 0, unknown: 1 });
+  });
+
   it('counts every draft, and what has no prediction as unknown', () => {
     const receipts = [receipt('r', { state: 'draft', planId: null, trip: null })];
     const result = view({ receipts, trips: [trip({ prediction: null })] });

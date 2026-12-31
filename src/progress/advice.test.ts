@@ -84,14 +84,14 @@ describe('a suggestion', () => {
 describe('the floor, the yearly room and the body', () => {
   it('goes down to 1,500 and no further', () => {
     expect(judge({ kcal: 1600 }).change).toMatchObject({ from: 1600, to: 1500 });
-    expect(judge({ kcal: 1590 })).toMatchObject({ state: 'atLimit', change: null });
+    expect(judge({ kcal: 1590 })).toMatchObject({ state: 'limitFloor', change: null });
   });
 
   it('allows three accepted reductions in 26 weeks, not a fourth', () => {
     const two = [note(-90, 2500, 'seen'), note(-80, 2400, 'accepted'), note(-60, 2300, 'accepted')];
     expect(judge({ ctx: { notes: two } }).change).not.toBeNull();
     const three = [note(-90, 2600, 'seen'), note(-80, 2500, 'accepted'), ...two.slice(1)];
-    expect(judge({ ctx: { notes: three } })).toMatchObject({ state: 'atLimit', change: null });
+    expect(judge({ ctx: { notes: three } })).toMatchObject({ state: 'limitYear', change: null });
     const old = [note(-300, 2600, 'seen'), note(-200, 2500, 'accepted'), ...two.slice(1)];
     expect(judge({ ctx: { notes: old } }).change).not.toBeNull();
   });
@@ -100,9 +100,9 @@ describe('the floor, the yearly room and the body', () => {
     const trend = trendLine(entries(line(0.6))).at(-1)!.kg;
     const height = (bmi: number) => 100 * Math.sqrt(trend / bmi);
     expect(judge({ ctx: { heightCm: height(20.01) } }).change).not.toBeNull();
-    expect(judge({ ctx: { heightCm: height(19.99) } })).toMatchObject({ state: 'atLimit', change: null });
+    expect(judge({ ctx: { heightCm: height(19.99) } })).toMatchObject({ state: 'limitBmi', change: null });
     for (const heightCm of [null, 0, NaN, 1.75, 1750]) {
-      expect(judge({ ctx: { heightCm } })).toMatchObject({ state: 'atLimit', change: null });
+      expect(judge({ ctx: { heightCm } })).toMatchObject({ state: 'limitHeight', change: null });
     }
   });
 
@@ -296,5 +296,65 @@ describe('loss', () => {
     const who = freeze(person());
     expect(() => targetAdvice(freeze(entries(line(0.6))), who, freeze(context('hold')), TODAY)).not.toThrow();
     expect(who.dailyKcal).toBe(2300);
+  });
+});
+
+describe('one bad value', () => {
+  const trend = () => trendLine(entries(line(0.6))).at(-1)!.kg;
+  const lastTimes = (series: Reading[], factor: number) =>
+    series.map((p, i) => (i === series.length - 1 ? { ...p, kg: p.kg * factor } : p));
+
+  it('cannot lift a body mass index over the limit for "less"', () => {
+    const heightCm = 100 * Math.sqrt(trend() / 19);
+    const result = judge({ series: lastTimes(line(0.6), 1.3), ctx: { heightCm } });
+    expect(result).toMatchObject({ state: 'limitBmi', change: null });
+  });
+
+  it('cannot hide that somebody is underweight', () => {
+    const heightCm = 100 * Math.sqrt(trend() / 18);
+    expect(judge({ series: lastTimes(line(0.6), 1.3), ctx: { heightCm } }).notices).toContain('underweight');
+  });
+
+  const goals = [
+    { date: at(-40), goal: 'lose' as const },
+    { date: at(60), goal: 'hold' as const },
+  ];
+
+  it('on the day "lose" ended cannot hide a further loss', () => {
+    const before = line(0, 0, 60).map((p) => (p.day === 60 ? { ...p, kg: p.kg * 0.75 } : p));
+    const after = line(0, 61, 111, 75 * 0.94);
+    const result = judge({ series: [...before, ...after], ctx: { goals }, today: at(112) });
+    expect(result.notices).toContain('unplannedLoss');
+  });
+
+  it('a pause before "lose" ended does not hide a further loss', () => {
+    const series = [...line(0, 0, 40), ...line(0, 90, 111, 75 * 0.9)];
+    const result = judge({ series, ctx: { goals }, today: at(112) });
+    expect(result.notices).toContain('unplannedLoss');
+  });
+});
+
+describe('faults found in review', () => {
+  it('never says "on track" beside a notice', () => {
+    const series = line(0, 0, 62);
+    const heightCm = 100 * Math.sqrt(75 / 18);
+    expect(judge({ series, ctx: { heightCm } })).toMatchObject({ state: 'limitBmi' });
+    const lost = [...line(0, -100, -30, 85), ...series];
+    expect(judge({ series: lost })).toMatchObject({ state: 'recentLoss', notices: ['unplannedLoss'] });
+  });
+
+  it('counts a reduction that "seen" wrote over on the same day', () => {
+    const notes = [
+      note(-90, 2600, 'seen'),
+      note(-80, 2500, 'accepted'),
+      note(-70, 2400, 'accepted'),
+      note(-60, 2300, 'seen'),
+    ];
+    expect(judge({ ctx: { notes } })).toMatchObject({ state: 'limitYear', change: null });
+  });
+
+  it('does not wait for ever after "No thanks" that is newer than a change', () => {
+    const notes = [note(-80, 2400, 'seen'), note(-40, 2300, 'seen'), note(-35, 2400, 'declined')];
+    expect(judge({ ctx: { notes } }).change).not.toBeNull();
   });
 });

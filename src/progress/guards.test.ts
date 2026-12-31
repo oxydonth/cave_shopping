@@ -161,7 +161,10 @@ function check(s: Scenario): 'less' | 'more' | 'quiet' {
   expect(ctx.offPlanShare).toBeLessThanOrEqual(0.3);
   expect(change.from).toBe(who.dailyKcal);
   // never on a target that the phone has not noted
-  const newest = [...ctx.notes].sort((a, b) => a.date.localeCompare(b.date)).at(-1);
+  const newest = [...ctx.notes]
+    .filter((n) => n.answer !== 'declined')
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .at(-1);
   expect(newest?.dailyKcal).toBe(who.dailyKcal);
   expect(Number.isFinite(change.to)).toBe(true);
   expect(Math.abs(change.to - change.from)).toBe(100);
@@ -197,8 +200,10 @@ function check(s: Scenario): 'less' | 'more' | 'quiet' {
   let reduced = 0;
   for (const n of [...ctx.notes].sort((a, b) => a.date.localeCompare(b.date))) {
     if (n.answer === 'declined') continue;
-    if (n.answer === 'accepted' && diffDays(n.date, s.today) < 182)
-      reduced += previous === null ? 100 : Math.max(0, previous - n.dailyKcal);
+    if (diffDays(n.date, s.today) < 182) {
+      if (previous !== null) reduced += Math.max(0, previous - n.dailyKcal);
+      else if (n.answer === 'accepted') reduced += 100;
+    }
     previous = n.dailyKcal;
   }
   expect(reduced + 100).toBeLessThanOrEqual(300);
