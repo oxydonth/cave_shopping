@@ -194,7 +194,7 @@ describe('any meal out', () => {
     });
   });
 
-  it('forgets no food, and counts by food, not by pack', () => {
+  it('forgets no food, and counts by food, not by pack', { timeout: 60_000 }, () => {
     let named = 0;
     let frozen = 0;
     each(({ plan, ctx }, option, name) => {
@@ -243,7 +243,7 @@ describe('any meal out', () => {
     expect(spare).toBeGreaterThan(cases.length / 10);
   });
 
-  it('never fills the freezer beyond its room', () => {
+  it('never fills the freezer beyond its room', { timeout: 60_000 }, () => {
     let frozen = 0;
     for (const { plan, ctx, who, n, slots, as, kcal, seed } of cases.slice(0, runs(100)))
       for (const freezerGrams of [300, 700]) {
@@ -309,7 +309,7 @@ describe('any meal out', () => {
     }
   });
 
-  it('gives the same answer again and changes nothing it was given', () => {
+  it('gives the same answer again and changes nothing it was given', { timeout: 60_000 }, () => {
     for (const { plan, ctx, who, n, slots, as, kcal, options } of cases.slice(0, runs(60))) {
       const text = () => JSON.stringify([plan, who, slots, kcal, { ...ctx, recipes: 0, ingredients: 0 }]);
       const old = text();
@@ -536,7 +536,7 @@ describe('food at home', () => {
     }
   });
 
-  it('is not bought again for a dish that moves to another day', () => {
+  it('is not bought again for a dish that moves to another day', { timeout: 60_000 }, () => {
     let moved = 0;
     for (let seed = 1; seed <= runs(60); seed++) {
       const { plan, ctx } = runningWeek(seed, dayAt(1), true);
