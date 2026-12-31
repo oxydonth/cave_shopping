@@ -1,5 +1,6 @@
 // A small invented world for the build: a few ids of the list with made-up values.
 import type { BuildInput } from '../build.mjs';
+import { ARCHIVE_SHA256 } from '../lib/bls.mjs';
 
 export interface Seed {
   id: string;
@@ -26,8 +27,8 @@ interface Entry {
 }
 export interface World extends BuildInput {
   seeds: Seed[];
-  matches: Record<string, { code: string; cookedCode?: string; note?: string }>;
-  extract: { foods: Record<string, Entry> };
+  matches: Record<string, { code: string; blsName: string; cookedCode?: string; note?: string }>;
+  extract: { sha256: string; foods: Record<string, Entry> };
   ranges: Record<string, Record<string, [number, number] | string>>;
 }
 
@@ -183,7 +184,7 @@ export function world(): World {
   const ranges: World['ranges'] = {};
   const aliases: World['aliases'] = {};
   FOODS.forEach(([seed, entry], i) => {
-    matches[seed.id] = { code: `T${i}` };
+    matches[seed.id] = { code: `T${i}`, blsName: entry.de };
     foods[`T${i}`] = entry;
     const kcal = entry.values['ENERCC']!;
     ranges[seed.id] = {
@@ -199,7 +200,7 @@ export function world(): World {
   return structuredClone({
     seeds,
     matches,
-    extract: { foods },
+    extract: { sha256: ARCHIVE_SHA256, foods },
     ranges,
     lock: null,
     aliases,

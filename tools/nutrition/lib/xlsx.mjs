@@ -70,11 +70,13 @@ function cellsOf(row, strings) {
     const raw = /<v>([\s\S]*?)<\/v>/.exec(inner)?.[1];
     let value;
     if (type === 'inlineStr') value = textOf(inner);
-    else if (raw === undefined) value = null;
+    else if (raw === undefined || raw.trim() === '') value = null;
     else if (type === 's') {
       value = strings[Number(raw)];
       if (value === undefined) throw new Error(`missing shared string in ${column}${line}`);
     } else if (type === 'n') value = Number(raw);
+    else if (type === 'b')
+      value = raw.trim() === '1'; // not a number: parseCell refuses it
     else value = decodeXml(raw);
     cells.set(column, { address: `${column}${line}`, value });
   }

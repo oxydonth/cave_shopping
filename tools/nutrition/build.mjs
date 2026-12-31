@@ -7,6 +7,7 @@ import { format, resolveConfig } from 'prettier';
 import { INGREDIENT_IDS, IDS_BY_AISLE } from '../../src/data/ingredients/ids.ts';
 import { FAMILIES, VINEGAR } from '../../src/data/ingredients/lists.ts';
 import { audit } from './lib/audit.mjs';
+import { ARCHIVE_SHA256 } from './lib/bls.mjs';
 import { fromBls, fromOther } from './lib/energy.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -88,6 +89,12 @@ export function build({
     .map((seed) => entryOf(seed, matches, extract, aisleOf(seed.id)))
     .sort((a, b) => at(a.seed.id) - at(b.seed.id));
   const findings = audit(entries, { ids, aisleOf, families, vinegar, ranges, lock, aliases, accepted });
+  // Rows from another archive than the reviewed one must not reach the app.
+  if (
+    (extract.sha256 !== undefined || Object.keys(extract.foods).length > 0) &&
+    extract.sha256 !== ARCHIVE_SHA256
+  )
+    findings.push({ id: 'bls-extract', rule: 'sources', level: 'error', values: { field: 'sha256' } });
   const failed = findings.filter((f) => f.level === 'error' || !matches[f.id]?.note);
   const unused = entries.flatMap((e) => (e.food ? [[e.seed.id, fromBls(e.food.values)]] : []));
   return {

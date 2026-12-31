@@ -20,6 +20,9 @@ const TOLERANCE = {
 const MAX_MASS = 102; // grams in 100 g, with room for rounding
 const MAX_KCAL = 902;
 const MAX_KEEPS = 730;
+// Far beyond anything a household buys or pours: these catch a slip of units.
+const MAX_PACK_GRAMS = 50_000;
+const MAX_GRAMS_PER_ML = 2;
 const MAX_UNKNOWN_FIBRE = 40;
 
 // A record, so that the compiler reports a label that is added to the type.
@@ -81,15 +84,19 @@ function shape(i: Ingredient): Finding[] {
     const value = i[field];
     if (value !== undefined && !positive(value)) wrong(field, { value });
   }
+  if (i.gramsPerMl !== undefined && i.gramsPerMl > MAX_GRAMS_PER_ML)
+    wrong('gramsPerMl', { value: i.gramsPerMl, max: MAX_GRAMS_PER_ML });
   if (i.pieceStep !== undefined && i.gramsPerPiece === undefined) wrong('pieceStep');
 
   if (i.packs.length === 0) wrong('packs');
-  for (const pack of i.packs) if (!positive(pack.grams)) wrong('packs', { value: pack.grams });
+  for (const pack of i.packs)
+    if (!(positive(pack.grams) && pack.grams <= MAX_PACK_GRAMS)) wrong('packs', { value: pack.grams });
   const first = i.packs[0];
   if (first?.label === 'lose' && first.grams !== i.gramsPerPiece) wrong('packs', { value: first.grams });
 
   if (!AISLES.some((a) => a.id === i.aisle)) wrong('aisle');
   if (i.labels.some((l) => !Object.hasOwn(LABELS, l))) wrong('labels');
+  if (new Set(i.labels).size !== i.labels.length) wrong('labels');
   if (i.labels.includes('pork') && !i.labels.includes('meat')) wrong('labels');
   if (i.family !== undefined && !FAMILIES.some((f) => f.id === i.family)) wrong('family');
   if (i.rawAnimal && !i.labels.includes('meat') && !i.labels.includes('fish')) wrong('rawAnimal');
@@ -98,7 +105,10 @@ function shape(i: Ingredient): Finding[] {
 
   for (const state of ['closed', 'opened', 'frozen'] as const) {
     const days = i.keepsDays[state];
-    if (days === undefined) continue;
+    if (days === undefined) {
+      if (state !== 'frozen') wrong(`keepsDays.${state}`);
+      continue;
+    }
     if (!(Number.isInteger(days) && days >= 0 && days <= MAX_KEEPS))
       wrong(`keepsDays.${state}`, { value: days });
   }

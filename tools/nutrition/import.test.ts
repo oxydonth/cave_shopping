@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { archivePath, candidates, makeExtract } from './extract.mjs';
 import { ARCHIVE_SHA256, COLUMNS, parseCell, parseHeader, readFoods } from './lib/bls.mjs';
 import { fromBls, fromOther } from './lib/energy.mjs';
-import { unzip } from './lib/xlsx.mjs';
+import { unpack, unzip } from './lib/xlsx.mjs';
 import { archive, table, workbook, zip, type Cell, type Food } from './test/workbook.ts';
 
 const food = (code: string, de: string, values: Record<string, Cell> = {}): Food => ({
@@ -91,6 +91,23 @@ describe('the import', () => {
       expect(parseCell(mark)).toEqual({ value: 0, trace: true });
     for (const none of ['-', '', null]) expect(parseCell(none)).toEqual({ value: null, trace: false });
     for (const bad of ['12.5', '-1', 'x', NaN]) expect(() => parseCell(bad, 'B7')).toThrow('B7');
+  });
+
+  it('reads neither an empty value as 0 nor a boolean as 1', async () => {
+    const cells = table([food('T1', 'x')]);
+    const fat = cells[0]!.findIndex((h) => String(h).startsWith('FAT Name'));
+    const column = String.fromCharCode(65 + fat);
+    const withCell = async (xml: string) => {
+      const book = unzip(workbook(cells, { inline: true }));
+      const sheet = unpack(book.get('xl/worksheets/sheet1.xml')!).toString('utf8');
+      const changed = sheet.replace(new RegExp(`<c r="${column}2"[^>]*>.*?</c>`), xml);
+      const { path, hash } = archive(zip({ 'xl/worksheets/sheet1.xml': changed }));
+      return (await readFoods(path, { hash, count: 1 })).foods.get('T1')!.values['FAT'];
+    };
+    for (const empty of ['<v></v>', '<v> </v>'])
+      expect(await withCell(`<c r="${column}2">${empty}</c>`)).toBeNull();
+    for (const flag of ['0', '1'])
+      await expect(withCell(`<c r="${column}2" t="b"><v>${flag}</v></c>`)).rejects.toThrow(`${column}2`);
   });
 
   it('never turns no data into 0 for the main nutrients', async () => {

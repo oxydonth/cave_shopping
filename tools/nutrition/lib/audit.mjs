@@ -10,8 +10,10 @@ const finding = (id, rule, values = {}, level = 'error') => ({ id, rule, level, 
 const warning = (id, rule, values) => finding(id, rule, values, 'warning');
 
 const outside = (value, [low, high]) => !(value >= low - 1e-9 && value <= high + 1e-9);
-const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+// As sets: a label listed twice must not stand in for a missing one.
+const sameSet = (a, b) => new Set(a).size === new Set(b).size && a.every((x) => b.includes(x));
 
+const STATES = ['raw', 'dry', 'drained', 'ready'];
 const COOKING_DE =
   /gekocht|gegart|gebraten|gegrillt|gedünstet|geschmort|gebacken|frittiert|pochiert|gedämpft|gargezogen|gratiniert|getoastet/i;
 const COOKING_EN = /\b(boiled|cooked|fried|roasted|baked|poached|steamed|toasted)\b/i;
@@ -69,9 +71,13 @@ function expected({ seed, ingredient }, ctx) {
     }
     const [low, high] = limits;
     if (tooWide(limits)) found.push(finding(id, 'expected', { field: `${field} width`, low, high }));
+    // Once the lock exists, a range may only shrink without a note.
     const locked = lock?.[field];
-    if (locked && high - low > locked[1] - locked[0] + 1e-9 && !range.note)
-      found.push(finding(id, 'expected', { field: `${field} widened`, low, high }));
+    if (ctx.lock && !range.note) {
+      if (!locked) found.push(finding(id, 'expected', { field: `${field} unlocked`, low, high }));
+      else if (low < locked[0] - 1e-9 || high > locked[1] + 1e-9)
+        found.push(finding(id, 'expected', { field: `${field} moved`, low, high }));
+    }
     if (value !== undefined && outside(value, limits))
       found.push(finding(id, 'expected', { field, value, low, high }));
   }
@@ -122,7 +128,8 @@ function rawAnimal({ seed, ingredient }) {
 function labels({ seed }) {
   const { id, name } = seed;
   const found = [];
-  if (!same(seed.labels, tables.expectedLabels(id))) found.push(finding(id, 'labels', { field: 'labels' }));
+  if (!sameSet(seed.labels, tables.expectedLabels(id)))
+    found.push(finding(id, 'labels', { field: 'labels' }));
   return found.concat(
     Object.entries(tables.WITHOUT_WORDS).flatMap(([what, words]) => {
       const said = {
@@ -162,6 +169,9 @@ function state({ seed, ingredient, sources, food, match }, ctx) {
   const water = food?.values.WATER ?? null;
   const [de, en] = names;
 
+  if (!STATES.includes(seed.state)) wrong('state');
+  // The word and name checks of a row from elsewhere read its sourceName.
+  if (seed.other && !seed.other.sourceName) wrong('sourceName');
   if (seed.state === 'raw' || seed.state === 'dry') {
     if (COOKING_DE.test(de) || COOKING_EN.test(en)) wrong('cooking word');
   }
@@ -183,6 +193,15 @@ function state({ seed, ingredient, sources, food, match }, ctx) {
 }
 
 const QUALITIES = ['published', 'label', 'analogue', 'assumed'];
+
+function matched({ seed, match, food, cooked }) {
+  if (!match) return [];
+  const found = [];
+  // The name that was reviewed must be the row's, so a mistyped code cannot pass.
+  if (food && match.blsName !== food.de) found.push(finding(seed.id, 'sources', { field: 'blsName' }));
+  if (match.cookedCode && !cooked) found.push(finding(seed.id, 'sources', { field: 'cookedCode' }));
+  return found;
+}
 
 function sourced({ seed, ingredient, sources }) {
   const needed = ['nutrition', 'edibleShare', 'packs', 'keepsDays'];
@@ -249,7 +268,7 @@ function cooked({ seed, ingredient, cooked: food }) {
   return [warning(seed.id, 'cooked', { factor: ingredient.cookedFactor, ratio })];
 }
 
-const perEntry = [publishedEnergy, expected, limits, rawAnimal, labels, state, sourced];
+const perEntry = [publishedEnergy, expected, limits, rawAnimal, labels, state, matched, sourced];
 const perEntryWarnings = [balance, otherEnergy, cooked];
 
 /** All findings. `ctx`: ids, aisleOf, families, vinegar, ranges, lock, aliases, accepted. */

@@ -12,6 +12,11 @@ function failures(plant: (w: World, seed: (id: string) => Seed) => void): string
   return build(w).failed.map((f) => `${f.rule} ${f.id} ${String(f.values['field'] ?? '')}`.trim());
 }
 const code = (w: World, id: string) => w.extract.foods[w.matches[id]!.code]!;
+/** Gives a row other names, as if they had been reviewed. */
+function rename(w: World, id: string, de: string, en: string) {
+  Object.assign(code(w, id), { de, en });
+  w.matches[id]!.blsName = de;
+}
 
 describe('build', () => {
   it('builds the invented world, with vinegar, wine and kohlrabi', () => {
@@ -83,6 +88,7 @@ describe('build', () => {
   it('stops at cooked rice under a dry id', () => {
     const found = failures((w) => {
       w.extract.foods['T9'] = COOKED_RICE;
+      w.matches['basmati-rice']!.blsName = COOKED_RICE.de;
       delete w.matches['basmati-rice']!.cookedCode;
     });
     expect(found).toEqual(
@@ -95,19 +101,16 @@ describe('build', () => {
   });
 
   it('stops at a boiled carrot under a raw id', () => {
-    expect(
-      failures((w) => Object.assign(code(w, 'carrot'), { de: 'Möhre gekocht', en: 'Carrot boiled' })),
-    ).toEqual(['state carrot cooking word', 'state carrot raw']);
+    expect(failures((w) => rename(w, 'carrot', 'Möhre gekocht', 'Carrot boiled'))).toEqual([
+      'state carrot cooking word',
+      'state carrot raw',
+    ]);
   });
 
   it('judges raw and drained entries', () => {
     expect(failures((w) => (code(w, 'carrot').values['WATER'] = 30))).toContain('state carrot water');
-    expect(failures((w) => Object.assign(code(w, 'carrot'), { de: 'Möhre', en: 'Carrot' }))).toEqual([
-      'state carrot raw',
-    ]);
-    expect(failures((w) => Object.assign(code(w, 'tuna-can'), { de: 'Thunfisch', en: 'Tuna' }))).toEqual([
-      'state tuna-can drained',
-    ]);
+    expect(failures((w) => rename(w, 'carrot', 'Möhre', 'Carrot'))).toEqual(['state carrot raw']);
+    expect(failures((w) => rename(w, 'tuna-can', 'Thunfisch', 'Tuna'))).toEqual(['state tuna-can drained']);
     expect(failures((w) => (code(w, 'tuna-can').values['WATER'] = 40))).toContain('state tuna-can water');
     expect(
       failures((w) => {
@@ -148,7 +151,7 @@ describe('build', () => {
       w.lock = structuredClone(w.ranges);
       w.ranges['carrot']!['kcal'] = [20, 55];
     };
-    expect(failures(widen)).toEqual(['expected carrot kcal widened']);
+    expect(failures(widen)).toEqual(['expected carrot kcal moved']);
     expect(
       failures((w) => {
         widen(w);
@@ -195,13 +198,10 @@ describe('build', () => {
     expect(failures((_, seed) => (seed('beef-mince').keepsDays.closed = 2))).toEqual([
       'rawAnimal beef-mince keepsDays.closed',
     ]);
-    const cookedChicken = failures((w) =>
-      Object.assign(code(w, 'chicken-breast'), {
-        de: 'Hähnchen Brust gegart',
-        en: 'Chicken breast cooked',
-        values: { ...code(w, 'chicken-breast').values, PROT625: 31, ENERCC: 133 },
-      }),
-    );
+    const cookedChicken = failures((w) => {
+      rename(w, 'chicken-breast', 'Hähnchen Brust gegart', 'Chicken breast cooked');
+      Object.assign(code(w, 'chicken-breast').values, { PROT625: 31, ENERCC: 133 });
+    });
     expect(cookedChicken).toEqual(
       expect.arrayContaining(['state chicken-breast cooking word', 'state chicken-breast protein']),
     );
@@ -285,5 +285,113 @@ describe('build', () => {
     const path = join(out, 'ingredients.json');
     writeFileSync(path, readFileSync(path, 'utf8').replace('"fat": 14', '"fat": 14.5'));
     expect((await run(world(), out, { check: true })).stale).toEqual(['ingredients.json']);
+  });
+
+  it('takes a label listed twice for what it is', () => {
+    const asPork = (labels: string[]) =>
+      failures((w, seed) => {
+        const mince = seed('beef-mince');
+        Object.assign(mince, { id: 'pork-shoulder', labels, family: undefined });
+        mince.keepsDays = { closed: 3, opened: 2, frozen: 180 };
+        for (const map of [w.matches, w.ranges, w.aliases] as Record<string, unknown>[]) {
+          map['pork-shoulder'] = map['beef-mince'];
+          delete map['beef-mince'];
+        }
+        w.ids = w.ids!.map((id) => (id === 'beef-mince' ? 'pork-shoulder' : id));
+      });
+    expect(asPork(['pork', 'meat'])).toEqual([]);
+    expect(asPork(['meat'])).toEqual(['labels pork-shoulder labels']);
+    expect(asPork(['meat', 'meat'])).toEqual(['shape pork-shoulder labels', 'labels pork-shoulder labels']);
+  });
+
+  it('wants the reviewed name of the row', () => {
+    expect(failures((w) => (w.matches['carrot']!.blsName = 'Zwiebel roh'))).toEqual([
+      'sources carrot blsName',
+    ]);
+    expect(failures((w) => delete (w.matches['carrot'] as { blsName?: string }).blsName)).toEqual([
+      'sources carrot blsName',
+    ]);
+  });
+
+  it('wants a note when a locked range moves or an id is not locked', () => {
+    const lockedThen = (change: (w: World) => void) =>
+      failures((w) => {
+        w.lock = structuredClone(w.ranges);
+        change(w);
+      });
+    const kcal = (w: World) => w.ranges['carrot']!['kcal'] as [number, number];
+    // Shifted, not wider.
+    expect(lockedThen((w) => (w.ranges['carrot']!['kcal'] = [kcal(w)[0] + 1, kcal(w)[1] + 1]))).toEqual([
+      'expected carrot kcal moved',
+    ]);
+    expect(lockedThen((w) => (w.ranges['carrot']!['kcal'] = [kcal(w)[0] - 1, kcal(w)[1] - 1]))).toEqual([
+      'expected carrot kcal moved',
+    ]);
+    expect(lockedThen((w) => (w.ranges['carrot']!['kcal'] = [kcal(w)[0] + 1, kcal(w)[1] - 1]))).toEqual([]);
+    expect(lockedThen((w) => delete w.lock!['carrot'])).toEqual([
+      'expected carrot kcal unlocked',
+      'expected carrot edibleShare unlocked',
+      'expected carrot gramsPerPiece unlocked',
+    ]);
+    expect(
+      lockedThen((w) => {
+        delete w.lock!['carrot'];
+        w.ranges['carrot']!['note'] = 'added later';
+      }),
+    ).toEqual([]);
+  });
+
+  it('refuses a missing state, a nameless other row and a lost cooked row', () => {
+    for (const state of [undefined, 'Dry'])
+      expect(failures((_, seed) => (seed('basmati-rice').state = state as string))).toContain(
+        'state basmati-rice state',
+      );
+    const elsewhere = (sourceName?: string) =>
+      failures((w, seed) => {
+        delete w.matches['basmati-rice'];
+        const row = { kind: 'other', ref: 'x', sourceName, carbMethod: 'available' };
+        seed('basmati-rice').other = { ...row, protein: 7, fat: 1, carbohydrate: 78, fibre: 1 };
+        seed('basmati-rice').sources['nutrition'] = { key: 'usda:0', quality: 'published' };
+      });
+    expect(elsewhere('Rice, raw')).toEqual([]);
+    expect(elsewhere(undefined)).toEqual(['state basmati-rice sourceName']);
+    expect(failures((w) => (w.matches['basmati-rice']!.cookedCode = 'NOPE'))).toEqual([
+      'sources basmati-rice cookedCode',
+    ]);
+  });
+
+  it('accepts only rows of the reviewed archive', () => {
+    expect(failures((w) => (w.extract.sha256 = '0'.repeat(64)))).toEqual(['sources bls-extract sha256']);
+    expect(failures((w) => delete (w.extract as { sha256?: string }).sha256)).toEqual([
+      'sources bls-extract sha256',
+    ]);
+  });
+
+  it('fails a food without its opened days', () => {
+    expect(failures((_, seed) => delete (seed('carrot').keepsDays as { opened?: number }).opened)).toContain(
+      'shape carrot keepsDays.opened',
+    );
+  });
+
+  it('holds the limits of state and balance exactly', () => {
+    const water = (id: string, value: number) => failures((w) => (code(w, id).values['WATER'] = value));
+    // Rice: the rest of 100 g is 87 g besides water, so 17 g is the most that still adds up.
+    expect(water('basmati-rice', 17)).toEqual([]);
+    expect(water('basmati-rice', 21)).toContain('state basmati-rice water');
+    const protein = (value: number) =>
+      failures((w) => {
+        const { values } = code(w, 'chicken-breast');
+        Object.assign(values, { PROT625: value, ENERCC: 4 * value + 9, WATER: 98 - value });
+        w.ranges['chicken-breast']!['kcal'] = [90, 125];
+      });
+    expect(protein(25)).toEqual([]);
+    expect(protein(26)).toEqual(['state chicken-breast protein']);
+    expect(failures((w) => (code(w, 'basmati-rice').en = 'Rice polished boiled'))).toEqual([
+      'state basmati-rice cooking word',
+    ]);
+    // Carrot: 1 + 0.2 + 6 + 3 g and 1 g ash, so 11.2 g besides water.
+    expect(water('carrot', 93.8)).toEqual([]);
+    expect(water('carrot', 94)).toEqual(['balance carrot']);
+    expect(water('carrot', 78)).toEqual(['balance carrot']);
   });
 });
