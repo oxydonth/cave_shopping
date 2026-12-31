@@ -173,8 +173,8 @@ describe('build', () => {
     expect(failures((_, seed) => (seed('basmati-rice').cookedFactor = 1.2))).toContain(
       'limits basmati-rice cookedFactor',
     );
-    expect(failures((_, seed) => (seed('toast-bread').packs = [{ grams: 6000, label: 'x' }]))).toEqual([
-      'limits toast-bread packs',
+    expect(failures((_, seed) => (seed('wholemeal-bread').packs = [{ grams: 6000, label: 'x' }]))).toEqual([
+      'limits wholemeal-bread packs',
     ]);
     expect(failures((_, seed) => delete seed('egg').pieceStep)).toEqual(['limits egg pieceStep']);
     expect(failures((_, seed) => (seed('egg').gramsPerPiece = 70))).toContain('limits egg gramsPerPiece');
@@ -222,16 +222,18 @@ describe('build', () => {
   });
 
   it('holds labels and "without" names against the tables', () => {
-    expect(failures((_, seed) => (seed('toast-bread').labels = []))).toEqual(['labels toast-bread labels']);
-    expect(failures((_, seed) => (seed('toast-bread').labels = ['gluten', 'alcohol', 'lactose']))).toEqual([
-      'labels toast-bread labels',
-      'names toast-bread lactose',
+    expect(failures((_, seed) => (seed('wholemeal-bread').labels = []))).toEqual([
+      'labels wholemeal-bread labels',
     ]);
-    expect(failures((_, seed) => (seed('toast-bread').name.de = 'Toastbrot, Weizen'))).toEqual([
-      'names toast-bread name.de',
+    expect(failures((_, seed) => (seed('wholemeal-bread').labels = ['gluten', 'lactose']))).toEqual([
+      'labels wholemeal-bread labels',
+      'names wholemeal-bread lactose',
     ]);
-    expect(failures((_, seed) => (seed('toast-bread').name.en = 'Toast bread'))).toEqual([
-      'names toast-bread name.en',
+    expect(failures((_, seed) => (seed('wholemeal-bread').name.de = 'Vollkornbrot'))).toEqual([
+      'names wholemeal-bread name.de',
+    ]);
+    expect(failures((_, seed) => (seed('wholemeal-bread').name.en = 'Wholemeal bread'))).toEqual([
+      'names wholemeal-bread name.en',
     ]);
     expect(failures((w) => w.vinegar!.contains.push('nothing'))).toEqual(['names nothing VINEGAR']);
     expect(

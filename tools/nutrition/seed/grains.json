@@ -149,8 +149,8 @@
   {
     "id": "spaghetti",
     "name": {
-      "de": "Spaghetti (ohne Ei)",
-      "en": "Spaghetti (without egg)"
+      "de": "Spaghetti",
+      "en": "Spaghetti"
     },
     "state": "dry",
     "search": {
@@ -173,7 +173,7 @@
       "closed": 730,
       "opened": 365
     },
-    "labels": ["gluten"],
+    "labels": ["gluten", "egg"],
     "family": "pasta",
     "sources": {
       "edibleShare": {

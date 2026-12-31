@@ -94,8 +94,8 @@
   {
     "id": "toast-bread",
     "name": {
-      "de": "Toastbrot, Weizen (ohne Milch)",
-      "en": "Wheat toast bread (without milk)"
+      "de": "Toastbrot, Weizen",
+      "en": "Wheat toast bread"
     },
     "state": "ready",
     "search": {
@@ -114,7 +114,7 @@
       "opened": 5,
       "frozen": 60
     },
-    "labels": ["gluten", "alcohol"],
+    "labels": ["gluten", "lactose", "alcohol"],
     "sources": {
       "edibleShare": {
         "key": "no-waste",
@@ -184,8 +184,8 @@
   {
     "id": "flatbread",
     "name": {
-      "de": "Fladenbrot (ohne Milch und Ei)",
-      "en": "Flatbread (without milk or egg)"
+      "de": "Fladenbrot",
+      "en": "Flatbread"
     },
     "state": "ready",
     "search": {
@@ -204,7 +204,7 @@
       "opened": 2,
       "frozen": 60
     },
-    "labels": ["gluten"],
+    "labels": ["gluten", "lactose", "egg"],
     "family": "flatbread",
     "sources": {
       "edibleShare": {

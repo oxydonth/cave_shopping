@@ -119,8 +119,8 @@
   {
     "id": "breadcrumbs",
     "name": {
-      "de": "Paniermehl (ohne Milch)",
-      "en": "Breadcrumbs (without milk)"
+      "de": "Paniermehl",
+      "en": "Breadcrumbs"
     },
     "state": "dry",
     "search": {
@@ -138,7 +138,7 @@
       "closed": 180,
       "opened": 90
     },
-    "labels": ["gluten"],
+    "labels": ["gluten", "lactose"],
     "sources": {
       "edibleShare": {
         "key": "no-waste",

@@ -20,16 +20,17 @@ export const LABEL_GROUPS = [
   [
     ['gluten'],
     list(
-      `wholemeal-bread wheat-roll flatbread oat-drink spaghetti short-pasta pearl-barley wheat-flour semolina breadcrumbs rolled-oats advieh`,
+      `wholemeal-bread wheat-roll oat-drink short-pasta pearl-barley wheat-flour semolina rolled-oats advieh`,
     ),
   ],
   [
     ['gluten', 'lactose'],
-    list(`mixed-rye-bread lavash potato-dumpling-dough vegetable-broth-powder kale-frozen kashk`),
+    list(`mixed-rye-bread lavash potato-dumpling-dough breadcrumbs vegetable-broth-powder kale-frozen kashk`),
   ],
-  [['gluten', 'lactose', 'egg'], list(`spaetzle-fresh`)],
-  [['gluten', 'egg'], list(`egg-noodles reshteh`)],
-  [['gluten', 'alcohol'], list(`toast-bread beer`)],
+  [['gluten', 'lactose', 'egg'], list(`flatbread spaetzle-fresh`)],
+  [['gluten', 'lactose', 'alcohol'], list(`toast-bread`)],
+  [['gluten', 'egg'], list(`spaghetti egg-noodles reshteh`)],
+  [['gluten', 'alcohol'], list(`beer`)],
   [
     ['lactose'],
     list(
@@ -46,10 +47,9 @@ export const expectedLabels = (id) => LABEL_GROUPS.find(([, ids]) => ids.include
 /** What each name must say the food is without. */
 export const WITHOUT = Object.fromEntries(
   [
-    [['milk'], list('wholemeal-bread toast-bread wheat-roll breadcrumbs cocoa mayonnaise')],
-    [['milk', 'egg'], ['flatbread']],
+    [['milk'], list('wholemeal-bread wheat-roll cocoa mayonnaise')],
     [['milk', 'gluten'], ['wiener-sausage']],
-    [['egg'], list('spaghetti short-pasta parmesan')],
+    [['egg'], list('short-pasta parmesan')],
     [['gluten'], ['baking-powder']],
     [['wine'], list('mustard sauerkraut red-cabbage-jar')],
   ].flatMap(([what, ids]) => ids.map((id) => [id, what])),

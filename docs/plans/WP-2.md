@@ -178,7 +178,7 @@ If common variants differ in calories, waste or labels, `name.de` and `name.en` 
 | `kale-frozen`; `peas-frozen` | Grünkohl, tiefgefroren; Erbsen, tiefgefroren | | `oat-drink` | Haferdrink, ungesüßt |
 | `cocoa` | Backkakao, ungesüßt (ohne Milch) | | `peanut-butter` | Erdnussmus, 100 % Erdnüsse |
 | `apple-sauce` | Apfelmark, ungesüßt | | `dried-lime` | Getrocknete Limette, ganz |
-| `toast-bread` | Toastbrot, Weizen (ohne Milch) | | `chicken-breast-sliced` | Hähnchenbrust-Aufschnitt, gegart |
+| `toast-bread` | Toastbrot, Weizen | | `chicken-breast-sliced` | Hähnchenbrust-Aufschnitt, gegart |
 
 Whoever writes a seed adds further variants here if they find any. Raw meat and fish are always plain, never marinated or breaded.
 
@@ -198,16 +198,25 @@ A label decides what a person with an allergy or a religious rule gets to see, s
 
 | "ohne …" in both names | Ids |
 |---|---|
-| ohne Milch | `wholemeal-bread`, `toast-bread`, `wheat-roll`, `breadcrumbs`, `cocoa`, `mayonnaise` |
-| ohne Milch und Ei | `flatbread` |
+| ohne Milch | `wholemeal-bread`, `wheat-roll`, `cocoa`, `mayonnaise` |
 | ohne Milch und Gluten | `wiener-sausage` |
-| ohne Ei | `spaghetti`, `short-pasta`, `parmesan` (some cheese contains lysozyme from egg) |
+| ohne Ei | `short-pasta`, `parmesan` (some cheese contains lysozyme from egg) |
 | ohne Gluten | `baking-powder` |
 | ohne Wein | `mustard`, `sauerkraut`, `red-cabbage-jar` |
 
-**Checked on 30 and 31 December 2026.** "Confirmed" means an ingredient list of that version was read at two chains; a product name alone does not count. Not confirmed, so these carry the labels and no "ohne …": `kassler`, `bacon`, `ham-cooked`, `chicken-breast-sliced`, `kale-frozen`, `potato-dumpling-dough`, `vegetable-broth-powder` (milk and gluten); `mixed-rye-bread`, `lavash`, `spaetzle-fresh`, `spinach-frozen`, `peas-frozen` (milk); `reshteh`, `gouda`, `emmental` (egg); `kashk`, `advieh` (gluten); `rose-water`, `verjuice` (alcohol). The milk-free versions of `toast-bread` that were seen list alcohol or are treated with it, so it carries `alcohol`.
+**Checked on 30 and 31 December 2026.** "Confirmed" means an ingredient list of that version was read at two chains; a product name alone does not count, and neither does the list of a wholemeal, spelt or pita kind for the plain one. Not confirmed, so these carry the labels and no "ohne …": `kassler`, `bacon`, `ham-cooked`, `chicken-breast-sliced`, `kale-frozen`, `potato-dumpling-dough`, `vegetable-broth-powder` (milk and gluten); `mixed-rye-bread`, `lavash`, `spaetzle-fresh`, `spinach-frozen`, `peas-frozen` (milk); `reshteh`, `gouda`, `emmental` (egg); `kashk`, `advieh` (gluten); `rose-water`, `verjuice` (alcohol). `toast-bread` (milk), `spaghetti` (egg), `breadcrumbs` (milk) and `flatbread` (milk and egg) are unconfirmed for the plain kind. The milk-free toast breads that were seen list alcohol or are treated with it, so `toast-bread` also carries `alcohol`.
 
 `parmesan` needs no shop check: the product specification of the protected name Parmigiano Reggiano, art. 1, allows no additives ("non è ammesso l'uso di additivi"), and lysozyme is one. It binds everything sold under that name ([specification](https://backend.parmigianoreggiano.com/uploads/Disciplinare_Parmigiano_Reggiano_1a92c5e19a.pdf), read 31 December 2026).
+
+**To settle from the shelf.** Each of these labels can be dropped once the ingredient lists of two packs of the plain food, from two chains, have been read and are free of the substance. "ohne …" then returns to the names, and both tables change.
+
+| Look for | Ids |
+|---|---|
+| milk | `toast-bread`, `breadcrumbs`, `flatbread`, `lavash`, `mixed-rye-bread`, `spaetzle-fresh`, `spinach-frozen`, `peas-frozen` |
+| egg | `flatbread`, `spaghetti`, `reshteh`, `gouda`, `emmental` (lysozyme counts) |
+| milk and gluten (each settles its own label) | `kassler`, `bacon`, `ham-cooked`, `chicken-breast-sliced`, `kale-frozen`, `potato-dumpling-dough`, `vegetable-broth-powder` |
+| gluten | `kashk`, `advieh` |
+| wine or other alcohol | `toast-bread`, `rose-water`, `verjuice` |
 
 `bratwurst` varies too much for a name, so it carries every label its common versions need.
 
@@ -222,11 +231,12 @@ A label decides what a person with an allergy or a religious rule gets to see, s
 | Meat, gluten, lactose | chicken-breast-sliced |
 | Fish | salmon-fillet, trout, smoked-salmon, tuna-can, saithe-frozen, prawns-frozen |
 | Nuts | peanut-butter, walnuts, almonds, pistachio-slivers, almond-slivers |
-| Gluten | wholemeal-bread, wheat-roll, flatbread, oat-drink, spaghetti, short-pasta, pearl-barley, wheat-flour, semolina, breadcrumbs, rolled-oats, advieh |
-| Gluten, lactose | mixed-rye-bread, lavash, potato-dumpling-dough, vegetable-broth-powder, kale-frozen, kashk |
-| Gluten, lactose, egg | spaetzle-fresh |
-| Gluten, egg | egg-noodles, reshteh |
-| Gluten, alcohol | toast-bread, beer |
+| Gluten | wholemeal-bread, wheat-roll, oat-drink, short-pasta, pearl-barley, wheat-flour, semolina, rolled-oats, advieh |
+| Gluten, lactose | mixed-rye-bread, lavash, potato-dumpling-dough, breadcrumbs, vegetable-broth-powder, kale-frozen, kashk |
+| Gluten, lactose, egg | flatbread, spaetzle-fresh |
+| Gluten, lactose, alcohol | toast-bread |
+| Gluten, egg | spaghetti, egg-noodles, reshteh |
+| Gluten, alcohol | beer |
 | Lactose | milk-1-5, milk-3-5, yoghurt-1-5, yoghurt-3-5, greek-yoghurt, quark-low-fat, cream, sour-cream, creme-fraiche, butter, parmesan, feta, mozzarella, cream-cheese, ghee, peas-frozen, spinach-frozen |
 | Lactose, egg | gouda, emmental |
 | Egg | egg, mayonnaise |

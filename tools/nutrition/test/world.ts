@@ -80,11 +80,11 @@ const FOODS: [Seed, Entry][] = [
     keepsDays: { closed: 14, opened: 3 },
     bls: ['Kohlrabi roh', 'Kohlrabi raw', [2, 0.1, 4, 1.4, 91, { OLSAC: 1 }]],
   }),
-  food('toast-bread', {
-    name: ['Toastbrot, Weizen (ohne Milch)', 'Wheat toast bread (without milk)'],
-    labels: ['gluten', 'alcohol'],
+  food('wholemeal-bread', {
+    name: ['Vollkornbrot (ohne Milch)', 'Wholemeal bread (without milk)'],
+    labels: ['gluten'],
     keepsDays: { closed: 7, opened: 4, frozen: 60 },
-    bls: ['Toastbrot Weizen', 'Toast bread wheat', [8, 4, 48, 3, 35]],
+    bls: ['Roggenvollkornbrot', 'Wholemeal rye bread', [8, 4, 48, 3, 35]],
   }),
   food('beef-mince', {
     name: ['Rinderhackfleisch', 'Beef mince'],
