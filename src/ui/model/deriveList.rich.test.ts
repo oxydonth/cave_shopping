@@ -20,6 +20,7 @@ function results(byPlan: Record<string, Given>) {
     free: [],
     needs: [],
     later: [],
+    unknown: [],
     ...byPlan[plan.id],
   }));
 }
@@ -176,6 +177,7 @@ describe('a richer allocation', () => {
       free: [],
       needs: [],
       later: [],
+      unknown: [],
       uses: stock.map((s) => ({
         stockId: s.id,
         ingredientId: s.ingredientId,

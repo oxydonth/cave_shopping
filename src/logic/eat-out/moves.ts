@@ -25,7 +25,12 @@ export function movesFor(situation: Situation, bought: boolean): Variant[] {
   const { recipes } = input;
   const base = { batches: situation.batches, meals: situation.meals, guests: [...situation.guests] };
   const start = { ...base, gaps: situation.refused, gone: null };
-  if (!main) return [tidy(situation, { ...start, ...(lost.length > 0 && { move: 'drop' as const }) })];
+  if (!main) {
+    // An unknown dish, of which others still eat.
+    const isEaten = lost.some((meal) => base.meals.some((one) => one.batchId === meal.batchId));
+    const move = isEaten ? ('smaller' as const) : ('drop' as const);
+    return [tidy(situation, { ...start, ...(lost.length > 0 && { move }) })];
+  }
 
   const recipe = recipes.get(main.recipeId)!;
   const left = base.meals.filter((meal) => meal.batchId === main.id);
@@ -73,9 +78,12 @@ export function canFreeze({ input }: Situation, { recipeId, cookDate }: Batch): 
 function cookWhenEaten({ input }: Situation, batch: Batch, own: readonly Meal[]): Batch | null {
   const [first] = [...own].sort((a, b) => a.date.localeCompare(b.date));
   if (!first) return null;
+  const recipe = input.recipes.get(batch.recipeId);
+  // Whether it could be cooked later nobody knows.
+  if (!recipe) return batch;
   const isMeal = own
     .filter((meal) => meal.date === first.date)
-    .every((meal) => input.recipes.get(batch.recipeId)!.slots.includes(meal.slot));
+    .every((meal) => recipe.slots.includes(meal.slot));
   return isMeal ? { ...batch, cookDate: first.date } : null;
 }
 

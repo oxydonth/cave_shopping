@@ -533,7 +533,9 @@ export function createPortioner(
       ]),
     );
     const pots = new Map<Id, Pot>();
+    const unknown = new Set<Id>();
     for (const batch of plan.batches) {
+      if (!isKnown({ recipes, ingredients }, batch.recipeId)) unknown.add(batch.id);
       // What cannot be calculated with is left as it is; the check names it.
       if (!canUse(batch.recipeId) || (batch.scale !== 0 && !isScale(batch.scale))) continue;
       const guests = plan.guests.reduce(
@@ -564,7 +566,14 @@ export function createPortioner(
         continue;
       }
       const pot = pots.get(meal.batchId ?? '');
-      if (!pot) continue;
+      if (!pot) {
+        // Of an unknown dish nobody knows the calories: as with a meal out, the others keep their size.
+        if (unknown.has(meal.batchId ?? '')) {
+          day.out += outKcal(meal, person);
+          day.isCounted = true;
+        }
+        continue;
+      }
       // Step 1.
       if (!fixed.kept(meal)) {
         const recipe = recipes.get(pot.batch.recipeId)!;

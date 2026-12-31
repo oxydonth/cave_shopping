@@ -18,7 +18,7 @@ import type {
 import { decide, keeping, waitsForNextTrip, type Decision, type Use } from './allocation.ts';
 import { daysBetween, weekDates } from './days.ts';
 import { fitFor, isExcluded, leftOffPlate, type Fit } from './fit.ts';
-import { fixedParts, isKnown, isUsual, type Fixed } from './fixed.ts';
+import { fixedParts, isKnown, isUsual, unknownDishes, type Fixed } from './fixed.ts';
 import {
   BUFFER_MAX,
   BUY_ON_DAY_MAX,
@@ -176,6 +176,16 @@ export function validateWeek(
     ...checkOptions(opts),
     ...checkWeek(plan, people, recipes, ingredients, opts),
     ...checkFreshness(plan, people, recipes, ingredients, opts),
+    // Their food is not reserved, so this week may use it.
+    ...unknownDishes(opts.open, recipes, ingredients, opts.today).map(
+      ({ batchId, recipeId, cookDate }): Problem => ({
+        code: 'unknownId',
+        severity: 'warning',
+        date: cookDate,
+        batchId,
+        recipeId,
+      }),
+    ),
   ];
 }
 
@@ -210,15 +220,21 @@ export function checkWeek(
   const personById = new Map(people.map((person) => [person.id, person]));
   const dates = weekDates(plan.weekStart);
   const known = new Map<Id, Known>();
+  const unknown = new Set<Id>();
 
   for (const batch of plan.batches) {
-    if (known.has(batch.id) || !isScale(batch.scale)) {
-      problems.push({ code: 'badInput', severity: 'error', batchId: batch.id, actual: batch.scale });
-      continue;
-    }
+    const isBad = known.has(batch.id) || !isScale(batch.scale);
     const isGood = isChecked(batch.recipeId);
     if (!isGood && !isKnown({ recipes, ingredients }, batch.recipeId)) {
-      problems.push({ code: 'unknownId', severity: 'error', batchId: batch.id, recipeId: batch.recipeId });
+      const { id: batchId, recipeId } = batch;
+      // Nothing to choose here: whoever knows the dish has given it its amount.
+      const severity = fixed.dish(batch) && !isBad ? 'warning' : 'error';
+      problems.push({ code: 'unknownId', severity, batchId, recipeId });
+      unknown.add(batchId);
+      continue;
+    }
+    if (isBad) {
+      problems.push({ code: 'badInput', severity: 'error', batchId: batch.id, actual: batch.scale });
       continue;
     }
     const recipe = recipes.get(batch.recipeId)!;
@@ -265,7 +281,7 @@ export function checkWeek(
   for (const person of people) {
     // Without a usable target only the open meals can be named.
     const hasTarget = checkPeople([person]).every((problem) => problem.code !== 'badInput');
-    problems.push(...checkIntake(dates, person, hasTarget, mealByKey, known, ingredients, fixed));
+    problems.push(...checkIntake(dates, person, hasTarget, mealByKey, known, unknown, ingredients, fixed));
   }
   return problems;
 }
@@ -561,6 +577,7 @@ function checkIntake(
   hasTarget: boolean,
   mealByKey: ReadonlyMap<string, Meal>,
   known: ReadonlyMap<Id, Known>,
+  unknown: ReadonlySet<Id>,
   ingredients: Ingredients,
   fixed: Fixed,
 ): Problem[] {
@@ -592,6 +609,11 @@ function checkIntake(
         const one = known.get(meal.batchId ?? '');
         if (!one) {
           day.isBound = true;
+          // As a meal out: the others keep their size.
+          if (hasTarget && unknown.has(meal.batchId ?? '')) {
+            isCounted = true;
+            day.out += outKcal(meal, person);
+          }
           continue;
         }
         isCounted = true;

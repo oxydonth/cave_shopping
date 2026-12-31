@@ -5,7 +5,7 @@ import type { Batch, GuestMeal, Id, Ingredient, Meal, Recipe, Slot, WeekInput } 
 import { keeping } from '../allocation.ts';
 import { daysBetween, weekDates } from '../days.ts';
 import { fitFor } from '../fit.ts';
-import { isKnown, knownPart } from '../fixed.ts';
+import { isKnown } from '../fixed.ts';
 import {
   BUY_ON_DAY_MAX,
   PLATE_GRAMS,
@@ -132,7 +132,6 @@ export function openKitchen(input: WeekInput, homeFirst = false, gone: Id | null
     return { kcal: all.kcal * meal.share, protein: all.protein * meal.share };
   };
   // ---------------------------------------------------------------- the food at home
-  const others = input.open.map((plan) => knownPart(plan, { recipes, ingredients }));
   const freeAfter = (isReserved: (batch: Batch) => boolean) => {
     const reserved = {
       id: input.id,
@@ -144,7 +143,9 @@ export function openKitchen(input: WeekInput, homeFirst = false, gone: Id | null
       meals: keep.meals,
       guests: [],
     };
-    const options = { open: others.map((plan) => ({ ...plan, batches: plan.batches.filter(isReserved) })) };
+    const options = {
+      open: input.open.map((plan) => ({ ...plan, batches: plan.batches.filter(isReserved) })),
+    };
     const { free } = allocate(reserved, input.stock, recipes, ingredients, input.today, options);
     const home = new Map<Id, { grams: number; until: number; isCold: boolean }[]>();
     for (const item of free) {
@@ -429,7 +430,7 @@ export function openKitchen(input: WeekInput, homeFirst = false, gone: Id | null
   const firstOpen = dates.find((_, day) => isUnsettled(day)) ?? input.today;
 
   return {
-    input: { ...input, open: others },
+    input,
     homeFirst,
     /** Everything before this day has been eaten. */
     from: firstOpen < input.today ? firstOpen : input.today,

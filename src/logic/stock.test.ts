@@ -163,6 +163,7 @@ describe('what has to be bought', () => {
       free: [],
       needs: [],
       later: [],
+      unknown: [],
     });
   });
 });

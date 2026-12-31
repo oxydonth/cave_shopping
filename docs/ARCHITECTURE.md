@@ -281,7 +281,9 @@ createPortioner(people, recipes, ingredients): { solve(plan, opts?): { plan: Wee
 allocate(plan, stock, recipes, ingredients, today, opts?: { open?: WeekPlan[]; batchId?: Id; freezerGrams?: number }):   // which stock serves which meal; freezes no more than freezerGrams
                                // open: other plans with uncooked batches; all are served in date order, so next week never
                                // takes this week's food. batchId: only this batch, also when its date has passed ("cooked late")
-  { uses: { stockId; ingredientId; batchId; date; grams; freeze?: true }[]; free: StockItem[]; needs: Need[]; later: Need[] };
+  { uses: { stockId; ingredientId; batchId; date; grams; freeze?: true }[]; free: StockItem[]; needs: Need[]; later: Need[];
+    unknown: UnknownDish[] };  // { planId; batchId; recipeId; cookDate }: dishes of any of these plans that are not in `recipes`; their food is in none of the others
+unknownDishes(plans, recipes, ingredients, today): UnknownDish[];                 // those still to be cooked
                                // later = raw garnishes and other food that neither keeps nor fits the freezer: buy on the last open day before the use, or leave out;
                                // also food for dinner on the next regular shopping day, bought on that trip and shown on the next week's list
                                // freeze = freeze before it expires, thaw for this use; so it is not bought again; never for items eaten `raw`.

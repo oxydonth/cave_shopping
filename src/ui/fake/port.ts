@@ -132,7 +132,7 @@ export function createFakePort(
         ? allocate(plan, stock, recipes, ingredients, today, {
             open: data.plans.filter((p) => p.weekStart < plan.weekStart),
           })
-        : { uses: [], free: stock, needs: [], later: [] },
+        : { uses: [], free: stock, needs: [], later: [], unknown: [] },
       sync: { ...sync.state(), ...override },
     };
   };

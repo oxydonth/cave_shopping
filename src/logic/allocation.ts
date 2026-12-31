@@ -3,6 +3,7 @@
 import { addDays } from '../domain/dates.ts';
 import type { DateStr, Id, Ingredient, Meal, Need, Recipe, StockItem, WeekPlan } from '../domain/types.ts';
 import { daysBetween } from './days.ts';
+import { isKnown } from './fixed.ts';
 import { THAWED_DAYS, WEEK_DAYS } from './limits.ts';
 import { getIngredient, itemsForMeals } from './nutrition.ts';
 import { choosePacks, isLoose, packsTotal } from './packs.ts';
@@ -80,6 +81,8 @@ export function collectUses(
     for (const batch of plan.batches) {
       const cookedNow = own && batch.id === batchId;
       if (!cookedNow && (batch.cooked || batch.cookDate < today)) continue;
+      // `unknownDishes` names it.
+      if (!isKnown({ recipes, ingredients }, batch.recipeId)) continue;
       const meals = mealsOf.get(batch.id)!;
       const guests = plan.guests.filter((guest) => guest.batchId === batch.id);
       const lastDinner =

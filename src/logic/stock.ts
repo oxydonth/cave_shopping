@@ -11,6 +11,7 @@ import type {
   WeekPlan,
 } from '../domain/types.ts';
 import { decide, refillOf } from './allocation.ts';
+import { unknownDishes, type UnknownDish } from './fixed.ts';
 import { THAWED_DAYS } from './limits.ts';
 import { getIngredient } from './nutrition.ts';
 import { isLoose } from './packs.ts';
@@ -51,6 +52,8 @@ export interface Allocation {
   needs: Need[];
   /** One entry per use that must not be bought yet, with the day it is for. */
   later: Need[];
+  /** Dishes of this plan and of `open` whose food is in none of the above, because nobody here knows them. */
+  unknown: UnknownDish[];
 }
 
 /** Which stock serves which meal, and what is missing. */
@@ -126,8 +129,20 @@ export function allocate(
       if (refill) needs.push(refill);
     }
   }
-  return { uses, free, needs, later };
+  // The one cooked now counts whatever its date.
+  const asked = batchId === undefined ? plan : cookedOn(plan, batchId, today);
+  const unknown = unknownDishes([...open, asked], recipes, ingredients, today);
+  return { uses, free, needs, later, unknown };
 }
+
+const cookedOn = (plan: WeekPlan, batchId: Id, date: DateStr): WeekPlan => ({
+  ...plan,
+  batches: plan.batches.map((batch) =>
+    batch.id === batchId
+      ? { id: batchId, recipeId: batch.recipeId, scale: batch.scale, cookDate: date }
+      : batch,
+  ),
+});
 
 export function needs(
   plan: WeekPlan,

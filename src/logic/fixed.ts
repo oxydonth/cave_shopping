@@ -99,11 +99,29 @@ export type Catalogue = {
   recipes: ReadonlyMap<Id, Recipe>;
   ingredients: ReadonlyMap<Id, Ingredient>;
 };
-/** Without dishes that nobody knows, as a plan of another phone may have for a moment. */
-export const knownPart = (plan: WeekPlan, catalogue: Catalogue): WeekPlan => ({
-  ...plan,
-  batches: plan.batches.filter((batch) => isKnown(catalogue, batch.recipeId)),
-});
+/** A dish of a plan that this phone does not have (yet): from a newer app, or not synchronized. */
+export interface UnknownDish {
+  planId: Id;
+  batchId: Id;
+  recipeId: Id;
+  cookDate: DateStr;
+}
+/**
+ * The unknown dishes still to be cooked. Nobody here knows what they are made of: nothing is reserved
+ * for them, and nothing is on the list.
+ */
+export const unknownDishes = (
+  plans: readonly WeekPlan[],
+  recipes: Catalogue['recipes'],
+  ingredients: Catalogue['ingredients'],
+  today: DateStr,
+): UnknownDish[] =>
+  plans.flatMap((plan) =>
+    plan.batches
+      .filter((batch) => !batch.cooked && batch.cookDate >= today)
+      .filter((batch) => !isKnown({ recipes, ingredients }, batch.recipeId))
+      .map(({ id, recipeId, cookDate }) => ({ planId: plan.id, batchId: id, recipeId, cookDate })),
+  );
 /** Whether a batch can be calculated at all. */
 export function isKnown({ recipes, ingredients }: Catalogue, recipeId: Id): boolean {
   const recipe = recipes.get(recipeId);

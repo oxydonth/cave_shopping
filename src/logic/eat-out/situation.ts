@@ -2,7 +2,7 @@
 import type { Batch, DateStr, GuestMeal, Id, Meal, Slot, WeekInput, WeekPlan } from '../../domain/types.ts';
 import { isKnown, isUsual } from '../fixed.ts';
 import { SLOTS } from '../limits.ts';
-import { isAmount, mealKey, nutrition } from '../nutrition.ts';
+import { guestShare, isAmount, mealKey, nutrition } from '../nutrition.ts';
 
 /** `SLOTS` has the order of a day. */
 const orderOf = (slot: Slot): number => SLOTS.indexOf(slot);
@@ -90,6 +90,23 @@ export function look(plan: WeekPlan, out: MealOut, input: WeekInput, excluded: r
       .map((batch) => batch.id),
   );
 
+  const unknown = new Set(
+    batches.filter((batch) => !isKnown({ recipes, ingredients }, batch.recipeId)).map((batch) => batch.id),
+  );
+  /** Of an unknown dish that somebody no longer eats less is cooked, and the others get as much as before. */
+  for (const batch of batches) {
+    if (!unknown.has(batch.id) || settled.has(batch.id) || !(batch.scale > 0)) continue;
+    if (!lost.some((meal) => meal.batchId === batch.id)) continue;
+    const eating = meals.filter((meal) => meal.batchId === batch.id);
+    let left = 0;
+    for (const meal of eating) left += meal.share ?? 0;
+    for (const guest of guests) if (guest.batchId === batch.id) left += guestShare(guest, batch.scale);
+    if (!(left > 0)) continue;
+    batch.scale *= left;
+    for (const meal of eating)
+      if (meal.share !== undefined) meals[meals.indexOf(meal)] = { ...meal, share: meal.share / left };
+  }
+
   /** The dish that lost most calories; its best use is looked for. */
   let main: Batch | null = null;
   let most = 0;
@@ -117,9 +134,11 @@ export function look(plan: WeekPlan, out: MealOut, input: WeekInput, excluded: r
     main,
     isOver,
     isSettled: (batch: Batch) => settled.has(batch.id),
-    /** Chosen by the household, or eaten every day: takes no other dish's place and gives up none. */
-    isChosen: (batch: Batch) => pinned.has(batch.id) || usual.has(batch.id),
+    /** Chosen by the household, eaten every day, or unknown here: takes no other dish's place and gives up none. */
+    isChosen: (batch: Batch) => pinned.has(batch.id) || usual.has(batch.id) || unknown.has(batch.id),
     isUsual: (batch: Batch) => usual.has(batch.id),
+    /** Nobody here can calculate it: dish and portions stay as they are. */
+    isUnknown: (batch: Batch) => unknown.has(batch.id),
     /** Whether a meal comes after the ones that change. */
     isAfter: (meal: { date: DateStr; slot: Slot }) =>
       !isOver(meal) &&

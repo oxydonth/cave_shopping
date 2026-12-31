@@ -151,14 +151,16 @@ export function refill(
 }
 
 /** What has been eaten or cooked cannot be helped, everything else can. */
-export function check({ input, isOver, isSettled }: Situation, plan: WeekPlan): Problem[] {
+export function check({ input, isOver, isSettled, isUnknown }: Situation, plan: WeekPlan): Problem[] {
   const { people, recipes, ingredients, today } = input;
   const keep: Keep = {
     batches: [
-      ...plan.batches.filter(isSettled),
+      ...plan.batches.filter((batch) => isSettled(batch) || isUnknown(batch)),
       ...input.keep.batches
         .filter((batch) => !batch.cooked && batch.cookDate >= today)
-        .filter((batch) => plan.batches.some((one) => one.id === batch.id && !isSettled(one)))
+        .filter((batch) =>
+          plan.batches.some((one) => one.id === batch.id && !isSettled(one) && !isUnknown(one)),
+        )
         .map((batch) => ({ ...batch, scale: 0 })),
     ],
     meals: plan.meals.filter((meal) => meal.kind !== 'batch' || isOver(meal)),
