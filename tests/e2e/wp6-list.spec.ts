@@ -98,9 +98,7 @@ const places = (page: Page) =>
 async function shopALittle(page: Page, name: string) {
   const before = await places(page);
   await click(boxOf(page, /Möhren/));
-  await boxOf(page, /Zwiebeln · Onions|Zwiebeln Onions/)
-    .first()
-    .click();
+  await click(boxOf(page, /Zwiebeln · Onions|Zwiebeln Onions/).first());
   await expect(page.locator('input[type=checkbox]:checked')).toHaveCount(2);
   expect.soft(await places(page), 'nothing moves').toEqual(before);
   await shot(page, `${name}-struck`);

@@ -107,14 +107,15 @@ describe('the tap guard', () => {
     expect(taps()).toEqual(['use', 'day', 'replace']);
   });
 
-  it('ticks a box once for a double tap on its label', () => {
+  it('lets a second tap on a box or its label take the tick back', () => {
     render(<Buttons />);
+    const box = screen.getByRole<HTMLInputElement>('checkbox');
     tap('Box', { wait: TAP_MS });
+    expect(box.checked).toBe(true);
     tap('Box');
-    expect(taps()).toEqual(['box']);
-    expect(screen.getByRole<HTMLInputElement>('checkbox').checked).toBe(true);
-    tap('Box', { wait: TAP_MS });
-    expect(screen.getByRole<HTMLInputElement>('checkbox').checked).toBe(false);
+    expect(box.checked).toBe(false);
+    expect(taps()).toEqual(['box', 'box']);
+    expect(tap('Other')).toBe(false);
   });
 
   it('never stops the keyboard or a screen reader', () => {

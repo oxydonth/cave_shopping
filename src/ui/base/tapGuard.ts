@@ -8,9 +8,11 @@ export const TAP_PX = 40;
 
 const CONTROL = 'button, a[href], summary, input, select, textarea';
 
-/** What a tap on `control` does, as far as the control itself shows it. */
+/**
+ * What a tap on `control` does, as far as the control itself shows it. Not whether a
+ * box is ticked: a second tap takes the tick back, on purpose or not.
+ */
 function meaning(control: Element): string {
-  const input = control instanceof HTMLLabelElement ? control.control : control;
   return JSON.stringify([
     location.hash,
     control.textContent,
@@ -19,7 +21,6 @@ function meaning(control: Element): string {
     control.getAttribute('aria-expanded'),
     control.getAttribute('aria-pressed'),
     control.parentElement instanceof HTMLDetailsElement && control.parentElement.open,
-    input instanceof HTMLInputElement && input.checked,
   ]);
 }
 
