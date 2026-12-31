@@ -5,7 +5,6 @@ export default {
   'ui.status.understood': 'Understood',
   'ui.status.unsent.one': '{count} change is safe on this phone and waits to be sent.',
   'ui.status.unsent.other': '{count} changes are safe on this phone and wait to be sent.',
-  'ui.status.copyOwn': 'Save a copy of my weight data',
   'ui.status.storageFull': 'This phone is full',
   'ui.status.storageFullText':
     'New entries and ticks may not be saved now. What was saved before is still there.',
@@ -91,4 +90,10 @@ export default {
   'ui.status.do': 'Tell whoever runs the server.',
   'ui.status.do.backupStickOld': 'Please plug the stick in.',
   'ui.status.do.dataShrunk': 'Did you delete something on purpose? If not, tell whoever runs the server.',
+  'ui.status.updateNone':
+    'There is no newer version yet. Nothing is lost. Tell whoever runs the server, and try again later.',
+  'ui.status.updateUnreachable':
+    'The newer version could not be loaded now. Nothing is lost. Try again when the home server can be reached.',
+  'ui.status.broken': 'Something in the week does not fit',
+  'ui.status.toWeek': 'Go to the week',
 } as const;

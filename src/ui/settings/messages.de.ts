@@ -177,15 +177,8 @@ export default {
   'ui.settings.notErased': 'Das hat nicht geklappt: Die Einträge sind noch auf diesem Handy.',
   'ui.settings.notErasedHelp':
     'Schließe die App überall, wo sie auf diesem Handy noch offen ist, und versuche es noch einmal. Hilft das nicht, lösche die Daten der App in den Einstellungen des Handys.',
-  'ui.settings.signOutUnsent.one': '{count} Änderung wurde noch nicht gesendet und ginge verloren.',
-  'ui.settings.signOutUnsent.other': '{count} Änderungen wurden noch nicht gesendet und gingen verloren.',
-  'ui.settings.signOutUnsentSome': 'Einige Änderungen wurden noch nicht gesendet und gingen verloren.',
   'ui.settings.signOutBusy': 'Es wird geprüft, ob alles gesendet ist …',
-  'ui.settings.signOutAsk': 'Noch ist nicht alles gesendet',
-  'ui.settings.signOutWait':
-    'Bleib angemeldet, bis das Handy den Server zu Hause erreicht hat; dann geht nichts verloren.',
   'ui.settings.signOutStay': 'Angemeldet bleiben',
-  'ui.settings.signOutLose': 'Abmelden und sie verlieren',
   'ui.settings.export': 'Kopie aller Daten sichern',
   'ui.settings.exportFailed': 'Es wurde keine Kopie gesichert.',
   'ui.settings.exportAgain': 'Kopie noch einmal versuchen',
@@ -194,7 +187,6 @@ export default {
   'ui.settings.delete': 'Alle Daten löschen',
   'ui.settings.deleteWhat':
     'Damit wird alles von euch beiden gelöscht: Allergien, Ziele, Wochen, Listen, Vorrat, eigene Rezepte und Gewicht. Die Konten bleiben.',
-  'ui.settings.deleteWhen': 'Vom Server sofort, von jedem Handy, sobald es sich wieder verbindet.',
   'ui.settings.deleteExport': 'Wenn du etwas behalten willst, sichere vorher eine Kopie.',
   'ui.settings.deleteNext': 'Weiter zum Löschen',
   'ui.settings.deleteNoCopy': 'Ohne Kopie löschen?',
@@ -205,4 +197,40 @@ export default {
   'ui.settings.deleteNow': 'Jetzt alle Daten löschen',
   'ui.settings.deleteCopies':
     'In verschlüsselten Sicherungen ist noch alles enthalten: bis zu 30 Tage auf dem USB-Stick, bis zu 124 Tage in der Cloud und bis zu 7 Tage in einer Kopie, die vor einem Update oder einer Wiederherstellung entstand. Bis dahin kann, wer den Server betreut, alles zurückholen. Die Kopien in der Cloud kann niemand früher löschen, aber wer den Server betreut, kann alle alten Kopien unlesbar machen.',
+  'ui.settings.signOutAsk': 'Wirklich abmelden?',
+  'ui.settings.signOutLose': 'Abmelden und dieses Handy leeren',
+  'ui.settings.exportOwn': 'Kopie meiner Gewichtsdaten sichern',
+  'ui.settings.left.all': 'Alles andere ist auf dem Server zu Hause.',
+  'ui.settings.left.nothing':
+    'Auf dem Server zu Hause ist nichts mehr: Dort wurden alle Daten des Haushalts gelöscht. Dieses Handy hat vielleicht die letzte Kopie.',
+  'ui.settings.left.old':
+    'Auf dem Server zu Hause sind nur alte Daten, von vor eurem Löschen. Was seitdem eingetragen wurde, ist vielleicht nur auf diesem Handy.',
+  'ui.settings.left.unsure':
+    'Dieses Handy kann gerade nicht prüfen, was auf dem Server zu Hause ist. Vielleicht ist etwas nur auf diesem Handy.',
+  'ui.settings.left.own':
+    'Deine Gewichtsdaten sind vielleicht nur auf diesem Handy, weil der Server dich für jemand anderen hält.',
+  'ui.settings.left.unsent.one': '{count} Änderung ist nur auf diesem Handy.',
+  'ui.settings.left.unsent.other': '{count} Änderungen sind nur auf diesem Handy.',
+  'ui.settings.left.first':
+    'Beim Abmelden wird dieses Handy geleert. Willst du behalten, was vielleicht nur hier ist, sichere vorher beide Kopien.',
+  'ui.settings.left.gone': 'Was nur auf diesem Handy ist und nicht als Kopie gesichert, ist dann weg.',
+  'ui.settings.help.never': 'Warten hilft nicht: Der Server nimmt von diesem Handy nichts mehr an.',
+  'ui.settings.help.signIn': 'Melde dich besser erst neu an, damit dieses Handy alles senden kann.',
+  'ui.settings.help.decide':
+    'Entscheidet besser erst, ob die Daten gelöscht bleiben. Bis dahin sendet dieses Handy nichts.',
+  'ui.settings.help.update': 'Aktualisiere besser erst die App, damit dieses Handy alles senden kann.',
+  'ui.settings.help.room': 'Schaffe besser erst Platz auf diesem Handy.',
+  'ui.settings.help.owner':
+    'Warte besser, bis auf dem Server berichtigt ist, wer du bist. Das kann nur die Person, die ihn betreut.',
+  'ui.settings.help.full':
+    'Warte besser, bis der Server wieder Platz hat. Sag der Person Bescheid, die ihn betreut.',
+  'ui.settings.help.refused':
+    'Warten allein hilft nicht, denn der Server hat das nicht angenommen. Vielleicht hilft es, den Eintrag zu ändern oder die App zu aktualisieren.',
+  'ui.settings.help.wait': 'Bleib besser angemeldet, bis dieses Handy den Server zu Hause erreicht hat.',
+  'ui.settings.notErasedServer': 'Auf dem Server ist vielleicht schon alles gelöscht.',
+  'ui.settings.deleteWhen':
+    'Vom Server und von diesem Handy ist es sofort weg. Das andere Handy behält seine Kopie, bis jemand sie dort löscht.',
+  'ui.settings.deleteDone':
+    'Auf dem Server ist schon alles gelöscht. Nur dieses Handy hat noch seine Kopie. Auf der nächsten Seite kannst du sie sichern und dann das Handy leeren.',
+  'ui.settings.deleteSignIn': 'Der Server löscht nur, wenn du angemeldet bist. Bitte melde dich erst neu an.',
 } satisfies Record<keyof typeof source, string>;

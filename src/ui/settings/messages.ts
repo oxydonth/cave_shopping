@@ -171,15 +171,8 @@ export default {
   'ui.settings.notErased': 'This did not work: the entries are still on this phone.',
   'ui.settings.notErasedHelp':
     'Close the app wherever else it is open on this phone, then try again. If that does not help, delete the app’s data in the settings of the phone.',
-  'ui.settings.signOutUnsent.one': '{count} change has not been sent yet and would be lost.',
-  'ui.settings.signOutUnsent.other': '{count} changes have not been sent yet and would be lost.',
-  'ui.settings.signOutUnsentSome': 'Some changes have not been sent yet and would be lost.',
   'ui.settings.signOutBusy': 'Checking whether everything has been sent …',
-  'ui.settings.signOutAsk': 'Not everything is sent yet',
-  'ui.settings.signOutWait':
-    'Stay signed in until the phone has reached the home server; then nothing is lost.',
   'ui.settings.signOutStay': 'Stay signed in',
-  'ui.settings.signOutLose': 'Sign out and lose them',
   'ui.settings.export': 'Save a copy of all data',
   'ui.settings.exportFailed': 'No copy was saved.',
   'ui.settings.exportAgain': 'Try the copy again',
@@ -188,7 +181,6 @@ export default {
   'ui.settings.delete': 'Delete all data',
   'ui.settings.deleteWhat':
     'This deletes everything of both people: allergies, targets, weeks, lists, stock, own recipes and weight. The accounts stay.',
-  'ui.settings.deleteWhen': 'Gone from the server now, and from each phone when it next connects.',
   'ui.settings.deleteExport': 'If you want to keep something, save a copy first.',
   'ui.settings.deleteNext': 'Go on to deleting',
   'ui.settings.deleteNoCopy': 'Delete without a copy?',
@@ -198,4 +190,39 @@ export default {
   'ui.settings.deleteNow': 'Delete all data now',
   'ui.settings.deleteCopies':
     'Encrypted backups still contain it: up to 30 days on the USB stick, up to 124 days in the cloud, and up to 7 days in a copy made before an update or a restore. Until then, whoever runs the server can bring it back. Nobody can delete the cloud copies earlier, but whoever runs the server can make all old copies unreadable.',
+  'ui.settings.signOutAsk': 'Really sign out?',
+  'ui.settings.signOutLose': 'Sign out and erase this phone',
+  'ui.settings.exportOwn': 'Save a copy of my weight data',
+  'ui.settings.left.all': 'The home server has everything else.',
+  'ui.settings.left.nothing':
+    'The home server has nothing any more: all data of the household was deleted there. This phone may hold the last copy.',
+  'ui.settings.left.old':
+    'The home server has only old data, from before you deleted everything. What was entered since may be only on this phone.',
+  'ui.settings.left.unsure':
+    'This phone cannot check now what the home server has. Something may be only on this phone.',
+  'ui.settings.left.own':
+    'Your weight data may be only on this phone, because the server takes you for someone else.',
+  'ui.settings.left.unsent.one': '{count} change is only on this phone.',
+  'ui.settings.left.unsent.other': '{count} changes are only on this phone.',
+  'ui.settings.left.first':
+    'Signing out erases this phone. If you want to keep what may be only here, save both copies first.',
+  'ui.settings.left.gone': 'What is only on this phone and not saved as a copy is then gone.',
+  'ui.settings.help.never': 'Waiting does not help: the server takes nothing more from this phone.',
+  'ui.settings.help.signIn': 'Better sign in again first, so that this phone can send everything.',
+  'ui.settings.help.decide':
+    'Better decide first whether the data stays deleted. Until then, this phone sends nothing.',
+  'ui.settings.help.update': 'Better update the app first, so that this phone can send everything.',
+  'ui.settings.help.room': 'Better make room on this phone first.',
+  'ui.settings.help.owner': 'Better wait until whoever runs the server has corrected who you are.',
+  'ui.settings.help.full': 'Better wait until the server has room again. Tell whoever runs the server.',
+  'ui.settings.help.refused':
+    'Waiting alone does not help, because the server did not take this. Changing it or updating the app may help.',
+  'ui.settings.help.wait': 'Better stay signed in until this phone has reached the home server.',
+  'ui.settings.notErasedServer': 'On the server, everything may already be deleted.',
+  'ui.settings.deleteWhen':
+    'It is gone from the server and this phone at once. The other phone keeps its copy until someone erases it there.',
+  'ui.settings.deleteDone':
+    'On the server, everything is already deleted. Only this phone still has its copy. On the next page you can save it and then erase this phone.',
+  'ui.settings.deleteSignIn':
+    'The server deletes only for someone who is signed in. Please sign in again first.',
 } as const;

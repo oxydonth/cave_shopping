@@ -3,10 +3,14 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { t } from '../../i18n/index.ts';
-import { Card, Screen } from '../base/index.ts';
+import { Card, LinkButton, Screen } from '../base/index.ts';
+import { currentPlans } from '../model/deriveList.ts';
+import { addDays } from '../model/logic.ts';
 import { unknownMeals } from '../model/unknown.ts';
 import { usePort, useSnapshot, useToday } from '../port.ts';
+import { problemText } from '../week/problemText.ts';
 import { CARDS } from './cards.tsx';
+import { useHeldSync } from './held.ts';
 import { LastSync } from './LastSync.tsx';
 import { Notices } from './Notices.tsx';
 import { useRead } from './read.ts';
@@ -43,13 +47,21 @@ export function StatusScreen() {
   const from = new URLSearchParams(useLocation().search).get('from') ?? '';
   const read = useRead(usePort());
   const s = useSnapshot((snapshot) => snapshot);
-  const now = statesOf(s, read);
+  const now = statesOf({ ...s, sync: useHeldSync() }, read);
   // What comes while the page is open goes below what stands there.
   const [shown, setShown] = useState<StateId[]>(now);
   const fresh = now.filter((id) => !shown.includes(id));
   if (fresh.length > 0) setShown([...shown, ...fresh]);
   const unknown = unknownMeals(s, s.plans, today);
-  const calm = shown.length === 0 && unknown.length === 0 && s.sync.notices.length === 0;
+  // A plan can break without a word, as when both phones changed it.
+  const broken = new Set(
+    currentPlans(s).flatMap((plan) =>
+      (s.problems[plan.id] ?? [])
+        .filter((p) => (p.date ?? addDays(plan.weekStart, 6)) >= today)
+        .map((p) => problemText(p, s)),
+    ),
+  );
+  const calm = broken.size === 0 && shown.length === 0 && unknown.length === 0 && s.sync.notices.length === 0;
   return (
     <Screen title={t('ui.status')} back={BACK[from] ?? '/more'}>
       <div className={styles.stack}>
@@ -64,6 +76,14 @@ export function StatusScreen() {
           );
         })}
         <UnknownDishes meals={unknown} swap />
+        {broken.size > 0 && (
+          <Card title={t('ui.status.broken')}>
+            {[...broken].map((text) => (
+              <p key={text}>{text}</p>
+            ))}
+            <LinkButton to="/week">{t('ui.status.toWeek')}</LinkButton>
+          </Card>
+        )}
         <Notices />
       </div>
     </Screen>

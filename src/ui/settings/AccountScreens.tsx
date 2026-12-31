@@ -1,13 +1,16 @@
 // Password, signing out and deleting everything: the pages that need the home server.
 import { useEffect, useId, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { t, tn } from '../../i18n/index.ts';
+import { t } from '../../i18n/index.ts';
 import { Button, Card, hideBar, LinkButton, Screen, showBar } from '../base/index.ts';
-import { START_PATH } from '../paths.ts';
+import { SIGN_IN_PATH, START_PATH, statusPath } from '../paths.ts';
 import { usePort, useSnapshot, type Reply } from '../port.ts';
+import { roundOver, useHeldSync } from '../status/held.ts';
 import { SETTINGS_PATH } from './paths.ts';
 import { forgetHere } from './leave.ts';
+import { whatIsLeft } from './left.ts';
 import { NotErased } from './NotErased.tsx';
+import { Copies, Facts, Help } from './OnlyHere.tsx';
 import { PasswordField, RefusalNote, useRefusal } from './Reply.tsx';
 import styles from './settings.module.css';
 import { useCopy } from './useCopy.ts';
@@ -83,37 +86,58 @@ export function PasswordScreen() {
   );
 }
 
+/** Empties this phone. Wherever it may hold the last copy of something, it says of what,
+    offers the copies first and asks a second time. */
 export function SignOutScreen() {
   const port = usePort();
   const navigate = useNavigate();
-  const unsent = useSnapshot((s) => s.sync.unsent);
-  const [state, setState] = useState<'open' | 'busy' | 'unsent' | 'notErased'>('open');
-  const { refusal, refuse, left, waiting } = useRefusal();
+  const all = useCopy('all');
+  const own = useCopy('own');
+  const [state, setState] = useState<'open' | 'busy' | 'ask' | 'erasing' | 'askFailed' | 'failed'>('open');
+  const { refusal, refuse, left: wait, waiting } = useRefusal();
+  const asking = state === 'ask' || state === 'erasing' || state === 'askFailed';
+  const held = whatIsLeft(useHeldSync());
+  const sync = useSnapshot((s) => s.sync);
+  // Asked because the server gave no answer in time: then "all is there" is not known.
+  const left = asking && !held.last ? whatIsLeft(sync) : held;
 
   const signOut = async (discardUnsent: boolean) => {
-    refuse(null);
-    setState('busy');
     let reply: Reply;
     try {
       reply = await port.signOut({ discardUnsent });
     } catch {
       // Never the network, which a sign-out does not wait for: the entries could not be erased.
-      return setState('notErased');
+      return setState(discardUnsent ? 'askFailed' : 'failed');
     }
     if (reply === 'ok') {
       forgetHere();
       await navigate(START_PATH);
       return;
     }
-    setState(reply === 'unsent' ? 'unsent' : 'open');
+    setState(reply === 'unsent' || discardUnsent ? 'ask' : 'open');
     if (reply !== 'unsent') refuse(reply);
   };
 
+  const start = async () => {
+    refuse(null);
+    setState('busy');
+    // Decided by what is so now, not by what the page said when it was opened.
+    await roundOver(port);
+    const { sync } = port.getSnapshot();
+    const now = whatIsLeft(sync);
+    // Sending the rest first is worth a try only if nothing else is left here.
+    const sends = sync.unsent > 0 && now.help === 'wait' && sync.server !== 'syncing';
+    if (now.last && !sends) return setState('ask');
+    await signOut(false);
+  };
+
+  const facts = left.last ? <Facts left={left} /> : <p>{t('ui.settings.signOutText')}</p>;
   // A question of its own, where an impatient second tap hits nothing that loses anything.
-  if (state === 'unsent') {
+  if (asking) {
+    const complete = all.saved && own.saved;
     return (
       <Screen
-        key="unsent"
+        key="ask"
         title={t('ui.settings.signOutAsk')}
         back={SETTINGS_PATH}
         actions={
@@ -123,13 +147,23 @@ export function SignOutScreen() {
         }
       >
         <div className={styles.stack}>
-          <p role="alert" className={styles.error}>
-            {unsent > 0 ? tn('ui.settings.signOutUnsent', unsent) : t('ui.settings.signOutUnsentSome')}
-          </p>
-          <p>{t('ui.settings.signOutWait')}</p>
-          <Button variant="danger" onClick={() => void signOut(true)}>
+          {facts}
+          {left.last && !complete && <p className={styles.error}>{t('ui.settings.left.gone')}</p>}
+          <Copies all={all} own={own} />
+          {left.last && <Help left={left} />}
+          <Button
+            variant="danger"
+            disabled={state === 'erasing'}
+            onClick={() => {
+              refuse(null);
+              setState('erasing');
+              void signOut(true);
+            }}
+          >
             {t('ui.settings.signOutLose')}
           </Button>
+          {state === 'askFailed' && <NotErased />}
+          <RefusalNote refusal={refusal} left={wait} wrong={t('ui.settings.notSaved')} />
         </div>
       </Screen>
     );
@@ -140,16 +174,35 @@ export function SignOutScreen() {
       title={t('ui.settings.signOut')}
       back={SETTINGS_PATH}
       actions={
-        <Button variant="main" disabled={state === 'busy' || waiting} onClick={() => void signOut(false)}>
+        <Button variant="main" disabled={state === 'busy' || waiting} onClick={() => void start()}>
           {t('ui.settings.signOut')}
         </Button>
       }
     >
       <div className={styles.stack}>
-        <p>{t('ui.settings.signOutText')}</p>
+        {facts}
+        {left.last && (
+          <>
+            <p>{t('ui.settings.left.first')}</p>
+            <Copies all={all} own={own} />
+            <Help left={left} />
+          </>
+        )}
         <p role="status">{state === 'busy' && t('ui.settings.signOutBusy')}</p>
-        {state === 'notErased' && <NotErased />}
-        <RefusalNote refusal={refusal} left={left} wrong={t('ui.settings.notSaved')} />
+        {state === 'failed' && <NotErased />}
+        <RefusalNote refusal={refusal} left={wait} wrong={t('ui.settings.notSaved')} />
+      </div>
+    </Screen>
+  );
+}
+
+/** Nothing can be deleted on the server from here: what is so, and where to go on. */
+function NoDelete({ text, to, label }: { text: string; to: string; label: string }) {
+  return (
+    <Screen title={t('ui.settings.delete')} back={SETTINGS_PATH}>
+      <div className={styles.stack}>
+        <p>{text}</p>
+        <LinkButton to={to}>{label}</LinkButton>
       </div>
     </Screen>
   );
@@ -160,7 +213,11 @@ export function DeleteScreen() {
   const navigate = useNavigate();
   const form = useId();
   const [sure, setSure] = useState(false);
-  const { copy, busy: copying, failed: noCopy } = useCopy();
+  const here = whatIsLeft(useHeldSync());
+  const all = useCopy('all');
+  const mine = useCopy('own');
+  const copying = all.busy || mine.busy;
+  const noCopy = all.failed || mine.failed;
   const [askingCopy, setAskingCopy] = useState(false);
   const [own, setOwn] = useState('');
   const [tried, setTried] = useState(false);
@@ -191,6 +248,12 @@ export function DeleteScreen() {
     } else if (reply !== 'unsent') refuse(reply);
   };
 
+  if (here.server === 'nothing')
+    return (
+      <NoDelete text={t('ui.settings.deleteDone')} to={statusPath('settings')} label={t('ui.status.erase')} />
+    );
+  if (here.help === 'signIn')
+    return <NoDelete text={t('ui.settings.deleteSignIn')} to={SIGN_IN_PATH} label={t('ui.start.signIn')} />;
   return (
     <Screen
       key={String(sure)}
@@ -226,7 +289,7 @@ export function DeleteScreen() {
             onChange={setOwn}
             error={tried && own === '' ? t('ui.settings.passwordMissing') : undefined}
           />
-          {notErased && <NotErased />}
+          {notErased && <NotErased deleting />}
           <RefusalNote refusal={refusal} left={left} wrong={t('ui.settings.passwordWrong')} />
         </form>
       ) : (
@@ -234,17 +297,13 @@ export function DeleteScreen() {
           <p>{t('ui.settings.deleteWhat')}</p>
           <p>{t('ui.settings.deleteWhen')}</p>
           <p>{t('ui.settings.deleteExport')}</p>
-          <Button disabled={copying} onClick={copy}>
-            {t('ui.settings.export')}
-          </Button>
-          {noCopy && (
-            <p role="alert" className={styles.error}>
-              {t('ui.settings.exportFailed')}
-            </p>
-          )}
+          {here.last && <Facts left={here} />}
+          <Copies all={all} own={mine} />
           {noCopy && askingCopy && (
             <Card title={t('ui.settings.deleteNoCopy')}>
-              <Button onClick={copy}>{t('ui.settings.exportAgain')}</Button>
+              <Button onClick={() => [all, mine].filter((c) => c.failed).forEach((c) => c.copy())}>
+                {t('ui.settings.exportAgain')}
+              </Button>
               <Button variant="danger" onClick={() => setSure(true)}>
                 {t('ui.settings.deleteWithout')}
               </Button>

@@ -6,7 +6,6 @@ export default {
   'ui.status.understood': 'Verstanden',
   'ui.status.unsent.one': '{count} Änderung ist auf diesem Handy sicher und wartet aufs Senden.',
   'ui.status.unsent.other': '{count} Änderungen sind auf diesem Handy sicher und warten aufs Senden.',
-  'ui.status.copyOwn': 'Kopie meiner Gewichtsdaten sichern',
   'ui.status.storageFull': 'Dieses Handy ist voll',
   'ui.status.storageFullText':
     'Neue Einträge und Häkchen werden jetzt vielleicht nicht gespeichert. Was schon gespeichert war, ist noch da.',
@@ -95,4 +94,10 @@ export default {
   'ui.status.do.backupStickOld': 'Bitte steckt den Stick ein.',
   'ui.status.do.dataShrunk':
     'Habt ihr etwas mit Absicht gelöscht? Wenn nicht, sagt der Person Bescheid, die den Server betreut.',
+  'ui.status.updateNone':
+    'Es gibt noch keine neuere Version. Nichts geht verloren. Sag der Person Bescheid, die den Server betreut, und versuche es später noch einmal.',
+  'ui.status.updateUnreachable':
+    'Die neuere Version ließ sich gerade nicht laden. Nichts geht verloren. Versuche es noch einmal, wenn der Server zu Hause erreichbar ist.',
+  'ui.status.broken': 'In der Woche passt etwas nicht',
+  'ui.status.toWeek': 'Zur Woche',
 } as const;

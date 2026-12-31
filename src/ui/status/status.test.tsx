@@ -16,7 +16,7 @@ import { saveFile } from '../settings/saveFile.ts';
 import slot from '../slot.tsx';
 import { ORDER, statesOf } from './states.ts';
 
-vi.mock('../../app/UpdateBanner.tsx', () => ({ updateNow: vi.fn(() => Promise.resolve()) }));
+vi.mock('../../app/UpdateBanner.tsx', () => ({ updateNow: vi.fn(() => Promise.resolve('reload')) }));
 vi.mock('../settings/saveFile.ts', () => ({ saveFile: vi.fn(() => Promise.resolve(true)) }));
 
 const WORD = ['any', 'word'].join('-');
@@ -142,6 +142,36 @@ describe('the page', () => {
     expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/more');
   });
 
+  it('does not say so while a meal of the week is open, and names the meal', async () => {
+    const { router } = open('brokenPlan', '/status');
+    expect(text()).not.toContain('All is well.');
+    expect(cards()).toEqual(['Something in the week does not fit']);
+    expect(text()).toContain('Wednesday dinner is open.');
+    await click(screen.getByRole('link', { name: 'Go to the week' }));
+    expect(router.state.location.pathname).toBe('/week');
+  });
+
+  it('says that all is well again once only days gone by are open', () => {
+    const { port } = open('week', '/status');
+    const id = port.getSnapshot().plans[0]!.id;
+    act(() =>
+      port.set({
+        problems: { [id]: [{ code: 'missingMeal', severity: 'error', date: '2027-01-05', slot: 'lunch' }] },
+      }),
+    );
+    expect(text()).toContain('All is well.');
+  });
+
+  it('keeps a state and an open question while the server is asked again', async () => {
+    const { port } = open('reset', '/status');
+    await press('Erase this phone');
+    act(() => port.set({ sync: { server: 'syncing' } }));
+    expect(text()).not.toContain('This is settled.');
+    expect(screen.getByRole('button', { name: 'Erase now' })).toBeTruthy();
+    act(() => port.set({ sync: { server: 'ok' } }));
+    expect(text()).toContain('This is settled.');
+  });
+
   it('explains every state that holds, the one named first', () => {
     open('manyStates', '/status');
     expect(cards()).toEqual([
@@ -178,6 +208,23 @@ describe('an app that is too old', () => {
     expect(updateNow).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    ['none', 'There is no newer version yet.'],
+    ['unreachable', 'could not be loaded now'],
+  ] as const)('says what is so if there is nothing to let in: %s', async (reply, says) => {
+    for (const scenario of ['upgrade', 'upgradeSignedOut'] as const) {
+      vi.mocked(updateNow).mockResolvedValueOnce(reply);
+      open(scenario, '/status');
+      await press('Update now');
+      expect(text()).toContain(says);
+      expect(text()).toContain('Nothing is lost.');
+      // It can be tried again.
+      await press('Update now');
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Updating …' }).disabled).toBe(true);
+      cleanup();
+    }
+  });
+
   it('says so before signing in too, where signing in would not help', async () => {
     open('upgradeSignedOut', '/week');
     expect(title()).toBe('Please update the app');
@@ -205,6 +252,17 @@ describe('all data was deleted', () => {
     expect(signOut).toHaveBeenCalledWith({ discardUnsent: true });
     await waitFor(() => expect(title()).toBe('Welcome'));
     expect(localStorage.getItem('cave_shopping:config')).toBeNull();
+  });
+
+  it('says so when erasing is refused', async () => {
+    const { port } = open('reset', '/status');
+    localStorage.setItem('cave_shopping:config', '{}');
+    port.replies.signOut = 'offline';
+    await press('Erase this phone');
+    await press('Erase now');
+    expect(screen.getByRole('alert').textContent).toContain('the entries are still on this phone');
+    expect(title()).toBe('How things stand');
+    expect(localStorage.getItem('cave_shopping:config')).toBe('{}');
   });
 
   it('says so when nothing could be erased', async () => {

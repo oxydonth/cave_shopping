@@ -10,33 +10,19 @@ import { usePort, useSnapshot, type Reply } from '../port.ts';
 import { forgetHere } from '../settings/leave.ts';
 import { NotErased } from '../settings/NotErased.tsx';
 import { PasswordField, RefusalNote, useRefusal } from '../settings/Reply.tsx';
+import { Copies, CopyButton } from '../settings/OnlyHere.tsx';
 import { useCopy } from '../settings/useCopy.ts';
+import { useHeldSync } from './held.ts';
 import { markRead } from './read.ts';
 import type { StateId } from './states.ts';
 import styles from './status.module.css';
 import { TwoPlans } from './TwoPlans.tsx';
-import { UpdateNow } from './UpdateNow.tsx';
+import { UpdateNow, useUpdate } from './UpdateNow.tsx';
 
 /** "3 changes are waiting on this phone": nothing is lost. */
 function Unsent() {
   const unsent = useSnapshot((s) => s.sync.unsent);
   return unsent > 0 ? <p>{tn('ui.status.unsent', unsent)}</p> : null;
-}
-
-function CopyButton({ kind }: { kind: 'all' | 'own' }) {
-  const { copy, busy, failed } = useCopy(kind);
-  return (
-    <>
-      <Button disabled={busy} onClick={copy}>
-        {t(kind === 'all' ? 'ui.settings.export' : 'ui.status.copyOwn')}
-      </Button>
-      {failed && (
-        <p role="alert" className={styles.error}>
-          {t('ui.settings.exportFailed')}
-        </p>
-      )}
-    </>
-  );
 }
 
 function StorageFull() {
@@ -53,7 +39,7 @@ function Upgrade() {
     <Card title={t('ui.status.upgrade')}>
       <p>{t('ui.status.upgradeText')}</p>
       <Unsent />
-      <UpdateNow />
+      <UpdateNow {...useUpdate()} />
     </Card>
   );
 }
@@ -76,8 +62,7 @@ function Reset() {
   return (
     <Card title={t('ui.status.reset')}>
       <p>{t('ui.status.resetText')}</p>
-      <CopyButton kind="all" />
-      <CopyButton kind="own" />
+      <Copies all={useCopy('all')} own={useCopy('own')} />
       {state === 'open' ? (
         <Button variant="danger" onClick={() => setState('sure')}>
           {t('ui.status.erase')}
@@ -99,7 +84,7 @@ function Reset() {
 }
 
 function SignInCard() {
-  const lapsed = useSnapshot((s) => s.sync.server !== 'noHousehold');
+  const lapsed = useHeldSync().server !== 'noHousehold';
   return (
     <Card title={t('ui.status.signIn')}>
       <p>{t(lapsed ? 'ui.status.signInText' : 'ui.status.noHouseholdText')}</p>
@@ -167,7 +152,7 @@ function WrongPerson() {
     <Card title={t('ui.status.wrongPerson')}>
       <p>{t('ui.status.wrongPersonText', { name })}</p>
       <p>{t('ui.status.wrongPersonOwn')}</p>
-      <CopyButton kind="own" />
+      <CopyButton copy={useCopy('own')} />
     </Card>
   );
 }

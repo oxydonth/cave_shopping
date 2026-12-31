@@ -11,6 +11,8 @@ import { t } from '../i18n/index.ts';
 const HOUR = 3_600_000;
 
 let registration: ServiceWorkerRegistration | undefined;
+/** The worker this page began with. */
+let mine: ServiceWorker | null = null;
 let started = false;
 /** Counts the newer releases seen; "Later" hides the banner until the next one. */
 let seen = 0;
@@ -48,6 +50,7 @@ function follow(found: ServiceWorkerRegistration) {
 async function register() {
   const found = await navigator.serviceWorker.register('/sw.js');
   registration = found;
+  mine = found.active ?? found.installing ?? found.waiting;
   found.addEventListener('updatefound', () => follow(found));
   follow(found);
   look(found);
@@ -92,15 +95,30 @@ const settled = (worker: ServiceWorker) =>
     look();
   });
 
-/** For "Update now", where the newer app may not have been looked for yet. */
-export async function updateNow(): Promise<void> {
+/**
+ * For "Update now", where the newer app may not have been looked for yet. `none`: there
+ * is none, `unreachable`: nobody can tell; both leave the page as it is.
+ */
+export async function updateNow(): Promise<'reload' | 'none' | 'unreachable'> {
+  let asked = true;
   try {
     await registration?.update();
-    if (registration?.installing) await settled(registration.installing);
+    const worker = registration?.installing;
+    if (worker) {
+      await settled(worker);
+      // Given up on the way, as some of its files did not arrive.
+      asked = worker.state !== 'redundant';
+    }
   } catch {
-    // Not reached: the reload takes what is here.
+    asked = false;
   }
-  reload();
+  // Without a worker only the server knows. Another worker than the first one is newer
+  // than this page.
+  if (!registration || registration.waiting || registration.active !== mine) {
+    reload();
+    return 'reload';
+  }
+  return asked ? 'none' : 'unreachable';
 }
 
 export function UpdateBanner() {

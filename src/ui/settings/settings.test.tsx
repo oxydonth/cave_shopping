@@ -320,11 +320,11 @@ describe('data and account', () => {
     const under = screen.getByRole('button', { name: 'Sign out' }).parentElement!;
     await act(async () => reply('unsent'));
     // The question is a page of its own; what now stands in that place keeps everything.
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Not everything is sent yet');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Really sign out?');
     expect(under.isConnected).toBe(false);
-    const lose = screen.getByRole('button', { name: 'Sign out and lose them' });
+    const lose = screen.getByRole('button', { name: 'Sign out and erase this phone' });
     expect(lose.parentElement!.contains(screen.getByRole('link', { name: 'Stay signed in' }))).toBe(false);
-    expect(text()).toContain('3 changes have not been sent yet and would be lost.');
+    expect(text()).toContain('3 changes are only on this phone.');
     expect(port.getSnapshot().sync.account).toBe('in');
     expect(kept()).toHaveLength(3);
     signOut.mockImplementation(real);
@@ -369,6 +369,7 @@ describe('data and account', () => {
     await userEvent.type(screen.getByLabelText('Your own password'), ['any', 'word'].join('-'));
     await press('Delete all data now');
     expect(screen.getByRole('alert').textContent).toContain('the entries are still on this phone');
+    expect(text()).toContain('On the server, everything may already be deleted.');
     expect(text()).not.toContain('This needs the home server');
   });
 
