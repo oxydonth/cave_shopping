@@ -12,7 +12,7 @@ import { dishTitle } from '../model/names.ts';
 import { planAt } from '../model/plans.ts';
 import { weekDates } from '../model/weekView.ts';
 import { cookPath, weighPath } from '../paths.ts';
-import { PortProvider, usePort, useToday } from '../port.ts';
+import { PortProvider, usePort, useSnapshot, useToday } from '../port.ts';
 import { StatusArea, SyncStatus } from '../status/index.ts';
 import { BuildForm, initialChoices, type Choices } from './BuildForm.tsx';
 import { BuildSheet } from './BuildSheet.tsx';
@@ -20,6 +20,7 @@ import { Day } from './Day.tsx';
 import { useHeldWeek } from './held.ts';
 import { MealSheet } from './MealSheet.tsx';
 import { rememberWeek, useWeekShown } from './remember.ts';
+import { NoTarget, TargetFirst, TargetFirstSheet, withoutTarget } from './TargetFirst.tsx';
 import styles from './week.module.css';
 import { PlanNextCard, UsualCards } from './WeekCards.tsx';
 import { YesterdayCard } from './YesterdayCard.tsx';
@@ -33,6 +34,8 @@ export function WeekScreen() {
   const [shown, show] = useWeekShown(port);
   const [meal, setMeal] = useState<string | null>(null);
   const [building, setBuilding] = useState(false);
+  // Somebody has no daily target: no week is built.
+  const unset = useSnapshot(withoutTarget);
   const page = useRef<HTMLDivElement>(null);
   const room = useRef<HTMLDivElement>(null);
   // What is chosen on the page of an empty week, by its first day.
@@ -133,7 +136,9 @@ export function WeekScreen() {
         <>
           <SyncStatus />
           {held.waiting > 0 && <Button onClick={held.show}>{tn('ui.week.waiting', held.waiting)}</Button>}
-          {action?.kind === 'build' ? (
+          {action?.kind === 'build' && unset ? (
+            <TargetFirst person={unset} />
+          ) : action?.kind === 'build' ? (
             <Button variant="main" onClick={build}>
               {t('ui.week.build')}
             </Button>
@@ -168,7 +173,8 @@ export function WeekScreen() {
               {cards.slice(2)}
             </details>
           )}
-          {!plan && (
+          {!plan && unset && <NoTarget person={unset} />}
+          {!plan && !unset && (
             <>
               <div>
                 <p>{t(shown.next ? 'ui.week.noneNext' : 'ui.week.none')}</p>
@@ -207,7 +213,8 @@ export function WeekScreen() {
         </div>
       </PortProvider>
       <MealSheet mealKey={meal} onClose={() => setMeal(null)} />
-      {building && (
+      {building && unset && <TargetFirstSheet person={unset} onClose={() => setBuilding(false)} />}
+      {building && !unset && (
         <BuildSheet
           weekStart={weekStart}
           // Built at once with what the empty page had, if there is still no plan.

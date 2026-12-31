@@ -649,3 +649,28 @@ describe('while the shops are closed', () => {
     expect(screen.queryByRole('button', { name: 'Use this week' })).toBeNull();
   });
 });
+
+describe('somebody without a daily target', () => {
+  async function without(scenario: Scenario) {
+    const port = createFakePort(scenario);
+    await port.dispatch({ opId: 'none', kind: 'savePerson', id: 'person-b', patch: { dailyKcal: 0 } });
+    return open(scenario, '/week', port);
+  }
+  const link = () => screen.getByRole('link', { name: /Set .*Kim.* target/ });
+
+  it('is named on the empty page, with a link and no way to build', async () => {
+    await without('real');
+    expect(screen.getByText(/Kim.* has no daily target yet/)).toBeTruthy();
+    expect(link().getAttribute('href')).toBe('/settings/person/person-b/target');
+    expect(screen.queryByRole('button', { name: /Build/ })).toBeNull();
+  });
+
+  it('is named instead of planning the week again', async () => {
+    const { user } = await without('week');
+    await user.click(screen.getByRole('button', { name: 'Plan this week again' }));
+    const sheet = within(screen.getByRole('dialog'));
+    expect(sheet.getByText(/Kim.* has no daily target yet/)).toBeTruthy();
+    expect(sheet.getByRole('link', { name: /Set .*Kim.* target/ })).toBeTruthy();
+    expect(sheet.queryByRole('button', { name: /Build/ })).toBeNull();
+  });
+});

@@ -24,4 +24,6 @@ export const recipePath = (recipeId: Id, batchId?: Id) =>
 export const cookPath = (batchId: Id) => `/cook/${encodeURIComponent(batchId)}`;
 export const weighPath = (batchId: Id) => `/weigh/${encodeURIComponent(batchId)}`;
 export const FOODS_PATH = '/settings/foods';
+/** Where a person's daily target is set. */
+export const targetPath = (personId: Id) => `/settings/person/${encodeURIComponent(personId)}/target`;
 export const START_PATH = '/start';

@@ -83,6 +83,8 @@ export default {
   'ui.week.locked': 'This dish can no longer be swapped.',
 
   'ui.week.buildTitle': 'Build a week',
+  'ui.week.noTarget': '{name} has no daily target yet. No week can be planned without it.',
+  'ui.week.setTarget': 'Set {name}’s target',
   'ui.week.buildDoes':
     '“Build a week” picks dishes for both of you, with amounts for your targets. You see them before anything is saved.',
   'ui.week.weekFrom': 'Week from {day}',

@@ -84,6 +84,8 @@ export default {
   'ui.week.locked': 'Dieses Gericht lässt sich nicht mehr tauschen.',
 
   'ui.week.buildTitle': 'Woche planen',
+  'ui.week.noTarget': '{name} hat noch kein Tagesziel. Ohne das lässt sich keine Woche planen.',
+  'ui.week.setTarget': 'Tagesziel für {name} festlegen',
   'ui.week.buildDoes':
     '„Woche planen“ wählt Gerichte für euch beide, mit Mengen für eure Ziele. Ihr seht sie, bevor etwas gespeichert wird.',
   'ui.week.weekFrom': 'Woche ab {day}',
