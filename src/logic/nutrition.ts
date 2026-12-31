@@ -184,11 +184,15 @@ export function itemsForMeals(
   ingredients: Ingredients,
 ): CookItem[] {
   const rows = batchItems(getRecipe(recipes, batch.recipeId), batch.scale, ingredients);
+  const isPicky = meals.some((meal) => meal.without?.length);
   const result: CookItem[] = [];
   for (const row of rows) {
-    const { plate, ...item } = row;
-    const leavers = meals.filter((meal) => rowIsLeftOut(rows, row, meal.without));
-    const takers = meals.filter((meal) => !leavers.includes(meal));
+    const item: CookItem = { ingredientId: row.ingredientId, grams: row.grams };
+    if (row.pieces !== undefined) item.pieces = row.pieces;
+    if (row.group !== undefined) item.group = row.group;
+    if (row.raw) item.raw = true;
+    const leavers = isPicky ? meals.filter((meal) => rowIsLeftOut(rows, row, meal.without)) : [];
+    const takers = leavers.length > 0 ? meals.filter((meal) => !leavers.includes(meal)) : meals;
     if (leavers.length > 0) {
       // Nobody left to eat it: a rest that no one was given is not bought either.
       if (takers.length === 0 && guests.length === 0) continue;
@@ -202,14 +206,11 @@ export function itemsForMeals(
         item.grams = item.pieces * perPiece;
       }
     }
-    if (!plate) {
-      result.push(item);
-      continue;
-    }
-    const portions = takers.map((meal) => ({ mealKey: mealKey(meal), grams: row.grams * (meal.share ?? 0) }));
+    result.push(item);
+    if (!row.plate) continue;
+    item.plate = takers.map((meal) => ({ mealKey: mealKey(meal), grams: row.grams * (meal.share ?? 0) }));
     for (const guest of guests)
-      portions.push({ mealKey: guestKey(guest), grams: row.grams * guestShare(guest, batch.scale) });
-    result.push({ ...item, plate: portions });
+      item.plate.push({ mealKey: guestKey(guest), grams: row.grams * guestShare(guest, batch.scale) });
   }
   return result;
 }

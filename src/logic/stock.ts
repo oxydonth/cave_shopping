@@ -1,3 +1,5 @@
+// The stock against the plan: what is reserved, what is missing, and what is left after a step.
+import { addDays } from '../domain/dates.ts';
 import type {
   DateStr,
   Id,
@@ -8,7 +10,17 @@ import type {
   StockItem,
   WeekPlan,
 } from '../domain/types.ts';
-import { notBuilt } from './not-built.ts';
+import { decide, refillOf } from './allocation.ts';
+import { THAWED_DAYS } from './limits.ts';
+import { getIngredient } from './nutrition.ts';
+import { isLoose } from './packs.ts';
+import { defaultPlace, isFrozenGoods } from './place.ts';
+
+export { freezerSpace } from './place.ts';
+
+type Recipes = ReadonlyMap<Id, Recipe>;
+type Ingredients = ReadonlyMap<Id, Ingredient>;
+const EPSILON = 1e-6;
 
 export interface AllocateOptions {
   /** Other plans with uncooked batches; all are served in date order. */
@@ -28,44 +40,168 @@ export interface StockUse {
   freeze?: true;
 }
 export interface Allocation {
+  /** Of this plan only, although the plans in `open` are served as well. */
   uses: StockUse[];
+  /** What no plan needs. */
   free: StockItem[];
-  /** One entry per ingredient, enough to cook everything; `refill` marks a mere top-up of a speciality item. */
+  /**
+   * One entry per ingredient, enough to cook everything. Includes what an older plan in `open` left
+   * for this plan's trip. `refill` marks a mere top-up of a speciality item.
+   */
   needs: Need[];
   /** One entry per use that must not be bought yet, with the day it is for. */
   later: Need[];
 }
-type Allocate<Result> = (
-  plan: WeekPlan,
-  stock: StockItem[],
-  recipes: ReadonlyMap<Id, Recipe>,
-  ingredients: ReadonlyMap<Id, Ingredient>,
-  today: DateStr,
-  opts?: AllocateOptions,
-) => Result;
 
 /** Which stock serves which meal, and what is missing. */
-export const allocate: Allocate<Allocation> = () => notBuilt('allocate');
-export const needs: Allocate<Need[]> = () => notBuilt('needs');
+export function allocate(
+  plan: WeekPlan,
+  stock: StockItem[],
+  recipes: Recipes,
+  ingredients: Ingredients,
+  today: DateStr,
+  opts: AllocateOptions = {},
+): Allocation {
+  const { open = [], batchId, freezerGrams } = opts;
+  const { byIngredient } = decide({
+    plan,
+    open,
+    stock,
+    recipes,
+    ingredients,
+    today,
+    ...(batchId !== undefined && { batchId }),
+    ...(freezerGrams !== undefined && { freezerGrams }),
+  });
+  const itemById = new Map(stock.map((item) => [item.id, item]));
 
-/** Room a food takes in the freezer; every sum against `freezerGrams` uses it. */
-export const freezerSpace: (ingredient: Ingredient, grams: number) => number = () => notBuilt('freezerSpace');
+  const uses: StockUse[] = [];
+  const free: StockItem[] = [];
+  const needs: Need[] = [];
+  const later: Need[] = [];
+  for (const one of byIngredient) {
+    const ingredientId = one.ingredient.id;
+    // Two groups of a dish may take from the same item.
+    const merged = new Map<string, StockUse>();
+    for (const { stockId, use, grams, freeze } of one.served.taken) {
+      if (!use.own || (batchId !== undefined && use.batchId !== batchId)) continue;
+      const key = `${stockId}|${use.batchId}|${freeze}`;
+      const same = merged.get(key);
+      if (same) same.grams += grams;
+      else
+        merged.set(key, {
+          stockId,
+          ingredientId,
+          batchId: use.batchId,
+          date: use.date,
+          grams,
+          ...(freeze && { freeze: true as const }),
+        });
+    }
+    uses.push(...merged.values());
+    one.packs.forEach((pack, at) => {
+      const grams = one.served.left[at]!;
+      if (grams > EPSILON) free.push({ ...itemById.get(pack.id)!, grams });
+    });
+    if (one.bought)
+      needs.push({
+        ingredientId,
+        grams: one.bought.grams,
+        firstUse: one.now[0]!.date,
+        usedGrams: one.now.reduce((sum, use) => sum + use.grams, 0),
+      });
+    for (const use of one.later) later.push({ ingredientId, grams: use.grams, firstUse: use.date });
+    if (batchId === undefined) {
+      const refill = refillOf(one);
+      if (refill) needs.push(refill);
+    }
+  }
+  return { uses, free, needs, later };
+}
 
-/** Adds what was bought (`checkedPacks`, else `packs`) to the stock. */
-export const stockAfterShopping: (
+export function needs(
+  plan: WeekPlan,
+  stock: StockItem[],
+  recipes: Recipes,
+  ingredients: Ingredients,
+  today: DateStr,
+  opts?: AllocateOptions,
+): Need[] {
+  return allocate(plan, stock, recipes, ingredients, today, opts).needs;
+}
+
+/**
+ * Adds what was bought (`checkedPacks`, else `packs`) to the stock: an item per pack, loose goods as
+ * one. Rows without an ingredient are skipped. Nothing is assumed to be frozen.
+ */
+export function stockAfterShopping(
   items: ListItem[],
   stock: StockItem[],
-  ingredients: ReadonlyMap<Id, Ingredient>,
+  ingredients: Ingredients,
   today: DateStr,
-) => StockItem[] = () => notBuilt('stockAfterShopping');
+): StockItem[] {
+  const result = stock.map((item) => ({ ...item }));
+  for (const row of items) {
+    if (row.ingredientId === null) continue;
+    const ingredient = getIngredient(ingredients, row.ingredientId);
+    const sizes = (row.checkedPacks ?? row.packs).flatMap(({ grams, count }) =>
+      isLoose(ingredient) ? [grams * count] : Array.from({ length: count }, () => grams),
+    );
+    const packs = isLoose(ingredient) ? [sizes.reduce((sum, grams) => sum + grams, 0)] : sizes;
+    packs.forEach((grams, n) => {
+      if (grams <= EPSILON) return;
+      result.push({
+        id: `${row.id}:${today}:${n}`,
+        ingredientId: ingredient.id,
+        grams,
+        opened: false,
+        useBy: addDays(today, ingredient.keepsDays.closed),
+        place: defaultPlace(ingredient, false),
+        level: 'exact',
+      });
+    });
+  }
+  return result;
+}
 
 /** Takes out what a batch uses. Pass the other plans in `open`, or their reservations are not respected. */
-export const stockAfterCooking: (
+export function stockAfterCooking(
   plan: WeekPlan,
   batchId: Id,
   stock: StockItem[],
-  recipes: ReadonlyMap<Id, Recipe>,
-  ingredients: ReadonlyMap<Id, Ingredient>,
+  recipes: Recipes,
+  ingredients: Ingredients,
   today: DateStr,
-  opts?: Pick<AllocateOptions, 'open'>,
-) => StockItem[] = () => notBuilt('stockAfterCooking');
+  opts: Pick<AllocateOptions, 'open'> = {},
+): StockItem[] {
+  const used = new Map<Id, number>();
+  for (const use of allocate(plan, stock, recipes, ingredients, today, { ...opts, batchId }).uses)
+    used.set(use.stockId, (used.get(use.stockId) ?? 0) + use.grams);
+
+  const result: StockItem[] = [];
+  for (const item of stock) {
+    const taken = used.get(item.id);
+    if (taken === undefined) {
+      result.push({ ...item });
+      continue;
+    }
+    const grams = item.grams - taken;
+    if (grams <= EPSILON) continue;
+    const ingredient = getIngredient(ingredients, item.ingredientId);
+    const rest: StockItem = { ...item, grams };
+    if (item.place === 'freezer' && !isFrozenGoods(ingredient)) {
+      rest.opened = true;
+      rest.thawed = true;
+      rest.place = 'fridge';
+      rest.useBy = addDays(today, Math.min(THAWED_DAYS, ingredient.keepsDays.closed));
+    } else if (!isLoose(ingredient) && !item.opened) {
+      rest.opened = true;
+      const until = addDays(today, ingredient.keepsDays.opened);
+      const endsSooner = item.useBy === null || until < item.useBy;
+      if (endsSooner && !isFrozenGoods(ingredient)) rest.useBy = until;
+      rest.place = item.place === 'freezer' ? item.place : defaultPlace(ingredient, true);
+    }
+    result.push(rest);
+  }
+  return result;
+}
