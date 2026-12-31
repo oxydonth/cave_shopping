@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router';
 import { Placeholder } from '../app/Placeholder.tsx';
 import type { MessageKey } from '../i18n/index.ts';
+import { EatOutHost } from './eating-out/index.ts';
 import { START_PATH } from './paths.ts';
 import { useHasPort, useSnapshot } from './port.ts';
 
@@ -25,7 +26,13 @@ export function PortGate({
   without?: ReactNode;
   children: ReactNode;
 }) {
-  if (useHasPort()) return <Started>{children}</Started>;
+  if (useHasPort())
+    return (
+      <Started>
+        {children}
+        <EatOutHost />
+      </Started>
+    );
   return (
     <>
       <Placeholder titleKey={titleKey} />

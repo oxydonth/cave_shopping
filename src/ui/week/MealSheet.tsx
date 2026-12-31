@@ -111,7 +111,7 @@ export function MealSheet({ mealKey: key, onClose }: { mealKey: string | null; o
         <LinkButton to={swapPath({ mealKey: row.key })}>{t('ui.week.choose')}</LinkButton>
       )}
       {extras && <SlotPanels place="MealExtras" props={{ recipeId: recipe.id, date }} />}
-      {open && <EatOutMealActions planId={plan.id} mealKey={row.key} onDone={onClose} />}
+      {!past && <EatOutMealActions planId={plan.id} mealKey={row.key} onDone={onClose} />}
     </Sheet>
   );
 }

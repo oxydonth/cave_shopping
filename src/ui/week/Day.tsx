@@ -153,7 +153,7 @@ export function Day({
             )}
           </button>
         </h2>
-        {open && date >= today && <EatOutButton date={date} />}
+        {date >= today && <EatOutButton date={date} dayId={id} onMeal={onMeal} />}
       </div>
       {open && (
         <>

@@ -13,3 +13,68 @@
   flex: 1 1 4rem;
   padding-inline: 0.5rem;
 }
+
+.open {
+  flex: none;
+}
+
+.frame {
+  container-type: inline-size;
+}
+
+.grid,
+.grid tbody {
+  display: block;
+  inline-size: 100%;
+}
+
+.grid tbody tr {
+  display: grid;
+  grid-template-columns: minmax(0, 6rem) repeat(var(--columns), minmax(0, 1fr));
+  align-items: center;
+  gap: var(--gap);
+  margin-block-end: var(--gap);
+}
+
+.grid tbody th,
+.grid td {
+  padding: 0;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.cell {
+  inline-size: 100%;
+  padding-inline: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.set {
+  font-style: italic;
+}
+
+/* Large text or a narrow phone: the meal on its own line, the people below it. */
+@container (max-width: 22em) {
+  .grid tbody tr {
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  }
+
+  .grid tbody th {
+    grid-column: 1 / -1;
+  }
+}
+
+.estimate {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+.sentence {
+  display: block;
+  font-weight: 600;
+}
+
+.effect {
+  display: block;
+}
