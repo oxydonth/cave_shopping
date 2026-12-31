@@ -16,7 +16,7 @@ import { planAt } from '../model/plans.ts';
 import { weekDates } from '../model/weekView.ts';
 import { cookPath, weighPath } from '../paths.ts';
 import { PortProvider, usePort, useSnapshot, useToday } from '../port.ts';
-import { AnswerFirst, AnswerFirstSheet, openQuestion } from '../start/index.ts';
+import { AnswerFirst, AnswerFirstSheet, openQuestion, rulesOpen } from '../start/index.ts';
 import { StatusArea, SyncStatus } from '../status/index.ts';
 import { BuildForm, initialChoices, type Choices } from './BuildForm.tsx';
 import { BuildSheet } from './BuildSheet.tsx';
@@ -38,8 +38,8 @@ export function WeekScreen() {
   const [shown, show] = useWeekShown(port);
   const [meal, setMeal] = useState<string | null>(null);
   const [building, setBuilding] = useState(false);
-  // Somebody has no daily target, or rules are not answered yet: no week is built.
-  const unset = useSnapshot(withoutTarget);
+  // Rules are not answered yet, or only somebody's daily target is missing: no week is built.
+  const unset = useSnapshot((s) => (rulesOpen(s) ? null : withoutTarget(s)));
   const asking = useSnapshot(openQuestion) !== null;
   const page = useRef<HTMLDivElement>(null);
   const room = useRef<HTMLDivElement>(null);

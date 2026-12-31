@@ -13,6 +13,9 @@ export function openQuestion(s: Snapshot): string | null {
   return first ? stepPath(first) : null;
 }
 
+/** The question about allergies is open for somebody: the first start asks all that is missing. */
+export const rulesOpen = (s: Snapshot): boolean => missing(s).some((at) => at.step === 'rules');
+
 /** In place of "Build". */
 export function AnswerFirst() {
   const to = useSnapshot(openQuestion) ?? START_PATH;
