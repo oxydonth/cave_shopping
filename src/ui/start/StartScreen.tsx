@@ -1,7 +1,7 @@
 // The first start (WP-6): one question per page. Each page saves only what was changed
 // on it; where to go on follows from the data, so a reload loses nothing.
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import type { Id } from '../../domain/types.ts';
 import { t } from '../../i18n/index.ts';
 import { Badge, Button, LinkButton, Row, Rows, Screen, Segments } from '../base/index.ts';
@@ -17,7 +17,7 @@ import { NotSaved, useStore, type Step } from '../settings/save.tsx';
 import styles from '../settings/settings.module.css';
 import { ShoppingForm } from '../settings/ShoppingForm.tsx';
 import { TargetForm } from '../settings/TargetForm.tsx';
-import { UpdateFirst } from '../status/index.ts';
+import { UpdateFirst, useHeldSync } from '../status/index.ts';
 import { People, Waiting, WhoAmI } from './Joining.tsx';
 import { doneHere, markDone } from './progress.ts';
 import { SignIn } from './SignIn.tsx';
@@ -34,6 +34,7 @@ export function StartScreen() {
   const navigate = useNavigate();
   const { step, person } = useParams();
   const s = useSnapshot((snapshot) => snapshot);
+  const { server } = useHeldSync();
   const { key: visit } = useLocation();
   // The question this visit of `/start` opened with: an answer from the other phone
   // must not change the page under somebody who is typing.
@@ -57,7 +58,8 @@ export function StartScreen() {
 
   if (s.sync.account === 'out' && s.sync.server === 'upgrade') return <UpdateFirst />;
   // The server does not know who this is: the rest of the app stays usable, so only if asked for.
-  const lost = s.sync.server === 'noHousehold' && !again && (s.me === null || step === 'sign-in');
+  const loading = s.sync.lastSync === null;
+  const lost = server === 'noHousehold' && !again && (s.me === null || loading || step === 'sign-in');
   if (s.sync.account !== 'in' || lost)
     return (
       <SignIn
@@ -67,8 +69,9 @@ export function StartScreen() {
         }}
       />
     );
+  // Its parts arrive one after the other: the names may be there long before the weeks are.
+  if (loading) return <Waiting />;
   if (s.me === null) {
-    if (s.sync.lastSync === null) return <Waiting />;
     if (s.profiles.length === 0) return <People />;
     return <WhoAmI onDone={goOn} />;
   }
@@ -78,7 +81,9 @@ export function StartScreen() {
   const open = known ? wanted : step === 'ready' ? null : openStep(s, doneHere());
   const at = !step && still ? begun.at : open;
   if (!step && open && !still) setBegun({ visit, at: open });
-  return at ? <StepPage key={stepKey(at)} at={at} /> : <Ready />;
+  if (at) return <StepPage key={stepKey(at)} at={at} />;
+  // Nothing was asked on this phone, so there is nothing to look over either.
+  return step || doneHere().size ? <Ready /> : <Navigate to="/week" replace />;
 }
 
 function StepPage({ at }: { at: StartStep }) {

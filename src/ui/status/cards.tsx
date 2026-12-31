@@ -202,7 +202,7 @@ function Connection({ server }: { server: 'offline' | 'unreachable' }) {
   );
 }
 
-export const CARDS: Record<StateId, () => ReactNode> = {
+const CARDS: Record<StateId, () => ReactNode> = {
   storageFull: StorageFull,
   upgrade: Upgrade,
   reset: Reset,
@@ -226,3 +226,8 @@ export const CARDS: Record<StateId, () => ReactNode> = {
     </Card>
   ),
 };
+
+export function StateCard({ id }: { id: StateId }) {
+  const Body = CARDS[id];
+  return <Body />;
+}

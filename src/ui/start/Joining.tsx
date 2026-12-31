@@ -4,19 +4,33 @@ import type { Id } from '../../domain/types.ts';
 import { t } from '../../i18n/index.ts';
 import { getLang } from '../../i18n/lang.ts';
 import { rowId } from '../../sync/index.ts';
-import { Button, Field, Screen, Segments, StateView } from '../base/index.ts';
+import { Button, Field, LinkButton, Screen, Segments, StateView } from '../base/index.ts';
 import { usePort, useSnapshot } from '../port.ts';
+import { accountPath } from '../settings/paths.ts';
 import { NotSaved, useStore } from '../settings/save.tsx';
 import styles from '../settings/settings.module.css';
+import { StateCard, statesOf, useHeldSync } from '../status/index.ts';
 import { clearStart, markDone } from './progress.ts';
 
 /** Nothing is asked before everything has arrived, or this phone would ask again what the other answered. */
 export function Waiting() {
-  const server = useSnapshot((s) => s.sync.server);
+  const sync = useHeldSync();
+  const { server } = sync;
   const cut = server === 'offline' || server === 'unreachable';
+  // What does not pass by itself.
+  const stop = statesOf({ sync }).find((id) => id === server && !cut && id !== 'restored');
   return (
-    <Screen title={t('ui.start.waiting')}>
-      {cut ? (
+    <Screen
+      title={t(stop ? 'ui.status' : 'ui.start.waiting')}
+      actions={
+        <LinkButton variant="quiet" to={accountPath('sign-out')}>
+          {t('ui.settings.signOut')}
+        </LinkButton>
+      }
+    >
+      {stop ? (
+        <StateCard id={stop} />
+      ) : cut ? (
         <StateView text={t(server === 'offline' ? 'ui.start.waitOffline' : 'ui.start.waitUnreachable')} />
       ) : (
         <>

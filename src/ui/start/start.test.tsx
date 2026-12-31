@@ -319,6 +319,40 @@ describe('the second phone', () => {
     await onPage('I am…');
   });
 
+  it.each(['/week', '/week/swap', '/list', '/settings', '/status', '/cook/x', '/start/ready', '/start'])(
+    'waits at %s while only a part has arrived, and then goes to the week',
+    async (path) => {
+      const port = createFakePort('noPlan');
+      port.set({ sync: { lastSync: null, server: 'syncing' } });
+      const router = show(port, path);
+      await onPage('One moment');
+      expect(text()).not.toMatch(/first week|Build/);
+      act(() => port.set({ sync: { server: 'ok', lastSync: `${FAKE_TODAY}T12:00:00Z` } }));
+      await waitFor(() => expect(router.state.location.pathname).toBe('/week'));
+    },
+  );
+
+  it('waits on after signing in again before everything had arrived', async () => {
+    const port = createFakePort('week');
+    port.set({ sync: { account: 'signInAgain', lastSync: null } });
+    show(port, '/week');
+    await onPage('Please sign in again');
+  });
+
+  it('says what stops the first load, and still lets go of the phone', async () => {
+    const port = createFakePort('secondPhone');
+    port.set({ sync: { lastSync: null, server: 'storageFull' } });
+    const router = show(port);
+    await onPage('How things stand');
+    expect(text()).toContain('This phone is full');
+    // Asked again each minute: nothing blinks.
+    act(() => port.set({ sync: { server: 'syncing' } }));
+    expect(title()).toBe('How things stand');
+    await userEvent.click(screen.getByRole('link', { name: 'Sign out' }));
+    await onPage('Sign out');
+    expect(router.state.location.pathname).toBe('/settings/account/sign-out');
+  });
+
   it('opened early, changes no answer the other phone has given', async () => {
     const port = createFakePort('firstStart');
     show(port);

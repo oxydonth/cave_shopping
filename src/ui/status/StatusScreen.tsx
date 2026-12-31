@@ -9,7 +9,7 @@ import { addDays } from '../model/logic.ts';
 import { unknownMeals } from '../model/unknown.ts';
 import { usePort, useSnapshot, useToday } from '../port.ts';
 import { problemText } from '../week/problemText.ts';
-import { CARDS } from './cards.tsx';
+import { StateCard } from './cards.tsx';
 import { useHeldSync } from './held.ts';
 import { LastSync } from './LastSync.tsx';
 import { Notices } from './Notices.tsx';
@@ -67,14 +67,11 @@ export function StatusScreen() {
       <div className={styles.stack}>
         {calm && <p>{t('ui.status.fine')}</p>}
         <LastSync />
-        {shown.map((id) => {
-          const Body = CARDS[id];
-          return (
-            <Place key={id} ended={!now.includes(id)}>
-              <Body />
-            </Place>
-          );
-        })}
+        {shown.map((id) => (
+          <Place key={id} ended={!now.includes(id)}>
+            <StateCard id={id} />
+          </Place>
+        ))}
         <UnknownDishes meals={unknown} swap />
         {broken.size > 0 && (
           <Card title={t('ui.status.broken')}>
