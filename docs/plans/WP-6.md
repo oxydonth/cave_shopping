@@ -291,6 +291,8 @@ Also: the lookup switch is off in a new household; `mainAction` for every row of
 ## 9. Contract change requests
 **Lactose-free versions:** the choice for milk, notes on dish, cooking page and list, "took the ordinary one": [lactose-free.md](lactose-free.md).
 
+**Cook around the meat on offer:** "Build around this", "Other meat", "Less often" and the setting "Dinners with meat or fish" in step A3. With `potStep` 2 the recipe page without a batch shows 4 servings instead of 2, calories per serving come from scale 2, and trial batches and "Only for me" start at scale 2: [cook-around.md](cook-around.md).
+
 1. **WP1, `PanelPlaces`:** `ListItemMenu: { item: ListItem }`, menu entries of a list row, filled by WP8 and WP10.
 2. **WP5, `finishShopping`:** `chain: string | null`, as in `ListItem`. Before WP7 there is no shop to name.
 

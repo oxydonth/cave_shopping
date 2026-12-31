@@ -248,6 +248,8 @@ Seeds used for tuning are listed in the test folder; tests use others. Long runs
 ## 11. Contract change requests
 **Lactose-free versions:** dishes are priced after `deriveSwaps`: [lactose-free.md](lactose-free.md).
 
+**Cook around the meat on offer:** `atLeast` and `meatDinners` as rules, step A4; without the first the search buries a meat offer. With `potStep` 2 the fast amounts use the calories of scale 2 divided by two, and buy for scale 2 or 4: [cook-around.md](cook-around.md).
+
 1. **WP10:** fill `carried` with the `later` needs of the running plan that fall on this trip, so both the comparison and the list contain them. Show `later` food in the result as "buy on the next trip" or "buy on the day".
 2. **WP4:** food for dinner on the next regular shopping day that would not keep goes into `later`, not into the freezer. The figures above assume this order.
 

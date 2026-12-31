@@ -223,6 +223,8 @@ All titles, brands and prices are invented.
 ## 6. Contract change requests
 **Lactose-free versions:** own lexicon entries and the first estimate: [lactose-free.md](lactose-free.md).
 
+**Cook around the meat on offer:** foods reached by a swap count as used, raw sausages are asked about, step A4: [cook-around.md](cook-around.md).
+
 1. **WP7, manual entry:** a chosen name that is in `sharedAliases` ("Dill") is still asked once, so "without asking" does not hold for those.
 2. **WP6 and WP10:** a list row whose match is `fatUnknown` shows "Offer does not state the fat. Take …".
 3. **WP10, `compareTrip`:** a trip may have several receipts, so "one receipt counts per plan and shop" should become all counted receipts of the same `planId`, `chain` and `trip`.

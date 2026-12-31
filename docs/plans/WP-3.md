@@ -338,6 +338,8 @@ Faults found in WP10's trial come back as invented examples: correct the recipe,
 
 **Lactose-free versions:** built-in recipes name only ordinary foods; one more row in the pool test: [lactose-free.md](lactose-free.md).
 
+**Cook around the meat on offer:** fourteen dishes, `MEAT_SWAPS` and the check rule `meatWord` in step A1. With `potStep` 2 the rules `band`, `plateWeight` and `pieces` calculate at scale 2 and divide by four, because scale 1 rounds half a chicken up to a whole one: [cook-around.md](cook-around.md).
+
 None open.
 
 ## 10. Questions for the owner

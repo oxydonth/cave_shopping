@@ -227,6 +227,8 @@ Long tests follow WP-1's `SIM_SIZE`. `small`: 40 weeks per setting, normal trip,
 ## 11. Contract change requests
 **Lactose-free versions:** `Batch.swaps`, `deriveSwaps`, `notFor`; owner of step L1: [lactose-free.md](lactose-free.md).
 
+**Cook around the meat on offer:** `aroundDishes`, `atLeast`, `potStep` and `meatDinners`, which the repair in step 5 of `buildWeek` must check too, in step A2. With `potStep` 2 these read scale 2, not 1: the proof and the score of `buildWeek`, the half-of-calories rule in `fitFor`, and `solve`, which then only chooses among scales 2, 4 and so on and leaves a rest: [cook-around.md](cook-around.md).
+
 None.
 
 ## 12. Questions for the owner

@@ -46,7 +46,7 @@ A package edits only its own folders, with these exceptions:
 - `server/app/routes.ts`: WP15 adds its line for `/api/barcode`, WP16 the one for `/status/`. In `deploy`, WP15 may add the network and secret of its lookup, and WP7 its job.
 - `src/ui/week/weekInput.ts` (WP6): WP13 adds the call of `planningScores`; until then ratings are `{}`.
 - A new dependency is listed in the plan and added in that package's own pull request.
-- Step L1 of [lactose-free.md](plans/lactose-free.md) is one pull request of WP4's builder after WP2, WP4 and WP5 are merged. It may edit their folders, `src/domain/types.ts` and WP5's first migration, as long as no real database exists.
+- Step L1 of [lactose-free.md](plans/lactose-free.md) is one pull request of WP4's builder after WP2, WP4 and WP5 are merged. It may edit their folders, `src/domain/types.ts` and WP5's first migration, as long as no real database exists. Under the same condition step A3 of [cook-around.md](plans/cook-around.md) may change the checks of `avoids` in WP5's tables file; later it needs a migration of its own.
 
 ## Types
 
@@ -78,6 +78,8 @@ interface Ingredient {
   retired?: true;              // resolves in existing plans, never chosen for new batches
   rawAnimal?: true;            // raw meat, poultry, mince or fish: strict dates and wording, never refrozen after thawing
   family?: string;             // varieties a person sees as one food, e.g. all kinds of onion
+  meat?: ('beef' | 'pork' | 'lamb' | 'poultry' | 'fish')[];           // only food that is meat or fish itself (mixed mince: beef and pork), not a jar
+                               // that contains some; for "never", "less often", swap notes and `meatDinners` (plans/cook-around.md)
   versionOf?: Id;              // a product of its own that replaces this food, such as lactose-free milk; one level only. Values, labels and family
                                // are inherited unless known. Built-in recipes never name one
   lactose?: 'butter' | 'ripened' | 'hidden' | 'free';                // only with the label `lactose`. free = lactose-free product; the others =
@@ -115,6 +117,8 @@ interface Person { id: Id; dailyKcal: number; proteinMinG: number;
 interface Avoid {              // the food selector: what one person does not want to eat
   what: { ingredientId: Id } | { family: string };                   // family: every variety, also ones added later
   when: 'always' | 'raw' | 'cooked' }                                // raw: does not want it raw, cooked is fine
+// `what` may also be `{ meat }`, one value of `Ingredient.meat`. Person also has `lessOften?: Avoid['what'][]`: weekInput.ts lowers `ratings` of
+// dishes with it by 1, once and never below -1; a preference, never read by fitFor
 
 interface Batch { id: Id; recipeId: Id; scale: number; cookDate: DateStr; cooked?: boolean;   // recipeId, cooked and swaps merge together, cooked wins
   swaps?: Record<Id, Id> }           // recipe's food -> food used instead, for the whole pot, same edible grams and marks. A person may choose one
@@ -135,7 +139,12 @@ interface WeekInput { id: Id; weekStart: DateStr; shoppingDay: DateStr; people: 
   guests: GuestMeal[];         // `batchId` is ignored here and filled in by buildWeek
   timeLimits: Partial<Record<1 | 2 | 3 | 4 | 5 | 6 | 7, number>>;    // minutes.total for a batch cooked on that weekday
   ratings: Record<Id, number>;                                       // recipe to -1..1, a preference and never a rule
-  prefer?: Record<Id, number> }                                      // recipe to 0..1, how well it uses what is at home
+  prefer?: Record<Id, number>;                                       // recipe to 0..1, how well it uses what is at home
+  atLeast?: { dishes: { recipeId: Id; swaps?: Record<Id, Id> }[];    // "build around this" (plans/cook-around.md): `count` of these are cooked as
+    count: number; until?: DateStr }[];                              // dinner or lunch, the first by `until`, kept ones count; missed only in `closest`:
+                               // `atLeastMissed`. `swaps` = the meat a person chose. The planners never choose another meat themselves
+  meatDinners?: { min: number; max: number } }                       // dinners at home with food that has `meat`, per week, kept ones included; each dinner
+                               // out lowers min by one. After safety, calories and atLeast, before ratings and price; missed: warning `meatDinnersMissed`
 interface Problem { code: string; severity: 'error' | 'warning';    // codes are listed in WP-4; never finished sentences
   personId?: Id; date?: DateStr; slot?: Slot; batchId?: Id; recipeId?: Id; ingredientId?: Id;
   actual?: number; limit?: number }
@@ -165,6 +174,7 @@ interface CookLog { batchId: Id; group: string | null; cookedOn: DateStr; netGra
 interface Settings { shoppingWeekday: 1 | 2 | 3 | 4 | 5 | 6 | 7; aisleOrder: Aisle[];
   holidayRegion: string | null;                                      // private; decides public holidays
   timeLimits: WeekInput['timeLimits']; monthlyBudgetCents: number | null;
+  meatDinners: { min: number; max: number } | null;                  // 0..7, default null = off; plans/cook-around.md
   secondShopCents: number;     // default 800: least saving for an extra trip or shop
   spoilWeight: number;         // default 2: how strongly food that would spoil at home is used first
   freezerWeek: { weekStart: DateStr; grams: number } | null;   // limit for one week: "Freezer is full" stores 0, "Does not fit" what
@@ -216,11 +226,17 @@ aliases: Record<Id, string[]>;                         // src/data/ingredients/a
 FAMILIES: { id: string; de: string; en: string }[];                               // food selector; Persian labels from WP14
 VINEGAR: { itself: Avoid['what'][]; contains: Id[] };                            // offered when someone excludes alcohol
 AISLES: { id: Aisle; de: string; en: string }[];   attribution: string;           // WP6 must show the attribution
+MEAT_SWAPS: { from: Id; to: Id; recipes: 'all' | Id[] }[];                         // src/data/recipes/swaps.ts, built-in dishes only:
+                                                       // the only meats a person may put into `Batch.swaps`; times and steps stay true
 // WP4
+aroundDishes(ingredientId, recipes, people, ingredients): { recipeId: Id; swaps?: Record<Id, Id> }[];   // for `atLeast`: dishes with this food, swaps included
+recipeMeat(recipe, ingredients, swaps?): NonNullable<Ingredient['meat']>;          // the kinds in one pot
 nutrition(recipe, scale, ingredients): { kcal; protein; fat; carbs; fibre };      // not proportional to scale: whole pieces
 batchItems(recipe, scale, ingredients): { ingredientId; grams; pieces?; group?; raw?; plate? }[];   // at most one `plate` row per ingredient and recipe
 mealNutrition(plan, mealKey, recipes, ingredients): { kcal; protein; fat; carbs; fibre };   // share x total is wrong once `without` is set;
                                // here and in itemsForBatch every id in `without` is left out, even if its `plate` mark was removed later
+potStep(recipe, ingredients): 2 | null;           // 2 = raw animal food with `pieceStep` is under one piece at scale 1 (half a chicken): every batch has scale 2, 4
+                               // and so on, and one serving is a quarter of scale 2, never half of scale 1. null = any scale. plans/cook-around.md
 itemsForBatch(plan, batchId, recipes, ingredients):
   { ingredientId: Id; grams: number; pieces?: number; group?: string; plate?: { mealKey: string; grams: number }[] }[];  // batchItems minus `without`, plus grams per meal for plate items;
                                // cooking screen, list and stock all use this one
@@ -232,7 +248,8 @@ deriveSwaps(plan, people, recipes, ingredients, today): { plan: WeekPlan; ask: {
                                // Due today or earlier: stored swaps stay, `ask` names foods whose version would be new; no answer = ordinary.
                                // Runs whenever the port calculates its snapshot; buildWeek, eatOut and WP9 call swapsFor for dishes they place
 notFor(recipe, swaps, person, ingredients): Id[];                                 // foods really in this pot that the person must not get; [] = fine
-validateWeek(plan, people, recipes, ingredients, opts?: { tripDay?: DateStr | null; stock?: StockItem[]; freezerGrams?: number }): Problem[];
+validateWeek(plan, people, recipes, ingredients, opts?: { tripDay?: DateStr | null; stock?: StockItem[]; freezerGrams?: number;
+  meatDinners?: WeekInput['meatDinners'] }): Problem[];
                                // later trip: fresh from that day; null = no trip, all must be covered; stock = what is at home counts
 buildWeek(input: WeekInput): { plan: WeekPlan } | { impossible: Problem[]; proven: boolean; closest: WeekPlan; problems: Problem[] };
                                // closest is always usable; problems are its own, every relaxation included; impossible says why
