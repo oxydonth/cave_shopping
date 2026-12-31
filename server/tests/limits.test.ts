@@ -3,7 +3,7 @@
 // how long it may take, a pool with no room, and the program's own end.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { connect, createServer, type AddressInfo, type Server, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -175,7 +175,12 @@ describe('how long a request may take', () => {
     expect(LIMITS.requestTimeout).toBe(30_000);
     expect(LIMITS.headersTimeout).toBeLessThanOrEqual(LIMITS.requestTimeout);
     // The same at a twentieth of the times.
-    const limits = Object.fromEntries(Object.entries(LIMITS).map(([k, v]) => [k, v / 20])) as typeof LIMITS;
+    const limits = {
+      ...LIMITS,
+      headersTimeout: LIMITS.headersTimeout / 20,
+      requestTimeout: LIMITS.requestTimeout / 20,
+      connectionsCheckingInterval: LIMITS.connectionsCheckingInterval / 20,
+    };
     const server = appServer((request) => request.resume(), limits);
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
     open.push(async () => {
@@ -332,6 +337,32 @@ describe('the program', () => {
     const attacks = ['one', 'two', 'three'].map((login) => statusOf(socket, '/api/signin', login, body));
     expect(await Promise.all(attacks)).toEqual([413, 413, 413]);
     expect(await statusOf(socket, '/', 'one')).toBe(200);
+  }, 30_000);
+
+  it('takes three thousand requests without a session, far below its memory', async () => {
+    const { program, socket } = await started(['--max-old-space-size=80']);
+    const many = Array.from({ length: 3 * 1000 }, () => statusOf(socket, '/api/me', 'one'));
+    const statuses = await Promise.all(many);
+    // Answered, or closed because too many were open.
+    expect(statuses.filter((status) => status !== 401 && status !== 0)).toEqual([]);
+    const peak = /VmHWM:\s+(\d+)/.exec(readFileSync(`/proc/${program.pid}/status`, 'utf8'))![1];
+    console.log('MEASURED', statuses.filter((c) => c === 401).length, peak);
+    // In kB; the container has 160 MB.
+    expect(Number(peak)).toBeLessThan(130 * 1024);
+    expect(await statusOf(socket, '/', 'one')).toBe(200);
+  }, 60_000);
+
+  it('closes a connection beyond the most it holds', async () => {
+    const { socket } = await started();
+    let closed = 0;
+    const idle = Array.from({ length: LIMITS.maxConnections + 20 }, () => {
+      const made = connect(socket);
+      made.on('error', () => {});
+      made.on('close', () => closed++);
+      return made;
+    });
+    open.push(async () => idle.forEach((made) => made.destroy()));
+    await expect.poll(() => closed).toBe(20);
   }, 30_000);
 
   it('ends at once when told to, also with a connection to the database open', async () => {

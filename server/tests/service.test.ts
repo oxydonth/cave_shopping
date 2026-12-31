@@ -559,6 +559,62 @@ async function busyIsNoTry(s: Served, from: Phone, release: () => void): Promise
   expect((await signIn(s, from, 'person-a')).body).toEqual({ result: 'ok' });
 }
 
+// Before the database is asked -----------------------------------------------------
+
+/** A database that notes its transactions, each of which first waits for `wait`. */
+function watched(wait: () => Promise<unknown> = async () => {}) {
+  let asked = 0;
+  const wrap = wrapping((transaction) => (fn) => {
+    asked++;
+    // Inside the transaction: the connection is busy meanwhile.
+    return transaction(async (query) => {
+      await wait();
+      return fn(query);
+    });
+  });
+  return { wrap, asked: () => asked };
+}
+
+const invented = (login: string): Phone => ({ login, cookie: randomBytes(32).toString('base64url') });
+
+describe('the database is asked', () => {
+  it('nothing for a request without a session number', async () => {
+    const database = watched();
+    const s = await serve({}, database.wrap);
+    const replies = await Promise.all(
+      Array.from({ length: 400 }, () => call(s, phone('login of person-a'), '/api/me')),
+    );
+    expect(new Set(replies.map((reply) => reply.status))).toEqual(new Set([401]));
+    expect(database.asked()).toBe(0);
+  }, 30_000);
+
+  it('by four requests of one network account at once, not by more', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((done) => (release = done));
+    const database = watched(() => gate);
+    const s = await serve({}, database.wrap);
+    const statuses: number[] = [];
+    const forty = Array.from({ length: 40 }, () =>
+      call(s, invented('login of person-a'), '/api/me').then((reply) => statuses.push(reply.status)),
+    );
+    await expect.poll(() => statuses.length).toBe(36);
+    expect(database.asked()).toBe(4);
+    release();
+    await Promise.all(forty);
+    expect(statuses.sort()).toEqual([...Array(4).fill(401), ...Array(36).fill(503)]);
+  }, 30_000);
+
+  it('so little by a flood that the other person signs in as usual', async () => {
+    const database = watched(() => new Promise((done) => setTimeout(done, 30)));
+    const s = await serve({}, database.wrap);
+    const flood = Array.from({ length: 400 }, () => call(s, invented('login of person-a'), '/api/me'));
+    const began = Date.now();
+    expect((await signIn(s, phone('login of person-b'), 'person-b')).body).toEqual({ result: 'ok' });
+    expect(Date.now() - began).toBeLessThan(3_000);
+    await Promise.all(flood);
+  }, 60_000);
+});
+
 // A pool that runs short ----------------------------------------------------------
 
 /** A pool that has only so many connections for what follows `give(n)`. */

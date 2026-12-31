@@ -63,8 +63,8 @@ export function createService(options: Options) {
   const { database, key, log } = options;
   const rules = { ...RULES, ...options.rules };
   const places = options.places ?? hashPlaces(options.derive);
-  // Small bodies need little room; a phone sends its rows one call at a time.
-  const smallRoom = room(32, 4);
+  // Requests at work, and bodies of many rows: a phone sends those one at a time.
+  const atWork = room(32, 4);
   const largeRoom = room(2, 1);
   const headers = options.headers ?? [];
   let safe = false;
@@ -92,7 +92,11 @@ export function createService(options: Options) {
     return objectIn(sent);
   }
 
-  /** Every check that needs no body comes first. `done` frees what was taken. */
+  /**
+   * Every check that needs no body comes first, and every one that needs no
+   * database before those that do. `done` frees what was taken. A request that
+   * stays open (`/api/live`) must give its place back before it streams.
+   */
   async function answer(request: IncomingMessage, path: string, done: (() => void)[]) {
     const route = API.find((r) => r.method === request.method && r.path === path);
     if (!route) throw new Refused(404, 'unknown');
@@ -105,8 +109,13 @@ export function createService(options: Options) {
     }
     const number = rules.cookie(request);
     if (number === undefined) throw new Refused(400, 'request');
+    // Without a number there is no session to ask about.
+    if (number === null && !route.open) throw new Refused(401, 'signed_out');
     if (route.stores && options.status().full) throw new Refused(507, 'full');
-    if (key === null || !(await check())) throw new Refused(503, 'unavailable');
+    if (key === null) throw new Refused(503, 'unavailable');
+    // Taken before the database is asked, so that nobody floods it.
+    done.push(atWork(login));
+    if (!(await check())) throw new Refused(503, 'unavailable');
 
     const network = rules.network(key, login);
     const token =
@@ -136,7 +145,7 @@ export function createService(options: Options) {
       renewed = found.renewed;
     }
 
-    if (route.method === 'POST') done.push((route.large ? largeRoom : smallRoom)(login));
+    if (route.large) done.push(largeRoom(login));
     const call: Call = {
       body: route.method === 'POST' ? await received(request, route.large === true) : {},
       network,
