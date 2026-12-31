@@ -185,6 +185,8 @@ Remove a leading "je" and "z. B.", use the part before "oder", then take the fir
 | `Packung`, `Becher` with a base price | price ÷ highest base price ÷ `packCount`, rounded to 5 g, under 50 g to 1 g, under 20 g `null`: the printed price is rounded to cents |
 | anything else | `null` |
 
+A jar or tin (Glas, Dose and their compounds) has a pack only where a base price of the same kind of unit agrees with it: its printed weight may be the gross one.
+
 With g and ml, a point before three digits groups thousands ("1.000 g"); with kg and l it is a decimal point. A drained weight replaces the pack weight, because the printed base price refers to it. Then `priceCents` ÷ `packCount` ÷ pack is compared with the printed base price (3% tolerance). On disagreement the pack becomes `null`; the offer stays.
 
 ### Food filter
@@ -200,6 +202,8 @@ With g and ml, a point before three digits groups thousands ("1.000 g"); with kg
 | Amount | current page: food offers under 40, or under 40% of the median of the last eight stored runs. Aldi preview: under 20 |
 | Prices | over 10% without a price, or under 90% agreement with the base price (from 20 comparisons) |
 | Items | over 10% in `badItems`; no offer valid in the page's week (this week, for the preview the next) is `wrongWeek` |
+
+A single bad item makes a week `partial`; watch in real use how often that happens.
 
 **Food count:** amount and thinness count the food articles with an offer in the page's week (`weekFood`), so a page read in a later week fails. A run stores this count.
 

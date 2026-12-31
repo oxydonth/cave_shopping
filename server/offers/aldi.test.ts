@@ -74,6 +74,17 @@ describe('fields', () => {
     expect(only({ ...jar, drainedWeightValue: 250, drainedWeightUnit: 'g oder 300 g' }).pack).toBeNull();
   });
 
+  it('gives a jar no pack where the mark of the drained weight is gone', () => {
+    const offer = only({
+      salesUnit: '580-ml-Glas',
+      drainedWeightValue: 250,
+      drainedWeightUnit: 'g',
+      basePrice: [{ basePriceValue: 4, basePriceScale: 'kg (ATG)' }],
+    });
+    expect(offer.pack).toBeNull();
+    expect(only({ salesUnit: '425-g-Dose', basePrice: [] }).pack).toBeNull();
+  });
+
   it('leaves out and counts a price with a condition', () => {
     const html = aldiPage('current', [day([aldiProduct()])]).replace(
       '\\"priceValue\\":1,\\"basePrice\\":[{\\"basePriceValue\\":2,\\"basePriceScale\\":\\"kg\\"}],\\"validFromLocalDate',

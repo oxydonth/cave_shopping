@@ -131,9 +131,20 @@ export interface PackResult {
 }
 
 const TOLERANCE = 0.03;
+// a jar or tin, also as the end of a compound: what it holds is often drained
+const JAR_OR_TIN = /(?:glas|gläser|dosen?)(?![\p{L}])/iu;
 
-/** The pack of an offer: its text, helped and checked by the printed base price. */
-export function resolvePack({ text, priceCents, packCount, base, drainedGrams }: PackSource): PackResult {
+/**
+ * The pack of an offer: its text, helped and checked by the printed base price. For a
+ * jar or tin the weight or volume of the text may be the gross one, so it counts only
+ * where a base price of the same kind of unit agrees with it.
+ */
+export function resolvePack(source: PackSource): PackResult {
+  const result = anyPack(source);
+  return JAR_OR_TIN.test(source.text) && !result.agreed ? { ...result, pack: null } : result;
+}
+
+function anyPack({ text, priceCents, packCount, base, drainedGrams }: PackSource): PackResult {
   const { rest, example } = split(text);
   let found = drainedGrams ? pack(drainedGrams, 'g') : parsePack(text);
   if (!found && base) {

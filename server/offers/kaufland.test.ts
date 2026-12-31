@@ -72,6 +72,11 @@ describe('fields', () => {
     expect([result.noPack, result.baseChecked, result.baseAgreed]).toEqual([1, 1, 0]);
   });
 
+  it('gives a jar or tin no pack where its base price is gone', () => {
+    expect(only({ unit: 'je 425-g-Dose', basePrice: '' }).pack).toBeNull();
+    expect(only({ unit: 'je 250-ml-Glas', basePrice: '(1 kg = 4.00)' }).pack).toBeNull();
+  });
+
   it('uses the drained weight, and no pack where it cannot be read', () => {
     const jar = { unit: 'je 425-g-Glas', price: 1 };
     expect(only({ ...jar, basePrice: 'Abtropfgewicht 250 g (1 kg = 4.00)' }).pack?.amount).toBe(250);

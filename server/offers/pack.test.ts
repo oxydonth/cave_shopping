@@ -122,6 +122,30 @@ describe('resolvePack', () => {
 
   it('does not compare pieces or different units', () => {
     expect(resolve('6er-Packung', 199)).toEqual({ pack: pieces(6), compared: false, agreed: false });
-    expect(resolve('250-ml-Glas', 199)).toEqual({ pack: ml(250), compared: false, agreed: false });
+    expect(resolve('250-ml-Flasche', 199)).toEqual({ pack: ml(250), compared: false, agreed: false });
+  });
+
+  it.each([
+    '250-g-Glas',
+    'je 425-g-Dose',
+    '250-ml-Glas',
+    '2 x 200-g-Gläser',
+    '330-ml-Getränkedose',
+    '4 x 0,25-l-Dosen',
+    '400-g-Konservendose',
+    'je 185-g-Dose/Tube',
+    '6er-Glas',
+  ])('gives %j no pack without a comparable base price', (text) => {
+    expect(resolvePack({ text, priceCents: 199, packCount: 1, base: null }).pack).toBeNull();
+    // a price per kilogram says nothing about millilitres or pieces
+    if (!/[\d-]g-/.test(text)) expect(resolve(text, 199).pack).toBeNull();
+  });
+
+  it('gives a jar or tin its pack where the base price agrees', () => {
+    expect(resolve('250-g-Glas', 125).pack).toEqual(g(250));
+    expect(resolve('250-ml-Dose', 100, per('ml', 4)).pack).toEqual(ml(250));
+    const drained = { text: '425-ml-Dose', priceCents: 115, packCount: 1, drainedGrams: 230 };
+    expect(resolvePack({ ...drained, base: per('g', 5) }).pack).toEqual(g(230));
+    expect(resolvePack({ ...drained, base: null }).pack).toBeNull();
   });
 });
