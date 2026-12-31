@@ -5,6 +5,8 @@ import path from 'node:path';
 /** Every host an http(s) address in a release may name. Add to it only after a look. */
 export const HOSTS = new Set<string>([
   'bit.ly', // workbox: the address in an error message
+  'creativecommons.org', // the licence of the food values, which must be linked
+  'doi.org', // the nutrition table the food values come from
   'json-schema.org', // zod: names of JSON Schema drafts
   'localhost', // react-router: a base for parsing relative addresses
   'react.dev', // React: addresses in error messages
