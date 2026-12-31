@@ -52,9 +52,13 @@ export async function start(file: string, reuse?: string) {
   };
 }
 
-export function get(socketPath: string, urlPath: string): Promise<{ status: number; body: string }> {
+export function get(
+  socketPath: string,
+  urlPath: string,
+  headers: Record<string, string> = {},
+): Promise<{ status: number; body: string }> {
   return new Promise((resolve, reject) => {
-    request({ socketPath, path: urlPath }, (response) => {
+    request({ socketPath, path: urlPath, headers }, (response) => {
       let body = '';
       response.on('data', (chunk) => (body += chunk));
       response.on('end', () => resolve({ status: response.statusCode!, body }));

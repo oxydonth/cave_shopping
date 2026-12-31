@@ -46,8 +46,11 @@ describe('release package', () => {
       version,
       commit: expect.stringMatching(/^[0-9a-f]{40}$/),
       storeVersion: STORE_VERSION,
-      api: SERVES_API,
+      api: true,
     });
+    // A server that answers /api/ needs its database.
+    expect(SERVES_API).toBe(true);
+    expect(readdirSync(path.join(unpacked, 'migrations'))).toContain('roles.sql');
   });
 
   it('comes with its checksum', () => {
@@ -134,9 +137,15 @@ describe('the first server', () => {
     }
   });
 
-  it('answers /api/ only to who comes through the private network', async () => {
-    expect((await get(server.socket, '/api/me')).status).toBe(403);
-  });
+  // As the server's update asks it, without a database (WP-16).
+  it.each(['/api/me', '/api/live'])(
+    'answers %s only to who comes through the private network',
+    async (path) => {
+      expect((await get(server.socket, path)).status).toBe(403);
+      const known = { 'tailscale-user-login': 'invented' };
+      expect((await get(server.socket, path, known)).status).toBe(401);
+    },
+  );
 
   it('opens its socket to the owner and the group only', () => {
     expect(execFileSync('stat', ['-c', '%a', server.socket], { encoding: 'utf8' }).trim()).toBe('660');
