@@ -1,22 +1,77 @@
-// Also for the meal sheet (step 2b). Example of `cookBatch`.
+// "Mark as cooked", for the cooking pages and for the meal sheet (step 2b). Once the
+// batch is cooked it says so, with the panels that ask how it was.
+import { useState } from 'react';
+import { SlotPanels } from '../../app/SlotPanels.tsx';
+import type { CookLog, Id } from '../../domain/types.ts';
+import { formatDate } from '../../i18n/format.ts';
 import { t } from '../../i18n/index.ts';
-import { Button, showBar } from '../base/index.ts';
+import { Button, showBar, type ButtonVariant } from '../base/index.ts';
 import { cookUses } from '../model/inventory.ts';
-import { newId, usePort, useToday } from '../port.ts';
+import { diffDays } from '../model/logic.ts';
+import { findBatch } from '../model/recipeView.ts';
+import { newId, usePort, useSnapshot, useToday } from '../port.ts';
+import styles from './recipe.module.css';
 
-export function MarkCooked({ batchId }: { batchId: string }) {
+/** For 3 days the question stays; after that the meal is history. */
+const ASK_DAYS = 3;
+
+export function MarkCooked({
+  batchId,
+  logs,
+  variant,
+  disabled,
+}: {
+  batchId: Id;
+  /** The weighed pots; without them one log that only says the day. */
+  logs?: Pick<CookLog, 'group' | 'netGrams' | 'potId'>[];
+  variant?: ButtonVariant;
+  disabled?: boolean;
+}) {
   const port = usePort();
   const today = useToday();
+  const [busy, setBusy] = useState(false);
+  const batch = useSnapshot((s) => findBatch(s.plans, batchId)?.batch);
+  const cookedOn = useSnapshot((s) => s.cookLogs.find((l) => l.batchId === batchId)?.cookedOn);
+  if (!batch) return null;
+
+  if (batch.cooked) {
+    const day = cookedOn ?? batch.cookDate;
+    return (
+      <div className={styles.cooked}>
+        <p role="status">{t('ui.recipe.cookedOn', { day: formatDate(day, 'weekday') })}</p>
+        {diffDays(day, today) < ASK_DAYS && (
+          <SlotPanels place="MealExtras" props={{ recipeId: batch.recipeId, date: day }} />
+        )}
+      </div>
+    );
+  }
+
   const mark = async () => {
     const s = port.getSnapshot();
-    const plan = s.plans.find((p) => p.batches.some((b) => b.id === batchId));
-    if (!plan) return;
-    const batches = cookUses(plan, [batchId], [], s.stock, s.recipes, s.ingredients, today);
+    const found = findBatch(s.plans, batchId);
+    if (!found) return;
+    const others = s.plans.filter((p) => p.id !== found.plan.id);
+    const batches = cookUses(found.plan, [batchId], others, s.stock, s.recipes, s.ingredients, today);
+    const weighed = logs?.length ? logs : [{ group: null, netGrams: null, potId: null }];
     const opId = newId();
-    // The store wants a log: it carries the day. Weighing fills the weight and pot.
-    const log = { batchId, group: null, cookedOn: today, netGrams: null, potId: null };
-    await port.dispatch({ opId, kind: 'cookBatch', batches, logs: [log] });
-    showBar({ message: t('ui.recipe.markedCooked'), undo: opId });
+    setBusy(true);
+    try {
+      await port.dispatch({
+        opId,
+        kind: 'cookBatch',
+        batches,
+        logs: weighed.map((log) => ({ ...log, batchId, cookedOn: today })),
+      });
+      showBar({ message: t('ui.recipe.markedCooked'), undo: opId });
+    } catch {
+      showBar({ message: t('ui.recipe.notSaved') });
+    } finally {
+      setBusy(false);
+    }
   };
-  return <Button onClick={() => void mark()}>{t('ui.recipe.cooked')}</Button>;
+  return (
+    <Button variant={variant} disabled={disabled || busy} onClick={() => void mark()}>
+      {t('ui.recipe.cooked')}
+    </Button>
+  );
 }

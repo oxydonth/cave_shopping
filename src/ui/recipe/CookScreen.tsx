@@ -1,31 +1,110 @@
-// Example only (step 2c).
+// Cooking: all steps on one page in large type, each with its amounts. A tap marks a
+// step as done; the screen stays on.
+import { useEffect, useState } from 'react';
 import { useParams } from 'react-router';
-import { t } from '../../i18n/index.ts';
-import { LinkButton, Screen } from '../base/index.ts';
-import { weighPath } from '../paths.ts';
-import { useSnapshot } from '../port.ts';
+import { t, tn } from '../../i18n/index.ts';
+import { Button, Card, LinkButton, ProductName, Screen, StateView } from '../base/index.ts';
+import { amountsKey } from '../model/recipeView.ts';
+import { recipePath, weighPath } from '../paths.ts';
+import { amountText, useSteps } from './Amounts.tsx';
+import { readCooking, writeCooking } from './cookStore.ts';
 import { MarkCooked } from './MarkCooked.tsx';
+import { DishTitle } from './DishTitle.tsx';
+import styles from './recipe.module.css';
+import { useDish } from './useDish.ts';
+import { useWakeLock } from './useWakeLock.ts';
 
 export function CookScreen() {
   const { batchId = '' } = useParams();
-  const recipe = useSnapshot((s) =>
-    s.recipes.get(s.plans.flatMap((p) => p.batches).find((b) => b.id === batchId)?.recipeId ?? ''),
-  );
+  // A new batch starts with its own ticks.
+  return <Cooking key={batchId} batchId={batchId} />;
+}
+
+function Cooking({ batchId }: { batchId: string }) {
+  const { s, recipe, items, batch, meals } = useDish(null, batchId);
+  const steps = useSteps(recipe, items, s.ingredients);
+  const wake = useWakeLock();
+  const key = recipe ? amountsKey(recipe, items) : '';
+  const [stored] = useState(() => readCooking(batchId));
+  // Ticks of another dish under the same batch id mean nothing.
+  const other = stored.amounts !== undefined && stored.amounts.split('|')[0] !== recipe?.id;
+  const [done, setDone] = useState<number[]>(other ? [] : (stored.done ?? []));
+  // What the cook has seen: a later change of the portions is said, never slipped in.
+  const [seen, setSeen] = useState(other || !stored.amounts ? key : stored.amounts);
+
+  useEffect(() => {
+    if (seen) writeCooking(batchId, { amounts: seen, done });
+  }, [batchId, seen, done]);
+
+  if (!recipe || !batch) {
+    return (
+      <Screen title={t('ui.recipe.cooking')} back="/week">
+        <StateView text={t('ui.recipe.unknown')} />
+      </Screen>
+    );
+  }
+
+  const toggle = (n: number) => {
+    const next = done.includes(n) ? done.filter((d) => d !== n) : [...done, n];
+    setDone(next);
+  };
+  const plate = items.filter((i) => i.plate);
+
   return (
     <Screen
-      title={t('ui.recipe.cooking')}
-      back="/week"
+      title={<DishTitle recipe={recipe} />}
+      back={recipePath(recipe.id, batchId)}
       actions={
         <LinkButton variant="main" to={weighPath(batchId)}>
-          {t('ui.recipe.weigh')}
+          {batch.cooked ? t('ui.recipe.portions') : t('ui.recipe.weigh')}
         </LinkButton>
       }
     >
-      <ol>
-        {recipe?.steps.map((step) => (
-          <li key={step}>{step}</li>
-        ))}
+      <p className={styles.wake} role="status">
+        {wake === 'on' ? t('ui.recipe.screenOn') : wake === 'refused' ? t('ui.recipe.screenMayOff') : ''}
+      </p>
+      {seen !== key && (
+        <Card title={t('ui.recipe.changed')}>
+          <p role="alert">{t('ui.recipe.changedText')}</p>
+          <Button onClick={() => setSeen(key)}>{t('ui.recipe.understood')}</Button>
+        </Card>
+      )}
+      {recipe.prepAhead && (
+        <Card title={tn('ui.recipe.ahead', recipe.prepAhead.hours)}>
+          <p>{recipe.prepAhead.text}</p>
+        </Card>
+      )}
+      <ol className={styles.steps} aria-label={t('ui.recipe.steps')}>
+        {steps.map((step, n) => {
+          const ticked = done.includes(n);
+          return (
+            <li key={n}>
+              <button type="button" className={styles.step} aria-pressed={ticked} onClick={() => toggle(n)}>
+                <span className={styles.stepNumber}>
+                  {ticked ? t('ui.recipe.stepDone', { n: n + 1 }) : t('ui.recipe.step', { n: n + 1 })}
+                </span>
+                <span lang="en" className={styles.stepText}>
+                  {step}
+                </span>
+              </button>
+            </li>
+          );
+        })}
       </ol>
+      {plate.length > 0 && (
+        <Card title={t('ui.recipe.onPlate')}>
+          {plate.map((item) => (
+            <p key={item.ingredientId} className={styles.plateLine}>
+              <ProductName ingredient={s.ingredients.get(item.ingredientId)} translate />{' '}
+              <strong className={styles.amount}>
+                {meals.length > 1
+                  ? t('ui.recipe.inAll', { amount: amountText(item.grams) })
+                  : amountText(item.grams)}
+              </strong>
+            </p>
+          ))}
+        </Card>
+      )}
       <MarkCooked batchId={batchId} />
     </Screen>
   );

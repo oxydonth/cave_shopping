@@ -1,0 +1,114 @@
+.dish {
+  margin: 0;
+  font-size: var(--text-row);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+.section h2 {
+  margin-block: var(--gap) 0;
+  font-size: var(--text-row);
+}
+
+.plates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The one signature of the look: a blue rim around a plate. */
+.plate {
+  flex: 1 1 8rem;
+  min-inline-size: 0;
+  box-sizing: border-box;
+  padding: 0.75rem;
+  border: 2px solid var(--action);
+  border-radius: 1.5rem;
+  background: var(--surface);
+  text-align: center;
+}
+
+.plate h3 {
+  margin: 0;
+  font-size: var(--text);
+}
+
+.mine {
+  flex-grow: 1.4;
+}
+
+.slot {
+  font-weight: 400;
+}
+
+.big {
+  margin: 0;
+  font-size: var(--text-heading);
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.mine .big {
+  font-size: var(--text-plate);
+}
+
+.parts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.parts li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 0.25rem;
+}
+
+.pot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.pot legend {
+  padding-inline: 0.25rem;
+  font-size: var(--text-row);
+  font-weight: 700;
+}
+
+.newPot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+.note p {
+  margin: 0;
+}
+
+.warn {
+  color: var(--warn);
+  font-weight: 700;
+}
+
+.quiet {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
