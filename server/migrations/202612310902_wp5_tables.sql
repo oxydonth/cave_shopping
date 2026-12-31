@@ -337,6 +337,71 @@ select private.register_table('manual_coverage', 55, '{chain,valid_on}', '{
   "coverage": ["status", "confirmed", "checked_at"]
 }');
 
+-- Weight, goals and what follows from them belong to one person. Weigh-ins can be
+-- shared; the rest is the owner's alone. Both people read the ratings.
+create table public.weight_entries (
+  person_id uuid not null,
+  date date not null,
+  kg numeric check (kg between 20 and 400)
+);
+select private.register_table('weight_entries', 80, '{person_id,date}', '{"kg": ["kg"]}',
+  owner => 'person_id', read => 'shareable');
+
+create table public.weight_prefs (
+  person_id uuid not null,
+  enabled boolean,
+  advice_on boolean,
+  height_cm numeric,
+  restart_on date,
+  declined_on date,
+  checked_kg numeric,
+  hidden_too_fast_until date,
+  hidden_falling_until date,
+  hidden_unplanned_until date,
+  hidden_underweight_until date
+);
+select private.register_table('weight_prefs', 81, '{person_id}', '{
+  "enabled": ["enabled"],
+  "adviceOn": ["advice_on"],
+  "height": ["height_cm"],
+  "restart": ["restart_on"],
+  "declined": ["declined_on", "checked_kg"],
+  "hiddenTooFast": ["hidden_too_fast_until"],
+  "hiddenFalling": ["hidden_falling_until"],
+  "hiddenUnplanned": ["hidden_unplanned_until"],
+  "hiddenUnderweight": ["hidden_underweight_until"]
+}', owner => 'person_id', read => 'owner');
+
+create table public.weight_goals (
+  person_id uuid not null,
+  date date not null,
+  goal text check (goal in ('none', 'lose', 'hold', 'gain'))
+);
+select private.register_table('weight_goals', 82, '{person_id,date}', '{"goal": ["goal"]}',
+  owner => 'person_id', read => 'owner');
+
+create table public.target_notes (
+  person_id uuid not null,
+  date date not null,
+  daily_kcal numeric,
+  buffer_kcal numeric,
+  accepted_from numeric,
+  answer text check (answer in ('accepted', 'seen'))
+);
+select private.register_table('target_notes', 83, '{person_id,date}', '{
+  "numbers": ["daily_kcal", "buffer_kcal", "accepted_from"],
+  "answer": ["answer"]
+}', owner => 'person_id', read => 'owner');
+
+create table public.ratings (
+  person_id uuid not null,
+  recipe_id text not null,
+  value smallint check (value between -1 and 1),
+  rated_on date not null
+);
+select private.register_table('ratings', 84, '{person_id,recipe_id}', '{"rating": ["value", "rated_on"]}',
+  owner => 'person_id');
+
 -- Written by the offer job only, through private.replace_offers.
 create table public.offers (
   chain text not null,

@@ -9,6 +9,7 @@ import {
   breakFunction,
   claim,
   contents,
+  ID,
   newId,
   own,
   personA,
@@ -122,7 +123,7 @@ async function strangersReachNothing(w: World): Promise<string[]> {
     }
     const calls: [string, string, unknown[]][] = [
       ['claims', 'select private.claim_person($1) as r', [personB]],
-      ['shares', 'select private.set_share($1, true) as r', ['t_weight']],
+      ['shares', 'select private.set_share($1, true) as r', ['weight_entries']],
       ['wipes', 'select private.wipe_household() as r', []],
       ['settles', 'select private.settle_wipe($1, true) as r', [[newId()]]],
       ['confirms', 'select private.password_confirm($1) as r', [newToken()]],
@@ -227,9 +228,10 @@ async function catalogue(db: PGlite): Promise<string[]> {
   );
 
   for (const name of TABLE_NAMES) {
-    // Tables of later packages come with their own migrations.
-    if (TABLES[name].position < 59 && !tables.has(name)) wrong.push(`${name} is missing`);
-    if (name.startsWith('offer') && !tables.has(name)) wrong.push(`${name} is missing`);
+    // The rest come with the migrations of their own packages.
+    const { position } = TABLES[name];
+    const here = position < 59 || position >= 80;
+    if (here && !tables.has(name)) wrong.push(`${name} is missing`);
   }
 
   for (const { name, rls, columns, triggers } of present) {
@@ -281,7 +283,7 @@ async function catalogue(db: PGlite): Promise<string[]> {
       if (t.read_by !== def.read) wrong.push(`${name}: readers differ from tables.ts`);
       if ((t.owner_column !== null) !== def.owner) wrong.push(`${name}: owner differs from tables.ts`);
       if (t.writer !== def.writer) wrong.push(`${name}: writer differs from tables.ts`);
-    } else if (!name.startsWith('t_')) {
+    } else {
       wrong.push(`${name} is not in tables.ts`);
     }
 
@@ -362,7 +364,7 @@ async function catalogue(db: PGlite): Promise<string[]> {
 
 const kilos = async (w: World, who: 'a' | 'b', since = 0) => {
   const reply = await pull(w.db, w[who], since);
-  return reply.rows.filter((r) => r.table === 't_weight').map((r) => Number(r.row.kg));
+  return reply.rows.filter((r) => r.table === 'weight_entries').map((r) => Number(r.row.kg));
 };
 
 /** A writes down weight and height; B must see nothing of it unless A shares. */
@@ -374,7 +376,7 @@ async function weightStaysPrivate(w: World): Promise<string[]> {
 
   expectThat((await kilos(w, 'b')).join() === '72.5', 'B sees weight that is not shared');
   const [direct] = await asUser(w.db, w.b, () =>
-    rows<{ n: number }>(w.db, 'select count(*)::int as n from public.t_weight where person_id = $1', [
+    rows<{ n: number }>(w.db, 'select count(*)::int as n from public.weight_entries where person_id = $1', [
       personA,
     ]),
   );
@@ -382,18 +384,18 @@ async function weightStaysPrivate(w: World): Promise<string[]> {
 
   // B guesses the id: B gets a row of their own, A's stays.
   const mine = { person_id: personB, date: '2027-01-04', kg: 80 };
-  await push(w.db, w.b, [sent('t_weight', '10000000-0000-4000-8000-000000000001', mine, ['kg'])]);
+  await push(w.db, w.b, [sent('weight_entries', ID.weightA, mine, ['kg'])]);
   const theirs = await push(w.db, w.b, [
-    sent('t_weight', '10000000-0000-4000-8000-000000000001', { ...mine, person_id: personA }, ['kg']),
+    sent('weight_entries', ID.weightA, { ...mine, person_id: personA }, ['kg']),
   ]);
   expectThat(theirs.rejected[0]?.code === '42501', 'B writes for A');
   expectThat((await kilos(w, 'a')).join() === '61.5', 'B changed or A sees the other’s unshared weight');
 
   heard.length = 0;
   await push(w.db, w.a, [
-    sent('t_weight', newId(), { person_id: personA, date: '2027-01-05', kg: 61 }, ['kg']),
+    sent('weight_entries', newId(), { person_id: personA, date: '2027-01-05', kg: 61 }, ['kg']),
   ]);
-  await push(w.db, w.a, [sent('t_prefs', newId(), { person_id: personA, height_cm: 172 }, ['height'])]);
+  await push(w.db, w.a, [sent('weight_prefs', newId(), { person_id: personA, height_cm: 172 }, ['height'])]);
   await new Promise((done) => setTimeout(done, 20));
   expectThat(
     heard.length === 2 && heard.every((p) => p === `person:${personA}`),
@@ -401,8 +403,8 @@ async function weightStaysPrivate(w: World): Promise<string[]> {
   );
 
   const cursor = (await pull(w.db, w.b)).next;
-  expectThat((await setShare(w.db, w.b, 't_prefs', true)) === false, 'a private table can be shared');
-  expectThat(await setShare(w.db, w.a, 't_weight', true), 'sharing is refused');
+  expectThat((await setShare(w.db, w.b, 'weight_prefs', true)) === false, 'a private table can be shared');
+  expectThat(await setShare(w.db, w.a, 'weight_entries', true), 'sharing is refused');
   const resent = await kilos(w, 'b', cursor);
   expectThat(
     resent.includes(61.5) && resent.includes(61),
@@ -410,15 +412,15 @@ async function weightStaysPrivate(w: World): Promise<string[]> {
   );
   const seen = await pull(w.db, w.b);
   expectThat(
-    !seen.rows.some((r) => r.table === 't_prefs' && r.row.person_id === personA),
+    !seen.rows.some((r) => r.table === 'weight_prefs' && r.row.person_id === personA),
     'B sees A’s height',
   );
   const written = await push(w.db, w.b, [
-    sent('t_weight', '10000000-0000-4000-8000-000000000001', { ...mine, person_id: personA }, ['kg']),
+    sent('weight_entries', ID.weightA, { ...mine, person_id: personA }, ['kg']),
   ]);
   expectThat(written.rejected[0]?.code === '42501', 'B writes while A shares');
 
-  await setShare(w.db, w.a, 't_weight', false);
+  await setShare(w.db, w.a, 'weight_entries', false);
   expectThat(!(await kilos(w, 'b')).includes(61.5), 'B still reads after sharing stopped');
   await stop();
   return wrong;
@@ -427,17 +429,17 @@ async function weightStaysPrivate(w: World): Promise<string[]> {
 async function ratingsBelongToOne(w: World): Promise<string[]> {
   const wrong: string[] = [];
   const seen = await pull(w.db, w.b);
-  if (!seen.rows.some((r) => r.table === 't_ratings')) wrong.push('B does not see the rating of A');
-  const theirs = { person_id: personA, recipe_id: 'soup', value: -1 };
+  if (!seen.rows.some((r) => r.table === 'ratings')) wrong.push('B does not see the rating of A');
+  const theirs = { person_id: personA, recipe_id: 'lentil-stew', value: -1, rated_on: '2027-01-05' };
   const reply = await push(w.db, w.b, [
-    sent('t_ratings', '10000000-0000-4000-8000-000000000004', theirs, ['rating'], stamp(Date.now())),
-    sent('t_ratings', newId(), theirs, ['rating']),
+    sent('ratings', ID.ratingA, theirs, ['rating'], stamp(Date.now())),
+    sent('ratings', newId(), theirs, ['rating']),
   ]);
   if (reply.rows.length > 0 || reply.rejected.some((r) => r.code !== '42501')) wrong.push('B rates for A');
   const changed = await touched(
     (fn) => asUser(w.db, w.b, fn),
     w.db,
-    'update public.t_ratings set value = -1, stamps = $1 where person_id = $2',
+    'update public.ratings set value = -1, stamps = $1 where person_id = $2',
     [{ rating: stamp(Date.now(), 2), life: stamp() }, personA],
   );
   if (changed > 0) wrong.push('B updates A’s rating');
@@ -595,7 +597,7 @@ const BROKEN: Broken[] = [
   {
     what: 'weight under the household rule',
     check: weightStaysPrivate,
-    break: sql(`alter policy r on public.t_weight using (${household})`),
+    break: sql(`alter policy r on public.weight_entries using (${household})`),
   },
   {
     what: 'a signal for the whole household',
@@ -617,8 +619,8 @@ const BROKEN: Broken[] = [
     what: 'ratings writable by both',
     check: ratingsBelongToOne,
     break: sql(
-      `alter policy i on public.t_ratings with check (${household});
-       alter policy u on public.t_ratings using (${household}) with check (${household})`,
+      `alter policy i on public.ratings with check (${household});
+       alter policy u on public.ratings using (${household}) with check (${household})`,
     ),
   },
 ];

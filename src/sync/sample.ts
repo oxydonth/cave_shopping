@@ -291,11 +291,30 @@ const rows: Sampled = {
   trial_entries: { row: { kind: 'note', date: '2027-01-04', ref: 'r1', data: { minutes: 5 } } },
   weight_entries: { row: { personId: ids.personA, date: '2027-01-04', kg: 61.5 } },
   weight_prefs: {
-    row: { personId: ids.personA, enabled: true, adviceOn: false, heightCm: 171, restartOn: null },
+    row: {
+      personId: ids.personA,
+      enabled: true,
+      adviceOn: false,
+      heightCm: 171,
+      restartOn: null,
+      declinedOn: '2027-01-04',
+      checkedKg: 60.5,
+      hiddenTooFastUntil: '2027-02-01',
+      hiddenFallingUntil: '2027-02-02',
+      hiddenUnplannedUntil: '2027-02-03',
+      hiddenUnderweightUntil: '2027-02-04',
+    },
   },
   weight_goals: { row: { personId: ids.personA, date: '2027-01-04', goal: 'hold' } },
   target_notes: {
-    row: { personId: ids.personA, date: '2027-01-04', dailyKcal: 2222, bufferKcal: 111, answer: 'seen' },
+    row: {
+      personId: ids.personA,
+      date: '2027-01-04',
+      dailyKcal: 2222,
+      bufferKcal: 111,
+      acceptedFrom: 2111,
+      answer: 'accepted',
+    },
   },
   ratings: { row: { personId: ids.personA, recipeId: 'lentil-stew', value: 1, ratedOn: '2027-01-04' } },
 };

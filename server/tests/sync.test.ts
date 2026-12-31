@@ -6,6 +6,7 @@ import {
   contents,
   newId,
   own,
+  personA,
   prepare,
   pull,
   push,
@@ -134,6 +135,14 @@ async function oneBadRow(w: World): Promise<void> {
     table: sent('no_such_table', newId(), {}, []),
     server: sent('offers', newId(), { chain: 'shop-a' }, []),
     foreign: sent('pots', newId(), { household_id: w.other }, []),
+    // A suggestion is accepted or seen; a rating has its day.
+    declined: sent(
+      'target_notes',
+      newId(),
+      { person_id: personA, date: '2027-01-05', answer: 'declined' },
+      [],
+    ),
+    undated: sent('ratings', newId(), { person_id: personA, recipe_id: 'soup', value: 1 }, ['rating']),
   };
   const sentRows = [good(), ...Object.values(bad).flatMap((row) => [row, good()]), 7];
   const reply = await push(w.db, w.a, sentRows);
@@ -147,6 +156,8 @@ async function oneBadRow(w: World): Promise<void> {
       '22P02',
       '22P02',
       '22P05',
+      '23502',
+      '23514',
       '23514',
       '42501',
       'read_only',

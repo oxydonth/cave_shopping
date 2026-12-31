@@ -266,6 +266,12 @@ export interface Rows {
     adviceOn: boolean | null;
     heightCm: number | null;
     restartOn: DateStr | null;
+    declinedOn: DateStr | null;
+    checkedKg: number | null;
+    hiddenTooFastUntil: DateStr | null;
+    hiddenFallingUntil: DateStr | null;
+    hiddenUnplannedUntil: DateStr | null;
+    hiddenUnderweightUntil: DateStr | null;
   };
   weight_goals: { personId: Id; date: DateStr; goal: 'none' | 'lose' | 'hold' | 'gain' | null };
   target_notes: {
@@ -273,7 +279,8 @@ export interface Rows {
     date: DateStr;
     dailyKcal: number | null;
     bufferKcal: number | null;
-    answer: 'accepted' | 'declined' | 'seen' | null;
+    acceptedFrom: number | null;
+    answer: 'accepted' | 'seen' | null;
   };
   ratings: { personId: Id; recipeId: Id; value: -1 | 0 | 1; ratedOn: DateStr };
 }
@@ -554,7 +561,17 @@ export const TABLES: { [T in TableName]: TableDef<T> } = {
   weight_prefs: table(
     81,
     ['personId'],
-    { enabled: ['enabled'], adviceOn: ['adviceOn'], height: ['heightCm'], restart: ['restartOn'] },
+    {
+      enabled: ['enabled'],
+      adviceOn: ['adviceOn'],
+      height: ['heightCm'],
+      restart: ['restartOn'],
+      declined: ['declinedOn', 'checkedKg'],
+      hiddenTooFast: ['hiddenTooFastUntil'],
+      hiddenFalling: ['hiddenFallingUntil'],
+      hiddenUnplanned: ['hiddenUnplannedUntil'],
+      hiddenUnderweight: ['hiddenUnderweightUntil'],
+    },
     ['personId'],
     own,
   ),
@@ -562,7 +579,7 @@ export const TABLES: { [T in TableName]: TableDef<T> } = {
   target_notes: table(
     83,
     ['personId', 'date'],
-    { numbers: ['dailyKcal', 'bufferKcal'], answer: ['answer'] },
+    { numbers: ['dailyKcal', 'bufferKcal', 'acceptedFrom'], answer: ['answer'] },
     ['personId', 'date'],
     own,
   ),

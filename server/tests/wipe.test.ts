@@ -131,17 +131,21 @@ async function wipeEmptiesTheHousehold(w: World): Promise<void> {
 // A wrong "I am …" ---------------------------------------------------------------
 
 async function unclaimCorrects(w: World): Promise<void> {
-  await setShare(w.db, w.a, 't_weight', true);
+  await setShare(w.db, w.a, 'weight_entries', true);
   await asOwner(w.db, async () => {
     const [made] = await rows<{ r: boolean }>(w.db, "select private.unclaim('person-a') as r");
     expect(made!.r).toBe(true);
   });
   const left = await contents(w.db, w.home);
-  expect(left.t_prefs).toEqual([]);
-  expect(left.t_weight).toMatchObject([{ person_id: personB }]);
-  expect(left.t_ratings).toHaveLength(1);
+  expect(left.weight_prefs).toEqual([]);
+  expect(left.weight_goals).toEqual([]);
+  expect(left.target_notes).toEqual([]);
+  expect(left.weight_entries).toMatchObject([{ person_id: personB }]);
+  expect(left.ratings).toHaveLength(1);
   const shares = left.person_shares as { table_name: string; person_id: string; shared: boolean }[];
-  expect(shares.find((s) => s.person_id === personA && s.table_name === 't_weight')!.shared).toBe(false);
+  expect(shares.find((s) => s.person_id === personA && s.table_name === 'weight_entries')!.shared).toBe(
+    false,
+  );
   const reply = await pull(w.db, w.a);
   expect(reply).toMatchObject({ status: 'ok', person_id: null, revoked: personA });
   expect((await pull(w.db, w.b)).revoked).toBeNull();
@@ -153,7 +157,7 @@ async function unclaimCorrects(w: World): Promise<void> {
 // Restored backups -----------------------------------------------------------------
 
 async function restoreEndsSharesAndSessions(w: World): Promise<void> {
-  await setShare(w.db, w.a, 't_weight', true);
+  await setShare(w.db, w.a, 'weight_entries', true);
   const copy = await image(w);
   const db = await open(copy);
   try {

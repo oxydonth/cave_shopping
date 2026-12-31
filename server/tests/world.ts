@@ -1,7 +1,6 @@
 // privacy: sample-data
 // Two invented households in one prepared database: A (person-a, person-b) with a
-// row in every table of the catalogue, and B (person-c). Also three test tables
-// registered like the private and shared ones a later package brings.
+// row in every table of the catalogue, and B (person-c).
 import { randomUUID } from 'node:crypto';
 import type { PGlite } from '@electric-sql/pglite';
 import { rowId } from '../../src/sync/ids.ts';
@@ -41,25 +40,16 @@ export function sent(table: string, id: string, columns: Columns, groups: string
   return { table, row: { id, deleted: false, stamps, ...columns } };
 }
 
-const fixtureSql = `
-  create table public.t_weight (person_id uuid not null, date date not null, kg numeric check (kg between 20 and 400));
-  select private.register_table('t_weight', 200, '{person_id,date}', '{"kg": ["kg"]}',
-    owner => 'person_id', read => 'shareable');
-  create table public.t_prefs (person_id uuid not null, height_cm numeric);
-  select private.register_table('t_prefs', 201, '{person_id}', '{"height": ["height_cm"]}',
-    owner => 'person_id', read => 'owner');
-  create table public.t_ratings (person_id uuid not null, recipe_id text not null, value smallint);
-  select private.register_table('t_ratings', 202, '{person_id,recipe_id}', '{"rating": ["value"]}',
-    owner => 'person_id');
-`;
+const OWN_ROWS = ['weight_entries', 'weight_prefs', 'weight_goals', 'target_notes', 'ratings'];
+const SERVER_ROWS = ['person_shares', 'offers', 'offer_coverage', 'offer_sources'];
+
+const day = '2027-01-04';
 
 export const ID = {
-  weightA: '10000000-0000-4000-8000-000000000001',
-  weightB: '10000000-0000-4000-8000-000000000002',
-  prefsA: '10000000-0000-4000-8000-000000000003',
-  ratingA: '10000000-0000-4000-8000-000000000004',
+  weightA: rowId('weight_entries', { personId: personA, date: day }),
+  weightB: rowId('weight_entries', { personId: personB, date: day }),
+  ratingA: rowId('ratings', { personId: personA, recipeId: 'lentil-stew' }),
 };
-
 export interface Registered {
   name: string;
   position: number;
@@ -171,9 +161,6 @@ export interface Prepared extends Omit<World, 'db'> {
 export async function prepare(): Promise<Prepared> {
   const db = await open();
   await migrate(db);
-  await asOwner(db, async () => {
-    await db.exec(fixtureSql);
-  });
 
   const home = await createHousehold(db, ['person-a', 'person-b']);
   const other = await createHousehold(db, ['person-c']);
@@ -188,48 +175,38 @@ export async function prepare(): Promise<Prepared> {
   );
 
   const all = sampleServerRows(await registry(db));
-  const written = (server: boolean) =>
-    all.filter(
-      (r) => ['person_shares', 'offers', 'offer_coverage', 'offer_sources'].includes(r.table) === server,
-    );
   const fine = async (device: Device, items: Sent[]) => {
     const reply = await push(db, device, items);
     if (reply.status !== 'ok' || reply.rejected.length > 0) throw new Error(JSON.stringify(reply.rejected));
   };
-  await fine(a, written(false));
+  await fine(
+    a,
+    all.filter((r) => !SERVER_ROWS.includes(r.table) && !OWN_ROWS.includes(r.table)),
+  );
+  // Only who has said "I am …" can write rows of their own.
   await claim(db, a, personA);
   await claim(db, b, personB);
-  await fine(a, [
-    sent(
-      't_weight',
-      ID.weightA,
-      { person_id: personA, date: '2027-01-04', kg: 61.5 },
-      ['kg'],
-      stamp(SAMPLE_MS),
-    ),
-    sent('t_prefs', ID.prefsA, { person_id: personA, height_cm: 171 }, ['height'], stamp(SAMPLE_MS)),
-    sent(
-      't_ratings',
-      ID.ratingA,
-      { person_id: personA, recipe_id: 'soup', value: 1 },
-      ['rating'],
-      stamp(SAMPLE_MS),
-    ),
-  ]);
+  await fine(
+    a,
+    all.filter((r) => OWN_ROWS.includes(r.table)),
+  );
   await fine(b, [
-    sent(
-      't_weight',
-      ID.weightB,
-      { person_id: personB, date: '2027-01-04', kg: 72.5 },
-      ['kg'],
-      stamp(SAMPLE_MS),
-    ),
+    sent('weight_entries', ID.weightB, { person_id: personB, date: day, kg: 72.5 }, ['kg'], stamp(SAMPLE_MS)),
   ]);
   await asOwner(db, async () => {
-    for (const { table, row } of written(true)) {
+    for (const { table, row } of all.filter((r) => SERVER_ROWS.includes(r.table))) {
       await db.query(
         `insert into public.${table} select * from jsonb_populate_record(null::public.${table}, $1)`,
-        [JSON.stringify({ ...row, household_id: home, seq: 0, updated_at: '2026-01-01T00:00:00Z' })],
+        [
+          JSON.stringify({
+            ...row,
+            // The sample shares B's weight; here sharing starts off, as in a new household.
+            ...(table === 'person_shares' ? { shared: false } : {}),
+            household_id: home,
+            seq: 0,
+            updated_at: '2026-01-01T00:00:00Z',
+          }),
+        ],
       );
     }
   });
