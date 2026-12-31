@@ -79,7 +79,11 @@ export function sizeOf(ingredient: Ingredient, grams: number): Size {
   const piece = pieceGrams(ingredient);
   if (label === 'lose') return { grams, loose: true, ...(piece && { pieces: 1 }) };
   const size: Size = { grams };
-  const stated = /(\d+)\s+(?:Stück|Knollen|Scheiben|Aufbackbrötchen)/.exec(label);
+  // Sold one by one, such as a head of broccoli.
+  if (label === 'Stück' && piece)
+    return { grams, loose: true, pieces: Math.max(1, Math.round(grams / piece)) };
+  // Where a piece has no usual weight, as with meat and fish, the weight says more.
+  const stated = piece ? /(\d+)\s+(?:Stück|Knollen|Scheiben|Aufbackbrötchen)/.exec(label) : null;
   if (stated) size.pieces = Number(stated[1]);
   // Eggs are counted even where the label does not say how many.
   else if (ingredient.id === 'egg' && piece) size.pieces = Math.max(1, Math.round(grams / piece));
