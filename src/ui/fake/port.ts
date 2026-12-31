@@ -2,7 +2,7 @@
 // list is not derived again: that is `deriveList`, step 2d.
 import type { DateStr, Id } from '../../domain/types.ts';
 import { openMemorySync, type MemorySync, type TableName, type Tx } from '../../sync/index.ts';
-import { applyChange } from '../changes.ts';
+import { applyChange, writeFollowing } from '../changes.ts';
 import { stockItems } from '../model/inventory.ts';
 import { allocate } from '../model/logic.ts';
 import { newId, type AppPort, type Change, type Snapshot, type SyncState } from '../port.ts';
@@ -131,10 +131,12 @@ export function createFakePort(
     };
   };
 
+  const getSnapshot = () => (snapshot ??= derive());
+
   return {
     changes,
     replies,
-    getSnapshot: () => (snapshot ??= derive()),
+    getSnapshot,
     subscribe: (cb) => {
       listeners.add(cb);
       return () => void listeners.delete(cb);
@@ -147,11 +149,13 @@ export function createFakePort(
       changes.push(change);
       await applyChange(sync, change, today);
       remember(change);
+      await writeFollowing(sync, getSnapshot, today);
     },
     async remote(change) {
       const tables = new Set<TableName>();
       await applyChange(watch(sync, tables), change, today);
       remember(change);
+      await writeFollowing(sync, getSnapshot, today);
       for (const listener of synced) listener(tables);
     },
     set(patch) {

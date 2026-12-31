@@ -4,7 +4,7 @@ import type { DateStr, Id, Label, WeekPlan, Write } from '../domain/types.ts';
 import { rowId, type Sync, type TableName, type Tx } from '../sync/index.ts';
 import type { SyncData } from './contract.ts';
 import { toWrites } from './model/inventory.ts';
-import { UndoRefused, type Change } from './port.ts';
+import { getListWriter, newId, UndoRefused, type Change, type Snapshot } from './port.ts';
 
 /** `tx.put` for a table known only at run time; the store checks table and columns. */
 const put = (tx: Tx, table: string, id: Id | object, patch: object) =>
@@ -218,4 +218,16 @@ export async function applyChange(sync: Sync, change: Change, today: DateStr): P
     (tx) => edit(tx, sync.snapshot(), change, today),
     silent ? { silent } : undefined,
   );
+}
+
+/**
+ * Every port calls this after each change, an undo and what the other phone sent
+ * included. It is a write of its own, as `Tx` cannot read what its own transaction
+ * changed; `silent`, so that it is no undo step. One Undo still takes both back:
+ * the change is undone and the list derived again (WP-6, "Undo").
+ */
+export async function writeFollowing(sync: Sync, snapshot: () => Snapshot, today: DateStr): Promise<void> {
+  const write = getListWriter();
+  if (!write || sync.state().account === 'out') return;
+  await sync.edit(newId(), (tx) => write(tx, snapshot(), today), { silent: true });
 }

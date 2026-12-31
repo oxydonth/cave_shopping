@@ -89,6 +89,7 @@ export function XScreen() {
 - **Tests** (`*.test.tsx` beside the screen) render inside `<PortProvider port={createFakePort('offline')} today={FAKE_TODAY}>`, with a router if there are links. `port.changes` records dispatches, `port.remote(change)` is the other phone, `port.replies` sets sign-in and `build` answers. Only tests may import `fake/`.
 - **In a browser:** `npm run build:e2e && node tools/build/serve.mjs dist-e2e 4174`, then `/?scenario=twoPlans&today=2027-01-06#/week` (names in `fake/scenarios.ts`). Add your routes to `SCREENS` in `tests/e2e/wp6-base.spec.ts`, or check them with the same helpers in your own spec. `SHOTS=<folder>` writes screenshots.
 - "Add to this trip" is `dispatch({ kind: 'addToTrip', itemId })`: it adds a manual row to this week's list, as `list` of a row cannot change. The list leaves out a stock-up row whose ingredient has such a row.
+- The list follows every change through `setListWriter((tx, s, today) => writeList(tx, deriveAll(s, …)))`, which step 2d calls in `list/routes.tsx`; both ports run it after each change and undo (`writeFollowing` in `changes.ts`).
 - The fake port runs WP5's `openMemorySync` through `changes.ts`, so it refuses what the store refuses. It derives no list. If you need more in a shared file, ask; do not work around it.
 
 ## Tests

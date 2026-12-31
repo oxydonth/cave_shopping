@@ -1,6 +1,7 @@
 // The only way screens see data. Real port: src/ui/real (later); fake: src/ui/fake.
 import { createContext, createElement, useContext, useSyncExternalStore, type ReactNode } from 'react';
 import { todayBerlin } from '../app/today.ts';
+import type { Tx } from '../sync/index.ts';
 import type {
   Avoid,
   CookLog,
@@ -118,6 +119,12 @@ let builder: ((input: WeekInput) => void) | null = null;
 /** Set by WP10. */
 export const setShopChoice = (fn: ShopChoice | null): void => void (shopChoice = fn);
 export const getShopChoice = (): ShopChoice | null => shopChoice;
+/** Writes what follows from the stored data, through `tx`. Step 2d: `writeList(tx, deriveAll(…))`. */
+export type ListWriter = (tx: Tx, s: Snapshot, today: DateStr) => void;
+let listWriter: ListWriter | null = null;
+/** Step 2d calls this when its module loads (`list/routes.tsx`). */
+export const setListWriter = (fn: ListWriter | null): void => void (listWriter = fn);
+export const getListWriter = (): ListWriter | null => listWriter;
 /** Set by WP10: "Build" then opens its comparison for this input. */
 export const setBuilder = (fn: ((input: WeekInput) => void) | null): void => void (builder = fn);
 export const getBuilder = () => builder;

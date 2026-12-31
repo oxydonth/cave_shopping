@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { allocate, itemsForBatch, mealKey } from '../model/logic.ts';
-import { UndoRefused } from '../port.ts';
+import { setListWriter, UndoRefused, type ListWriter } from '../port.ts';
 import { createFakePort, FAKE_TODAY, SCENARIO_NAMES } from './index.tsx';
 
 const problemsOf = (port: ReturnType<typeof createFakePort>) => {
@@ -217,4 +217,38 @@ it('adds a stock-up row to this trip once, without touching the row', async () =
   expect(port.getSnapshot().list.find((i) => i.id === row.id)).toEqual(row);
   await port.dispatch({ opId: 'u', kind: 'undo', of: 'add' });
   expect(week()).toHaveLength(0);
+});
+
+describe('what the list step registers', () => {
+  afterEach(() => setListWriter(null));
+
+  /** One row of its own, saying which dish is cooked first: as `writeList`, by `auto`. */
+  const writer: ListWriter = (tx, s) =>
+    tx.auto((auto) =>
+      auto.put('list_items', 'derived', {
+        planId: s.plans[0]!.id,
+        source: 'manual',
+        list: 'week',
+        part: 1,
+        text: s.plans[0]!.batches[0]!.recipeId,
+        packs: [],
+        dropped: false,
+      }),
+    );
+
+  it('runs after a change, on the new data, and one Undo takes both back', async () => {
+    setListWriter(writer);
+    const port = createFakePort();
+    const derived = () => port.getSnapshot().list.find((i) => i.id === 'derived')?.text;
+    const plan = port.getSnapshot().plans[0]!;
+    const [first, ...rest] = plan.batches;
+    const before = first!.recipeId;
+    const swapped = { ...plan, batches: [{ ...first!, recipeId: 'ash' }, ...rest] };
+    await port.dispatch({ opId: 'swap', kind: 'savePlan', plan: swapped, chains: [] });
+    expect(derived()).toBe('ash');
+    await port.dispatch({ opId: 'u', kind: 'undo', of: 'swap' });
+    expect(derived()).toBe(before);
+    await port.remote({ opId: 'r', kind: 'savePlan', plan: swapped, chains: [] });
+    expect(derived()).toBe('ash');
+  });
 });
