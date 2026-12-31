@@ -353,6 +353,8 @@ describe('exports', () => {
     expect(name).toBe('cave-shopping-household-2027-01-05.json');
     const file = JSON.parse(text) as { kind: string; tables: Record<string, unknown[]> };
     expect(file.kind).toBe('cave_shopping/household');
+    // Indented, as the plan asks, so the text is found also by a plain search.
+    expect(text).toContain('\n  "kind": "cave_shopping/household"');
     expect(Object.keys(file.tables).filter((t) => /weight|target/.test(t))).toEqual([]);
     expect(text).not.toMatch(/"kg"|heightCm|61\.5|171/);
     expect(file.tables.people).toHaveLength(2);
