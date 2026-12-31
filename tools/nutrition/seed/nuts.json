@@ -197,7 +197,22 @@
         "key": "estimate",
         "quality": "assumed",
         "note": "planning values; the pack date wins"
+      },
+      "nutrition": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "Calculated from BLS F504400 (9.4 g water, 357 kcal) for the 20 g water of dates sold for eating: every value times 80 / 90.6."
       }
+    },
+    "other": {
+      "kind": "other",
+      "ref": "estimate from BLS F504400",
+      "sourceName": "Dattel getrocknet, auf 20 g Wasser umgerechnet",
+      "carbMethod": "available",
+      "protein": 2.3,
+      "fat": 0.3,
+      "carbohydrate": 70,
+      "fibre": 9.9
     }
   },
   {

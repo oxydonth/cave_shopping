@@ -19,9 +19,10 @@
     "gramsPerPiece": [200, 320]
   },
   "garlic": {
-    "kcal": [115, 155],
+    "kcal": [90, 130],
     "edibleShare": [0.8, 0.9],
-    "gramsPerPiece": [40, 64]
+    "gramsPerPiece": [40, 64],
+    "note": "garlic: BLS counts the fructans of garlic as 28 g fibre at 2 kcal per gram, other tables as carbohydrate at 4"
   },
   "potato-waxy": {
     "kcal": [65, 90],
@@ -180,9 +181,10 @@
     "gramsPerPiece": [125, 200]
   },
   "banana": {
-    "kcal": [80, 110],
+    "kcal": [75, 110],
     "edibleShare": [0.6, 0.7],
-    "gramsPerPiece": [145, 230]
+    "gramsPerPiece": [145, 230],
+    "note": "banana: BLS measures 15.9 g carbohydrate at 74 g water, less than the 20 g usually given"
   },
   "lemon": {
     "kcal": [20, 55],
@@ -253,8 +255,9 @@
     "edibleShare": [0.65, 0.75]
   },
   "pork-shoulder": {
-    "kcal": [150, 202],
-    "edibleShare": [0.95, 1]
+    "kcal": [130, 175],
+    "edibleShare": [0.95, 1],
+    "note": "pork-shoulder: the range fits shoulder with some fat, but the food is meant without fat and rind, 5.8 g fat"
   },
   "pork-loin": {
     "kcal": [105, 145],
@@ -334,12 +337,14 @@
     "edibleShare": [0.95, 1]
   },
   "oat-drink": {
-    "kcal": [35, 65],
-    "edibleShare": [0.95, 1]
+    "kcal": [25, 65],
+    "edibleShare": [0.95, 1],
+    "note": "oat-drink: unsweetened oat drink in BLS has only 4 g carbohydrate; drinks with more sugar from the starch lie higher"
   },
   "yoghurt-1-5": {
-    "kcal": [40, 60],
-    "edibleShare": [0.95, 1]
+    "kcal": [42, 65],
+    "edibleShare": [0.95, 1],
+    "note": "yoghurt-1-5: BLS gives low-fat yoghurt 5 g protein and 6 g carbohydrate, more than most labels"
   },
   "yoghurt-3-5": {
     "kcal": [58, 78],
@@ -362,8 +367,9 @@
     "edibleShare": [0.95, 1]
   },
   "creme-fraiche": {
-    "kcal": [270, 320],
-    "edibleShare": [0.95, 1]
+    "kcal": [260, 320],
+    "edibleShare": [0.95, 1],
+    "note": "creme-fraiche: the BLS row for 30 % fat holds 27 g fat"
   },
   "butter": {
     "kcal": [710, 780],
@@ -406,8 +412,9 @@
     "edibleShare": [0.95, 1]
   },
   "parboiled-rice": {
-    "kcal": [335, 365],
-    "edibleShare": [0.95, 1]
+    "kcal": [325, 365],
+    "edibleShare": [0.95, 1],
+    "note": "parboiled-rice: BLS gives parboiled rice 72 g carbohydrate, 5 g less than white rice"
   },
   "round-rice": {
     "kcal": [335, 365],
@@ -422,12 +429,14 @@
     "edibleShare": [0.95, 1]
   },
   "egg-noodles": {
-    "kcal": [345, 390],
-    "edibleShare": [0.95, 1]
+    "kcal": [335, 390],
+    "edibleShare": [0.95, 1],
+    "note": "egg-noodles: BLS egg pasta holds only 2 g fat"
   },
   "pearl-barley": {
-    "kcal": [320, 365],
-    "edibleShare": [0.95, 1]
+    "kcal": [305, 365],
+    "edibleShare": [0.95, 1],
+    "note": "pearl-barley: BLS counts 63 g available carbohydrate and little else"
   },
   "brown-lentils-dry": {
     "kcal": [290, 355],
@@ -502,16 +511,18 @@
     "edibleShare": [0.95, 1]
   },
   "sour-cherries-jar": {
-    "kcal": [55, 95],
-    "edibleShare": [0.95, 1]
+    "kcal": [45, 85],
+    "edibleShare": [0.95, 1],
+    "note": "sour-cherries-jar: the fruit alone, drained, holds only 11 g carbohydrate"
   },
   "tuna-can": {
     "kcal": [95, 135],
     "edibleShare": [0.95, 1]
   },
   "white-beans-can": {
-    "kcal": [80, 120],
-    "edibleShare": [0.95, 1]
+    "kcal": [90, 130],
+    "edibleShare": [0.95, 1],
+    "note": "white-beans-can: too narrow, as for kidney beans before; the tinned row agrees with the boiled one, 127 kcal"
   },
   "capers": {
     "kcal": [20, 55],
@@ -546,8 +557,9 @@
     "edibleShare": [0.95, 1]
   },
   "baking-powder": {
-    "kcal": [90, 130],
-    "edibleShare": [0.95, 1]
+    "kcal": [80, 120],
+    "edibleShare": [0.95, 1],
+    "note": "baking-powder: BLS counts the starch only, 22 g"
   },
   "dry-yeast": {
     "kcal": [300, 400],
@@ -558,8 +570,9 @@
     "edibleShare": [0.95, 1]
   },
   "rolled-oats": {
-    "kcal": [355, 390],
-    "edibleShare": [0.95, 1]
+    "kcal": [340, 390],
+    "edibleShare": [0.95, 1],
+    "note": "rolled-oats: BLS counts 53 g available carbohydrate and 11 g fibre; labels show more carbohydrate"
   },
   "honey": {
     "kcal": [300, 345],
@@ -578,8 +591,9 @@
     "edibleShare": [0.95, 1]
   },
   "almonds": {
-    "kcal": [580, 660],
-    "edibleShare": [0.95, 1]
+    "kcal": [530, 660],
+    "edibleShare": [0.95, 1],
+    "note": "almonds: BLS measures 3.9 g available carbohydrate and 47 g fat"
   },
   "sesame": {
     "kcal": [560, 650],
@@ -594,12 +608,14 @@
     "edibleShare": [0.95, 1]
   },
   "dried-apricots": {
-    "kcal": [230, 300],
-    "edibleShare": [0.95, 1]
+    "kcal": [205, 275],
+    "edibleShare": [0.95, 1],
+    "note": "dried-apricots: soft dried apricots hold 32.5 g water"
   },
   "prunes": {
-    "kcal": [220, 290],
-    "edibleShare": [0.95, 1]
+    "kcal": [195, 260],
+    "edibleShare": [0.95, 1],
+    "note": "prunes: soft prunes hold 37 g water"
   },
   "pumpkin-seeds": {
     "kcal": [540, 630],
@@ -815,8 +831,9 @@
     "edibleShare": [0.95, 1]
   },
   "almond-slivers": {
-    "kcal": [580, 670],
-    "edibleShare": [0.95, 1]
+    "kcal": [530, 670],
+    "edibleShare": [0.95, 1],
+    "note": "almond-slivers: BLS measures 3.9 g available carbohydrate and 47 g fat"
   },
   "orange-peel-slivers": {
     "kcal": [210, 280],

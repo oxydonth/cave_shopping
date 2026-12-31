@@ -40,6 +40,7 @@ Read: the BLS site, its 4.0 manual (January 2026), its errata (August 2026) and 
 | `tools/nutrition/bls-extract.json` | Only the matched rows and needed columns, so that CI can rebuild without the archive |
 | `src/data/ingredients/ingredients.json`, `sources.json` | Generated; never edited by hand |
 | `src/data/ingredients/index.ts` | Exports below |
+| `src/data/ingredients/attribution.ts` | The BLS attribution, also written into `ingredients.json` |
 | `src/data/ingredients/aliases.ts` | The one list of other names, hand-written, for WP8, WP11 and WP12 |
 | `src/data/ingredients/check.ts` | Rules that need nothing but the ingredient. Pure; imports only types and `lists.ts`, so the app can bundle it |
 | `src/data/ingredients/lists.ts` | `AISLES`, `FAMILIES` and `VINEGAR`, without food data; `index.ts` passes them on |
@@ -221,6 +222,23 @@ A label decides what a person with an allergy or a religious rule gets to see, s
 | gluten | `kashk`, `advieh` |
 | pork and meat (lard) | `red-cabbage-jar`, `kale-frozen` |
 | wine or other alcohol | `toast-bread`, `rose-water`, `verjuice` |
+
+**Values a pack can settle.** The entry or estimate behind these is the weakest or the least certain, and the nutrition table on one or two packs would settle each. Until then the value in the second column stands.
+
+| Id | kcal per 100 g | Why it is open |
+|---|---|---|
+| `lamb-shoulder` | 191 | BLS neck row; its shoulder row describes trimmed meat (121) |
+| `lamb-mince` | 234 | No lamb mince in BLS; mutton leg with the same fat |
+| `lamb-shank` | 180 | No lamb shank in BLS; hind shank of sheep, medium fat |
+| `kassler` | 131 | Cooked loin; raw-cured cuts have 107 and neck is fatter |
+| `dates` | 312 | Calculated for 20 g water from the dried row |
+| `kashk` | 110 | No kashk in BLS; quark with 20 % fat in dry matter |
+| `oat-drink` | 29 | Drinks with more sugar from the starch lie higher |
+| `barberries` | 298 | Estimate; no source |
+| `dried-lime` | 236 | Estimate; no source |
+| `white-beans-dry` | 334 | The BLS row adds up to 108.5 g, so it is perhaps 30 kcal too high |
+
+At matching 17 ranges were moved, each with its reason in `ranges.json`, and the lock was renewed with them.
 
 `bratwurst` varies too much for a name, so it carries every label its common versions need.
 

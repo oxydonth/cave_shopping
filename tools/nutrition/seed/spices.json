@@ -121,7 +121,22 @@
         "key": "estimate",
         "quality": "assumed",
         "note": "planning values; the pack date wins"
+      },
+      "nutrition": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "Typical composition from general knowledge, rounded; no source was opened. Dried pepper with its seeds, hence the fat."
       }
+    },
+    "other": {
+      "kind": "other",
+      "ref": "estimate",
+      "sourceName": "Paprikapulver, Schätzwert",
+      "carbMethod": "available",
+      "protein": 14,
+      "fat": 13,
+      "carbohydrate": 20,
+      "fibre": 35
     }
   },
   {
@@ -161,7 +176,22 @@
         "key": "estimate",
         "quality": "assumed",
         "note": "planning values; the pack date wins"
+      },
+      "nutrition": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "Typical composition from general knowledge, rounded; no source was opened. As paprika powder, with more seeds."
       }
+    },
+    "other": {
+      "kind": "other",
+      "ref": "estimate",
+      "sourceName": "Chiliflocken, Schätzwert",
+      "carbMethod": "available",
+      "protein": 12,
+      "fat": 14,
+      "carbohydrate": 25,
+      "fibre": 30
     }
   },
   {
@@ -200,7 +230,22 @@
         "key": "estimate",
         "quality": "assumed",
         "note": "planning values; the pack date wins"
+      },
+      "nutrition": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "Typical composition from general knowledge, rounded; no source was opened. Oily seed, half of it fibre and starch-free."
       }
+    },
+    "other": {
+      "kind": "other",
+      "ref": "estimate",
+      "sourceName": "Kümmel, Schätzwert",
+      "carbMethod": "available",
+      "protein": 20,
+      "fat": 14.5,
+      "carbohydrate": 12,
+      "fibre": 38
     }
   },
   {
@@ -239,7 +284,22 @@
         "key": "estimate",
         "quality": "assumed",
         "note": "planning values; the pack date wins"
+      },
+      "nutrition": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "Typical composition from general knowledge, rounded; no source was opened. Oilier than caraway, less fibre."
       }
+    },
+    "other": {
+      "kind": "other",
+      "ref": "estimate",
+      "sourceName": "Kreuzkümmel, Schätzwert",
+      "carbMethod": "available",
+      "protein": 18,
+      "fat": 22,
+      "carbohydrate": 33,
+      "fibre": 11
     }
   },
   {
@@ -278,7 +338,22 @@
         "key": "estimate",
         "quality": "assumed",
         "note": "planning values; the pack date wins"
+      },
+      "nutrition": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "Typical composition from general knowledge, rounded; no source was opened. Bark: more than half fibre."
       }
+    },
+    "other": {
+      "kind": "other",
+      "ref": "estimate",
+      "sourceName": "Zimt gemahlen, Schätzwert",
+      "carbMethod": "available",
+      "protein": 4,
+      "fat": 1.2,
+      "carbohydrate": 28,
+      "fibre": 53
     }
   },
   {
@@ -321,7 +396,22 @@
         "key": "estimate",
         "quality": "assumed",
         "note": "planning values; the pack date wins"
+      },
+      "nutrition": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "Typical composition from general knowledge, rounded; no source was opened. Starchy root."
       }
+    },
+    "other": {
+      "kind": "other",
+      "ref": "estimate",
+      "sourceName": "Kurkuma gemahlen, Schätzwert",
+      "carbMethod": "available",
+      "protein": 9.5,
+      "fat": 3.3,
+      "carbohydrate": 44,
+      "fibre": 23
     }
   },
   {
@@ -360,7 +450,22 @@
         "key": "estimate",
         "quality": "assumed",
         "note": "planning values; the pack date wins"
+      },
+      "nutrition": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "Typical composition from general knowledge, rounded; no source was opened. More than a third fat."
       }
+    },
+    "other": {
+      "kind": "other",
+      "ref": "estimate",
+      "sourceName": "Muskatnuss, Schätzwert",
+      "carbMethod": "available",
+      "protein": 6,
+      "fat": 36,
+      "carbohydrate": 28.5,
+      "fibre": 21
     }
   },
   {
@@ -399,7 +504,22 @@
         "key": "estimate",
         "quality": "assumed",
         "note": "planning values; the pack date wins"
+      },
+      "nutrition": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "Typical composition from general knowledge, rounded; no source was opened. The leaf is taken out before eating, so the true value is about 0."
       }
+    },
+    "other": {
+      "kind": "other",
+      "ref": "estimate",
+      "sourceName": "Lorbeerblatt getrocknet, Schätzwert",
+      "carbMethod": "available",
+      "protein": 7.5,
+      "fat": 8.5,
+      "carbohydrate": 48,
+      "fibre": 26
     }
   },
   {
@@ -438,7 +558,22 @@
         "key": "estimate",
         "quality": "assumed",
         "note": "planning values; the pack date wins"
+      },
+      "nutrition": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "Typical composition from general knowledge, rounded; no source was opened. Dried basil in BLS has 211 kcal, but twice the protein; it falls outside the range."
       }
+    },
+    "other": {
+      "kind": "other",
+      "ref": "estimate",
+      "sourceName": "Majoran getrocknet, Schätzwert",
+      "carbMethod": "available",
+      "protein": 12.5,
+      "fat": 7,
+      "carbohydrate": 20,
+      "fibre": 40
     }
   },
   {
@@ -477,7 +612,22 @@
         "key": "estimate",
         "quality": "assumed",
         "note": "planning values; the pack date wins"
+      },
+      "nutrition": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "Typical composition from general knowledge, rounded; no source was opened. Dried basil in BLS has 211 kcal, but twice the protein; it falls outside the range."
       }
+    },
+    "other": {
+      "kind": "other",
+      "ref": "estimate",
+      "sourceName": "Thymian getrocknet, Schätzwert",
+      "carbMethod": "available",
+      "protein": 9,
+      "fat": 7.5,
+      "carbohydrate": 27,
+      "fibre": 37
     }
   },
   {
@@ -516,7 +666,22 @@
         "key": "estimate",
         "quality": "assumed",
         "note": "planning values; the pack date wins"
+      },
+      "nutrition": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "Typical composition from general knowledge, rounded; no source was opened. Dried basil in BLS has 211 kcal, but twice the protein; it falls outside the range."
       }
+    },
+    "other": {
+      "kind": "other",
+      "ref": "estimate",
+      "sourceName": "Oregano getrocknet, Schätzwert",
+      "carbMethod": "available",
+      "protein": 9,
+      "fat": 4.5,
+      "carbohydrate": 26,
+      "fibre": 42
     }
   },
   {
@@ -555,7 +720,22 @@
         "key": "estimate",
         "quality": "assumed",
         "note": "planning values; the pack date wins"
+      },
+      "nutrition": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "Typical composition from general knowledge, rounded; no source was opened. Sugary, oily berry; taken out before eating."
       }
+    },
+    "other": {
+      "kind": "other",
+      "ref": "estimate",
+      "sourceName": "Wacholderbeeren getrocknet, Schätzwert",
+      "carbMethod": "available",
+      "protein": 4,
+      "fat": 16,
+      "carbohydrate": 30,
+      "fibre": 23
     }
   }
 ]

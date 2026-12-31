@@ -1643,7 +1643,22 @@
         "key": "estimate",
         "quality": "assumed",
         "note": "planning values; the pack date wins"
+      },
+      "nutrition": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "Typical composition from general knowledge, rounded; no source was opened. Dried basil and parsley show how much fibre such leaves have; the BLS leaf herbs (23 to 33) lie just under the range."
       }
+    },
+    "other": {
+      "kind": "other",
+      "ref": "estimate",
+      "sourceName": "Minze roh, Schätzwert",
+      "carbMethod": "available",
+      "protein": 3.5,
+      "fat": 0.7,
+      "carbohydrate": 2.5,
+      "fibre": 6.5
     }
   },
   {

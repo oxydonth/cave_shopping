@@ -1,1 +1,1001 @@
-{}
+{
+  "onion": {
+    "code": "G480100",
+    "blsName": "Speisezwiebel roh",
+    "checkedBy": "opus"
+  },
+  "red-onion": {
+    "code": "G480100",
+    "blsName": "Speisezwiebel roh",
+    "checkedBy": "opus",
+    "note": "BLS has no red onion; the ordinary one"
+  },
+  "spring-onion": {
+    "code": "G482100",
+    "blsName": "Frühlingszwiebel/Lauchzwiebel, roh",
+    "checkedBy": "opus"
+  },
+  "leek": {
+    "code": "G470100",
+    "blsName": "Porree/Lauch, roh",
+    "checkedBy": "opus"
+  },
+  "garlic": {
+    "code": "G490100",
+    "blsName": "Knoblauch roh",
+    "checkedBy": "opus"
+  },
+  "potato-waxy": {
+    "code": "K110100",
+    "blsName": "Kartoffel geschält, roh",
+    "checkedBy": "opus"
+  },
+  "potato-floury": {
+    "code": "K110100",
+    "blsName": "Kartoffel geschält, roh",
+    "checkedBy": "opus"
+  },
+  "carrot": {
+    "code": "G620100",
+    "blsName": "Karotte/Möhre, roh",
+    "checkedBy": "opus"
+  },
+  "celeriac": {
+    "code": "G660100",
+    "blsName": "Knollensellerie roh",
+    "checkedBy": "opus"
+  },
+  "celery": {
+    "code": "G220100",
+    "blsName": "Bleichsellerie roh",
+    "checkedBy": "opus"
+  },
+  "kohlrabi": {
+    "code": "G331100",
+    "blsName": "Kohlrabi roh",
+    "checkedBy": "opus"
+  },
+  "white-cabbage": {
+    "code": "G342100",
+    "blsName": "Weißkohl roh",
+    "checkedBy": "opus"
+  },
+  "red-cabbage": {
+    "code": "G341100",
+    "blsName": "Rotkohl roh",
+    "checkedBy": "opus"
+  },
+  "savoy-cabbage": {
+    "code": "G343100",
+    "blsName": "Wirsing roh",
+    "checkedBy": "opus"
+  },
+  "cauliflower": {
+    "code": "G311100",
+    "blsName": "Blumenkohl roh",
+    "checkedBy": "opus"
+  },
+  "broccoli": {
+    "code": "G312100",
+    "blsName": "Broccoli roh",
+    "checkedBy": "opus"
+  },
+  "brussels-sprouts": {
+    "code": "G332100",
+    "blsName": "Rosenkohl roh",
+    "checkedBy": "opus"
+  },
+  "spinach": {
+    "code": "G211100",
+    "blsName": "Spinat roh",
+    "checkedBy": "opus"
+  },
+  "lettuce": {
+    "code": "G105100",
+    "blsName": "Kopfsalat roh",
+    "checkedBy": "opus"
+  },
+  "cucumber": {
+    "code": "G520100",
+    "blsName": "Gurke roh",
+    "checkedBy": "opus"
+  },
+  "tomato": {
+    "code": "G561100",
+    "blsName": "Tomate roh",
+    "checkedBy": "opus"
+  },
+  "cherry-tomato": {
+    "code": "G561100",
+    "blsName": "Tomate roh",
+    "checkedBy": "opus",
+    "note": "BLS has no cherry tomato; tomato in general"
+  },
+  "bell-pepper": {
+    "code": "G543100",
+    "blsName": "Gemüsepaprika rot, roh",
+    "checkedBy": "opus",
+    "note": "Red; green has 38 and yellow 28 kcal"
+  },
+  "chilli": {
+    "code": "G554100",
+    "blsName": "Pfefferschote rot, roh",
+    "checkedBy": "opus",
+    "note": "BLS calls chilli Pfefferschote"
+  },
+  "courgette": {
+    "code": "G582100",
+    "blsName": "Zucchini roh",
+    "checkedBy": "opus"
+  },
+  "aubergine": {
+    "code": "G510100",
+    "blsName": "Aubergine roh",
+    "checkedBy": "opus"
+  },
+  "hokkaido-squash": {
+    "code": "G581000",
+    "blsName": "Kürbis Hokkaido (C. maxima) roh",
+    "checkedBy": "opus"
+  },
+  "green-beans": {
+    "code": "G710100",
+    "blsName": "Bohne grün, roh",
+    "checkedBy": "opus"
+  },
+  "mushrooms": {
+    "code": "K701100",
+    "blsName": "Champignon roh",
+    "checkedBy": "opus"
+  },
+  "radish": {
+    "code": "G691100",
+    "blsName": "Radieschen roh",
+    "checkedBy": "opus"
+  },
+  "beetroot": {
+    "code": "G613100",
+    "blsName": "Rote Rübe/Rote Bete, roh",
+    "checkedBy": "opus"
+  },
+  "white-asparagus": {
+    "code": "G450100",
+    "blsName": "Spargel roh",
+    "checkedBy": "opus"
+  },
+  "parsley": {
+    "code": "G250100",
+    "blsName": "Petersilienblatt roh",
+    "checkedBy": "opus"
+  },
+  "coriander-leaf": {
+    "code": "G250100",
+    "blsName": "Petersilienblatt roh",
+    "analogue": true,
+    "checkedBy": "opus",
+    "note": "No coriander in BLS; parsley leaf is the closest herb"
+  },
+  "dill": {
+    "code": "G250100",
+    "blsName": "Petersilienblatt roh",
+    "analogue": true,
+    "checkedBy": "opus",
+    "note": "No dill in BLS; parsley leaf is the closest herb, fennel leaf has the same energy"
+  },
+  "chives": {
+    "code": "G081100",
+    "blsName": "Schnittlauch roh",
+    "checkedBy": "opus"
+  },
+  "basil": {
+    "code": "G061000",
+    "blsName": "Basilikum roh",
+    "checkedBy": "opus"
+  },
+  "apple": {
+    "code": "F110100",
+    "blsName": "Apfel roh",
+    "checkedBy": "opus"
+  },
+  "banana": {
+    "code": "F503100",
+    "blsName": "Banane roh",
+    "checkedBy": "opus"
+  },
+  "lemon": {
+    "code": "F601100",
+    "blsName": "Zitrone roh",
+    "checkedBy": "opus",
+    "note": "18 kcal come from citric acid, which the five nutrients do not list",
+    "excuses": {
+      "other-energy": "18 kcal come from citric acid, which the five nutrients do not list"
+    }
+  },
+  "orange": {
+    "code": "F603100",
+    "blsName": "Orange roh",
+    "checkedBy": "opus"
+  },
+  "pomegranate": {
+    "code": "F506100",
+    "blsName": "Granatapfel roh",
+    "checkedBy": "opus"
+  },
+  "mixed-rye-bread": {
+    "code": "B271000",
+    "blsName": "Roggenmischbrot",
+    "checkedBy": "opus"
+  },
+  "wholemeal-bread": {
+    "code": "B101000",
+    "blsName": "Vollkornbrot",
+    "checkedBy": "opus"
+  },
+  "toast-bread": {
+    "code": "B314000",
+    "blsName": "Weizentoastbrot/Buttertoastbrot",
+    "checkedBy": "opus",
+    "note": "The BLS name also covers butter toast; the label follows our name"
+  },
+  "wheat-roll": {
+    "code": "B511000",
+    "blsName": "Weizenbrötchen",
+    "checkedBy": "opus"
+  },
+  "flatbread": {
+    "code": "B782100",
+    "blsName": "Weizenfladenbrot",
+    "checkedBy": "opus"
+  },
+  "lavash": {
+    "code": "B782100",
+    "blsName": "Weizenfladenbrot",
+    "analogue": true,
+    "checkedBy": "opus",
+    "note": "Wheat flatbread; lavash is thinner and usually drier"
+  },
+  "beef-mince": {
+    "code": "U010100",
+    "blsName": "Rind Hackfleisch, roh",
+    "checkedBy": "opus"
+  },
+  "mixed-mince": {
+    "code": "U040100",
+    "blsName": "Schwein/Rind, Hackfleisch gemischt, roh",
+    "checkedBy": "opus",
+    "note": "Fat and protein lie 55 % of the way from pure beef to pure pork mince; U050100 is only a quarter pork"
+  },
+  "lamb-mince": {
+    "code": "U886100",
+    "blsName": "Hammel Keule, roh",
+    "analogue": true,
+    "checkedBy": "opus",
+    "note": "No lamb mince in BLS; mutton leg with 18 g fat has the fat of ordinary lamb mince"
+  },
+  "beef-stewing": {
+    "code": "U151100",
+    "blsName": "Rind Gulasch (Bug) roh",
+    "checkedBy": "opus"
+  },
+  "beef-roulade": {
+    "code": "U163100",
+    "blsName": "Rind Roulade (Oberschale) roh",
+    "checkedBy": "opus"
+  },
+  "lamb-shoulder": {
+    "code": "U837100",
+    "blsName": "Lamm Hals/Kamm/Nacken, roh",
+    "analogue": true,
+    "checkedBy": "opus",
+    "note": "Lamb neck with 13 g fat; the shoulder row U867100 has 4.6 g fat, the same as lean lamb nut, and describes trimmed meat"
+  },
+  "lamb-shank": {
+    "code": "U892100",
+    "blsName": "Schaf Hinterhaxe, mittelfett, roh",
+    "analogue": true,
+    "checkedBy": "opus",
+    "note": "No lamb shank in BLS; hind shank of sheep, medium fat"
+  },
+  "pork-shoulder": {
+    "code": "U665100",
+    "blsName": "Schwein Dünner Bug (ohne Fett und Schwarte) roh",
+    "checkedBy": "opus",
+    "note": "Shoulder without fat and rind, the version meant; U666100 is trimmings"
+  },
+  "pork-loin": {
+    "code": "U578100",
+    "blsName": "Schwein Lachsbraten, roh",
+    "checkedBy": "opus"
+  },
+  "pork-neck": {
+    "code": "U632100",
+    "blsName": "Schwein Kamm, roh",
+    "checkedBy": "opus"
+  },
+  "kassler": {
+    "code": "W512000",
+    "blsName": "Kasseler Rippenspeer, Kochpökelware, geräuchert",
+    "checkedBy": "opus",
+    "note": "Loin, cured, smoked and cooked, as sold ready in the pack; W510000 is the raw-cured one"
+  },
+  "bacon": {
+    "code": "W411300",
+    "blsName": "Schwein Bauchspeck, Rohpökelware, geräuchert",
+    "checkedBy": "opus"
+  },
+  "ham-cooked": {
+    "code": "W424000",
+    "blsName": "Schwein Kochschinken, Kochpökelware",
+    "checkedBy": "opus",
+    "note": "Cooked ham as sold; W424032 is the same ham boiled once more"
+  },
+  "bratwurst": {
+    "code": "W222100",
+    "blsName": "Bratwurst mittelgrob",
+    "checkedBy": "opus"
+  },
+  "wiener-sausage": {
+    "code": "W211200",
+    "blsName": "Wiener Würstchen",
+    "checkedBy": "opus"
+  },
+  "chicken-breast": {
+    "code": "V416100",
+    "blsName": "Hähnchen Brustfilet, roh",
+    "checkedBy": "opus"
+  },
+  "chicken-breast-sliced": {
+    "code": "W561000",
+    "blsName": "Putenbrust, Kochpökelware, geräuchert",
+    "analogue": true,
+    "checkedBy": "opus",
+    "note": "No chicken cold cut in BLS; cured and cooked turkey breast is the closest"
+  },
+  "chicken-thigh": {
+    "code": "V413000",
+    "blsName": "Hähnchen Fleisch, ohne Haut, roh",
+    "analogue": true,
+    "checkedBy": "opus",
+    "note": "Chicken meat without skin in general; BLS has the thigh only with skin"
+  },
+  "chicken-whole": {
+    "code": "V414100",
+    "blsName": "Hähnchen ganz, entbeint, mit Haut, roh",
+    "checkedBy": "opus",
+    "note": "Values are for meat and skin; the share takes off the bones"
+  },
+  "turkey-breast": {
+    "code": "V486100",
+    "blsName": "Pute Brust, ohne Haut, roh",
+    "checkedBy": "opus"
+  },
+  "salmon-fillet": {
+    "code": "T410100",
+    "blsName": "Lachs roh",
+    "checkedBy": "opus",
+    "note": "Values are for the flesh; the share of 0.9 takes off the skin"
+  },
+  "trout": {
+    "code": "T422112",
+    "blsName": "Forelle/Regenbogenforellen-Filet mit Haut, roh",
+    "checkedBy": "opus",
+    "note": "Rainbow trout with skin, the farmed fish the shops sell; T422100 is trout in general and fatter"
+  },
+  "smoked-salmon": {
+    "code": "T410600",
+    "blsName": "Lachs geräuchert (Räucherlachs)",
+    "checkedBy": "opus"
+  },
+  "egg": {
+    "code": "E111100",
+    "blsName": "Hühnerei roh",
+    "checkedBy": "opus"
+  },
+  "milk-1-5": {
+    "code": "M111200",
+    "blsName": "Milch fettarm, frisch, 1,5 % Fett, pasteurisiert",
+    "checkedBy": "opus"
+  },
+  "milk-3-5": {
+    "code": "M111300",
+    "blsName": "Vollmilch frisch, 3,5 % Fett, pasteurisiert",
+    "checkedBy": "opus"
+  },
+  "oat-drink": {
+    "code": "C660000",
+    "blsName": "Haferdrink ungesüßt",
+    "checkedBy": "opus"
+  },
+  "yoghurt-1-5": {
+    "code": "M141200",
+    "blsName": "Joghurt fettarm, mind. 1,5 % bis max. 1,8 % Fett",
+    "checkedBy": "opus"
+  },
+  "yoghurt-3-5": {
+    "code": "M141300",
+    "blsName": "Joghurt mild, mind. 3,5 % Fett",
+    "checkedBy": "opus"
+  },
+  "greek-yoghurt": {
+    "code": "M141500",
+    "blsName": "Sahnejoghurt mind. 10 % Fett",
+    "analogue": true,
+    "checkedBy": "opus",
+    "note": "Cream yoghurt with 10 % fat; the strained kind has more protein"
+  },
+  "quark-low-fat": {
+    "code": "M713100",
+    "blsName": "Speisequark Magerstufe, Magerquark < 10 % Fett i. Tr.",
+    "checkedBy": "opus"
+  },
+  "cream": {
+    "code": "M173800",
+    "blsName": "Schlagsahne mind. 30 % Fett",
+    "checkedBy": "opus"
+  },
+  "sour-cream": {
+    "code": "M172500",
+    "blsName": "Sauerrahm/Saure Sahne, mind. 10 % Fett",
+    "checkedBy": "opus"
+  },
+  "creme-fraiche": {
+    "code": "M176800",
+    "blsName": "Sauerrahm/Creme fraiche, 30 % Fett",
+    "checkedBy": "opus"
+  },
+  "butter": {
+    "code": "Q630000",
+    "blsName": "Süßrahmbutter",
+    "checkedBy": "opus"
+  },
+  "gouda": {
+    "code": "M402600",
+    "blsName": "Gouda 48 % Fett i. Tr.",
+    "checkedBy": "opus"
+  },
+  "emmental": {
+    "code": "M304600",
+    "blsName": "Emmentaler mind. 45 % Fett i. Tr.",
+    "checkedBy": "opus"
+  },
+  "parmesan": {
+    "code": "M306400",
+    "blsName": "Parmesan mind. 30 % Fett i. Tr.",
+    "checkedBy": "opus"
+  },
+  "feta": {
+    "code": "M012200",
+    "blsName": "Feta mind. 45 % Fett i. Tr.",
+    "checkedBy": "opus"
+  },
+  "mozzarella": {
+    "code": "M032100",
+    "blsName": "Mozzarella mind. 45 % Fett i. Tr.",
+    "checkedBy": "opus"
+  },
+  "cream-cheese": {
+    "code": "M710800",
+    "blsName": "Frischkäsezubereitung Natur, mind. 60 % Fett i. Tr.",
+    "checkedBy": "opus",
+    "note": "BLS has the double-cream stage only as Frischkäsezubereitung"
+  },
+  "spaetzle-fresh": {
+    "code": "E438032",
+    "blsName": "Eier-Frischteigwaren gekocht",
+    "analogue": true,
+    "checkedBy": "opus",
+    "note": "Fresh spaetzle are sold pre-boiled, so the boiled fresh egg pasta is right and the raw one (297 kcal) wrong"
+  },
+  "potato-dumpling-dough": {
+    "code": "K241200",
+    "blsName": "Kartoffelkloß halb und halb, tiefgefroren",
+    "analogue": true,
+    "checkedBy": "opus",
+    "note": "Uncooked frozen dumpling, half raw and half boiled potato: the same dough, shaped"
+  },
+  "basmati-rice": {
+    "code": "C352000",
+    "blsName": "Reis poliert, roh",
+    "cookedCode": "C352032",
+    "checkedBy": "opus",
+    "note": "BLS has only white rice in general"
+  },
+  "parboiled-rice": {
+    "code": "C359000",
+    "blsName": "Reis parboiled, poliert, roh",
+    "cookedCode": "C359032",
+    "checkedBy": "opus"
+  },
+  "round-rice": {
+    "code": "C352000",
+    "blsName": "Reis poliert, roh",
+    "cookedCode": "C352032",
+    "checkedBy": "opus",
+    "note": "BLS has only white rice in general"
+  },
+  "spaghetti": {
+    "code": "E401000",
+    "blsName": "Teigwaren eifrei, roh",
+    "cookedCode": "E401032",
+    "checkedBy": "opus"
+  },
+  "short-pasta": {
+    "code": "E401000",
+    "blsName": "Teigwaren eifrei, roh",
+    "cookedCode": "E401032",
+    "checkedBy": "opus"
+  },
+  "egg-noodles": {
+    "code": "E432000",
+    "blsName": "Eierteigwaren roh",
+    "cookedCode": "E432032",
+    "checkedBy": "opus"
+  },
+  "pearl-barley": {
+    "code": "C148000",
+    "blsName": "Gerste Graupen",
+    "cookedCode": "C148032",
+    "checkedBy": "opus"
+  },
+  "brown-lentils-dry": {
+    "code": "H725100",
+    "blsName": "Linse reif",
+    "cookedCode": "H730132",
+    "checkedBy": "opus"
+  },
+  "red-lentils-dry": {
+    "code": "H730000",
+    "blsName": "Linse rot reif",
+    "cookedCode": "H730032",
+    "checkedBy": "opus"
+  },
+  "yellow-split-peas-dry": {
+    "code": "G760400",
+    "blsName": "Erbse reif",
+    "cookedCode": "G760432",
+    "analogue": true,
+    "checkedBy": "opus",
+    "note": "Whole ripe peas; split peas have lost the hull and some fibre"
+  },
+  "chickpeas-dry": {
+    "code": "G770400",
+    "blsName": "Kichererbse reif",
+    "cookedCode": "G770432",
+    "checkedBy": "opus",
+    "note": "Boiled chickpeas in BLS hold less water than the bean factor of 2.5 assumes; the factor is an analogue",
+    "excuses": {
+      "cooked": "Boiled chickpeas in BLS hold less water than the bean factor of 2.5 assumes; the factor is an analogue"
+    }
+  },
+  "kidney-beans-dry": {
+    "code": "H742100",
+    "blsName": "Kidneybohne reif",
+    "cookedCode": "H742132",
+    "checkedBy": "opus"
+  },
+  "white-beans-dry": {
+    "code": "H739400",
+    "blsName": "Gartenbohne reif",
+    "cookedCode": "H740132",
+    "checkedBy": "opus",
+    "note": "The BLS row adds up to 108.5 g, so its carbohydrate is probably up to 8 g too high (about 30 kcal)",
+    "excuses": {
+      "balance": "The BLS row adds up to 108.5 g, so its carbohydrate is probably up to 8 g too high (about 30 kcal)"
+    }
+  },
+  "mung-beans-dry": {
+    "code": "H770100",
+    "blsName": "Mungbohne reif",
+    "cookedCode": "H770132",
+    "checkedBy": "opus"
+  },
+  "pinto-beans-dry": {
+    "code": "H739400",
+    "blsName": "Gartenbohne reif",
+    "cookedCode": "H740132",
+    "analogue": true,
+    "checkedBy": "opus",
+    "note": "Common bean in general; pinto is one variety of it. The BLS row adds up to 108.5 g, so its carbohydrate is probably up to 8 g too high (about 30 kcal)",
+    "excuses": {
+      "balance": "The BLS row adds up to 108.5 g, so its carbohydrate is probably up to 8 g too high (about 30 kcal)"
+    }
+  },
+  "chickpeas-can": {
+    "code": "H720902",
+    "blsName": "Kichererbse reif, Konserve, abgetropft",
+    "checkedBy": "opus"
+  },
+  "kidney-beans-can": {
+    "code": "H742902",
+    "blsName": "Kidneybohne reif, Konserve, abgetropft",
+    "checkedBy": "opus"
+  },
+  "sweetcorn-can": {
+    "code": "G570902",
+    "blsName": "Zuckermais Konserve, abgetropft",
+    "checkedBy": "opus"
+  },
+  "chopped-tomatoes": {
+    "code": "G568900",
+    "blsName": "Tomate geschält, Konserve",
+    "checkedBy": "opus",
+    "note": "Tinned chopped tomatoes are peeled"
+  },
+  "passata": {
+    "code": "R161200",
+    "blsName": "Tomaten passiert/Tomatenpüree",
+    "checkedBy": "opus"
+  },
+  "tomato-paste": {
+    "code": "R160000",
+    "blsName": "Tomatenmark",
+    "checkedBy": "opus"
+  },
+  "sauerkraut": {
+    "code": "G345902",
+    "blsName": "Sauerkraut Konserve, abgetropft",
+    "checkedBy": "opus",
+    "note": "Sold heat-treated in tins and pouches; G345100 is the fresh one. 6 kcal come from lactic acid",
+    "excuses": {
+      "other-energy": "6 kcal come from lactic acid"
+    }
+  },
+  "red-cabbage-jar": {
+    "code": "G341900",
+    "blsName": "Rotkohlgemüse (küchenfertig) Konserve",
+    "checkedBy": "opus"
+  },
+  "gherkins": {
+    "code": "G520802",
+    "blsName": "Gurke gesäuert (Gewürzgurke) abgetropft",
+    "checkedBy": "opus"
+  },
+  "olives": {
+    "code": "H510802",
+    "blsName": "Oliven grün, gesäuert, abgetropft",
+    "checkedBy": "opus",
+    "note": "Green olives without filling; the black ones differ by 8 kcal"
+  },
+  "sour-cherries-jar": {
+    "code": "F212902",
+    "blsName": "Sauerkirsche gezuckert, Konserve, abgetropft",
+    "checkedBy": "opus"
+  },
+  "tuna-can": {
+    "code": "T121902",
+    "blsName": "Thunfisch im eigenen Saft, Konserve, abgetropft",
+    "checkedBy": "opus",
+    "note": "Drained tuna in its own juice"
+  },
+  "white-beans-can": {
+    "code": "H740902",
+    "blsName": "Gartenbohne reif, Konserve, abgetropft",
+    "checkedBy": "opus"
+  },
+  "capers": {
+    "code": "G012902",
+    "blsName": "Kapern gesäuert, abgetropft",
+    "checkedBy": "opus"
+  },
+  "apple-sauce": {
+    "code": "F923900",
+    "blsName": "Apfelkompott/Apfelmark, ungesüßt, Konserve",
+    "checkedBy": "opus",
+    "note": "Apfelmark without sugar, listed under Apfelkompott"
+  },
+  "wheat-flour": {
+    "code": "C214100",
+    "blsName": "Weizen Mehl, Type 405",
+    "checkedBy": "opus"
+  },
+  "semolina": {
+    "code": "C218000",
+    "blsName": "Weichweizen Grieß",
+    "checkedBy": "opus"
+  },
+  "cornstarch": {
+    "code": "C446000",
+    "blsName": "Mais Stärke",
+    "checkedBy": "opus"
+  },
+  "breadcrumbs": {
+    "code": "B821000",
+    "blsName": "Paniermehl/Semmelbrösel/Semmelmehl",
+    "checkedBy": "opus"
+  },
+  "sugar": {
+    "code": "S111000",
+    "blsName": "Zucker weiß (Raffinadezucker/Weißzucker)",
+    "checkedBy": "opus"
+  },
+  "vanilla-sugar": {
+    "code": "S114000",
+    "blsName": "Vanillezucker",
+    "checkedBy": "opus"
+  },
+  "baking-powder": {
+    "code": "R421100",
+    "blsName": "Backpulver",
+    "checkedBy": "opus",
+    "note": "The missing 21 g are the carbonate, which has no energy",
+    "excuses": {
+      "balance": "The missing 21 g are the carbonate, which has no energy"
+    }
+  },
+  "dry-yeast": {
+    "code": "R458000",
+    "blsName": "Backhefe getrocknet (Trockenbackhefe)",
+    "checkedBy": "opus"
+  },
+  "cocoa": {
+    "code": "S711000",
+    "blsName": "Kakaopulver schwach entölt",
+    "checkedBy": "opus",
+    "note": "Slightly defatted, as the search words of the seed say"
+  },
+  "rolled-oats": {
+    "code": "C133000",
+    "blsName": "Hafer Flocken",
+    "checkedBy": "opus"
+  },
+  "honey": {
+    "code": "S121000",
+    "blsName": "Blütenhonig (Nektarhonig)",
+    "checkedBy": "opus",
+    "note": "Blossom honey, the usual jar"
+  },
+  "jam": {
+    "code": "S132000",
+    "blsName": "Konfitüre extra",
+    "checkedBy": "opus"
+  },
+  "peanut-butter": {
+    "code": "H110800",
+    "blsName": "Erdnussmus",
+    "checkedBy": "opus"
+  },
+  "walnuts": {
+    "code": "H120100",
+    "blsName": "Walnuss",
+    "checkedBy": "opus"
+  },
+  "almonds": {
+    "code": "H210100",
+    "blsName": "Mandel süß",
+    "checkedBy": "opus"
+  },
+  "sesame": {
+    "code": "H420100",
+    "blsName": "Sesam",
+    "checkedBy": "opus"
+  },
+  "raisins": {
+    "code": "F840100",
+    "blsName": "Rosine/Sultanine (Weinbeere getrocknet)",
+    "checkedBy": "opus",
+    "note": "10 kcal come from fruit acids",
+    "excuses": {
+      "other-energy": "10 kcal come from fruit acids"
+    }
+  },
+  "dried-apricots": {
+    "code": "F201400",
+    "blsName": "Aprikose getrocknet",
+    "checkedBy": "opus",
+    "note": "16 kcal come from fruit acids",
+    "excuses": {
+      "other-energy": "16 kcal come from fruit acids"
+    }
+  },
+  "prunes": {
+    "code": "F220400",
+    "blsName": "Pflaume getrocknet",
+    "checkedBy": "opus",
+    "note": "Acids and sorbitol account for 6 kcal net",
+    "excuses": {
+      "other-energy": "Acids and sorbitol account for 6 kcal net"
+    }
+  },
+  "pumpkin-seeds": {
+    "code": "H310100",
+    "blsName": "Kürbiskern",
+    "checkedBy": "opus"
+  },
+  "rapeseed-oil": {
+    "code": "Q180000",
+    "blsName": "Rapsöl/Rüböl",
+    "checkedBy": "opus"
+  },
+  "olive-oil": {
+    "code": "Q120000",
+    "blsName": "Olivenöl",
+    "checkedBy": "opus"
+  },
+  "sunflower-oil": {
+    "code": "Q320000",
+    "blsName": "Sonnenblumenöl",
+    "checkedBy": "opus"
+  },
+  "ghee": {
+    "code": "Q683000",
+    "blsName": "Butterschmalz",
+    "checkedBy": "opus"
+  },
+  "wine-vinegar": {
+    "code": "R121000",
+    "blsName": "Weinessig",
+    "checkedBy": "opus",
+    "note": "All energy is acetic acid",
+    "excuses": {
+      "other-energy": "All energy is acetic acid"
+    }
+  },
+  "mustard": {
+    "code": "R132000",
+    "blsName": "Senf mittelscharf",
+    "checkedBy": "opus",
+    "note": "5 kcal come from vinegar",
+    "excuses": {
+      "other-energy": "5 kcal come from vinegar"
+    }
+  },
+  "mayonnaise": {
+    "code": "Q991000",
+    "blsName": "Mayonnaise (Fertigprodukt)",
+    "checkedBy": "opus"
+  },
+  "tahini": {
+    "code": "Q901000",
+    "blsName": "Tahin (Sesammus)",
+    "checkedBy": "opus"
+  },
+  "vegetable-broth-powder": {
+    "code": "R821000",
+    "blsName": "Gemüse Bouillon/Brühe/Suppe (Brühwürfel, Pulver)",
+    "checkedBy": "opus"
+  },
+  "salt": {
+    "code": "R111000",
+    "blsName": "Speisesalz/Siedesalz/Tafelsalz",
+    "checkedBy": "opus"
+  },
+  "black-pepper": {
+    "code": "R258100",
+    "blsName": "Pfeffer schwarz, getrocknet",
+    "checkedBy": "opus"
+  },
+  "peas-frozen": {
+    "code": "G760200",
+    "blsName": "Erbse grün, tiefgefroren",
+    "checkedBy": "opus"
+  },
+  "spinach-frozen": {
+    "code": "G211200",
+    "blsName": "Spinat tiefgefroren",
+    "checkedBy": "opus"
+  },
+  "broad-beans-frozen": {
+    "code": "G730200",
+    "blsName": "Dicke Bohne unreif, tiefgefroren",
+    "checkedBy": "opus"
+  },
+  "kale-frozen": {
+    "code": "G322200",
+    "blsName": "Grünkohl tiefgefroren",
+    "checkedBy": "opus"
+  },
+  "berries-frozen": {
+    "code": "F092100",
+    "blsName": "Beerenmischung mit Sauerkirschen, ungesüßt, roh",
+    "analogue": true,
+    "checkedBy": "opus",
+    "note": "Raw berry mix with sour cherries, no sugar; BLS has no frozen one"
+  },
+  "saithe-frozen": {
+    "code": "T207200",
+    "blsName": "Köhler/Seelachs, tiefgefroren",
+    "checkedBy": "opus"
+  },
+  "prawns-frozen": {
+    "code": "T753200",
+    "blsName": "Garnele/Granat/Krabbe, tiefgefroren",
+    "checkedBy": "opus",
+    "note": "The BLS row adds up to 105.5 g: protein as in raw prawns, but 6 g more water",
+    "excuses": {
+      "balance": "The BLS row adds up to 105.5 g: protein as in raw prawns, but 6 g more water"
+    }
+  },
+  "green-beans-frozen": {
+    "code": "G710200",
+    "blsName": "Bohne grün, tiefgefroren",
+    "checkedBy": "opus"
+  },
+  "white-wine": {
+    "code": "P210000",
+    "blsName": "Weißwein trocken",
+    "checkedBy": "opus"
+  },
+  "red-wine": {
+    "code": "P2A3000",
+    "blsName": "Rotwein trocken",
+    "checkedBy": "opus"
+  },
+  "beer": {
+    "code": "P163000",
+    "blsName": "Pilsner Bier",
+    "checkedBy": "opus"
+  },
+  "pomegranate-molasses": {
+    "code": "S157000",
+    "blsName": "Traubendicksaft",
+    "analogue": true,
+    "checkedBy": "opus",
+    "note": "Boiled-down grape juice without added sugar; pomegranate molasses is made the same way"
+  },
+  "verjuice": {
+    "code": "F601600",
+    "blsName": "Zitronensaft",
+    "analogue": true,
+    "checkedBy": "opus",
+    "note": "Lemon juice: sour, little sugar; ripe grape juice has 16 g sugar. 18 kcal come from acids",
+    "excuses": {
+      "other-energy": "18 kcal come from acids"
+    }
+  },
+  "dried-fenugreek-leaf": {
+    "code": "G250400",
+    "blsName": "Petersilienblatt getrocknet",
+    "analogue": true,
+    "checkedBy": "opus",
+    "note": "No fenugreek leaf in BLS; dried parsley leaf. The BLS row adds up to only 83 g, so it may be up to 70 kcal too low",
+    "excuses": {
+      "balance": "The BLS row adds up to only 83 g, so it may be up to 70 kcal too low"
+    }
+  },
+  "ghormeh-herbs-dry": {
+    "code": "G250400",
+    "blsName": "Petersilienblatt getrocknet",
+    "analogue": true,
+    "checkedBy": "opus",
+    "note": "The mix is mostly parsley, with leek, coriander and fenugreek leaf. The BLS row adds up to only 83 g, so it may be up to 70 kcal too low",
+    "excuses": {
+      "balance": "The BLS row adds up to only 83 g, so it may be up to 70 kcal too low"
+    }
+  },
+  "kashk": {
+    "code": "M713300",
+    "blsName": "Speisequark Halbfettstufe, 20 % Fett i. Tr.",
+    "analogue": true,
+    "checkedBy": "opus",
+    "note": "No kashk in BLS; quark with the same protein and fat range as liquid kashk"
+  },
+  "reshteh": {
+    "code": "E401000",
+    "blsName": "Teigwaren eifrei, roh",
+    "analogue": true,
+    "checkedBy": "opus",
+    "note": "Wheat noodles without egg; reshteh is saltier"
+  },
+  "pistachio-slivers": {
+    "code": "H250100",
+    "blsName": "Pistazie",
+    "checkedBy": "opus"
+  },
+  "almond-slivers": {
+    "code": "H210200",
+    "blsName": "Mandel süß, blanchiert",
+    "checkedBy": "opus",
+    "note": "BLS gives blanched almonds the same values as whole ones"
+  },
+  "broad-beans-dry": {
+    "code": "H750100",
+    "blsName": "Dicke Bohne reif",
+    "cookedCode": "H750132",
+    "checkedBy": "opus",
+    "note": "The boiled row holds more water than the bean factor of 2.5 assumes; the BLS row does not say whether the beans are peeled. The BLS row adds up to 105.04 g",
+    "excuses": {
+      "balance": "The BLS row adds up to 105.04 g",
+      "cooked": "The boiled row holds more water than the bean factor of 2.5 assumes"
+    }
+  }
+}

@@ -39,7 +39,22 @@
         "key": "estimate",
         "quality": "assumed",
         "note": "planning values; the pack date wins"
+      },
+      "nutrition": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "Typical composition from general knowledge, rounded; no source was opened. Mostly carbohydrate."
       }
+    },
+    "other": {
+      "kind": "other",
+      "ref": "estimate",
+      "sourceName": "Safran, Schätzwert",
+      "carbMethod": "available",
+      "protein": 11.5,
+      "fat": 6,
+      "carbohydrate": 61,
+      "fibre": 4
     }
   },
   {
@@ -88,7 +103,22 @@
         "key": "estimate",
         "quality": "assumed",
         "note": "planning values; the pack date wins"
+      },
+      "nutrition": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "Typical composition from general knowledge, rounded; no source was opened. Fresh lime in BLS (28 kcal, 90 g water) dried to 10 g water gives about 250; the acids are counted as carbohydrate."
       }
+    },
+    "other": {
+      "kind": "other",
+      "ref": "estimate",
+      "sourceName": "Limette ganz getrocknet, Schätzwert",
+      "carbMethod": "available",
+      "protein": 5,
+      "fat": 1.5,
+      "carbohydrate": 38,
+      "fibre": 25
     }
   },
   {
@@ -127,7 +157,22 @@
         "key": "estimate",
         "quality": "assumed",
         "note": "planning values; the pack date wins"
+      },
+      "nutrition": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "Typical composition from general knowledge, rounded; no source was opened. Between raisins (288 kcal in BLS) and dried raspberries (302); acids counted as carbohydrate."
       }
+    },
+    "other": {
+      "kind": "other",
+      "ref": "estimate",
+      "sourceName": "Berberitzen getrocknet, Schätzwert",
+      "carbMethod": "available",
+      "protein": 4,
+      "fat": 1.5,
+      "carbohydrate": 60,
+      "fibre": 14
     }
   },
   {
@@ -166,7 +211,22 @@
         "key": "estimate",
         "quality": "assumed",
         "note": "planning values; the pack date wins"
+      },
+      "nutrition": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "Typical composition from general knowledge, rounded; no source was opened. Dried sour fruit with oily seed; often salted, which lowers it."
       }
+    },
+    "other": {
+      "kind": "other",
+      "ref": "estimate",
+      "sourceName": "Sumach gemahlen, Schätzwert",
+      "carbMethod": "available",
+      "protein": 4,
+      "fat": 13,
+      "carbohydrate": 26,
+      "fibre": 32
     }
   },
   {
@@ -298,7 +358,22 @@
         "key": "estimate",
         "quality": "assumed",
         "note": "planning values; the pack date wins"
+      },
+      "nutrition": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "Distilled water with traces of oil."
       }
+    },
+    "other": {
+      "kind": "other",
+      "ref": "estimate",
+      "sourceName": "Rosenwasser, Schätzwert",
+      "carbMethod": "available",
+      "protein": 0,
+      "fat": 0,
+      "carbohydrate": 0,
+      "fibre": 0
     }
   },
   {
@@ -337,7 +412,22 @@
         "key": "estimate",
         "quality": "assumed",
         "note": "planning values; the pack date wins"
+      },
+      "nutrition": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "Typical composition from general knowledge, rounded; no source was opened. As the seeds of related plants, caraway and dill."
       }
+    },
+    "other": {
+      "kind": "other",
+      "ref": "estimate",
+      "sourceName": "Golpar gemahlen, Schätzwert",
+      "carbMethod": "available",
+      "protein": 12,
+      "fat": 10,
+      "carbohydrate": 25,
+      "fibre": 35
     }
   },
   {
@@ -376,7 +466,22 @@
         "key": "estimate",
         "quality": "assumed",
         "note": "planning values; the pack date wins"
+      },
+      "nutrition": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "Typical composition from general knowledge, rounded; no source was opened. Middle of cinnamon, cumin, cardamom, turmeric and rose petals."
       }
+    },
+    "other": {
+      "kind": "other",
+      "ref": "estimate",
+      "sourceName": "Advieh, Schätzwert",
+      "carbMethod": "available",
+      "protein": 9,
+      "fat": 8,
+      "carbohydrate": 32,
+      "fibre": 30
     }
   },
   {
@@ -419,7 +524,22 @@
         "key": "estimate",
         "quality": "assumed",
         "note": "planning values; the pack date wins"
+      },
+      "nutrition": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "Typical composition from general knowledge, rounded; no source was opened. Starchy seed with some oil."
       }
+    },
+    "other": {
+      "kind": "other",
+      "ref": "estimate",
+      "sourceName": "Kardamom gemahlen, Schätzwert",
+      "carbMethod": "available",
+      "protein": 11,
+      "fat": 6.7,
+      "carbohydrate": 40,
+      "fibre": 28
     }
   },
   {
@@ -459,7 +579,22 @@
         "key": "estimate",
         "quality": "assumed",
         "note": "planning values; the pack date wins"
+      },
+      "nutrition": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "Typical composition from general knowledge, rounded; no source was opened. Dried basil (211) and dried parsley (239) in BLS fall outside the range."
       }
+    },
+    "other": {
+      "kind": "other",
+      "ref": "estimate",
+      "sourceName": "Minze getrocknet, Schätzwert",
+      "carbMethod": "available",
+      "protein": 20,
+      "fat": 6,
+      "carbohydrate": 22,
+      "fibre": 30
     }
   },
   {
@@ -538,7 +673,22 @@
         "key": "estimate",
         "quality": "assumed",
         "note": "planning values; the pack date wins"
+      },
+      "nutrition": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "Typical composition from general knowledge, rounded; no source was opened. Dried parsley in BLS has 239 kcal and falls outside the range; dill has less fibre."
       }
+    },
+    "other": {
+      "kind": "other",
+      "ref": "estimate",
+      "sourceName": "Dill getrocknet, Schätzwert",
+      "carbMethod": "available",
+      "protein": 20,
+      "fat": 4.5,
+      "carbohydrate": 33,
+      "fibre": 14
     }
   },
   {
@@ -786,7 +936,22 @@
         "key": "estimate",
         "quality": "assumed",
         "note": "planning values; the pack date wins"
+      },
+      "nutrition": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "Typical composition from general knowledge, rounded; no source was opened. Fresh peel dried to about 10 g water; candied peel (260 kcal in BLS) is sugar and another food."
       }
+    },
+    "other": {
+      "kind": "other",
+      "ref": "estimate",
+      "sourceName": "Orangenschale getrocknet, Schätzwert",
+      "carbMethod": "available",
+      "protein": 5,
+      "fat": 1,
+      "carbohydrate": 38,
+      "fibre": 40
     }
   },
   {
@@ -878,7 +1043,22 @@
         "key": "estimate",
         "quality": "assumed",
         "note": "planning values; the pack date wins"
+      },
+      "nutrition": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "Typical composition from general knowledge, rounded; no source was opened. Pressed pulp with 25 to 35 g water; thin sauces in jars have half of it. Acids counted as carbohydrate."
       }
+    },
+    "other": {
+      "kind": "other",
+      "ref": "estimate",
+      "sourceName": "Tamarindenpaste, Schätzwert",
+      "carbMethod": "available",
+      "protein": 2.5,
+      "fat": 0.5,
+      "carbohydrate": 50,
+      "fibre": 5
     }
   }
 ]
