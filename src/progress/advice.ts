@@ -330,7 +330,8 @@ function suggestion(
   }
   // The same answer twice in a row.
   const earlier = windowOf(data, data.sunday - 7, since);
-  if (!earlier || direction(earlier, data.sunday - 7, goal) !== way || tooFast(data, data.sunday - 7))
+  if (!earlier) return no(windowOf(data, data.sunday - 7, -Infinity) ? 'recentChange' : 'tooLittleData');
+  if (direction(earlier, data.sunday - 7, goal) !== way || tooFast(data, data.sunday - 7))
     return no('unclear');
   if (way === -1) {
     const state = mayLower(data, person, ctx, today);

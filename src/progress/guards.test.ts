@@ -49,9 +49,11 @@ const history = fc
 const rare = <T>(usual: fc.Arbitrary<T>, odd: fc.Arbitrary<T>) =>
   fc.oneof({ weight: 8, arbitrary: usual }, { weight: 1, arbitrary: odd });
 
-const scenario = history.chain(({ series, days }) => {
+const target = rare(fc.integer({ min: 1400, max: 1900 }), fc.constantFrom(NaN, Infinity, 0, -100, 5000));
+
+const scenario = fc.tuple(history, target).chain(([{ series, days }, dailyKcal]) => {
   const day = fc.integer({ min: -60, max: days + 10 });
-  const kcal = rare(fc.integer({ min: 1400, max: 1900 }), fc.constantFrom(NaN, Infinity, 0, -100, 5000));
+  const kcal = fc.constant(dailyKcal);
   return fc.record({
     series: fc.constant(series),
     today: rare(fc.constant(days), day).map(at),
@@ -66,16 +68,32 @@ const scenario = history.chain(({ series, days }) => {
       fc.constantFrom(null, 0, NaN, 1.7, 400, -170),
     ),
     restartOn: rare(fc.constant(null as string | null), day.map(at)),
-    notes: rare(
-      fc.constant(null),
-      fc.array(
-        fc.record({
-          date: day.map(at),
-          dailyKcal: fc.integer({ min: 14, max: 26 }).map((n) => n * 100),
-          answer: fc.constantFrom<TargetNote['answer']>('accepted', 'declined', 'seen'),
-        }),
-        { maxLength: 6 },
-      ),
+    notes: fc.oneof(
+      { weight: 4, arbitrary: fc.constant(null) },
+      {
+        weight: 1,
+        arbitrary: fc.array(
+          fc.record({
+            date: day.map(at),
+            dailyKcal: fc.integer({ min: 14, max: 26 }).map((n) => n * 100),
+            answer: fc.constantFrom<TargetNote['answer']>('accepted', 'declined', 'seen'),
+          }),
+          { maxLength: 6 },
+        ),
+      },
+      {
+        // earlier reductions that lead to today's target
+        weight: 1,
+        arbitrary: fc.integer({ min: 1, max: 4 }).chain((steps) =>
+          kcal.map((k) =>
+            Array.from({ length: steps + 1 }, (_, i) => ({
+              date: at(-150 + 20 * i),
+              dailyKcal: k + 100 * (steps - i),
+              answer: (i ? 'accepted' : 'seen') as TargetNote['answer'],
+            })),
+          ),
+        ),
+      },
     ),
     newestNote: rare(fc.constant(true), fc.constant(false)),
     offPlanShare: rare(
@@ -142,6 +160,9 @@ function check(s: Scenario): 'less' | 'more' | 'quiet' {
   expect(current).not.toBe('none');
   expect(ctx.offPlanShare).toBeLessThanOrEqual(0.3);
   expect(change.from).toBe(who.dailyKcal);
+  // never on a target that the phone has not noted
+  const newest = [...ctx.notes].sort((a, b) => a.date.localeCompare(b.date)).at(-1);
+  expect(newest?.dailyKcal).toBe(who.dailyKcal);
   expect(Number.isFinite(change.to)).toBe(true);
   expect(Math.abs(change.to - change.from)).toBe(100);
   expect(notices).not.toContain('tooFast');
@@ -156,6 +177,7 @@ function check(s: Scenario): 'less' | 'more' | 'quiet' {
   expect(diffDays(window[0]!.date, sunday)).toBeGreaterThanOrEqual(35);
   expect(diffDays(window.at(-1)!.date, sunday)).toBeLessThanOrEqual(7);
   for (let k = 0; k < 4; k++) {
+    expect(recent(window, addDays(sunday, -14 * k), 14).length).toBeGreaterThanOrEqual(3);
     expect(recent(window, addDays(sunday, -7 * k), 7).length).toBeGreaterThanOrEqual(2);
   }
   for (const n of ctx.notes) {

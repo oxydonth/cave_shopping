@@ -160,12 +160,38 @@ describe('thin data', () => {
   });
 });
 
+describe('a clear case', () => {
+  const bent = (kg: (day: number) => number) => line(0).map((p) => ({ day: p.day, kg: p.kg + kg(p.day) }));
+  const rise = (rate: number, days: number) => (75 * rate * days) / 700;
+
+  it('needs the same answer twice in a row', () => {
+    const series = bent((d) => rise(0.24, d) + (d >= 52 ? 0.3 : 0));
+    expect(judge({ series })).toMatchObject({ state: 'unclear', change: null });
+  });
+
+  it('needs each half of the window to agree', () => {
+    const series = bent((d) => rise(0.1, Math.min(d, 28)) + rise(0.6, Math.max(0, d - 28)));
+    expect(judge({ series })).toMatchObject({ state: 'unclear', change: null });
+  });
+
+  it('needs the weeks to follow a straight line', () => {
+    const series = bent((d) => rise(0.6, d) + (d >= 34 ? 1 : 0));
+    expect(judge({ series })).toMatchObject({ state: 'unclear', change: null });
+  });
+});
+
 describe('waiting', () => {
   it('starts again 7 days after "New scale or unusual weeks"', () => {
     const series = line(0.6, 0, 125);
     const ctx = { restartOn: at(20) };
     expect(judge({ ctx })).toMatchObject({ state: 'recentChange', change: null });
     expect(judge({ series, ctx, today: at(91) }).change).not.toBeNull();
+  });
+
+  it('counts from the seventh day after a change', () => {
+    // the week before must have enough too, so the oldest block decides
+    expect(judge({ ctx: { restartOn: at(4) } }).change).not.toBeNull();
+    expect(judge({ ctx: { restartOn: at(5) } })).toMatchObject({ state: 'recentChange', change: null });
   });
 
   it('starts again after a change of goal', () => {
@@ -241,6 +267,19 @@ describe('loss', () => {
     ];
     // the change is after the last finished week
     expect(judge({ series: line(-0.8), ctx: { goals }, today: at(65) }).notices).toEqual([]);
+  });
+
+  it('counts from the day "lose" ended, not from 180 days before', () => {
+    const down = line(-0.7, 0, 83);
+    const flat = line(0, 84, 139, down.at(-1)!.kg);
+    const goals = [
+      { date: at(-40), goal: 'lose' as const },
+      { date: at(84), goal: 'hold' as const },
+    ];
+    const ctx = { goals };
+    expect(judge({ series: [...down, ...flat], ctx, today: at(140) }).notices).toEqual([]);
+    const further = [...down, ...line(-0.8, 84, 139, down.at(-1)!.kg + (0.8 * 84 * 68) / 700)];
+    expect(judge({ series: further, ctx, today: at(140) }).notices).toContain('unplannedLoss');
   });
 
   it('reports a loss that nobody planned, also without suggestions', () => {
