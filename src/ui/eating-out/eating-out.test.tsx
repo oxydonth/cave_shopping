@@ -7,6 +7,7 @@ import { RouterProvider } from 'react-router/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Id, Problem, Slot, WeekPlan } from '../../domain/types.ts';
 import { eatOut } from '../../logic/eatOut.ts';
+import { formatKcal } from '../../i18n/format.ts';
 import { hideBar } from '../base/index.ts';
 import { createFakePort, FAKE_TODAY, type FakePort, type Scenario } from '../fake/index.tsx';
 import '../list/routes.tsx';
@@ -187,11 +188,11 @@ describe('the meal sheet', () => {
     await user.click(today().getByRole('button', { name: /^Dinner/ }));
     expect(dialog().queryByRole('button', { name: 'Change' })).toBeNull();
     expect(dialog().queryByRole('button', { name: /^Eat out:/ })).toBeNull();
-    await user.click(dialog().getByRole('button', { name: 'Large' }));
+    await user.click(dialog().getByRole('button', { name: /Large/ }));
     await act(() => new Promise((done) => setTimeout(done)));
     expect(mealOf(thisWeek(port), 'person-a', 'dinner').kcalAssumed).toBeGreaterThan(0);
     await user.click(today().getByRole('button', { name: /^Dinner/ }));
-    expect(dialog().getByRole('button', { name: 'Large' }).getAttribute('aria-pressed')).toBe('true');
+    expect(dialog().getByRole('button', { name: /Large/ }).getAttribute('aria-pressed')).toBe('true');
     await user.click(dialog().getByRole('button', { name: 'Eat at home after all' }));
     expect(router.state.location.pathname).toBe('/week/swap');
     await user.click(screen.getAllByRole('list')[0]!.querySelector('button')!);
@@ -460,17 +461,49 @@ describe('"Change"', () => {
     const { user } = open('week', port);
     await tapCell(user, 'Dinner, Both, eat out');
     await user.click(inBar('Change'));
-    expect(dialog().getByRole('button', { name: 'Normal' }).getAttribute('aria-pressed')).toBe('true');
-    await user.click(dialog().getByRole('button', { name: 'Light' }));
+    const usualOf = (id: Id) => {
+      const person = port.getSnapshot().people.find((p) => p.id === id)!;
+      return (person.dailyKcal - person.bufferKcal) * person.slotShares.dinner;
+    };
+    const said = (name: RegExp) =>
+      dialog()
+        .getByRole('button', { name })
+        .textContent!.replace(/[\u2066-\u2069]/g, '');
+    // Each size says what each one then eats.
+    for (const [name, factor] of [
+      [/Light/, 0.75],
+      [/Normal/, 1],
+      [/Large/, 1.4],
+    ] as const)
+      for (const [who, id] of [
+        ['Robin', 'person-a'],
+        ['Kim', 'person-b'],
+      ] as const)
+        expect(said(name)).toContain(`${who} ${formatKcal(Math.round(usualOf(id) * factor))}`);
+    expect(said(/Normal/)).toContain('✓');
+    expect(said(/Light/)).not.toContain('✓');
+    expect(
+      dialog()
+        .getByRole('button', { name: /Normal/ })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    await user.click(dialog().getByRole('button', { name: /Light/ }));
     await act(() => new Promise((done) => setTimeout(done)));
-    const person = port.getSnapshot().people.find((p) => p.id === 'person-a')!;
-    const usual = (person.dailyKcal - person.bufferKcal) * person.slotShares.dinner;
+    const usual = usualOf('person-a');
     expect(mealOf(thisWeek(port), 'person-a', 'dinner').kcalAssumed).toBe(Math.round(usual * 0.75));
     await user.click(inBar('Change'));
     await user.type(dialog().getByRole('textbox', { name: /kcal/ }), '1200');
     await user.click(dialog().getByRole('button', { name: 'Use this number' }));
     await act(() => new Promise((done) => setTimeout(done)));
     expect(mealOf(thisWeek(port), 'person-b', 'dinner').kcalAssumed).toBe(1200);
+    // A number of one's own is none of the three, and is said.
+    await user.click(inBar('Change'));
+    const chosen = dialog()
+      .getByText(/^Chosen:/)
+      .textContent!.replace(/[\u2066-\u2069]/g, '');
+    expect(chosen).toContain(`Robin ${formatKcal(1200)}`);
+    expect(chosen).toContain(`Kim ${formatKcal(1200)}`);
+    await user.click(dialog().getByRole('button', { name: 'Close' }));
     await user.click(inBar('Undo'));
     await act(() => new Promise((done) => setTimeout(done)));
     expect(asStored(port)).toEqual(before);

@@ -2,9 +2,11 @@
 // Normal is that person's usual amount for the meal and is not stored as a number.
 import { useState } from 'react';
 import type { DateStr, Id, Slot } from '../../domain/types.ts';
+import { formatKcal } from '../../i18n/format.ts';
 import { t } from '../../i18n/index.ts';
 import { Button, NumberField } from '../base/index.ts';
-import { mealKey } from '../model/logic.ts';
+import { mealKey, outKcal } from '../model/logic.ts';
+import { personName } from '../model/names.ts';
 import { useSnapshot } from '../port.ts';
 import styles from './eating-out.module.css';
 
@@ -32,11 +34,14 @@ export function Estimate({
   onPick: (kcalAssumed: Record<string, number>) => void;
 }) {
   const people = useSnapshot((s) => s.people);
+  const profiles = useSnapshot((s) => s.profiles);
   const [typed, setTyped] = useState<number | null>(null);
-  const usual = ({ personId, slot }: Out) => {
-    const person = people.find((p) => p.id === personId)!;
-    return (person.dailyKcal - person.bufferKcal) * person.slotShares[slot];
-  };
+  /** What a meal out counts without an estimate. */
+  const usual = ({ personId, slot }: Out) =>
+    outKcal(
+      { slot },
+      people.find((p) => p.id === personId)!,
+    );
   const sized = (factor: number | null): Record<string, number> =>
     factor === null ? {} : Object.fromEntries(meals.map((m) => [mealKey(m), Math.round(usual(m) * factor)]));
   const isChosen = (factor: number | null) => {
@@ -53,21 +58,45 @@ export function Estimate({
       }),
     );
   const bad = typed !== null && !(typed >= 1 && typed <= MOST_KCAL);
+  const eaters = [...new Set(meals.map((m) => m.personId))];
+  /** What each one then counts, all of their meals together. */
+  const each = (kcal: Record<string, number>) =>
+    eaters.map((id) => {
+      const own = meals.filter((m) => m.personId === id);
+      const sum = own.reduce((total, m) => total + (kcal[mealKey(m)] ?? usual(m)), 0);
+      return (
+        <span key={id}>
+          {personName(profiles, id)} {formatKcal(sum)}
+        </span>
+      );
+    });
   return (
     <div role="group" aria-label={t('ui.eatingOut.estimate')} className={styles.estimate}>
       <span aria-hidden="true">{t('ui.eatingOut.estimate')}</span>
       <div className={styles.row}>
-        {SIZES.map(({ name, factor }) => (
-          <Button
-            key={name}
-            className={styles.choice}
-            aria-pressed={isChosen(factor)}
-            onClick={() => onPick(sized(factor))}
-          >
-            {t(`ui.eatingOut.${name}`)}
-          </Button>
-        ))}
+        {SIZES.map(({ name, factor }) => {
+          const chosen = isChosen(factor);
+          return (
+            <Button
+              key={name}
+              className={styles.size}
+              aria-pressed={chosen}
+              onClick={() => onPick(sized(factor))}
+            >
+              <span>
+                {chosen && '✓ '}
+                {t(`ui.eatingOut.${name}`)}
+              </span>
+              {each(sized(factor))}
+            </Button>
+          );
+        })}
       </div>
+      {!SIZES.some(({ factor }) => isChosen(factor)) && (
+        <p className={styles.chosen}>
+          {t('ui.eatingOut.now')}: {each(current)}
+        </p>
+      )}
       <NumberField
         label={t('ui.eatingOut.kcal')}
         value={typed}

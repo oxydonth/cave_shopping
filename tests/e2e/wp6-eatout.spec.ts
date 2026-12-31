@@ -156,7 +156,7 @@ test('every state for the eye', async ({ page }) => {
   await click(bar(page).getByRole('button', { name: 'Change' }));
   await calm(page);
   await shot(page, '5-change');
-  await page.getByRole('button', { name: 'Large' }).scrollIntoViewIfNeeded();
+  await page.getByRole('button', { name: /Large/ }).scrollIntoViewIfNeeded();
   await shot(page, '6-change-estimate');
   await click(page.getByRole('button', { name: 'Close' }));
   await click(header(page));

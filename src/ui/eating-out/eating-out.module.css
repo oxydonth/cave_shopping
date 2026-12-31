@@ -70,6 +70,31 @@
   gap: var(--gap);
 }
 
+/* The name, then what each one eats with it. */
+.row .size {
+  flex: 1 1 6.5rem;
+  flex-direction: column;
+  gap: 0;
+  padding-inline: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.size[aria-pressed='true'] {
+  border-width: 3px;
+  font-weight: 700;
+}
+
+.size > span + span {
+  font-size: 0.875em;
+}
+
+.chosen {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--gap);
+  margin: 0;
+}
+
 .sentence {
   display: block;
   font-weight: 600;
