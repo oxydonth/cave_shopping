@@ -227,7 +227,7 @@ Files: `tables`, `stamp`, `merge`, `ids`, `store`, `store-version`, `engine`, `s
 - **Backups follow later.** All these dialogs carry the text of WP-16 section 6.
 
 ## 6. Sign-in
-Service `server/app`, taken over from WP1 (files, headers and `/config.json` stay; `release.json` gets `api: true` with step 6, once `/api/live` exists: `SERVES_API`). Routes are in WP-16 section 3, plus `POST /api/claim` `{personId}`, `POST /api/share` `{table, on}` and `POST /api/settle-wipe` `{password, wipes, keepDeleted}`. A list `routes.ts` lets WP15 add its line, and WP16 one for `GET /status/`, outside the `/api/` checks. `APP_ORIGIN` is the one permanent address the service accepts (WP-16 section 3).
+Service `server/app`, taken over from WP1 (files, headers and `/config.json` stay; `release.json` says `api: true`, `SERVES_API`, now that `/api/live` exists: the server's update then asks `/api/me` and `/api/live`). Routes are in WP-16 section 3, plus `POST /api/claim` `{personId}`, `POST /api/share` `{table, on}` and `POST /api/settle-wipe` `{password, wipes, keepDeleted}`. A list `routes.ts` lets WP15 add its line, and WP16 one for `GET /status/`, outside the `/api/` checks. `APP_ORIGIN` is the one permanent address the service accepts (WP-16 section 3).
 
 **At start** the service asks `has_database_privilege('public', current_database(), 'temporary')` and refuses to run while the answer is yes (WP-16 section 4): a temporary type could run code as the owner of the database's functions.
 
