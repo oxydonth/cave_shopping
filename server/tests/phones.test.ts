@@ -73,7 +73,7 @@ async function appOn(
   database: string,
   from: Phone,
   name: string,
-  over: Partial<EngineOptions> = {},
+  over: Partial<EngineOptions> & { openLimit?: number } = {},
 ): Promise<Device> {
   const send: Send = async (path, body) => {
     d.calls.push({ path, body });
@@ -92,7 +92,7 @@ async function appOn(
     return { status: reply.status, body: reply.body };
   };
   const begin = async () => {
-    d.store = await openStore(newDevice, database);
+    d.store = await openStore(newDevice, database, over.openLimit);
     const change = d.store.change;
     d.store.change = (fn) => {
       d.changing?.();
@@ -869,17 +869,34 @@ describe('signing out', () => {
     expect(a.engine.snapshot().weight.length).toBeGreaterThan(0);
   });
 
-  it('says so where the entries can not be erased at all', async () => {
+  it('says so where the entries can not be erased at all, and does not hang after it', async () => {
     const s = await serve();
     const a = await device(s);
+    const tab = await appOn(s, a.database, a.from, 'person-a', { openLimit: 500 });
     // A connection that does not make way keeps the database from being deleted.
     const stuck = await new Promise<IDBDatabase>((done) => {
       const asked = indexedDB.open(a.database);
       asked.onsuccess = () => done(asked.result);
     });
-    fullPhone();
+    const put = fullPhone();
     await expect(a.engine.forget()).rejects.toThrow('Not erased');
+    put.mockRestore();
+    const pot = (tx: Tx) => void tx.put('pots', newId(), { name: 'new' });
+    await expect(edit(a, pot)).rejects.toThrow('still in use');
+    await expect(edit(tab, pot)).rejects.toThrow('does not open');
+    await expect(a.engine.forget()).rejects.toThrow('Not erased');
+    // Once the other one closes, the delete goes through after all.
     stuck.close();
+    await expect
+      .poll(async () => {
+        await a.engine.sync().catch(() => {});
+        return a.engine.state().account;
+      })
+      .toBe('out');
+    expect([...a.store.contents.records.keys()]).toEqual([]);
+    expect(await a.signIn()).toBe(true);
+    await a.engine.sync();
+    expect(a.engine.state().server).toBe('ok');
   });
 });
 

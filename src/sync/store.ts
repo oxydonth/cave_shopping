@@ -132,11 +132,18 @@ const fresh = (device: string): Meta => ({
   release: null,
 });
 
+/** How long the database may take to open. */
+export const OPEN_LIMIT = 10 * 1000;
+
 /**
  * Fails with `VersionError` if a newer app has used the store: then nothing is
  * changed, and the app asks for a reload.
  */
-export async function openStore(device: () => string, name: string = STORE_NAME): Promise<Store> {
+export async function openStore(
+  device: () => string,
+  name: string = STORE_NAME,
+  openLimit: number = OPEN_LIMIT,
+): Promise<Store> {
   /** Null once closed for another tab: the next use opens it again. */
   let db: IDBPDatabase | null = null;
   /** The number of changes the memory has seen; -1: read it all again. */
@@ -145,7 +152,28 @@ export async function openStore(device: () => string, name: string = STORE_NAME)
     db = null;
     version = -1;
   }
-  const opened = async () => (db = await openDatabase(name, dropped));
+  let opening: Promise<IDBPDatabase> | null = null;
+  /** A delete that another connection holds up: it goes through once that one closes. */
+  let held = false;
+
+  /** An opening that waits behind such a delete is given up, so that nothing hangs. */
+  async function opened(): Promise<IDBPDatabase> {
+    if (held) throw new Error('The database is still in use');
+    opening ??= openDatabase(name, dropped)
+      .then((made) => (db = made))
+      .finally(() => (opening = null));
+    let late: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        opening,
+        new Promise<never>((_, fail) => {
+          late = setTimeout(() => fail(new Error('The database does not open')), openLimit);
+        }),
+      ]);
+    } finally {
+      clearTimeout(late);
+    }
+  }
   await opened();
   const contents: Contents = {
     records: new Map(),
@@ -285,7 +313,7 @@ export async function openStore(device: () => string, name: string = STORE_NAME)
         return await run(fn);
       } catch (error) {
         // Read again, so that memory shows what is stored.
-        await run(() => {}).catch(() => {});
+        if (db) await run(() => {}).catch(() => {});
         throw error;
       }
     });
@@ -301,14 +329,22 @@ export async function openStore(device: () => string, name: string = STORE_NAME)
 
   const destroy = (): Promise<void> => {
     const turn = last.then(async () => {
+      // Asked for again, it would wait behind the first delete for good.
+      if (held) throw new Error('The database is still in use');
       db?.close();
       dropped();
       // A tab that stays open would keep it for good: that too is a failure.
       await new Promise<void>((done, failed) => {
-        const blocked = () => failed(new Error('The database is still in use'));
-        deleteDB(name, { blocked }).then(done, failed);
+        const blocked = () => {
+          held = true;
+          failed(new Error('The database is still in use'));
+        };
+        deleteDB(name, { blocked }).then(() => {
+          held = false;
+          empty();
+          done();
+        }, failed);
       });
-      empty();
     });
     last = turn.catch(() => {});
     return turn;
