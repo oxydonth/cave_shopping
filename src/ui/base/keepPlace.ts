@@ -1,6 +1,7 @@
-// The bar stands between the list and the buttons. When it goes while the list is at
-// its end, the browser would pull the rows down into the room it leaves: a spare space
-// under the list keeps them where they are, until it is out of sight.
+// The bar and the label about the connection stand between a page's list and its
+// buttons. When one goes while the list is at its end, the browser would pull the rows
+// down into the room it leaves: a spare space under the list keeps them where they are,
+// until it is out of sight.
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 
 /**

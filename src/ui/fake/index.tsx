@@ -15,7 +15,10 @@ export function FakeProvider({ children }: { children: ReactNode }) {
     const query = new URLSearchParams(location.search);
     const name = query.get('scenario') ?? '';
     const today = query.get('today') ?? todayBerlin();
-    return { port: createFakePort(isScenario(name) ? name : 'week', { today }), today };
+    const port = createFakePort(isScenario(name) ? name : 'week', { today });
+    // So that a browser test can change what a server would, such as the connection.
+    Object.assign(window, { fakePort: port });
+    return { port, today };
   });
   return (
     <PortProvider {...value}>

@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import type { Locator, Page } from '@playwright/test';
 import { TAP_MS } from '../../src/ui/base/tapGuard.ts';
+import type { FakePort } from '../../src/ui/fake/port.ts';
 import { expect, test } from './fixtures.ts';
 
 const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core'), 'utf8');
@@ -137,3 +138,28 @@ test('another day opens with the keyboard', async ({ page }) => {
   await expect(tomorrow).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('section[data-date="2027-01-07"] li')).not.toHaveCount(0);
 });
+
+for (const { name, width, height } of PHONES.slice(0, 2)) {
+  test(`back online at the end of the week, no row moves (${name})`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, { scenario: 'offline' });
+    const main = page.locator('main');
+    await main.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    const rows = () =>
+      page.locator('main section').evaluateAll((all) => all.map((el) => el.getBoundingClientRect().top));
+    const before = await rows();
+    const status = page.getByText(/No internet|Kein Internet/);
+    await expect(status).toBeVisible();
+    await page.evaluate(() =>
+      (window as unknown as { fakePort: FakePort }).fakePort.set({ sync: { server: 'ok', unsent: 0 } }),
+    );
+    await expect(status).toBeHidden();
+    expect(await rows()).toEqual(before);
+    // The spare room goes once it is out of sight.
+    const room = () => main.evaluate((el) => el.scrollHeight);
+    const tall = await room();
+    await main.evaluate((el) => el.scrollBy(0, -200));
+    await expect.poll(room).toBeLessThan(tall);
+  });
+}
+

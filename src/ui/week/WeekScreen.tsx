@@ -5,7 +5,9 @@ import { flushSync } from 'react-dom';
 import { usePanels } from '../../app/SlotPanels.tsx';
 import { formatDate } from '../../i18n/format.ts';
 import { t, tn } from '../../i18n/index.ts';
+import { useBar } from '../base/bar.ts';
 import { Button, hideBar, LinkButton, Screen, Segments } from '../base/index.ts';
+import { useKeepPlace } from '../base/keepPlace.ts';
 import { mainAction } from '../model/mainAction.ts';
 import { addDays, weekStartOf } from '../model/logic.ts';
 import { dishTitle } from '../model/names.ts';
@@ -51,6 +53,11 @@ export function WeekScreen() {
   const ahead = days.filter((d) => d >= today);
   // Today is open at first; next week starts closed, as an overview.
   const openDays = shown.open ?? (shown.next ? [] : [today]);
+
+  // No day moves when the bar or the label about the connection goes.
+  const bar = useBar();
+  const server = useSnapshot((x) => x.sync.server);
+  const spare = useKeepPlace(bar, JSON.stringify([weekStart, openDays, shown.earlier, plan?.id]), server);
 
   const action = mainAction(s, plan, today);
   const dish = action?.kind === 'cook' ? s.recipes.get(action.recipeId) : undefined;
@@ -210,6 +217,7 @@ export function WeekScreen() {
           {ahead.map(day)}
           {plan && <Button onClick={build}>{t('ui.week.again')}</Button>}
           <div ref={room} />
+          <div ref={spare} className={styles.spare} />
         </div>
       </PortProvider>
       <MealSheet mealKey={meal} onClose={() => setMeal(null)} />

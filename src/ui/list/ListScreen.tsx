@@ -21,6 +21,7 @@ import {
   StateView,
 } from '../base/index.ts';
 import { useBar } from '../base/bar.ts';
+import { useKeepPlace } from '../base/keepPlace.ts';
 import { currentPlans, packsOf, openPlans, takenAlong, toFreeze } from '../model/deriveList.ts';
 import { boughtActions } from '../model/inventory.ts';
 import { weekStartOf } from '../model/logic.ts';
@@ -31,7 +32,6 @@ import { AddSheet } from './AddSheet.tsx';
 import { useHeldList } from './held.ts';
 import { plainName } from './ItemName.tsx';
 import { useTapGuard } from './guard.ts';
-import { useKeepPlace } from './keepPlace.ts';
 import { ListRow } from './ListRow.tsx';
 import { RowSheet } from './RowSheet.tsx';
 import styles from './list.module.css';
