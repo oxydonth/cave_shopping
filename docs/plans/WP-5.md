@@ -164,15 +164,15 @@ A different `household_id` than the stored one counts as `reset`.
 
 **Exports of `src/sync`** (`openMemorySync(sample)` gives the same interface without a server):
 ```ts
-openSync(cfg: { baseUrl: string }): Promise<Sync>;
+openSync(cfg: { baseUrl: string; release?: string }): Promise<OpenSync>;     // a `Sync` with `sync()` and `close()`; rejects with `NoStorage`
 interface Sync {
   state(): SyncState; onState(cb): Unsubscribe; snapshot(): SyncData; subscribe(cb): Unsubscribe;
   onSynced(cb: (tables: ReadonlySet<TableName>) => void): Unsubscribe;
   edit(opId: Id, fn: (tx: Tx) => void, o?: { silent?: true }): Promise<void>;   // stored here, all or nothing, one undo step
   undo(opId: Id): Promise<{ ok: true } | { ok: false; reason: 'changedSince' | 'unknown' }>;
   signIn(name, password, confirm?: true): Promise<SignInReply>; changePassword(current, next): Promise<Reply>;
-  signOut(o: { discardUnsent: boolean }): Promise<Reply>;      // refuses if entries are unsent and this is false
-  claimPerson(id): Promise<boolean>; setShare(on: boolean): Promise<boolean>; keepWeightHere(on: boolean): Promise<void>;
+  signOut(o: { discardUnsent: boolean }): Promise<Reply>;      // refuses if entries are unsent and this is false; rejects with `NotErased`
+  claimPerson(id): Promise<boolean>; setShare(on: boolean): Promise<boolean>; keepWeightHere(on: boolean): Promise<void>;   // the first two reject without a server
   exportAll(): Promise<File>; exportOwn(): Promise<File>; deleteAll(password): Promise<Reply>;
   settleWipe(password, keep: 'deleted' | 'old'): Promise<Reply>;                 // answers `wipeUnknown`
   lookupBarcode(code): Promise<LookupReply | { status: 'offline' }> }            // sends unsent changes first
@@ -216,7 +216,7 @@ rowId(table: TableName, fixed: object): Id;                               // the
 - Deleted rows, dropped list rows without a tick and withdrawn offers are left out. Unchanged fields keep their identity, so a screen redraws only when its field changes.
 - Lists are sorted by id, plans by `weekStart`, so both phones calculate from the same order. `Move.stamp` has no rank; `on` and `device` come from it. `Batch.cooked` is true if `cooked_on` is set.
 
-Files: `tables`, `stamp`, `merge`, `ids`, `store`, `store-version`, `engine`, `session`, `map`, `offers`, `backup`, `memory`, `index`, `slot`, `messages`.
+Files: `tables`, `stamp`, `merge`, `ids`, `store`, `store-version`, `errors`, `engine`, `session`, `map`, `offers`, `backup`, `memory`, `index`, `slot`, `messages`.
 
 **Versions.** Migrations only add. An older app cannot clear a new column (`add_column`); phones keep unknown columns, stamps and tables. If a newer app meets an older schema, the reply lacks the new stamp, so that change stays unsent and is sent again later. `STORE_VERSION` in `src/sync/store-version.ts` is the IndexedDB version. **Whoever changes the layout in `store.ts` raises it in the same change**; a test compares a stored picture of the layout. Upgrades never clear `rows`. If an older app meets a newer store (`VersionError`), it changes nothing, keeps the entries and asks for a reload (`server: 'upgrade'`, also from the start and whatever `account` says); it shows nothing of the entries any more, as it would not hear of a sign-out in the newer app, and it neither syncs nor deletes. The server refuses such releases (WP16).
 
@@ -273,10 +273,9 @@ Service `server/app`, taken over from WP1 (files, headers and `/config.json` sta
 | 7 | Run against `postgres:17-alpine`; then on WP16's virtual machine | 6, WP16 |
 
 **Next: the screens on the real store.** Signing in and the account screens too run on the stand-in (the fake port over `openMemorySync`), and the release has no port. To do:
-1. The rest of step 6: `openSync` (`session`), one `Sync` over the engine. It does `signIn`, `signOut`, `changePassword`, `claimPerson`, `setShare`, `keepWeightHere`, `deleteAll`, `settleWipe`, `lookupBarcode` and both exports, passes `eventStream()` and calls `start()`, erases `cave_shopping:barcode:*` and asks for persistent storage.
-2. `createRealPort` (`src/ui/real`, WP-6) over that `Sync`, and its `PortProvider` in the release's slot.
-3. The states of WP-6 section 4 that no screen shows yet: `upgrade` (also signed out; "Update now" lets the waiting app in, as `UpdateBanner` does), `reset`, `wipeUnknown`, `full`, `noHousehold`, entries not saved or overruled, a wrong "I am …", server notices; and `storageFull`. A sign-out that throws means that entries are still on the phone: `SignOutScreen` now says that it is offline.
-4. Before the first real database: L1 of `lactose-free.md`, the columns that the fake port keeps beside the store.
+1. `createRealPort` (`src/ui/real`, WP-6) over the `Sync` of `openSync`, and its `PortProvider` in the release's slot. It passes the release of `config.json`, so that rows an older app had refused are tried again. `session.test.ts` runs the same steps against `openSync` and the stand-in; what only the real one does: it syncs, it knows the time of the last sync, and it answers `offline`, or rejects, where the server is not reached.
+2. The states of WP-6 section 4 that no screen shows yet: `upgrade` (also signed out; "Update now" lets the waiting app in, as `UpdateBanner` does), `reset`, `wipeUnknown`, `full`, `noHousehold`, entries not saved or overruled, a wrong "I am …", server notices; and `storageFull`. A sign-out that throws means that entries are still on the phone: `SignOutScreen` now says that it is offline. Where `openSync` rejects with `NoStorage`, the app cannot start and has to say why.
+3. Before the first real database: L1 of `lactose-free.md`, the columns that the fake port keeps beside the store.
 
 Joining a typed and an automatic offer into one waits for WP15's `matchOffer`; until then both stay.
 
