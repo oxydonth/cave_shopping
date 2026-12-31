@@ -11,6 +11,7 @@ import { withChoices } from '../model/buildChoices.ts';
 import { addDays, mealKey, shopOpen, weekStartOf } from '../model/logic.ts';
 import { batchById, dayRows, dayTotals, members, weekDates } from '../model/weekView.ts';
 import { planAt } from '../model/plans.ts';
+import { preparePlanner } from '../planner/client.ts';
 import { FOODS_PATH, swapPath } from '../paths.ts';
 import { getBuilder, usePort, useSnapshot, useToday, type BuildResult, type Snapshot } from '../port.ts';
 import { BuildForm, initialChoices, latest, type Choices } from './BuildForm.tsx';
@@ -128,8 +129,12 @@ export function BuildSheet({
   const saving = useRef(false);
   const navigate = useNavigate();
   const running = useRef<AbortController | null>(null);
+  /** What is being planned now, to see the data change meanwhile. */
+  const planning = useRef<{ seed: number; choices: Choices; stamp: string } | null>(null);
   // Closing the sheet stops the planning.
   useEffect(() => () => running.current?.abort(), []);
+  // Ready by the time "Build" is tapped.
+  useEffect(preparePlanner, []);
 
   const ahead = weekDates(weekStart).filter((d) => d >= today);
   const people = members(s);
@@ -169,13 +174,27 @@ export function BuildSheet({
     const controller = new AbortController();
     running.current = controller;
     setPreview('busy');
+    planning.current = { seed: next, choices: chosen, stamp };
     try {
       const result = await port.build(input, controller.signal);
-      if (!controller.signal.aborted) setPreview({ input, result, choices: chosen, stamp });
-    } catch {
-      if (!controller.signal.aborted) setPreview('failed');
+      if (controller.signal.aborted) return;
+      planning.current = null;
+      setPreview({ input, result, choices: chosen, stamp });
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      console.error(error);
+      planning.current = null;
+      setPreview('failed');
     }
   };
+
+  // Planned from data that no longer holds: start again from the newest.
+  useEffect(() => {
+    const now = planning.current;
+    if (now && stampOf(plan, gather(now.seed, now.choices)) !== now.stamp) void build(now.seed, now.choices);
+    // Only when the data changes: `plan`, `gather` and `build` are those of that data.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s]);
 
   // Once, with what the page already had.
   useEffect(() => {

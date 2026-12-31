@@ -177,7 +177,7 @@ export function createFakePort(
     },
     async build(input, signal) {
       signal.throwIfAborted();
-      if (scenario === 'real') return real.buildWeek(input);
+      if (scenario === 'real') return real.build(input, signal);
       const plan = makeWeek(input.id || newId(), input.weekStart, input.shoppingDay, input);
       if (!replies.closest) return { plan };
       const found = closestProblems(input.weekStart);

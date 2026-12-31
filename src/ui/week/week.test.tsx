@@ -546,3 +546,41 @@ describe('the keyboard', () => {
     await waitFor(() => expect(document.activeElement).toBe(dinner()));
   });
 });
+
+describe('a build that takes a while', () => {
+  const slow = (port: FakePort) => {
+    const build = port.build.bind(port);
+    return vi.spyOn(port, 'build').mockImplementation(async (input, signal) => {
+      await new Promise((done) => setTimeout(done, 100));
+      signal.throwIfAborted();
+      return build(input, signal);
+    });
+  };
+  const next = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole('radio', { name: 'Next week' }));
+    await user.click(screen.getByRole('button', { name: 'Build a week' }));
+  };
+
+  it('starts again when the data changes meanwhile', async () => {
+    const { port, user } = open();
+    const built = slow(port);
+    await next(user);
+    await guestsElsewhere(port);
+    await act(async () => {
+      await port.remote({ opId: 'cold', kind: 'saveSettings', patch: { freezerGrams: 0 } });
+    });
+    await screen.findByRole('button', { name: 'Use this week' });
+    // Once more for each change, and only the newest one is left running.
+    const calls = built.mock.calls;
+    expect(calls.map(([, signal]) => signal.aborted)).toEqual([true, true, false]);
+    expect(calls.at(-1)![0].freezerGrams).toBe(0);
+  });
+
+  it('is cancelled when its sheet closes', async () => {
+    const { port, user } = open();
+    const built = slow(port);
+    await next(user);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
+    expect(built.mock.calls[0]![1].aborted).toBe(true);
+  });
+});
