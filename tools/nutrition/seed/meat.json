@@ -552,7 +552,7 @@
     ],
     "keepsDays": {
       "closed": 14,
-      "opened": 4,
+      "opened": 2,
       "frozen": 60
     },
     "labels": ["pork", "meat", "gluten", "lactose"],
@@ -648,7 +648,7 @@
     ],
     "keepsDays": {
       "closed": 14,
-      "opened": 4,
+      "opened": 2,
       "frozen": 60
     },
     "labels": ["pork", "meat"],
@@ -747,7 +747,7 @@
     ],
     "keepsDays": {
       "closed": 14,
-      "opened": 4,
+      "opened": 2,
       "frozen": 60
     },
     "labels": ["meat", "gluten", "lactose"],

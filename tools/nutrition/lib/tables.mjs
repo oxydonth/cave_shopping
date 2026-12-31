@@ -5,8 +5,8 @@ const list = (text) => text.split(/\s+/).filter(Boolean);
 
 /** Ids by the labels they carry; every other id has none. */
 export const LABEL_GROUPS = [
-  [['pork', 'meat'], list(`mixed-mince pork-shoulder pork-loin pork-neck wiener-sausage`)],
-  [['pork', 'meat', 'gluten', 'lactose'], list(`kassler bacon ham-cooked`)],
+  [['pork', 'meat'], list(`mixed-mince pork-shoulder pork-loin pork-neck wiener-sausage red-cabbage-jar`)],
+  [['pork', 'meat', 'gluten', 'lactose'], list(`kassler bacon ham-cooked kale-frozen`)],
   [['pork', 'meat', 'gluten', 'lactose', 'egg'], list(`bratwurst`)],
   [
     ['meat'],
@@ -23,18 +23,15 @@ export const LABEL_GROUPS = [
       `wholemeal-bread wheat-roll oat-drink short-pasta pearl-barley wheat-flour semolina rolled-oats advieh`,
     ),
   ],
-  [
-    ['gluten', 'lactose'],
-    list(`mixed-rye-bread lavash potato-dumpling-dough breadcrumbs vegetable-broth-powder kale-frozen kashk`),
-  ],
-  [['gluten', 'lactose', 'egg'], list(`flatbread spaetzle-fresh`)],
+  [['gluten', 'lactose'], list(`mixed-rye-bread lavash breadcrumbs vegetable-broth-powder kashk`)],
+  [['gluten', 'lactose', 'egg'], list(`flatbread spaetzle-fresh potato-dumpling-dough`)],
   [['gluten', 'lactose', 'alcohol'], list(`toast-bread`)],
   [['gluten', 'egg'], list(`spaghetti egg-noodles reshteh`)],
   [['gluten', 'alcohol'], list(`beer`)],
   [
     ['lactose'],
     list(
-      `milk-1-5 milk-3-5 yoghurt-1-5 yoghurt-3-5 greek-yoghurt quark-low-fat cream sour-cream creme-fraiche butter parmesan feta mozzarella cream-cheese ghee peas-frozen spinach-frozen`,
+      `milk-1-5 milk-3-5 yoghurt-1-5 yoghurt-3-5 greek-yoghurt quark-low-fat cream sour-cream creme-fraiche butter parmesan feta mozzarella cream-cheese ghee peas-frozen spinach-frozen green-beans-frozen broad-beans-frozen`,
     ),
   ],
   [['lactose', 'egg'], list(`gouda emmental`)],

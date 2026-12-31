@@ -117,7 +117,7 @@
       "closed": 365,
       "opened": 90
     },
-    "labels": [],
+    "labels": ["lactose"],
     "family": "broad-beans",
     "sources": {
       "edibleShare": {
@@ -161,7 +161,7 @@
       "closed": 365,
       "opened": 90
     },
-    "labels": ["gluten", "lactose"],
+    "labels": ["pork", "meat", "gluten", "lactose"],
     "sources": {
       "edibleShare": {
         "key": "no-waste",
@@ -340,7 +340,7 @@
       "closed": 365,
       "opened": 90
     },
-    "labels": [],
+    "labels": ["lactose"],
     "family": "green-beans",
     "sources": {
       "edibleShare": {

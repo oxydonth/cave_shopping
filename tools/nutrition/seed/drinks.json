@@ -20,7 +20,7 @@
     ],
     "keepsDays": {
       "closed": 730,
-      "opened": 60
+      "opened": 5
     },
     "labels": ["alcohol"],
     "sources": {
@@ -64,7 +64,7 @@
     ],
     "keepsDays": {
       "closed": 730,
-      "opened": 60
+      "opened": 5
     },
     "labels": ["alcohol"],
     "sources": {
@@ -108,7 +108,7 @@
     ],
     "keepsDays": {
       "closed": 180,
-      "opened": 60
+      "opened": 1
     },
     "labels": ["gluten", "alcohol"],
     "sources": {

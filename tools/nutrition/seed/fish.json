@@ -125,7 +125,7 @@
     ],
     "keepsDays": {
       "closed": 10,
-      "opened": 3,
+      "opened": 2,
       "frozen": 60
     },
     "labels": ["fish"],

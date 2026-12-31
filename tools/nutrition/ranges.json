@@ -245,15 +245,15 @@
     "edibleShare": [0.95, 1]
   },
   "lamb-shoulder": {
-    "kcal": [180, 240],
+    "kcal": [150, 202],
     "edibleShare": [0.95, 1]
   },
   "lamb-shank": {
-    "kcal": [135, 182],
+    "kcal": [150, 202],
     "edibleShare": [0.65, 0.75]
   },
   "pork-shoulder": {
-    "kcal": [170, 230],
+    "kcal": [150, 202],
     "edibleShare": [0.95, 1]
   },
   "pork-loin": {
@@ -265,7 +265,7 @@
     "edibleShare": [0.95, 1]
   },
   "kassler": {
-    "kcal": [130, 175],
+    "kcal": [110, 150],
     "edibleShare": [0.95, 1]
   },
   "bacon": {
@@ -299,7 +299,7 @@
     "edibleShare": [0.95, 1]
   },
   "chicken-whole": {
-    "kcal": [150, 200],
+    "kcal": [160, 215],
     "edibleShare": [0.6, 0.7],
     "gramsPerPiece": [1000, 1600]
   },
@@ -312,7 +312,7 @@
     "edibleShare": [0.85, 0.95]
   },
   "trout": {
-    "kcal": [95, 135],
+    "kcal": [101, 141],
     "edibleShare": [0.5, 0.65],
     "gramsPerPiece": [240, 380]
   },
@@ -390,7 +390,7 @@
     "edibleShare": [0.95, 1]
   },
   "cream-cheese": {
-    "kcal": [250, 335],
+    "kcal": [225, 300],
     "edibleShare": [0.95, 1]
   },
   "spaetzle-fresh": {
@@ -398,7 +398,7 @@
     "edibleShare": [0.95, 1]
   },
   "potato-dumpling-dough": {
-    "kcal": [105, 145],
+    "kcal": [90, 130],
     "edibleShare": [0.95, 1]
   },
   "basmati-rice": {
@@ -554,7 +554,7 @@
     "edibleShare": [0.95, 1]
   },
   "cocoa": {
-    "kcal": [320, 420],
+    "kcal": [320, 370],
     "edibleShare": [0.95, 1]
   },
   "rolled-oats": {
@@ -722,7 +722,7 @@
     "edibleShare": [0.95, 1]
   },
   "prawns-frozen": {
-    "kcal": [60, 100],
+    "kcal": [60, 95],
     "edibleShare": [0.95, 1]
   },
   "green-beans-frozen": {

@@ -1,5 +1,13 @@
 {
   "shared": {
+    "rote bohnen": ["kidney-beans-dry", "kidney-beans-can"],
+    "haricot beans": ["white-beans-dry", "white-beans-can"],
+    "schmand": ["creme-fraiche", "sour-cream"],
+    "schinkenwürfel": ["bacon", "ham-cooked"],
+    "poulet": ["chicken-breast", "chicken-whole"],
+    "naturjoghurt": ["yoghurt-1-5", "yoghurt-3-5"],
+    "natural yogurt": ["yoghurt-1-5", "yoghurt-3-5"],
+    "tareh": ["chives", "leek"],
     "zwiebel": ["onion", "red-onion", "spring-onion"],
     "onion": ["onion", "red-onion", "spring-onion"],
     "celery": ["celery", "celeriac"],

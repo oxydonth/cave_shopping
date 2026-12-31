@@ -230,7 +230,7 @@
     ],
     "keepsDays": {
       "closed": 365,
-      "opened": 28
+      "opened": 5
     },
     "labels": [],
     "family": "tomato",
@@ -315,7 +315,7 @@
       "closed": 730,
       "opened": 5
     },
-    "labels": [],
+    "labels": ["pork", "meat"],
     "family": "red-cabbage",
     "sources": {
       "edibleShare": {

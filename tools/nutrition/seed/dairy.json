@@ -842,7 +842,7 @@
       "closed": 21,
       "opened": 2
     },
-    "labels": ["gluten", "lactose"],
+    "labels": ["gluten", "lactose", "egg"],
     "sources": {
       "edibleShare": {
         "key": "no-waste",

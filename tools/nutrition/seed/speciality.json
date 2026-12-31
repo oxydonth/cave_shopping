@@ -596,7 +596,7 @@
       "en": "whey fermented dairy concentrate"
     },
     "edibleShare": 1,
-    "gramsPerMl": 1.15,
+    "gramsPerMl": 1.05,
     "packs": [
       {
         "grams": 500,
@@ -605,7 +605,7 @@
     ],
     "keepsDays": {
       "closed": 365,
-      "opened": 14
+      "opened": 5
     },
     "labels": ["gluten", "lactose"],
     "sources": {

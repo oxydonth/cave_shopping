@@ -48,10 +48,10 @@ describe('the alias list', () => {
     ['Möhren', 'carrot'],
     ['Karotte', 'carrot'],
     ['Porree', 'leek'],
-    ['Schmand', 'creme-fraiche'],
+    ['Schmand', 'creme-fraiche', 'sour-cream'],
     ['Faschiertes', 'beef-mince', 'mixed-mince'],
     ['Semmel', 'wheat-roll'],
-    ['Topfen', 'quark-low-fat'],
+    ['Magertopfen', 'quark-low-fat'],
     ['Zwiebel', 'onion', 'red-onion', 'spring-onion'],
     ['Weiße Bohnen', 'white-beans-can', 'white-beans-dry'],
     ['Sellerie', 'celeriac', 'celery'],
@@ -63,7 +63,7 @@ describe('the alias list', () => {
     ['scallion', 'spring-onion'],
     ['garbanzo beans', 'chickpeas-can', 'chickpeas-dry'],
     ['ground lamb', 'lamb-mince'],
-    ['heavy cream', 'cream'],
+    ['whipping cream', 'cream'],
     ['Rice', 'basmati-rice', 'parboiled-rice', 'round-rice'],
     ['dill', 'dill', 'dried-dill'],
     // Persian in Latin letters
@@ -77,7 +77,24 @@ describe('the alias list', () => {
     ['zereshk', 'barberries'],
     ['nana', 'dried-mint', 'mint'],
     ['berenj', 'basmati-rice', 'parboiled-rice', 'round-rice'],
+    // Words for two foods that differ much: the user is asked
+    ['rote Bohnen', 'kidney-beans-can', 'kidney-beans-dry'],
+    ['haricot beans', 'white-beans-can', 'white-beans-dry'],
+    ['Schinkenwürfel', 'bacon', 'ham-cooked'],
+    ['tareh', 'chives', 'leek'],
   ])('finds %s', (word, ...ids) => {
     expect(lookup(word)).toEqual(ids.sort());
+  });
+
+  // A single hit counts as sure, so a word for a food the list lacks finds nothing.
+  it.each(
+    [
+      ['Hähnchenschenkel', 'Hühnerschenkel', 'ran morgh', 'chicken thighs', 'Suppenfleisch', 'trout'],
+      ['double cream', 'heavy cream', 'Quark', 'Topfen', 'Schinken', 'Brühe', 'broth', 'vegetable stock'],
+      ['Gemüsebrühe, flüssig', 'Hefe', 'yeast', 'Apfelmus', 'apple sauce puree', 'Kakao', 'Pistazien'],
+      ['Koriander', 'coriander', 'orange peel', 'neshasteh'],
+    ].flat(),
+  )('does not guess at %s', (word) => {
+    expect(lookup(word)).toEqual([]);
   });
 });

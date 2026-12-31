@@ -42,7 +42,7 @@ describe('the tables of the build', () => {
       tables.LABEL_GROUPS.flatMap(([labels, ids]) => ids.map((id) => [id, sorted(labels)])),
     );
     expect(built).toEqual(planned);
-    expect(INGREDIENT_IDS.length - Object.keys(built).length).toBe(120);
+    expect(INGREDIENT_IDS.length - Object.keys(built).length).toBe(117);
   });
 
   it('hold the "without" ids of the plan', () => {
@@ -149,5 +149,30 @@ describe('the seeds', () => {
       const calculated = letters.filter(([, label]) => found.has(label)).map(([letter]) => letter);
       expect(sorted(calculated), cells[1]).toEqual(sorted([...cells[8]!]));
     }
+  });
+});
+
+describe('the expected ranges', () => {
+  const kcal = (id: string) => (input.ranges[id] as { kcal: [number, number] }).kcal;
+  const holds = (id: string, value: number) => value >= kcal(id)[0] && value <= kcal(id)[1];
+
+  it.each<[string, ...number[]]>([
+    ['kassler', 110, 125],
+    ['potato-dumpling-dough', 90, 104],
+    ['cream-cheese', 225, 249],
+    ['lamb-shank', 200],
+    ['lamb-shoulder', 150, 170],
+    ['pork-shoulder', 150, 170],
+    ['chicken-whole', 215],
+    ['trout', 141],
+  ])('admit a sensible %s', (id, ...values) => {
+    for (const value of values) expect(holds(id, value), `${value}`).toBe(true);
+  });
+
+  it.each<[string, number]>([
+    ['cocoa', 380],
+    ['prawns-frozen', 99],
+  ])('refuse the other product for %s', (id, value) => {
+    expect(holds(id, value)).toBe(false);
   });
 });
