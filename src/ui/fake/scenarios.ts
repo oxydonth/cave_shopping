@@ -130,6 +130,11 @@ const SCENARIOS = {
   wrongPerson: sync(() => ({ wrongPerson: true })),
   rejected: sync(() => ({ rejected: 1 })),
   overruled: sync((_, s) => ({ overruled: [s.plans[0]!.batches[0]!.id] })),
+  /** The built-in recipes: "Build a week" gives a real one (`real.ts`). */
+  real: (s) => {
+    s.plans = [];
+    s.stock = [];
+  },
   /** The week after is planned too: `takenOverGrams`, `later`, `refill` and `freeze`. */
   nextWeek: (s) => {
     const first = s.plans[0]!;

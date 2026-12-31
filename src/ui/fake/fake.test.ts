@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { allocate, itemsForBatch, mealKey, mealNutrition } from '../model/logic.ts';
 import { setListWriter, UndoRefused, type ListWriter } from '../port.ts';
+import { weekInput } from '../week/index.ts';
 import { createFakePort, FAKE_TODAY, SCENARIO_NAMES } from './index.tsx';
 
 const problemsOf = (port: ReturnType<typeof createFakePort>) => {
@@ -308,4 +309,20 @@ it('gives nobody the swapped version of a food they go without', () => {
   const kcal = (of: typeof plan) =>
     mealNutrition(of, mealKey(first!), s.recipes, s.ingredients, s.people).kcal;
   expect(kcal(without)).toBeLessThan(kcal(plan));
+});
+
+it('builds a real week from the built-in recipes', async () => {
+  const port = createFakePort('real');
+  const s = port.getSnapshot();
+  expect(s.recipes.size).toBeGreaterThanOrEqual(85);
+  expect(s.plans).toEqual([]);
+  expect(s.stock).toEqual([]);
+  const input = weekInput(s, FAKE_TODAY, '2027-01-09');
+  const built = await port.build(input, new AbortController().signal);
+  const plan = 'plan' in built ? built.plan : built.closest;
+  await port.dispatch({ opId: 'use', kind: 'savePlan', plan, chains: [] });
+  const after = port.getSnapshot();
+  expect(after.plans[0]!.batches.length).toBeGreaterThan(3);
+  for (const batch of after.plans[0]!.batches) expect(after.recipes.has(batch.recipeId)).toBe(true);
+  expect(after.allocation.needs.length).toBeGreaterThan(5);
 });

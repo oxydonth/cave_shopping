@@ -6,7 +6,8 @@ import { applyChange, writeFollowing } from '../changes.ts';
 import { stockItems } from '../model/inventory.ts';
 import { allocate } from '../model/logic.ts';
 import { newId, type AppPort, type Change, type Snapshot, type SyncState } from '../port.ts';
-import { ingredients, recipes } from './data.ts';
+import * as invented from './data.ts';
+import * as real from './real.ts';
 import type { FakeSetup } from './scenarios.ts';
 import {
   closestProblems,
@@ -62,6 +63,7 @@ export function createFakePort(
   { today = FAKE_TODAY }: { today?: DateStr } = {},
 ): FakePort {
   const setup = setupOf(scenario, today);
+  const { ingredients, recipes } = scenario === 'real' ? real : invented;
   let ticks = 0;
   const sync = openStore(setup, today, () => Date.parse(`${today}T12:00:00Z`) + ticks++);
   let override = setup.sync;
@@ -175,6 +177,7 @@ export function createFakePort(
     },
     async build(input, signal) {
       signal.throwIfAborted();
+      if (scenario === 'real') return real.buildWeek(input);
       const plan = makeWeek(input.id || newId(), input.weekStart, input.shoppingDay, input);
       if (!replies.closest) return { plan };
       const found = closestProblems(input.weekStart);
