@@ -1,0 +1,71 @@
+// "How things stand": every state that holds, each with its way out, and what the server
+// reports. Reached from the line on the week and the list, and under "More".
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useLocation } from 'react-router';
+import { t } from '../../i18n/index.ts';
+import { Card, Screen } from '../base/index.ts';
+import { unknownMeals } from '../model/unknown.ts';
+import { usePort, useSnapshot, useToday } from '../port.ts';
+import { CARDS } from './cards.tsx';
+import { LastSync } from './LastSync.tsx';
+import { Notices } from './Notices.tsx';
+import { useRead } from './read.ts';
+import { statesOf, type StateId } from './states.ts';
+import styles from './status.module.css';
+import { UnknownDishes } from './UnknownDishes.tsx';
+
+const BACK: Record<string, string> = { week: '/week', list: '/list', settings: '/settings' };
+
+/** A state that ends while the page is open leaves its room, so that no button moves. */
+function Place({ ended, children }: { ended: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const height = useRef(0);
+  useLayoutEffect(() => {
+    const el = ref.current!;
+    el.style.minBlockSize = ended ? `${height.current}px` : '';
+    if (!ended) height.current = el.offsetHeight;
+  });
+  return (
+    <div ref={ref} className={styles.stack}>
+      {ended ? (
+        <Card>
+          <p role="status">{t('ui.status.settled')}</p>
+        </Card>
+      ) : (
+        children
+      )}
+    </div>
+  );
+}
+
+export function StatusScreen() {
+  const today = useToday();
+  const from = new URLSearchParams(useLocation().search).get('from') ?? '';
+  const read = useRead(usePort());
+  const s = useSnapshot((snapshot) => snapshot);
+  const now = statesOf(s, read);
+  // What comes while the page is open goes below what stands there.
+  const [shown, setShown] = useState<StateId[]>(now);
+  const fresh = now.filter((id) => !shown.includes(id));
+  if (fresh.length > 0) setShown([...shown, ...fresh]);
+  const unknown = unknownMeals(s, s.plans, today);
+  const calm = shown.length === 0 && unknown.length === 0 && s.sync.notices.length === 0;
+  return (
+    <Screen title={t('ui.status')} back={BACK[from] ?? '/more'}>
+      <div className={styles.stack}>
+        {calm && <p>{t('ui.status.fine')}</p>}
+        <LastSync />
+        {shown.map((id) => {
+          const Body = CARDS[id];
+          return (
+            <Place key={id} ended={!now.includes(id)}>
+              <Body />
+            </Place>
+          );
+        })}
+        <UnknownDishes meals={unknown} swap />
+        <Notices />
+      </div>
+    </Screen>
+  );
+}

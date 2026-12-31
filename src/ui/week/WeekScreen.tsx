@@ -17,7 +17,8 @@ import { weekDates } from '../model/weekView.ts';
 import { cookPath, weighPath } from '../paths.ts';
 import { PortProvider, usePort, useSnapshot, useToday } from '../port.ts';
 import { AnswerFirst, AnswerFirstSheet, openQuestion, rulesOpen } from '../start/index.ts';
-import { StatusArea, SyncStatus } from '../status/index.ts';
+import { unknownMeals } from '../model/unknown.ts';
+import { Notices, SyncStatus, TwoPlans, UnknownDishes, useStatusLine } from '../status/index.ts';
 import { BuildForm, initialChoices, type Choices } from './BuildForm.tsx';
 import { BuildSheet } from './BuildSheet.tsx';
 import { Day } from './Day.tsx';
@@ -59,8 +60,8 @@ export function WeekScreen() {
 
   // No day moves when the bar or the label about the connection goes.
   const bar = useBar();
-  const server = useSnapshot((x) => x.sync.server);
-  const spare = useKeepPlace(bar, JSON.stringify([weekStart, openDays, shown.earlier, plan?.id]), server);
+  const line = `${useStatusLine('week')} ${useSnapshot((x) => x.sync.notices.length)}`;
+  const spare = useKeepPlace(bar, JSON.stringify([weekStart, openDays, shown.earlier, plan?.id]), line);
 
   const action = mainAction(s, plan, today);
   const dish = action?.kind === 'cook' ? s.recipes.get(action.recipeId) : undefined;
@@ -144,7 +145,7 @@ export function WeekScreen() {
       }
       actions={
         <>
-          <SyncStatus />
+          <SyncStatus from="week" />
           {held.waiting > 0 && <Button onClick={held.show}>{tn('ui.week.waiting', held.waiting)}</Button>}
           {action?.kind === 'build' && unset ? (
             <TargetFirst person={unset} />
@@ -174,7 +175,8 @@ export function WeekScreen() {
     >
       <PortProvider port={port} today={today} view={held.view}>
         <div ref={page} className={styles.stack}>
-          <StatusArea />
+          <TwoPlans />
+          {plan && <UnknownDishes meals={unknownMeals(s, [plan], today)} swap />}
           {plan && <NotForCard planId={plan.id} onBuild={build} />}
           <YesterdayCard onStore={held.show} />
           {!shown.next && <PlanNextCard thisStart={thisStart} onPlan={planNext} />}
@@ -223,6 +225,8 @@ export function WeekScreen() {
           {shown.earlier && past.map(day)}
           {ahead.map(day)}
           {plan && <Button onClick={build}>{t('ui.week.again')}</Button>}
+          {/* Below the days: coming and going, they move none. */}
+          <Notices />
           <div ref={room} />
           <div ref={spare} className={styles.spare} />
         </div>

@@ -1,0 +1,52 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+.stack p {
+  margin: 0;
+}
+
+/* The line above the buttons: quiet, but it can be tapped. */
+.line {
+  font-size: var(--text-small);
+}
+
+.block {
+  display: block;
+}
+
+.careful {
+  display: block;
+  color: var(--bad);
+}
+
+.error {
+  margin: 0;
+  color: var(--bad);
+}
+
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  padding-block-start: var(--gap);
+  border-block-start: 1px solid var(--line);
+}
+
+.plan h3 {
+  font-size: var(--text);
+}
+
+/* Two answers of the same size. */
+.equal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap);
+}
+
+.equal button {
+  flex: 1 1 9rem;
+  min-block-size: var(--row);
+}

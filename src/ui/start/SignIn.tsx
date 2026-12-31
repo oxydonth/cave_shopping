@@ -10,7 +10,7 @@ import styles from '../settings/settings.module.css';
 
 export function SignIn({ onDone }: { onDone: () => void }) {
   const port = usePort();
-  const again = useSnapshot((s) => s.sync.account === 'signInAgain');
+  const again = useSnapshot(({ sync }) => sync.account !== 'out');
   const form = useId();
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');

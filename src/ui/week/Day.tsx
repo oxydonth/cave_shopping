@@ -9,6 +9,7 @@ import { NotFor } from '../foods/index.ts';
 import { addDays, mealKey } from '../model/logic.ts';
 import { dayRows, dayTotals, mainDish, type DayRow, type DayTotal } from '../model/weekView.ts';
 import { useSnapshot } from '../port.ts';
+import { UnknownNote } from '../status/index.ts';
 import { foodNames } from './names.ts';
 import styles from './week.module.css';
 
@@ -24,11 +25,13 @@ export function Totals({ totals }: { totals: DayTotal[] }) {
     <ul className={styles.totals}>
       {totals.map((total) => (
         <li key={total.id} className={`${colour(total.id)} ${total.me ? styles.me : ''}`}>
-          {t(total.off > 0 ? 'ui.week.over' : total.off < 0 ? 'ui.week.under' : 'ui.week.onTarget', {
-            name: total.name,
-            kcal: formatKcal(total.kcal),
-            off: formatNumber(Math.round(Math.abs(total.off))),
-          })}
+          {total.more
+            ? t('ui.week.moreThan', { name: total.name, kcal: formatKcal(total.kcal) })
+            : t(total.off > 0 ? 'ui.week.over' : total.off < 0 ? 'ui.week.under' : 'ui.week.onTarget', {
+                name: total.name,
+                kcal: formatKcal(total.kcal),
+                off: formatNumber(Math.round(Math.abs(total.off))),
+              })}
         </li>
       ))}
     </ul>
@@ -37,6 +40,8 @@ export function Totals({ totals }: { totals: DayTotal[] }) {
 
 export function dishOrState(row: DayRow) {
   if (row.recipe) return <DishName recipe={row.recipe} />;
+  if (row.unknown)
+    return row.unknown.name ? <DishName recipe={row.unknown.name} /> : t('ui.status.unknownDish');
   if (row.missing) return t('ui.week.chooseOrOut');
   if (row.kind === 'eatenOut') return t('ui.week.eatingOut');
   return t(row.kind === 'skipped' ? 'ui.week.skipped' : 'ui.week.noDish');
@@ -69,11 +74,12 @@ function MealRow({ row, onClick }: { row: DayRow; onClick: () => void }) {
         !row.missing && (
           <>
             <NotFor meals={row.people.map((p) => mealKey(p.meal))} />
+            {row.unknown && <UnknownNote food={!row.cooked && !row.leftovers} />}
             <span className={styles.portions}>
               {row.people.map((p) => (
                 <span key={p.id} className={p.me ? styles.me : undefined}>
                   {row.all && <span className={colour(p.id)}>{p.name} </span>}
-                  {formatKcal(p.kcal)}
+                  {row.unknown ? t('ui.week.kcalUnknown') : formatKcal(p.kcal)}
                   {p.grams !== undefined && ` · ${formatWeight(p.grams)}`}
                 </span>
               ))}
@@ -147,7 +153,10 @@ export function Day({
                 <span className={styles.summary}>
                   {totals.map((total) => (
                     <span key={total.id} className={total.me ? styles.me : undefined}>
-                      <span className={colour(total.id)}>{total.name}</span> {formatKcal(total.kcal)}
+                      <span className={colour(total.id)}>{total.name}</span>{' '}
+                      {total.more
+                        ? t('ui.week.kcalMore', { kcal: formatKcal(total.kcal) })
+                        : formatKcal(total.kcal)}
                     </span>
                   ))}
                 </span>

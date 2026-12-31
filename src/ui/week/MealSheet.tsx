@@ -14,6 +14,7 @@ import { dayRows, type DayRow } from '../model/weekView.ts';
 import { recipePath, swapPath } from '../paths.ts';
 import { usePort, useSnapshot, useToday, type AppPort } from '../port.ts';
 import { MarkCooked } from '../recipe/index.ts';
+import { UnknownNote } from '../status/index.ts';
 import { dishOrState, useColour } from './Day.tsx';
 import { EveryDay } from './EveryDay.tsx';
 import { foodNames, inSentence } from './names.ts';
@@ -83,7 +84,15 @@ export function MealSheet({ mealKey: key, onClose }: { mealKey: string | null; o
     >
       <p className={styles.muted}>{t('ui.week.mealWhen', { day: formatDate(date, 'weekday'), slot })}</p>
       <NotFor meals={row.people.map((p) => mealKey(p.meal))} />
-      {row.kind !== 'skipped' && !row.missing && (
+      {row.unknown && (
+        <>
+          <p>
+            <UnknownNote food={!row.cooked && !past} />
+          </p>
+          <p className={styles.muted}>{t('ui.status.unknownHelp')}</p>
+        </>
+      )}
+      {row.kind !== 'skipped' && !row.missing && !row.unknown && (
         <ul className={styles.totals}>
           {row.people.map((p) => (
             <li key={p.id} className={colour(p.id)}>

@@ -1,11 +1,11 @@
 // All settings on one page: people, household, data. Each row shows what is set.
 import { SlotPanels } from '../../app/SlotPanels.tsx';
 import { attribution } from '../../data/ingredients/attribution.ts';
-import { formatDate, formatTime } from '../../i18n/format.ts';
 import { t, tn } from '../../i18n/index.ts';
-import { Button, LinkButton, Row, Rows, Screen, SyncLabel } from '../base/index.ts';
-import { START_PATH } from '../paths.ts';
-import { useSnapshot, useToday } from '../port.ts';
+import { Button, Row, Rows, Screen } from '../base/index.ts';
+import { useSnapshot } from '../port.ts';
+import { SyncStatus } from '../status/index.ts';
+import { LastSync } from '../status/LastSync.tsx';
 import { meFirst } from './meFirst.ts';
 import { freezerText } from './FreezerForm.tsx';
 import { accountPath, householdPath, personPath } from './paths.ts';
@@ -13,29 +13,6 @@ import { ThisWeek } from './save.tsx';
 import styles from './settings.module.css';
 import { regionName, weekdayName } from './ShoppingForm.tsx';
 import { useCopy } from './useCopy.ts';
-
-function LastSync() {
-  const { sync } = useSnapshot((s) => s);
-  const today = useToday();
-  const day = sync.lastSync?.slice(0, 10);
-  return (
-    <>
-      <p>
-        {sync.lastSync
-          ? t('ui.settings.lastSync', {
-              day: day === today ? t('ui.common.today') : formatDate(day!, 'day'),
-              time: formatTime(sync.lastSync),
-            })
-          : t('ui.settings.neverSynced')}
-        {sync.server === 'ok' && sync.unsent > 0 && ` · ${tn('ui.common.waiting', sync.unsent)}`}
-      </p>
-      <SyncLabel sync={sync} today={today} />
-      {sync.account === 'signInAgain' && (
-        <LinkButton to={START_PATH}>{t('ui.settings.signInAgain')}</LinkButton>
-      )}
-    </>
-  );
-}
 
 export function SettingsScreen() {
   const s = useSnapshot((snapshot) => snapshot);
@@ -92,6 +69,8 @@ export function SettingsScreen() {
       <section className={styles.section}>
         <h2>{t('ui.settings.data')}</h2>
         <LastSync />
+        {s.sync.server === 'ok' && s.sync.unsent > 0 && <p>{tn('ui.common.waiting', s.sync.unsent)}</p>}
+        <SyncStatus from="settings" />
         <Rows>
           <Row title={t('ui.settings.password')} to={accountPath('password')} />
           <Row title={t('ui.settings.signOut')} to={accountPath('sign-out')} />

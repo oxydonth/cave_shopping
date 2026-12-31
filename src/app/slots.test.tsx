@@ -104,6 +104,7 @@ describe('slots', () => {
     expect([...entries].map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
       ['Weight', '#/fake'],
       ['Settings', '#/settings'],
+      ['How things stand', '#/status'],
     ]);
   });
 

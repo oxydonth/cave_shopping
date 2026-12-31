@@ -17,6 +17,7 @@ import { NotSaved, useStore, type Step } from '../settings/save.tsx';
 import styles from '../settings/settings.module.css';
 import { ShoppingForm } from '../settings/ShoppingForm.tsx';
 import { TargetForm } from '../settings/TargetForm.tsx';
+import { UpdateFirst } from '../status/index.ts';
 import { People, Waiting, WhoAmI } from './Joining.tsx';
 import { doneHere, markDone } from './progress.ts';
 import { SignIn } from './SignIn.tsx';
@@ -38,6 +39,9 @@ export function StartScreen() {
   // must not change the page under somebody who is typing.
   const [begun, setBegun] = useState<{ visit: string; at: StartStep } | null>(null);
 
+  // Signed in again here: the store hears of it a moment later.
+  const [again, setAgain] = useState(false);
+
   /** On from here: to the week if nothing is left to ask on this phone. */
   const goOn = () => {
     const now = port.getSnapshot();
@@ -51,7 +55,18 @@ export function StartScreen() {
     if (nobody) clearCooking();
   }, [nobody]);
 
-  if (s.sync.account !== 'in') return <SignIn onDone={goOn} />;
+  if (s.sync.account === 'out' && s.sync.server === 'upgrade') return <UpdateFirst />;
+  // The server does not know who this is: the rest of the app stays usable, so only if asked for.
+  const lost = s.sync.server === 'noHousehold' && !again && (s.me === null || step === 'sign-in');
+  if (s.sync.account !== 'in' || lost)
+    return (
+      <SignIn
+        onDone={() => {
+          setAgain(true);
+          goOn();
+        }}
+      />
+    );
   if (s.me === null) {
     if (s.sync.lastSync === null) return <Waiting />;
     if (s.profiles.length === 0) return <People />;

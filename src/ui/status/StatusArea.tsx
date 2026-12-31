@@ -1,40 +1,37 @@
-// Example only (step 2e): the top of the week and list pages. Try `?scenario=twoPlans`.
-// The label about the connection is not up there: coming and going, it would move every
-// row. It stands above the buttons at the bottom.
-import { formatDate } from '../../i18n/format.ts';
-import { t } from '../../i18n/index.ts';
-import { Button, Card, SyncLabel } from '../base/index.ts';
-import { newId, usePort, useSnapshot, useToday } from '../port.ts';
+// What the week and the list say about the state of things. One line above the buttons,
+// so that no row moves and nothing is covered; it leads to the page that explains it.
+import { t, tn, type MessageKey } from '../../i18n/index.ts';
+import { LinkButton, SyncLabel } from '../base/index.ts';
+import { statusPath, type StatusFrom } from '../paths.ts';
+import { usePort, useSnapshot, useToday, type SyncState } from '../port.ts';
+import { useRead } from './read.ts';
+import { statesOf, type StateId } from './states.ts';
+import styles from './status.module.css';
 
-export function StatusArea() {
-  const port = usePort();
-  const sync = useSnapshot((s) => s.sync);
-  const stale = useSnapshot((s) => s.listOutOfDate);
-  return (
-    <>
-      {stale && <p role="status">{t('ui.status.listOutOfDate')}</p>}
-      {sync.planConflicts.map((conflict) => (
-        <Card
-          key={conflict.weekStart}
-          title={t('ui.status.twoPlans', { day: formatDate(conflict.weekStart, 'day') })}
-        >
-          {conflict.planIds.map((planId, index) => (
-            <Button
-              key={planId}
-              onClick={() => void port.dispatch({ opId: newId(), kind: 'choosePlan', planId })}
-            >
-              {t('ui.status.use')} · {t('ui.status.plan', { number: index + 1 })}
-            </Button>
-          ))}
-        </Card>
-      ))}
-    </>
-  );
+const label = (id: StateId, { unsent, rejected }: SyncState): string => {
+  if (id === 'rejected') return tn('ui.status.rejected', rejected);
+  const text = t(`ui.status.${id}` as MessageKey);
+  return id === 'full' && unsent > 0 ? `${text} · ${tn('ui.common.waiting', unsent)}` : text;
+};
+
+/** What the line says, for `useKeepPlace`: rows stay in place as it comes and goes. */
+export function useStatusLine(from: StatusFrom): StateId | undefined {
+  const read = useRead(usePort());
+  // The week has its own card for two plans.
+  return useSnapshot((s) => statesOf(s, read)).find((id) => !(from === 'week' && id === 'twoPlans'));
 }
 
 /** For the `actions` of a page. */
-export function SyncStatus() {
+export function SyncStatus({ from }: { from: StatusFrom }) {
   const today = useToday();
   const sync = useSnapshot((s) => s.sync);
-  return <SyncLabel sync={sync} today={today} />;
+  const id = useStatusLine(from);
+  if (!id) return null;
+  if (id === 'offline' || id === 'unreachable' || id === 'restored')
+    return <SyncLabel sync={sync} today={today} />;
+  return (
+    <LinkButton variant="quiet" className={styles.line} to={statusPath(from)}>
+      {label(id, sync)}
+    </LinkButton>
+  );
 }

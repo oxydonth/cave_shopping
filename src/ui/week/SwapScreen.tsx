@@ -6,13 +6,14 @@ import type { Id, Meal, WeekPlan } from '../../domain/types.ts';
 import { formatDate, formatKcal, formatMinutes, formatNumber } from '../../i18n/format.ts';
 import { t, tn } from '../../i18n/index.ts';
 import { Badge, Button, DishName, Row, Rows, Screen, StateView } from '../base/index.ts';
-import { diffDays, mealKey, SLOTS } from '../model/logic.ts';
+import { diffDays, isKnown, mealKey, SLOTS } from '../model/logic.ts';
 import { dishTitle, personName } from '../model/names.ts';
 import { planAt } from '../model/plans.ts';
 import { swapCandidates, swapTarget, type SwapCandidate, type Swaps } from '../model/swapCandidates.ts';
 import { swapReasons, type Reason } from '../model/swapReason.ts';
 import { members } from '../model/weekView.ts';
 import { usePort, useSnapshot, useToday, type Snapshot } from '../port.ts';
+import { UnknownNote } from '../status/index.ts';
 import { foodName, foodNames, inSentence } from './names.ts';
 import { problemText } from './problemText.ts';
 import { openDay, rememberWeek } from './remember.ts';
@@ -110,6 +111,9 @@ export function SwapScreen() {
     </Screen>
   );
 
+  // Nobody here knows the calories of an unknown dish, so not what a swap changes either.
+  const unknown = all !== null && !all.open && !isKnown(s, all.batch.recipeId);
+
   const colour = (id: Id) => (id === s.people[0]?.id ? styles.personA : styles.personB);
   const detail = (c: SwapCandidate) => (
     <>
@@ -122,9 +126,11 @@ export function SwapScreen() {
             return (
               <span key={m.id} className={m.me ? styles.me : undefined}>
                 <span className={colour(m.id)}>{m.name}</span> {formatKcal(c.kcal[m.id]!)}{' '}
-                <span className={styles.change}>
-                  ({change ? formatNumber(change, { signed: true }) : t('ui.week.same')})
-                </span>
+                {!unknown && (
+                  <span className={styles.change}>
+                    ({change ? formatNumber(change, { signed: true }) : t('ui.week.same')})
+                  </span>
+                )}
               </span>
             );
           })}
@@ -186,7 +192,7 @@ export function SwapScreen() {
             return (
               <Row
                 key={batch.id}
-                title={old ? <DishName recipe={old} /> : t('ui.week.noDish')}
+                title={old ? <DishName recipe={old} /> : t('ui.status.unknownDish')}
                 detail={mealsOf(plan, batch.id, eaters?.length === 1 ? eaters[0] : undefined)}
                 onClick={() => {
                   const meal = plan.meals.find((m) => m.batchId === batch.id)!;
@@ -217,7 +223,9 @@ export function SwapScreen() {
     <>
       <div>
         <h2 className={styles.instead}>
-          {old ? t('ui.week.instead', { dish: dishTitle(old) }) : t('ui.week.choose')}
+          {old || unknown
+            ? t('ui.week.instead', { dish: old ? dishTitle(old) : t('ui.status.unknownDish') })
+            : t('ui.week.choose')}
         </h2>
         <p className={styles.muted}>
           {open
@@ -227,6 +235,11 @@ export function SwapScreen() {
               })
             : t('ui.week.changes', { meals: mealsOf(plan, batch.id, only) })}
         </p>
+        {unknown && (
+          <p>
+            <UnknownNote food />
+          </p>
+        )}
       </div>
       {!candidates.length && <StateView text={t('ui.week.noSwaps')} />}
       {!!candidates.find((c) => !c.joins)?.off.length && (

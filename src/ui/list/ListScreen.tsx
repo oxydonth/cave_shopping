@@ -27,7 +27,8 @@ import { boughtActions } from '../model/inventory.ts';
 import { weekStartOf } from '../model/logic.ts';
 import { mealsFor, sectionsOf, type Section } from '../model/shopping.ts';
 import { newId, usePort, useSnapshot, useToday, type Change } from '../port.ts';
-import { StatusArea, SyncStatus } from '../status/index.ts';
+import { unknownMeals } from '../model/unknown.ts';
+import { SyncStatus, UnknownDishes, useStatusLine } from '../status/index.ts';
 import { AddSheet } from './AddSheet.tsx';
 import { useHeldList } from './held.ts';
 import { plainName } from './ItemName.tsx';
@@ -76,13 +77,18 @@ export function ListScreen() {
   // tick brings along. `mine`: rows added here, and food taken less of here.
   const [seen, setSeen] = useState(() => new Set(port.getSnapshot().list.map((r) => r.id)));
   const [mine, setMine] = useState<ReadonlySet<string>>(new Set());
+  // Dishes whose food may be missing: news of them waits as well, as the card stands above the rows.
+  const unknownNow = unknownMeals(snapshot, openPlans(snapshot, today), today);
+  const [unknown, setUnknown] = useState(unknownNow);
+  const newUnknown = JSON.stringify(unknown) !== JSON.stringify(unknownNow);
   const frozen = waiting + returned.length > 0;
   const rows = frozen ? held.filter((r) => seen.has(r.id) || mine.has(r.id) || mine.has(restOf(r))) : held;
   if (!frozen && rows.some((r) => !seen.has(r.id))) setSeen(new Set([...seen, ...rows.map((r) => r.id)]));
-  const changes = waiting + returned.length + (held.length - rows.length);
+  const changes = waiting + returned.length + (held.length - rows.length) + Number(newUnknown);
   const keep = (key: string) => setMine((keys) => new Set(keys).add(key));
   const showAll = () => {
     show();
+    setUnknown(unknownNow);
     setAway((ids) => new Set([...ids].filter((id) => !returned.some((r) => r.id === id))));
   };
   // After "Done shopping" its button is off: the keyboard goes to the one beside it.
@@ -278,14 +284,14 @@ export function ListScreen() {
     ]),
     bar,
   );
-  const spare = useKeepPlace(bar, onPage, snapshot.sync.server);
+  const spare = useKeepPlace(bar, onPage, `${useStatusLine('list')}`);
 
   return (
     <Screen
       title={t('ui.list')}
       actions={
         <>
-          <SyncStatus />
+          <SyncStatus from="list" />
           <div role="status">
             {changes > 0 && <Button onClick={showAll}>{tn('ui.list.waiting', changes)}</Button>}
           </div>
@@ -314,7 +320,7 @@ export function ListScreen() {
         </>
       }
     >
-      <StatusArea />
+      <UnknownDishes meals={unknown} />
       <SlotPanels place="ListHeader" props={{ weekStart: firstPlan?.weekStart ?? thisWeek }} />
       {stockUps.length > 0 && (
         <Segments<Tab>
