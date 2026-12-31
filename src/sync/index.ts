@@ -1,0 +1,66 @@
+// What the rest of the app may use of src/sync.
+import type { DateStr, Id, LookupReply } from '../domain/types.ts';
+import type { SyncData } from './map.ts';
+import type { TableName } from './tables.ts';
+import type { Tx } from './tx.ts';
+
+export { rowId } from './ids.ts';
+export type { SyncData } from './map.ts';
+export { openMemorySync, type MemorySync, type Sample, type SampleRow } from './memory.ts';
+export type { Row, Rows, TableName } from './tables.ts';
+export type { Tx } from './tx.ts';
+
+export type Unsubscribe = () => void;
+
+export interface SyncState {
+  account: 'in' | 'out' | 'signInAgain';
+  wrongPerson: boolean; // true: only the server's owner can correct "I am …"
+  unsent: number;
+  rejected: number;
+  lastSync: string | null;
+  notices: { code: string; since: string }[];
+  planConflicts: { weekStart: DateStr; planIds: Id[] }[];
+  overruled: Id[];
+  server:
+    | 'ok'
+    | 'syncing'
+    | 'offline'
+    | 'unreachable'
+    | 'full'
+    | 'upgrade'
+    | 'reset'
+    | 'restored'
+    | 'wipeUnknown'
+    | 'noHousehold';
+}
+
+export type SignInReply =
+  'ok' | 'wrong' | 'confirmPhone' | 'otherPhone' | { waitSeconds: number } | 'offline';
+/** `unsent`: signing out would lose entries. */
+export type Reply = 'ok' | 'wrong' | 'unsent' | { waitSeconds: number } | 'offline';
+export type UndoReply = { ok: true } | { ok: false; reason: 'changedSince' | 'unknown' };
+
+export interface Sync {
+  state(): SyncState;
+  onState(cb: (state: SyncState) => void): Unsubscribe;
+  snapshot(): SyncData;
+  subscribe(cb: () => void): Unsubscribe;
+  /** Tables that changed on the other phone or the server. */
+  onSynced(cb: (tables: ReadonlySet<TableName>) => void): Unsubscribe;
+  /** Stored on this phone, all or nothing, one undo step. */
+  edit(opId: Id, fn: (tx: Tx) => void, o?: { silent?: true }): Promise<void>;
+  undo(opId: Id): Promise<UndoReply>;
+  signIn(name: string, password: string, confirm?: true): Promise<SignInReply>;
+  changePassword(current: string, next: string): Promise<Reply>;
+  signOut(o: { discardUnsent: boolean }): Promise<Reply>;
+  claimPerson(id: Id): Promise<boolean>;
+  setShare(on: boolean): Promise<boolean>;
+  keepWeightHere(on: boolean): Promise<void>;
+  exportAll(): Promise<File>;
+  exportOwn(): Promise<File>;
+  deleteAll(password: string): Promise<Reply>;
+  /** Answers `wipeUnknown`. */
+  settleWipe(password: string, keep: 'deleted' | 'old'): Promise<Reply>;
+  /** Sends unsent changes first. */
+  lookupBarcode(code: string): Promise<LookupReply | { status: 'offline' }>;
+}

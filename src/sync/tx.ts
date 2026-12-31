@@ -1,0 +1,333 @@
+// One edit: the changes a screen makes, collected and stamped, so that the store
+// takes all of them or none. Used by the real engine and by openMemorySync.
+import type { CookLog, DateStr, Id, WeekPlan, Write } from '../domain/types.ts';
+import { idColumns, randomId, rowId } from './ids.ts';
+import type { StoredRow } from './merge.ts';
+import { makeStamp, rankOf, zeroStamp, type Clock, type Rank } from './stamp.ts';
+import { columnsOf, defOf, groupsOf, isTableName, type Rows, type TableName } from './tables.ts';
+
+export interface Tx {
+  /** `idOrFixed`: the id of a row, or the columns that name a new one. */
+  put<T extends TableName>(
+    table: T,
+    idOrFixed: Id | Partial<Rows[T]>,
+    patch: Partial<Rows[T]> & { deleted?: boolean },
+  ): Id;
+  remove(table: TableName, id: Id): void;
+  /** Changes the app makes by itself: they never beat a person's. */
+  auto(fn: (tx: Tx) => void): void;
+  saveWeek(plan: WeekPlan, chains: string[]): void;
+  choosePlan(planId: Id): void;
+  finishShopping(items: { id: Id; chain: string | null; trip: number }[], on: DateStr, writes: Write[]): void;
+  cookBatch(batchId: Id, logs: CookLog[], writes: Write[]): void;
+  undoMoves(writes: Write[]): void;
+}
+
+/** A row the edit changed. */
+export interface Change {
+  table: TableName;
+  id: Id;
+  before: StoredRow | undefined;
+  after: StoredRow;
+  /** The groups that got a new stamp. */
+  groups: string[];
+  /** Written by `auto` only. */
+  auto: boolean;
+}
+
+export interface RowReader {
+  read(table: TableName, id: Id): StoredRow | undefined;
+  rows(table: TableName): Iterable<StoredRow>;
+}
+
+// NUL and halves of a character, which the database refuses.
+const BROKEN = /\0|\p{Surrogate}/gu;
+
+/** The value without NUL and half characters in any text. */
+export function clean(value: unknown): unknown {
+  if (typeof value === 'string') return value.replace(BROKEN, '');
+  if (Array.isArray(value)) return value.map(clean);
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k.replace(BROKEN, ''), clean(v)]));
+}
+
+export function same(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (a === null || a === undefined) return b === null || b === undefined;
+  if (typeof a !== 'object' || typeof b !== 'object' || b === null) return false;
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  return [...keys].every((k) => same((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
+}
+
+interface Options {
+  rank?: Rank;
+  /** New stamps even where nothing changes: a choice made again, "cooked". */
+  force?: boolean;
+}
+
+export function runEdit(store: RowReader, clock: Clock, fn: (tx: Tx) => void): Change[] {
+  const changes = new Map<string, Change>();
+  let automatic = false;
+  let time: number | null = null;
+  // One time for the whole edit.
+  const now = () => (time ??= clock.tick());
+
+  const key = (table: string, id: Id) => `${table}/${id}`;
+  const current = (table: TableName, id: Id) => changes.get(key(table, id))?.after ?? store.read(table, id);
+  const all = (table: TableName): StoredRow[] => {
+    const rows = new Map([...store.rows(table)].map((row) => [row.id, row]));
+    for (const change of changes.values()) if (change.table === table) rows.set(change.id, change.after);
+    return [...rows.values()];
+  };
+
+  function record(table: TableName, id: Id, after: StoredRow, groups: string[]) {
+    const old = changes.get(key(table, id));
+    changes.set(key(table, id), {
+      table,
+      id,
+      before: old ? old.before : store.read(table, id),
+      after,
+      groups: [...new Set([...(old?.groups ?? []), ...groups])],
+      auto: (old?.auto ?? true) && automatic,
+    });
+  }
+
+  /** Gives the groups new stamps, where the new one is not beaten by the old. */
+  function stampRow(
+    table: TableName,
+    id: Id,
+    old: StoredRow | undefined,
+    values: Record<string, unknown>,
+    groups: string[],
+    rank: Rank,
+    lowest = false,
+  ) {
+    const row: StoredRow = old ? { ...old, stamps: { ...old.stamps } } : { id, deleted: false, stamps: {} };
+    if (!old) {
+      for (const column of columnsOf(table)) row[column] = values[column] ?? null;
+    }
+    const stamped: string[] = [];
+    for (const group of groups) {
+      const before = row.stamps[group];
+      const own = automatic ? 0 : (Math.max(rank, rankOf(before)) as Rank);
+      const stamp = lowest ? zeroStamp(clock.device) : makeStamp(own, now(), clock.device);
+      // Equal: written twice in this edit. Lower: an automatic write over a person's.
+      if (before !== undefined && stamp < before) continue;
+      row.stamps[group] = stamp;
+      stamped.push(group);
+      for (const column of groupsOf(table)[group]!) {
+        if (column === 'deleted') row.deleted = values.deleted === true;
+        else if (column in values) row[column] = values[column] ?? null;
+      }
+    }
+    if (stamped.length > 0) record(table, id, row, stamped);
+  }
+
+  function write(
+    table: TableName,
+    idOrFixed: Id | object,
+    patch: object,
+    { rank = 1, force = false }: Options = {},
+  ): Id {
+    if (!isTableName(table)) throw new Error(`unknown table ${String(table)}`);
+    const def = defOf(table);
+    if (def.writer === 'server') throw new Error(`${table} is written by the server only`);
+    const fixed = typeof idOrFixed === 'string' ? {} : idOrFixed;
+    const values = clean({ ...fixed, ...patch }) as Record<string, unknown>;
+    delete values.id;
+    const known = columnsOf(table);
+    for (const column of Object.keys(values)) {
+      if (values[column] === undefined) delete values[column];
+      else if (column !== 'deleted' && !known.includes(column)) {
+        throw new Error(`${table} has no column ${column}`);
+      }
+    }
+    const id =
+      typeof idOrFixed === 'string'
+        ? idOrFixed
+        : idColumns(table, values)
+          ? rowId(table, values)
+          : randomId();
+    const old = current(table, id);
+    const creating = def.createdLowest === true && def.fixed.every((column) => column in values);
+
+    if (!old) {
+      const groups = Object.entries(def.groups)
+        .filter(([, columns]) => columns.some((column) => column in values))
+        .map(([group]) => group);
+      stampRow(table, id, undefined, values, [...groups, 'life'], rank, creating);
+      return id;
+    }
+    // Creating a lot again changes nothing; one that was removed comes back.
+    if (creating) {
+      if (old.deleted && !automatic) stampRow(table, id, old, {}, ['life'], rank);
+      return id;
+    }
+    for (const column of def.fixed) {
+      if (column in values && !same(values[column], old[column])) {
+        throw new Error(`${table}.${column} cannot change`);
+      }
+    }
+    const groups = Object.entries(def.groups)
+      .filter(([, columns]) => {
+        const given = columns.filter((column) => column in values);
+        return given.length > 0 && (force || given.some((column) => !same(values[column], old[column])));
+      })
+      .map(([group]) => group);
+    const removing = values.deleted === true;
+    const reviving = old.deleted && !removing;
+    // Every edit of a person also marks the row as there, so a later edit beats a
+    // removal. The app's own changes never decide that.
+    const life = !automatic && (groups.length > 0 || reviving || (removing && !old.deleted));
+    if (life) groups.push('life');
+    stampRow(table, id, old, values, groups, rank);
+    return id;
+  }
+
+  function remove(table: TableName, id: Id) {
+    const old = current(table, id);
+    if (!old) return;
+    if (automatic) {
+      if (table !== 'list_items') throw new Error('Only the list is changed by the app itself');
+      write(table, id, { dropped: true });
+      return;
+    }
+    if (table === 'list_items' && old.source === 'plan') {
+      throw new Error('A row from a plan is not removed by hand');
+    }
+    if (old.deleted) return;
+    const def = defOf(table);
+    if (!def.erase) {
+      stampRow(table, id, old, { deleted: true }, ['life'], 1);
+      return;
+    }
+    const empty: Record<string, unknown> = { deleted: true };
+    for (const column of Object.values(def.groups).flat()) empty[column] = null;
+    stampRow(table, id, old, empty, [...Object.keys(def.groups), 'life'], 1);
+  }
+
+  const apply = (writes: Write[]) => {
+    for (const w of writes) write(w.table as TableName, w.id, w.patch);
+  };
+  const must = (table: TableName, id: Id) => {
+    const row = current(table, id);
+    if (!row) throw new Error(`no such row in ${table}`);
+    return row;
+  };
+
+  function choosePlan(planId: Id) {
+    const plan = must('week_plans', planId);
+    for (const other of all('week_plans')) {
+      if (other.deleted || other.weekStart !== plan.weekStart) continue;
+      write('week_plans', other.id, { chosen: other.id === planId }, { force: true });
+    }
+  }
+
+  const tx: Tx = {
+    put: (table, idOrFixed, patch) => write(table, idOrFixed, patch),
+    remove,
+    auto(run) {
+      const before = automatic;
+      automatic = true;
+      try {
+        run(tx);
+      } finally {
+        automatic = before;
+      }
+    },
+    saveWeek(plan, chains) {
+      const old = current('week_plans', plan.id);
+      write('week_plans', plan.id, { weekStart: plan.weekStart, shoppingDay: plan.shoppingDay, chains });
+      const kept = new Set<Id>();
+      for (const batch of plan.batches) {
+        const { id, recipeId, scale, cookDate } = batch;
+        kept.add(write('batches', id, { planId: plan.id, recipeId, scale, cookDate }));
+      }
+      for (const meal of plan.meals) {
+        const { personId, date, slot, kind } = meal;
+        kept.add(
+          write(
+            'meals',
+            { planId: plan.id, personId, date, slot },
+            {
+              kind,
+              batchId: meal.batchId ?? null,
+              share: meal.share ?? null,
+              without: meal.without ?? null,
+              kcalAssumed: meal.kcalAssumed ?? null,
+            },
+          ),
+        );
+      }
+      for (const guest of plan.guests) {
+        const { date, slot, batchId, servings } = guest;
+        kept.add(write('guest_meals', { planId: plan.id, date, slot, batchId }, { servings }));
+      }
+      // Guests and meals before the batches they eat from.
+      for (const table of ['guest_meals', 'meals', 'batches'] as const) {
+        for (const row of all(table)) if (row.planId === plan.id && !kept.has(row.id)) remove(table, row.id);
+      }
+      if (!old || old.deleted) choosePlan(plan.id);
+    },
+    choosePlan,
+    finishShopping(items, on, writes) {
+      for (const { id, chain, trip } of items) {
+        must('list_items', id);
+        // No shop set up yet: whatever the other phone knows stays.
+        write('list_items', id, { finished: { trip, on }, ...(chain === null ? {} : { chain }) });
+      }
+      apply(writes);
+    },
+    cookBatch(batchId, logs, writes) {
+      must('batches', batchId);
+      const cookedOn = logs[0]?.cookedOn;
+      if (!cookedOn) throw new Error('Cooking needs the day');
+      write('batches', batchId, { cookedOn }, { rank: 2, force: true });
+      for (const log of logs) {
+        write(
+          'cook_logs',
+          { batchId, group: log.group },
+          { cookedOn: log.cookedOn, netG: log.netGrams, potId: log.potId },
+        );
+      }
+      apply(writes);
+    },
+    undoMoves: apply,
+  };
+  fn(tx);
+  return [...changes.values()];
+}
+
+/**
+ * The changes that take an edit back, or null if somebody changed one of its
+ * groups since.
+ */
+export function undoChanges(edit: Change[], store: RowReader, clock: Clock): Change[] | null {
+  let time: number | null = null;
+  const out: Change[] = [];
+  for (const { table, id, before, after, groups, auto } of edit) {
+    const def = defOf(table);
+    // A lot stays: the other phone may use it. Its movements are taken back.
+    if (!before && def.keepOnUndo) continue;
+    const now = store.read(table, id);
+    if (!now) return null;
+    const touched = groups.filter((group) => group !== 'life');
+    if (touched.some((group) => now.stamps[group] !== after.stamps[group])) return null;
+    // A later edit of another group also restamps `life`: only its value counts.
+    if (groups.includes('life') && now.deleted !== after.deleted) return null;
+
+    const restore = before ? touched : def.erase ? Object.keys(def.groups) : [];
+    const row: StoredRow = { ...now, stamps: { ...now.stamps } };
+    row.deleted = before ? before.deleted : true;
+    const stamped = [...restore, 'life'];
+    time ??= clock.tick();
+    for (const group of stamped) {
+      const rank = auto ? 0 : (Math.max(1, rankOf(now.stamps[group])) as Rank);
+      row.stamps[group] = makeStamp(rank, time, clock.device);
+      if (group === 'life') continue;
+      for (const column of groupsOf(table)[group]!) row[column] = before?.[column] ?? null;
+    }
+    out.push({ table, id, before: now, after: row, groups: stamped, auto });
+  }
+  return out;
+}
