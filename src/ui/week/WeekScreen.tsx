@@ -157,7 +157,7 @@ export function WeekScreen() {
       <PortProvider port={port} today={today} view={held.view}>
         <div ref={page} className={styles.stack}>
           <StatusArea />
-          <YesterdayCard />
+          <YesterdayCard onStore={held.show} />
           {!shown.next && <PlanNextCard thisStart={thisStart} onPlan={planNext} />}
           {plan && <UsualCards plan={plan} onUpdate={build} />}
           {cards.slice(0, 2)}

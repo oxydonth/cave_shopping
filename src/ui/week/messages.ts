@@ -118,6 +118,7 @@ export default {
   'ui.week.whichEaten': 'Untick what was not cooked.',
   'ui.week.save': 'Save',
   'ui.week.marked': 'Marked as cooked.',
+  'ui.week.markedThere': 'The other phone marked some of this first. That stays as it is.',
   'ui.week.saveFailed': 'That could not be saved. Please try again.',
   'ui.week.changedMeanwhile': 'The week changed meanwhile. This is a new suggestion; nothing was saved.',
   'ui.week.waiting.one': '{count} change · Show',

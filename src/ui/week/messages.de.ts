@@ -119,6 +119,7 @@ export default {
   'ui.week.whichEaten': 'Nimm den Haken weg, wo nicht gekocht wurde.',
   'ui.week.save': 'Speichern',
   'ui.week.marked': 'Als gekocht gespeichert.',
+  'ui.week.markedThere': 'Das andere Handy hat schon einiges davon eingetragen. Das bleibt so.',
   'ui.week.saveFailed': 'Das konnte nicht gespeichert werden. Bitte versuch es noch einmal.',
   'ui.week.changedMeanwhile':
     'Die Woche hat sich inzwischen geändert. Das ist ein neuer Vorschlag, nichts wurde gespeichert.',

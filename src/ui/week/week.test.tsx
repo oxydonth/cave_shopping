@@ -387,6 +387,57 @@ describe('the other phone', () => {
   });
 });
 
+describe('marked on the other phone first', () => {
+  /** The other phone says that these were cooked, while this one still asks. */
+  const cookedThere = async (port: FakePort, ids: string[]) => {
+    await act(async () => {
+      await port.remote({
+        opId: 'far',
+        kind: 'cookBatch',
+        batches: ids.map((batchId) => ({ batchId, uses: [] })),
+        logs: ids.map((batchId) => ({
+          batchId,
+          group: null,
+          cookedOn: FAKE_TODAY,
+          netGrams: null,
+          potId: null,
+        })),
+      });
+    });
+    await screen.findByRole('button', { name: /· Show/ });
+  };
+  const past = (port: FakePort) =>
+    thisWeek(port)
+      .batches.filter((b) => b.cookDate < FAKE_TODAY)
+      .sort((a, b) => a.cookDate.localeCompare(b.cookDate));
+
+  it('stays cooked when "Not quite" says it was not, and the person is told', async () => {
+    const { port, user } = open('yesterday');
+    await cookedThere(port, [past(port)[0]!.id]);
+    await user.click(screen.getByRole('button', { name: 'Not quite' }));
+    const sheet = within(screen.getByRole('dialog'));
+    await user.click(sheet.getAllByRole('checkbox')[0]!);
+    await user.click(sheet.getByRole('button', { name: 'Save' }));
+    expect(thisWeek(port).meals.filter((m) => m.kind === 'skipped')).toHaveLength(0);
+    expect(past(port).filter((b) => b.cooked)).toHaveLength(9);
+    expect(screen.getByText(/other phone marked some of this first/)).toBeTruthy();
+    expect(screen.queryByText(/as planned\?/)).toBeNull();
+  });
+
+  it('is only said when nothing is left to store', async () => {
+    const { port, user } = open('yesterday');
+    await cookedThere(
+      port,
+      past(port).map((b) => b.id),
+    );
+    await user.click(screen.getByRole('button', { name: 'Yes' }));
+    expect(port.changes).toHaveLength(0);
+    expect(screen.getByText(/other phone marked some of this first/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Yes' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  });
+});
+
 describe('two plans for one week', () => {
   it('"Yes" marks only the dishes of the plan in use', async () => {
     const port = createFakePort('yesterday');

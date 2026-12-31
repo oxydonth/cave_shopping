@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import type { CookLog, WeekPlan } from '../../domain/types.ts';
 import { formatDate } from '../../i18n/format.ts';
 import { t } from '../../i18n/index.ts';
-import { Button, Card, DishName, Sheet } from '../base/index.ts';
+import { Button, Card, DishName, Sheet, showBar } from '../base/index.ts';
 import { cookUses } from '../model/inventory.ts';
 import { addDays } from '../model/logic.ts';
 import { unmarked, type Unmarked } from '../model/unmarked.ts';
@@ -11,7 +11,7 @@ import { usePort, useSnapshot, useToday } from '../port.ts';
 import { save } from './savePlan.ts';
 import styles from './week.module.css';
 
-export function YesterdayCard() {
+export function YesterdayCard({ onStore }: { onStore: () => void }) {
   const port = usePort();
   const today = useToday();
   const s = useSnapshot((snapshot) => snapshot);
@@ -24,27 +24,39 @@ export function YesterdayCard() {
 
   const mark = async (done: Unmarked[], not: Unmarked[]) => {
     if (saving.current) return;
+    // As stored now, not as the card shows it: what the other phone marked first stays.
+    const now = port.getSnapshot();
+    const newest = unmarked(now, today);
+    const still = (list: Unmarked[]) => newest.filter((u) => list.some((o) => o.batch.id === u.batch.id));
+    const [eaten, left] = [still(done), still(not)];
+    const late = eaten.length + left.length < done.length + not.length;
+    const said = t(late ? 'ui.week.markedThere' : 'ui.week.marked');
+    // The person is told: show what it is about.
+    onStore();
+    if (!eaten.length && !left.length) {
+      showBar({ message: said });
+      return setListed(false);
+    }
     saving.current = true;
     // One plan of all of them, so that food is taken once, in the order of the days.
-    const plans = [...new Set(open.map((u) => u.plan))];
+    const plans = [...new Set([...eaten, ...left].map((u) => u.plan))];
     const all: WeekPlan = {
       ...plans[0]!,
       batches: plans.flatMap((p) => p.batches),
       meals: plans.flatMap((p) => p.meals),
       guests: plans.flatMap((p) => p.guests),
     };
-    const now = port.getSnapshot();
-    const ids = done.map((u) => u.batch.id);
+    const ids = eaten.map((u) => u.batch.id);
     const batches = cookUses(all, ids, [], now.stock, now.recipes, now.ingredients, today);
-    const logs: CookLog[] = done.map(({ batch }) => ({
+    const logs: CookLog[] = eaten.map(({ batch }) => ({
       batchId: batch.id,
       group: null,
       cookedOn: batch.cookDate,
       netGrams: null,
       potId: null,
     }));
-    const skip = not.flatMap((u) => u.past);
-    const ok = await save(port, { kind: 'cookBatch', batches, logs, skip }, t('ui.week.marked'));
+    const skip = left.flatMap((u) => u.past);
+    const ok = await save(port, { kind: 'cookBatch', batches, logs, skip }, said);
     saving.current = false;
     // Kept open if it failed, with what was ticked.
     if (ok) setListed(false);
