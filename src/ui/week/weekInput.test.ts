@@ -65,4 +65,15 @@ describe('the first week, in the middle of a week', () => {
     const past = (meals: WeekPlan['meals']) => meals.filter((m) => m.date < '2027-01-13');
     expect(past(again.keep.meals).filter((m) => m.kind === 'batch')).toEqual(past(plan.meals));
   });
+
+  it('names no meal of today as eaten, also not of a dish that is cooked', () => {
+    const { plan } = buildWeek(weekInput(s, '2027-01-09', WEEK)) as { plan: WeekPlan };
+    const cooked = {
+      ...plan,
+      batches: plan.batches.map((b) => ({ ...b, cooked: b.cookDate <= '2027-01-13' })),
+    };
+    const again = weekInput({ ...s, plans: [cooked] }, '2027-01-13', WEEK, { plan: cooked });
+    expect(again.keep.meals.some((m) => m.date === '2027-01-13')).toBe(true);
+    expect(again.eaten ?? []).toEqual([]);
+  });
 });

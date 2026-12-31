@@ -85,6 +85,8 @@ export function weekInput(
       meals: [...meals, ...skippedBefore(today, weekStart, s.planningPeople, meals)],
     },
     recentRecipes: [],
+    // No `eaten`: nothing in the app says that a meal of today has been eaten. Cooked is not
+    // eaten, and what is not known to be eaten counts as still to come (WP-4).
     guests: choices.guests ?? plan?.guests ?? [],
     timeLimits: settings.timeLimits,
     ratings: {},
