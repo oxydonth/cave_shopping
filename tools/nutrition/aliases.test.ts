@@ -1,6 +1,6 @@
 // The committed alias list against the committed seeds and the accepted words.
 import { describe, expect, it } from 'vitest';
-import { aliases, foldWord, sharedAliases } from '../../src/data/ingredients/aliases.ts';
+import { ASK_FIRST, aliases, foldWord, sharedAliases, sureId } from '../../src/data/ingredients/aliases.ts';
 import { INGREDIENT_IDS } from '../../src/data/ingredients/ids.ts';
 import type { Ingredient } from '../../src/domain/types.ts';
 import { build, readInput } from './build.mjs';
@@ -85,17 +85,6 @@ describe('the alias list', () => {
     ['tomato puree', 'passata', 'tomato-paste'],
     ['cannellini beans', 'white-beans-can', 'white-beans-dry'],
     ['kadu', 'courgette', 'hokkaido-squash'],
-    ['Hähnchenschenkel', 'chicken-thigh', 'chicken-whole'],
-    ['Hühnerschenkel', 'chicken-thigh', 'chicken-whole'],
-    ['ran morgh', 'chicken-thigh', 'chicken-whole'],
-    ['Speisequark', 'cream-cheese', 'quark-low-fat'],
-    ['Germ', 'baking-powder', 'dry-yeast'],
-    ['broth', 'salt', 'vegetable-broth-powder'],
-    ['double cream', 'cream', 'creme-fraiche'],
-    ['heavy cream', 'cream', 'creme-fraiche'],
-    ['Krabben', 'prawns-frozen', 'saithe-frozen'],
-    ['Suppenfleisch', 'beef-roulade', 'beef-stewing'],
-    ['apple puree', 'apple', 'apple-sauce'],
   ])('finds %s', (word, ...ids) => {
     expect(lookup(word)).toEqual(ids.sort());
   });
@@ -109,5 +98,33 @@ describe('the alias list', () => {
     ].flat(),
   )('does not guess at %s', (word) => {
     expect(lookup(word)).toEqual([]);
+  });
+
+  it.each<[string, string]>([
+    ['Hähnchenschenkel', 'chicken-thigh'],
+    ['Hühnerschenkel', 'chicken-thigh'],
+    ['ran morgh', 'chicken-thigh'],
+    ['Speisequark', 'quark-low-fat'],
+    ['Germ', 'dry-yeast'],
+    ['broth', 'vegetable-broth-powder'],
+    ['double cream', 'cream'],
+    ['heavy cream', 'cream'],
+    ['Krabben', 'prawns-frozen'],
+    ['Suppenfleisch', 'beef-stewing'],
+    ['apple puree', 'apple-sauce'],
+  ])('offers %s but is never sure of it', (word, id) => {
+    expect(lookup(word)).toEqual([id]);
+    expect(sureId(word, aliases, names)).toBeUndefined();
+    expect(sureId(` ${word.toUpperCase()} `, aliases, names)).toBeUndefined();
+  });
+
+  it('keeps no word to ask about that no food lists', () => {
+    for (const word of ASK_FIRST) expect(lookup(word), word).not.toEqual([]);
+  });
+
+  it('is sure of a word for one food only', () => {
+    expect(sureId('Möhren', aliases, names)).toBe('carrot');
+    expect(sureId('Reis', aliases, names)).toBeUndefined();
+    expect(sureId('unicorn', aliases, names)).toBeUndefined();
   });
 });

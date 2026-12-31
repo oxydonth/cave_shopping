@@ -128,7 +128,7 @@ export const aliases: Record<Id, string[]> = {
   mint: ['Minze', 'Pfefferminze', 'mint', 'nana', 'naana'],
   chives: ['Schnittlauchröllchen', 'tareh'],
   basil: ['Basilikum', 'basil', 'reyhan'],
-  apple: ['Äpfel', 'apples', 'sib', 'apple puree'],
+  apple: ['Äpfel', 'apples', 'sib'],
   banana: ['Bananen', 'bananas', 'moz'],
   lemon: ['Zitronen', 'lemons', 'limoo', 'limoo torsh'],
   orange: ['Orangen', 'Apfelsine', 'Apfelsinen', 'oranges', 'porteghal'],
@@ -200,15 +200,7 @@ export const aliases: Record<Id, string[]> = {
     'gusht',
     'Suppenfleisch',
   ],
-  'beef-roulade': [
-    'Rouladen',
-    'Rinderrouladen',
-    'Rindfleisch',
-    'beef',
-    'beef olives',
-    'gusht gav',
-    'Suppenfleisch',
-  ],
+  'beef-roulade': ['Rouladen', 'Rinderrouladen', 'Rindfleisch', 'beef', 'beef olives', 'gusht gav'],
   'lamb-shoulder': ['Lamm', 'Lammfleisch', 'lamb', 'gusht gusfand', 'gusht'],
   'lamb-shank': ['Lammstelze', 'Lammfleisch', 'Lamm', 'lamb', 'lamb shanks', 'mahicheh'],
   'pork-shoulder': ['Schweinefleisch', 'Schweinebraten', 'pork', 'pork butt'],
@@ -266,9 +258,6 @@ export const aliases: Record<Id, string[]> = {
     'chicken',
     'whole chicken',
     'morgh',
-    'Hähnchenschenkel',
-    'Hühnerschenkel',
-    'ran morgh',
   ],
   'turkey-breast': ['Pute', 'Putenbrust', 'Truthahn', 'turkey', 'bughalamun'],
   // fish
@@ -304,14 +293,14 @@ export const aliases: Record<Id, string[]> = {
   'quark-low-fat': ['Magertopfen', 'low-fat curd cheese', 'low-fat quark cheese', 'Speisequark'],
   cream: ['Sahne', 'Schlagobers', 'Rahm', 'cream', 'khameh', 'whipping cream', 'double cream', 'heavy cream'],
   'sour-cream': ['saure Sahne', 'Sauerrahm', 'sour cream', 'khameh torsh', 'Schmand'],
-  'creme-fraiche': ['Schmand', 'creme fraiche', 'double cream', 'heavy cream'],
+  'creme-fraiche': ['Schmand', 'creme fraiche'],
   butter: ['kareh'],
   gouda: ['Gouda', 'Käse', 'cheese', 'panir'],
   emmental: ['Emmentaler', 'Käse', 'cheese', 'Swiss cheese', 'panir'],
   parmesan: ['Parmesan', 'Parmesankäse', 'Käse', 'cheese', 'panir'],
   feta: ['Feta', 'Schafskäse', 'Schafkäse', 'Salzlakenkäse', 'Käse', 'cheese', 'white cheese', 'panir'],
   mozzarella: ['Mozzarella', 'Käse', 'cheese', 'panir pitza', 'panir'],
-  'cream-cheese': ['Frischkäse', 'Käse', 'cheese', 'soft cheese', 'panir khameh', 'panir', 'Speisequark'],
+  'cream-cheese': ['Frischkäse', 'Käse', 'cheese', 'soft cheese', 'panir khameh', 'panir'],
   'spaetzle-fresh': ['Spätzle', 'Knöpfle', 'spaetzle'],
   'potato-dumpling-dough': ['Kloßteig', 'Knödelteig', 'dumpling dough'],
   // grains
@@ -420,7 +409,7 @@ export const aliases: Record<Id, string[]> = {
   breadcrumbs: ['Semmelbrösel', 'Paniermehl', 'Semmelmehl', 'breadcrumbs', 'ard sukhari'],
   sugar: ['Zucker', 'Kristallzucker', 'sugar', 'shekar'],
   'vanilla-sugar': ['Vanillinzucker', 'vanilla sugar'],
-  'baking-powder': ['Backpulver', 'baking powder', 'Germ'],
+  'baking-powder': ['Backpulver', 'baking powder'],
   'dry-yeast': ['dried yeast', 'Trockenhefe', 'instant yeast', 'khamir mayeh khoshk', 'Germ'],
   cocoa: ['Kakaopulver', 'cocoa powder', 'Backkakao'],
   // breakfast
@@ -448,7 +437,7 @@ export const aliases: Record<Id, string[]> = {
   tahini: ['Tahin', 'Tahini', 'Sesampaste', 'ardeh'],
   'vegetable-broth-powder': ['Instantbrühe', 'stock powder', 'Gemüsebrühpulver', 'Brühpulver', 'broth'],
   // spices
-  salt: ['Speisesalz', 'namak', 'broth'],
+  salt: ['Speisesalz', 'namak'],
   'black-pepper': ['Pfeffer', 'schwarzer Pfeffer', 'pepper', 'felfel', 'felfel siah'],
   'sweet-paprika': ['Paprika', 'Paprikapulver', 'felfel ghermez'],
   'chilli-flakes': ['Chili', 'Chiliflocken', 'chilli', 'chili flakes', 'felfel ghermez'],
@@ -468,7 +457,7 @@ export const aliases: Record<Id, string[]> = {
   'broad-beans-frozen': ['Dicke Bohnen', 'Saubohnen', 'Ackerbohnen', 'broad beans', 'fava beans', 'baghali'],
   'kale-frozen': ['Grünkohl', 'Braunkohl', 'kale'],
   'berries-frozen': ['Beeren', 'TK-Beeren', 'berries', 'frozen berries'],
-  'saithe-frozen': ['Seelachs', 'Seelachsfilet', 'Köhler', 'saithe', 'coley', 'pollock', 'Krabben'],
+  'saithe-frozen': ['Seelachs', 'Seelachsfilet', 'Köhler', 'saithe', 'coley', 'pollock'],
   'prawns-frozen': ['Garnelen', 'Shrimps', 'prawns', 'shrimp', 'meygu', 'Krabben'],
   'green-beans-frozen': [
     'Bohnen',
@@ -549,6 +538,41 @@ export const foldWord = (word: string): string =>
     .replaceAll('\u0643', '\u06a9') // Arabic kaf to Persian
     .replaceAll('\u200c', ' ') // half-space
     .trim();
+
+/**
+ * Words for a food the list only comes close to ("broth" is here as powder only).
+ * A search offers what lists them, but they never count as sure.
+ */
+export const ASK_FIRST: ReadonlySet<string> = new Set(
+  [
+    'Hähnchenschenkel',
+    'Hühnerschenkel',
+    'ran morgh',
+    'Speisequark',
+    'Germ',
+    'broth',
+    'double cream',
+    'heavy cream',
+    'Krabben',
+    'Suppenfleisch',
+    'apple puree',
+  ].map(foldWord),
+);
+
+/** The one food a word surely means: it fits no other id and is not in `ASK_FIRST`. */
+export function sureId(
+  word: string,
+  a: Record<Id, string[]>,
+  i: ReadonlyMap<Id, Ingredient>,
+): Id | undefined {
+  const folded = foldWord(word);
+  if (ASK_FIRST.has(folded)) return undefined;
+  const fits = new Set<Id>();
+  for (const [id, { name }] of i)
+    if ([name.de, name.en, name.fa].some((n) => n && foldWord(n) === folded)) fits.add(id);
+  for (const [id, words] of Object.entries(a)) if (words.some((w) => foldWord(w) === folded)) fits.add(id);
+  return fits.size === 1 ? [...fits][0] : undefined;
+}
 
 /** The words, names included, that fit more than one id. */
 export function sharedAliases(

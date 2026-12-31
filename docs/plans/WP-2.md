@@ -56,6 +56,8 @@ export const attribution: string;                                 // plain text 
 export const aliases: Record<Id, string[]>;
 export function sharedAliases(a: Record<Id, string[]>, i: ReadonlyMap<Id, Ingredient>): { word: string; ids: Id[] }[];
                                                                   // words, names included, that fit more than one id
+export const ASK_FIRST: ReadonlySet<string>;                     // folded words that are never sure
+export function sureId(word: string, a: Record<Id, string[]>, i: ReadonlyMap<Id, Ingredient>): Id | undefined;
 // check.ts
 export type RuleName = 'energy' | 'mass' | 'range' | 'shape';
 export interface Finding { id: Id; rule: RuleName; level: 'error' | 'warning'; values: Record<string, number | string> }
@@ -315,6 +317,7 @@ A family is what a person means by one food when saying "I don't eat that", or "
 - `aliases` holds, for every id, what people type, say or read elsewhere and `name` lacks, in one flat list: German everyday and regional words (`Möhre`, `Karotte`), British and American English (`courgette`, `zucchini`), **Persian script** (`پیاز`) and **Persian in Latin letters** (`piaz`, `sib zamini`, `limoo amani`). Every food with an everyday Persian name has at least one entry in each script, so search and parsing do not depend on WP14's file.
 - Entries are single foods in natural spelling, with Persian ک and ی. No brands, amounts, or preparation words such as "gehackt". Spellings that WP11's folding merges anyway are listed once: `limoo` covers `limu`. Folding and ranking belong to WP11, line parsing to WP12, offer rules to WP8.
 - **A word that fits several foods is listed under each of them**, for example `Reis` under all three kinds of rice. A user of the list treats any word with more than one id as unclear: WP11 shows all, WP12 and WP8 ask. An exact name is no exception: "Dill" is the name of `dill` and an alias of `dried-dill`, so it is unclear.
+- **A word for a food the list only comes close to** (`broth`, `Krabben`, `Germ`) stays with the nearest id and is in `ASK_FIRST`: its foods are offered in a search and never count as sure, even with a single id. No second id is made up for it. `sureId` answers both rules.
 - `sharedAliases` reports every such word, compared after NFKC, lower case, Arabic to Persian letters and half-space to space. The build compares the report with a reviewed list, `tools/nutrition/shared-aliases.json`. A new clash fails until somebody removes the word or accepts it there.
 
 | Accepted shared words, first entries | Ids |
