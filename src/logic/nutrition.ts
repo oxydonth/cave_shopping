@@ -1,0 +1,235 @@
+// From recipes and plans to grams and calories. Nothing is rounded except whole pieces.
+import type {
+  Batch,
+  DateStr,
+  GuestMeal,
+  Id,
+  Ingredient,
+  Meal,
+  Recipe,
+  Slot,
+  WeekPlan,
+} from '../domain/types.ts';
+import { SERVINGS_AT_SCALE_1 } from './limits.ts';
+
+type Recipes = ReadonlyMap<Id, Recipe>;
+type Ingredients = ReadonlyMap<Id, Ingredient>;
+type Row = Recipe['items'][number];
+
+export interface Nutrients {
+  kcal: number;
+  protein: number;
+  fat: number;
+  carbs: number;
+  fibre: number;
+}
+/** One item row of a cooked batch; `grams` is edible weight as bought. */
+export interface BatchItem {
+  ingredientId: Id;
+  grams: number;
+  pieces?: number;
+  group?: string;
+  raw?: true;
+  plate?: true;
+}
+/** What is really cooked and served: like `BatchItem`, less what people go without. */
+export interface CookItem {
+  ingredientId: Id;
+  grams: number;
+  pieces?: number;
+  group?: string;
+  raw?: true;
+  /** Set for items added on the plate: the grams for each meal. */
+  plate?: { mealKey: string; grams: number }[];
+}
+
+export const mealKey = (meal: { personId: Id; date: DateStr; slot: Slot }): string =>
+  `${meal.personId}|${meal.date}|${meal.slot}`;
+/** The key under which `itemsForBatch` lists what the guests of a meal get. */
+export const guestKey = (meal: { date: DateStr; slot: Slot }): string => `guests|${meal.date}|${meal.slot}`;
+
+/** Two versions of an own recipe are the same dish. */
+export const dishId = (recipe: Pick<Recipe, 'id' | 'rootId'>): Id => recipe.rootId ?? recipe.id;
+
+/** The part of a batch that a guest meal takes. */
+export const guestShare = (guest: Pick<GuestMeal, 'servings'>, scale: number): number =>
+  guest.servings / (SERVINGS_AT_SCALE_1 * scale);
+
+// A missing food must never count as nothing: the plate and the list would both be short.
+export function getIngredient(ingredients: Ingredients, id: Id): Ingredient {
+  const found = ingredients.get(id);
+  if (!found) throw new RangeError(`Unknown ingredient: ${id}`);
+  return found;
+}
+export function getRecipe(recipes: Recipes, id: Id): Recipe {
+  const found = recipes.get(id);
+  if (!found) throw new RangeError(`Unknown recipe: ${id}`);
+  return found;
+}
+function getBatch(plan: WeekPlan, id: Id | undefined): Batch {
+  const found = plan.batches.find((batch) => batch.id === id);
+  if (!found) throw new RangeError(`Unknown batch: ${id}`);
+  return found;
+}
+
+/** Edible grams of one piece, or null for food in any amount. `gramsPerPiece` is bought weight. */
+export function edibleGramsPerPiece(ingredient: Ingredient): number | null {
+  if (!ingredient.pieceStep || !ingredient.gramsPerPiece) return null;
+  return ingredient.gramsPerPiece * ingredient.edibleShare;
+}
+
+/** Rounds to the nearest whole step, and to one step at least. */
+export function wholePieces(pieces: number, step: number): number {
+  return Math.max(step, Math.floor(pieces / step + 0.5) * step);
+}
+
+function scaleRow(row: Row, scale: number, ingredients: Ingredients): BatchItem {
+  const ingredient = getIngredient(ingredients, row.ingredientId);
+  const item: BatchItem = { ingredientId: row.ingredientId, grams: row.grams * scale };
+  const perPiece = edibleGramsPerPiece(ingredient);
+  if (perPiece !== null) {
+    item.pieces = wholePieces(item.grams / perPiece, ingredient.pieceStep!);
+    item.grams = item.pieces * perPiece;
+  }
+  if (row.group !== undefined) item.group = row.group;
+  if (row.raw) item.raw = true;
+  if (row.plate) item.plate = true;
+  return item;
+}
+
+/** The items of a whole batch, one per row of the recipe; rows are never merged. */
+export function batchItems(recipe: Recipe, scale: number, ingredients: Ingredients): BatchItem[] {
+  return recipe.items.map((row) => scaleRow(row, scale, ingredients));
+}
+
+export function sumNutrients(
+  items: readonly { ingredientId: Id; grams: number }[],
+  ingredients: Ingredients,
+): Nutrients {
+  const sum: Nutrients = { kcal: 0, protein: 0, fat: 0, carbs: 0, fibre: 0 };
+  for (const { ingredientId, grams } of items) {
+    const { per100g } = getIngredient(ingredients, ingredientId);
+    sum.kcal += (per100g.kcal * grams) / 100;
+    sum.protein += (per100g.protein * grams) / 100;
+    sum.fat += (per100g.fat * grams) / 100;
+    sum.carbs += (per100g.carbs * grams) / 100;
+    sum.fibre += (per100g.fibre * grams) / 100;
+  }
+  return sum;
+}
+
+/** Of a whole batch. Not proportional to `scale`, because pieces stay whole. */
+export function nutrition(recipe: Recipe, scale: number, ingredients: Ingredients): Nutrients {
+  return sumNutrients(batchItems(recipe, scale, ingredients), ingredients);
+}
+
+/**
+ * Whether going without `ingredientId` leaves this row out. Only the rows added on the plate can
+ * be left out, unless the recipe no longer marks any: then every row, so past days stay as they were.
+ */
+export function rowIsLeftOut(
+  items: readonly Pick<Row, 'ingredientId' | 'plate'>[],
+  row: Pick<Row, 'ingredientId' | 'plate'>,
+  without: readonly Id[] | undefined,
+): boolean {
+  if (!without?.includes(row.ingredientId)) return false;
+  return !!row.plate || !items.some((other) => other.plate && other.ingredientId === row.ingredientId);
+}
+
+/** What one person eats at a meal; a meal out counts its assumed calories, a skipped one nothing. */
+export function mealNutrition(
+  plan: WeekPlan,
+  key: string,
+  recipes: Recipes,
+  ingredients: Ingredients,
+): Nutrients {
+  const meal = plan.meals.find((candidate) => mealKey(candidate) === key);
+  if (!meal) throw new RangeError(`Unknown meal: ${key}`);
+  const none: Nutrients = { kcal: 0, protein: 0, fat: 0, carbs: 0, fibre: 0 };
+  if (meal.kind === 'skipped') return none;
+  if (meal.kind === 'eatenOut') return { ...none, kcal: meal.kcalAssumed ?? 0 };
+  const batch = getBatch(plan, meal.batchId);
+  const items = batchItems(getRecipe(recipes, batch.recipeId), batch.scale, ingredients);
+  const eaten = items.filter((item) => !rowIsLeftOut(items, item, meal.without));
+  const sum = sumNutrients(eaten, ingredients);
+  const share = meal.share ?? 0;
+  return {
+    kcal: sum.kcal * share,
+    protein: sum.protein * share,
+    fat: sum.fat * share,
+    carbs: sum.carbs * share,
+    fibre: sum.fibre * share,
+  };
+}
+
+/** What a batch needs. The cooking screen, the list and the stock all use this one. */
+export function itemsForBatch(
+  plan: WeekPlan,
+  batchId: Id,
+  recipes: Recipes,
+  ingredients: Ingredients,
+): CookItem[] {
+  const batch = getBatch(plan, batchId);
+  const meals = plan.meals.filter((meal) => meal.kind === 'batch' && meal.batchId === batchId);
+  const guests = plan.guests.filter((guest) => guest.batchId === batchId);
+  return itemsForMeals(batch, meals, guests, recipes, ingredients);
+}
+
+/** `itemsForBatch` for callers that have already sorted the meals by batch. */
+export function itemsForMeals(
+  batch: Batch,
+  meals: readonly Meal[],
+  guests: readonly GuestMeal[],
+  recipes: Recipes,
+  ingredients: Ingredients,
+): CookItem[] {
+  const rows = batchItems(getRecipe(recipes, batch.recipeId), batch.scale, ingredients);
+  const result: CookItem[] = [];
+  for (const row of rows) {
+    const { plate, ...item } = row;
+    const leavers = meals.filter((meal) => rowIsLeftOut(rows, row, meal.without));
+    const takers = meals.filter((meal) => !leavers.includes(meal));
+    if (leavers.length > 0) {
+      // Nobody left to eat it: a rest that no one was given is not bought either.
+      if (takers.length === 0 && guests.length === 0) continue;
+      const left = 1 - leavers.reduce((sum, meal) => sum + (meal.share ?? 0), 0);
+      item.grams = row.grams * Math.max(0, left);
+      if (item.grams <= 1e-9) continue;
+      if (row.pieces !== undefined) {
+        const { pieceStep } = getIngredient(ingredients, row.ingredientId);
+        const perPiece = row.grams / row.pieces;
+        item.pieces = Math.ceil(item.grams / perPiece / pieceStep! - 1e-6) * pieceStep!;
+        item.grams = item.pieces * perPiece;
+      }
+    }
+    if (!plate) {
+      result.push(item);
+      continue;
+    }
+    const portions = takers.map((meal) => ({ mealKey: mealKey(meal), grams: row.grams * (meal.share ?? 0) }));
+    for (const guest of guests)
+      portions.push({ mealKey: guestKey(guest), grams: row.grams * guestShare(guest, batch.scale) });
+    result.push({ ...item, plate: portions });
+  }
+  return result;
+}
+
+/**
+ * Expected cooked weight of each part that is weighed on its own, in recipe order; `group` is null
+ * for a dish in one pot. Items added on the plate are in no pot.
+ */
+export function cookedGrams(
+  plan: WeekPlan,
+  batchId: Id,
+  recipes: Recipes,
+  ingredients: Ingredients,
+): { group: string | null; grams: number }[] {
+  const groups = new Map<string | null, number>();
+  for (const item of itemsForBatch(plan, batchId, recipes, ingredients)) {
+    if (item.plate) continue;
+    const factor = getIngredient(ingredients, item.ingredientId).cookedFactor ?? 1;
+    const group = item.group ?? null;
+    groups.set(group, (groups.get(group) ?? 0) + item.grams * factor);
+  }
+  return [...groups].map(([group, grams]) => ({ group, grams }));
+}
