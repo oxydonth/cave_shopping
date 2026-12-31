@@ -1,75 +1,151 @@
-// Example only (step 2b): today's meals, and the pieces that other folders give this page.
+// The week: two weeks to switch between, the days down the page with today open,
+// and at most one main button (WP-6, "Week").
+import { useEffect, useRef, useState } from 'react';
 import { usePanels } from '../../app/SlotPanels.tsx';
-import { formatDate, formatKcal } from '../../i18n/format.ts';
+import { formatDate } from '../../i18n/format.ts';
 import { t } from '../../i18n/index.ts';
-import { DishName, LinkButton, Row, Rows, Screen, StateView } from '../base/index.ts';
-import { EatOutButton } from '../eating-out/index.ts';
-import { mealKey, mealNutrition, SLOTS } from '../model/logic.ts';
-import { dishTitle, personName } from '../model/names.ts';
+import { Button, hideBar, LinkButton, Screen, Segments, StateView } from '../base/index.ts';
+import { mainAction } from '../model/mainAction.ts';
+import { addDays, weekStartOf } from '../model/logic.ts';
+import { dishTitle } from '../model/names.ts';
 import { planAt } from '../model/plans.ts';
-import { cookPath, recipePath } from '../paths.ts';
-import { useSnapshot, useToday } from '../port.ts';
+import { weekDates } from '../model/weekView.ts';
+import { cookPath, weighPath } from '../paths.ts';
+import { usePort, useSnapshot, useToday } from '../port.ts';
 import { StatusArea } from '../status/index.ts';
+import { BuildSheet } from './BuildSheet.tsx';
+import { Day } from './Day.tsx';
+import { MealSheet } from './MealSheet.tsx';
+import { useWeekShown } from './remember.ts';
+import styles from './week.module.css';
 
 export function WeekScreen() {
+  const port = usePort();
   const today = useToday();
   const s = useSnapshot((snapshot) => snapshot);
-  const plan = planAt(s, today);
-  const cards = usePanels('WeekCard', { weekStart: plan?.weekStart ?? today });
-  const meals = (plan?.meals.filter((m) => m.date === today) ?? []).sort(
-    (a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot) || a.personId.localeCompare(b.personId),
-  );
-  const recipeOf = (batchId?: string) =>
-    s.recipes.get(plan?.batches.find((b) => b.id === batchId)?.recipeId ?? '');
-  // Of today's uncooked dishes the one that takes longest.
-  const [toCook] = (plan?.batches ?? [])
-    .filter((b) => b.cookDate === today && !b.cooked)
-    .sort((a, b) => (recipeOf(b.id)?.minutes.total ?? 0) - (recipeOf(a.id)?.minutes.total ?? 0));
-  const dish = recipeOf(toCook?.id);
+  const [shown, show] = useWeekShown(port);
+  const [meal, setMeal] = useState<string | null>(null);
+  const [building, setBuilding] = useState(false);
+  const page = useRef<HTMLDivElement>(null);
+
+  const thisStart = planAt(s, today)?.weekStart ?? weekStartOf(today, s.settings.shoppingWeekday);
+  const weekStart = shown.next ? addDays(thisStart, 7) : thisStart;
+  const plan = planAt(s, shown.next ? weekStart : today);
+  const cards = usePanels('WeekCard', { weekStart });
+
+  const days = weekDates(weekStart);
+  const past = plan ? days.filter((d) => d < today) : [];
+  const ahead = days.filter((d) => d >= today);
+  // Today is open at first; next week starts closed, as an overview.
+  const openDay = shown.day === undefined ? (shown.next ? null : today) : shown.day;
+
+  const action = mainAction(s, plan, today);
+  const dish = action?.kind === 'cook' ? s.recipes.get(action.recipeId) : undefined;
+
+  // Back from a recipe or the swap screen: the open day is in view again.
+  const atStart = useRef(shown.day);
+  useEffect(() => {
+    const day = atStart.current;
+    if (day) page.current?.querySelector(`[data-date="${day}"]`)?.scrollIntoView?.({ block: 'nearest' });
+  }, []);
+
+  const build = () => {
+    // An older "Undo" would only be in the way of the sheet.
+    hideBar();
+    setBuilding(true);
+  };
+  const toggle = (date: string) => {
+    show({ day: openDay === date ? null : date });
+    // After the other day has closed, the opened one may be out of sight.
+    requestAnimationFrame(() =>
+      page.current?.querySelector(`[data-date="${date}"]`)?.scrollIntoView?.({ block: 'nearest' }),
+    );
+  };
+  const day = (date: string) =>
+    plan && (
+      <Day
+        key={date}
+        plan={plan}
+        date={date}
+        today={today}
+        open={openDay === date}
+        onToggle={() => toggle(date)}
+        onMeal={setMeal}
+      />
+    );
 
   return (
     <Screen
       title={t('ui.week')}
+      end={
+        <Segments
+          label={t('ui.week.which')}
+          hideLabel
+          options={[
+            { value: 'this', label: t('ui.week.this') },
+            { value: 'next', label: t('ui.week.next') },
+          ]}
+          value={shown.next ? 'next' : 'this'}
+          onChange={(value) => show({ next: value === 'next', day: undefined, earlier: false })}
+        />
+      }
       actions={
-        toCook &&
-        dish && (
-          <LinkButton variant="main" to={cookPath(toCook.id)}>
+        action?.kind === 'build' ? (
+          <Button variant="main" onClick={build}>
+            {t('ui.week.build')}
+          </Button>
+        ) : action?.kind === 'shop' ? (
+          <LinkButton variant="main" to="/list">
+            {t('ui.week.shop')}
+          </LinkButton>
+        ) : action?.kind === 'cook' && dish ? (
+          <LinkButton variant="main" to={cookPath(action.batchId)}>
             {t('ui.week.cook', { dish: dishTitle(dish) })}
           </LinkButton>
+        ) : (
+          action?.kind === 'portions' && (
+            <LinkButton variant="main" to={weighPath(action.batchId)}>
+              {t('ui.week.portions')}
+            </LinkButton>
+          )
         )
       }
     >
-      <StatusArea />
-      {cards}
-      {!plan && <StateView text={t('ui.week.none')} />}
-      {plan && (
-        <>
-          <h2>{t('ui.week.today', { day: formatDate(today, 'weekday') })}</h2>
-          <EatOutButton date={today} />
-          <Rows>
-            {meals.map((meal) => {
-              const recipe = recipeOf(meal.batchId);
-              return (
-                <Row
-                  key={mealKey(meal)}
-                  to={recipe && recipePath(recipe.id, meal.batchId)}
-                  title={
-                    recipe ? (
-                      <DishName recipe={recipe} />
-                    ) : (
-                      t(meal.kind === 'eatenOut' ? 'ui.week.eatingOut' : 'ui.week.skipped')
-                    )
-                  }
-                  detail={`${t(`ui.week.${meal.slot}`)} · ${personName(s.profiles, meal.personId)}`}
-                  value={
-                    recipe &&
-                    formatKcal(mealNutrition(plan, mealKey(meal), s.recipes, s.ingredients, s.people).kcal)
-                  }
-                />
-              );
-            })}
-          </Rows>
-        </>
+      <div ref={page} className={styles.stack}>
+        <StatusArea />
+        {cards.slice(0, 2)}
+        {cards.length > 2 && (
+          <details className={styles.details}>
+            <summary>{t('ui.week.moreCards')}</summary>
+            {cards.slice(2)}
+          </details>
+        )}
+        {!plan && <StateView text={t(shown.next ? 'ui.week.noneNext' : 'ui.week.none')} />}
+        {past.length > 0 && (
+          <button
+            type="button"
+            className={styles.fold}
+            aria-expanded={shown.earlier}
+            onClick={() => show({ earlier: !shown.earlier })}
+          >
+            <span>
+              <span aria-hidden="true" className={styles.mark}>
+                {shown.earlier ? '▾' : '▸'}
+              </span>
+              {t(past.length > 1 ? 'ui.week.earlier' : 'ui.week.earlierOne', {
+                from: formatDate(past[0]!, 'weekday'),
+                to: formatDate(past.at(-1)!, 'weekday'),
+              })}
+            </span>
+          </button>
+        )}
+        {shown.earlier && past.map(day)}
+        {ahead.map(day)}
+        {plan && <Button onClick={build}>{t('ui.week.again')}</Button>}
+      </div>
+      <MealSheet mealKey={meal} onClose={() => setMeal(null)} />
+      {building && (
+        <BuildSheet weekStart={weekStart} plan={plan ?? null} onClose={() => setBuilding(false)} />
       )}
     </Screen>
   );

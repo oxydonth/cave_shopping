@@ -1,0 +1,81 @@
+// The sheet of one dish of one day (WP-6, "Week"): the recipe, swap, guests, eat
+// out or skip, mark as cooked. Past days are locked.
+import type { WeekPlan } from '../../domain/types.ts';
+import { SlotPanels } from '../../app/SlotPanels.tsx';
+import { formatDate, formatKcal, formatWeight } from '../../i18n/format.ts';
+import { t } from '../../i18n/index.ts';
+import { LinkButton, Sheet, Stepper } from '../base/index.ts';
+import { EatOutMealActions } from '../eating-out/index.ts';
+import { addDays, createPortioner, mealKey } from '../model/logic.ts';
+import { planAt } from '../model/plans.ts';
+import { dayRows, type DayRow } from '../model/weekView.ts';
+import { recipePath, swapPath } from '../paths.ts';
+import { usePort, useSnapshot, useToday, type AppPort } from '../port.ts';
+import { MarkCooked } from '../recipe/index.ts';
+import { dishOrState, useColour } from './Day.tsx';
+import { foodNames, inSentence } from './names.ts';
+import { savePlan } from './savePlan.ts';
+import styles from './week.module.css';
+
+/** Guests eat of the dish of one meal, on top of the household. */
+function setGuests(port: AppPort, plan: WeekPlan, row: DayRow, today: string, servings: number) {
+  const { date, slot } = row.people[0]!.meal;
+  const batchId = row.batch!.id;
+  const others = plan.guests.filter((g) => !(g.date === date && g.slot === slot && g.batchId === batchId));
+  const next = { ...plan, guests: servings ? [...others, { date, slot, batchId, servings }] : others };
+  const s = port.getSnapshot();
+  const solved = createPortioner(s.planningPeople, s.recipes, s.ingredients).solve(next, { from: today });
+  return savePlan(port, solved.plan, t('ui.week.guestsSet'));
+}
+
+export function MealSheet({ mealKey: key, onClose }: { mealKey: string | null; onClose: () => void }) {
+  const port = usePort();
+  const today = useToday();
+  const s = useSnapshot((snapshot) => snapshot);
+  const colour = useColour();
+  const date = key?.split('|')[1] ?? '';
+  const plan = key ? planAt(s, date) : undefined;
+  const row = plan && dayRows(s, plan, date).find((r) => r.people.some((p) => mealKey(p.meal) === key));
+  if (!plan || !row) return null;
+
+  const { recipe, batch } = row;
+  const past = date < today;
+  const open = !past && !row.cooked;
+  const slot = inSentence(t(`ui.week.${row.slot}`));
+  // "How was it?" stays here for three days.
+  const extras = recipe && row.cooked && date <= today && date >= addDays(today, -3);
+  return (
+    <Sheet open title={dishOrState(row)} onClose={onClose}>
+      <p className={styles.muted}>{t('ui.week.mealWhen', { day: formatDate(date, 'weekday'), slot })}</p>
+      {row.kind !== 'skipped' && (
+        <ul className={styles.totals}>
+          {row.people.map((p) => (
+            <li key={p.id} className={colour(p.id)}>
+              {p.name}: {formatKcal(p.kcal)}
+              {p.grams !== undefined && ` · ${formatWeight(p.grams)}`}
+              {p.without.length > 0 &&
+                `, ${t('ui.week.without', { food: foodNames(s.ingredients, p.without) })}`}
+            </li>
+          ))}
+        </ul>
+      )}
+      {recipe && batch && (
+        <div className={styles.pair}>
+          <LinkButton to={recipePath(recipe.id, batch.id)}>{t('ui.week.recipe')}</LinkButton>
+          {open && <LinkButton to={swapPath({ mealKey: row.key })}>{t('ui.week.swap')}</LinkButton>}
+        </div>
+      )}
+      {open && recipe && (
+        <Stepper
+          label={t('ui.week.guests')}
+          value={row.guests}
+          max={12}
+          onChange={(n) => void setGuests(port, plan, row, today, n)}
+        />
+      )}
+      {recipe && batch && !row.cooked && batch.cookDate <= today && <MarkCooked batchId={batch.id} />}
+      {extras && <SlotPanels place="MealExtras" props={{ recipeId: recipe.id, date }} />}
+      {open && <EatOutMealActions planId={plan.id} mealKey={row.key} onDone={onClose} />}
+    </Sheet>
+  );
+}
