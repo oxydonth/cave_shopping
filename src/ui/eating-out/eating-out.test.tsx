@@ -143,6 +143,23 @@ describe('the grid', () => {
     expect(saves(port)).toHaveLength(1);
   });
 
+  it('makes a meal out of the planner your own in the same two taps', async () => {
+    const port = await listed();
+    const plan = thisWeek(port);
+    const meals = plan.meals.map((m) =>
+      m.date === FAKE_TODAY && m.slot === 'dinner'
+        ? { personId: m.personId, date: m.date, slot: m.slot, kind: 'eatenOut' as const, share: 0 }
+        : m,
+    );
+    await port.dispatch({ opId: 'closed', kind: 'savePlan', plan: { ...plan, meals }, chains: [] });
+    const { user } = open('week', port);
+    await tapCell(user, 'Dinner, Both, eat out');
+    const own = mealOf(thisWeek(port), 'person-a', 'dinner');
+    expect(own.kind).toBe('eatenOut');
+    expect(own.share).toBeUndefined();
+    expect(bar()).toContain('Noted: eating out.');
+  });
+
   it('is offered on closed days too, but not on past ones', async () => {
     const { user } = open();
     await user.click(screen.getByRole('button', { name: /Earlier days/ }));

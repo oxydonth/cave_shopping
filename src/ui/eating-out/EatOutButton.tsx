@@ -5,7 +5,7 @@ import type { DateStr, Id, Slot } from '../../domain/types.ts';
 import { formatDate } from '../../i18n/format.ts';
 import { t } from '../../i18n/index.ts';
 import { Button, Segments, Sheet } from '../base/index.ts';
-import { mealKey, SLOTS } from '../model/logic.ts';
+import { isByPlanner, mealKey, SLOTS } from '../model/logic.ts';
 import { personName } from '../model/names.ts';
 import { planAt } from '../model/plans.ts';
 import { prepareEatOut } from '../planner/client.ts';
@@ -117,7 +117,10 @@ export function EatOutButton({
                   </th>
                   {columns.map(({ name, who }) => {
                     const here = meals(who, row.slots);
-                    const set = here.length > 0 && here.every(({ meal }) => meal && meal.kind !== 'batch');
+                    // What the planner set while the shops are closed is not yet anybody's choice.
+                    const set =
+                      here.length > 0 &&
+                      here.every(({ meal }) => meal && meal.kind !== 'batch' && !isByPlanner(meal));
                     const label = set ? 'cellSet' : mode === 'skipped' ? 'cellSkip' : 'cellOut';
                     return (
                       <td role="cell" key={who.join()}>
