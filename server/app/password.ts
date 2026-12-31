@@ -29,7 +29,8 @@ export const scryptKey: Derive = (password, salt) =>
 export class Busy extends Error {}
 
 export interface Place {
-  derive: Derive;
+  /** Runs `fn` when no other place is at it. */
+  turn<T>(fn: (derive: Derive) => Promise<T>): Promise<T>;
   release(): void;
 }
 
@@ -37,8 +38,9 @@ export interface Place {
 export type Places = (who: string) => Place;
 
 /**
- * One hash at a time and four waiting. A place is taken before a try is counted,
- * so that being turned away costs nothing, and nobody holds two.
+ * One password at a time and four waiting. A place is taken before a try is
+ * counted, so that being turned away costs nothing, and nobody holds two. The
+ * whole try is one turn: only one at a time holds a database connection for it.
  */
 export function hashPlaces(derive: Derive = scryptKey): Places {
   let last: Promise<unknown> = Promise.resolve();
@@ -47,10 +49,10 @@ export function hashPlaces(derive: Derive = scryptKey): Places {
     if (held.has(who) || held.size >= 5) throw new Busy();
     held.add(who);
     return {
-      derive(password, salt) {
-        const turn = last.then(() => derive(password, salt));
-        last = turn.catch(() => {});
-        return turn;
+      turn(fn) {
+        const mine = last.then(() => fn(derive));
+        last = mine.catch(() => {});
+        return mine;
       },
       release: () => void held.delete(who),
     };

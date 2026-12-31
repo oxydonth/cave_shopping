@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { headersFor, requestPath, send, type HeaderRule } from '../../tools/build/static.ts';
 import { bodyOf, LARGE_BODY, room, SMALL_BODY, tooManyValues } from './body.ts';
-import type { Database, Query } from './database.ts';
+import type { Database, Query, Transaction } from './database.ts';
 import { Refused, type Call, type Session } from './handlers.ts';
 import { Busy, hashPlaces, type Derive, type Places } from './password.ts';
 import { API, OUTSIDE } from './routes.ts';
@@ -111,14 +111,17 @@ export function createService(options: Options) {
     const network = rules.network(key, login);
     const token =
       number === null ? null : createHash('sha256').update(Buffer.from(number, 'base64url')).digest();
-    const run = <T>(fn: (query: Query) => Promise<T>): Promise<T> =>
-      database.transaction(async (query) => {
-        await query(
-          "select set_config('caveshop.session', $1, true), set_config('caveshop.network', $2, true)",
-          [token?.toString('hex') ?? '', network.toString('hex')],
-        );
-        return fn(query);
-      });
+    const claiming =
+      (transaction: Transaction) =>
+      <T>(fn: (query: Query) => Promise<T>): Promise<T> =>
+        transaction(async (query) => {
+          await query(
+            "select set_config('caveshop.session', $1, true), set_config('caveshop.network', $2, true)",
+            [token?.toString('hex') ?? '', network.toString('hex')],
+          );
+          return fn(query);
+        });
+    const run = claiming(database.transaction);
 
     let session: Session | null = null;
     let renewed = false;
@@ -140,6 +143,7 @@ export function createService(options: Options) {
       token,
       session,
       run,
+      keep: (fn) => database.keep((transaction) => fn(claiming(transaction))),
       place: () => places(network.toString('hex')),
       notices: () => options.status().notices,
     };

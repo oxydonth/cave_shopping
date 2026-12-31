@@ -20,7 +20,9 @@ export interface Call {
   session: Session | null;
   /** One transaction that carries this request's session and network account. */
   run<T>(fn: (query: Query) => Promise<T>): Promise<T>;
-  /** A place among those whose password is being hashed; see `hashPlaces`. */
+  /** As `run`, several times on one connection; see `Database.keep`. */
+  keep<T>(fn: (run: Call['run']) => Promise<T>): Promise<T>;
+  /** A place among those whose password is being tried; see `hashPlaces`. */
   place(): Place;
   notices(): Notice[];
 }
@@ -99,11 +101,17 @@ function take<S extends Record<string, Check<unknown>>>(call: Call, shape: S) {
   return found;
 }
 
-/** Runs `fn` with a place to hash in, which is taken before anything is counted. */
-async function hashing(call: Call, fn: (derive: Derive) => Promise<Answer>): Promise<Answer> {
+/**
+ * Runs `fn`, which counts a try and compares a password: with a place to hash in,
+ * taken first, and one connection, so that a counted try is also compared.
+ */
+async function trying(
+  call: Call,
+  fn: (derive: Derive, run: Call['run']) => Promise<Answer>,
+): Promise<Answer> {
   const place = call.place();
   try {
-    return await fn(place.derive);
+    return await place.turn((derive) => call.keep((run) => fn(derive, run)));
   } finally {
     place.release();
   }
@@ -135,9 +143,9 @@ export const signIn: Handler = async (call) => {
   });
   const name = nameOf(body.name);
   if (name === null) throw new Refused(400, 'request');
-  return hashing(call, async (derive) => {
+  return trying(call, async (derive, run) => {
     // The try is counted before anything is compared.
-    const [start] = await call.run((query) =>
+    const [start] = await run((query) =>
       query<{ wait_s: number; salt: Uint8Array | null }>('select * from private.signin_start($1, $2)', [
         name,
         call.network,
@@ -147,7 +155,7 @@ export const signIn: Handler = async (call) => {
     // An unknown name costs the same.
     const key = await derive(body.password, start!.salt ?? randomBytes(SALT_BYTES));
     const token = randomBytes(32);
-    const [finish] = await call.run((query) =>
+    const [finish] = await run((query) =>
       query<{ r: string }>('select private.signin_finish($1, $2, $3, $4, $5, $6) as r', [
         name,
         call.network,
@@ -170,8 +178,8 @@ export const signOut: Handler = async (call) => {
 };
 
 /** Counts the try and hashes the password; a pause is the answer instead. */
-async function typed(call: Call, derive: Derive, current: string): Promise<Buffer | Answer> {
-  const [start] = await call.run((query) =>
+async function typed(run: Call['run'], derive: Derive, current: string): Promise<Buffer | Answer> {
+  const [start] = await run((query) =>
     query<{ wait_s: number; salt: Uint8Array | null }>('select * from private.password_start()'),
   );
   if (!start) throw new Refused(401, 'signed_out');
@@ -183,13 +191,13 @@ export const changePassword: Handler = async (call) => {
   const body = take(call, { current: password, next: password });
   const next = newPasswordOf(body.next);
   if (next === null) throw new Refused(400, 'request');
-  return hashing(call, async (derive) => {
-    const key = await typed(call, derive, body.current);
+  return trying(call, async (derive, run) => {
+    const key = await typed(run, derive, body.current);
     if (!Buffer.isBuffer(key)) return key;
     const salt = randomBytes(SALT_BYTES);
     const nextKey = await derive(next, salt);
     const token = randomBytes(32);
-    const [made] = await call.run((query) =>
+    const [made] = await run((query) =>
       query<{ r: boolean }>('select private.password_change($1, $2, $3, $4) as r', [
         key,
         salt,
@@ -203,10 +211,10 @@ export const changePassword: Handler = async (call) => {
 
 /** Confirms the password and does `statement` in the same transaction. */
 function confirmed(call: Call, current: string, statement: string, params: unknown[]): Promise<Answer> {
-  return hashing(call, async (derive) => {
-    const key = await typed(call, derive, current);
+  return trying(call, async (derive, run) => {
+    const key = await typed(run, derive, current);
     if (!Buffer.isBuffer(key)) return key;
-    const result = await call.run(async (query) => {
+    const result = await run(async (query) => {
       const [right] = await query<{ r: boolean }>('select private.password_confirm($1) as r', [key]);
       if (!right!.r) return 'wrong';
       await query('set local role authenticated');

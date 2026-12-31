@@ -3,7 +3,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { request, type IncomingHttpHeaders, type OutgoingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { Database } from '../app/database.ts';
+import type { Database, Transaction } from '../app/database.ts';
 import { scryptKey } from '../app/password.ts';
 import { appServer } from '../app/server.ts';
 import { createService, type Options } from '../app/service.ts';
@@ -60,6 +60,15 @@ export async function closeServed(): Promise<void> {
 }
 
 export type Wrap = (database: Database) => Database;
+
+/** A database whose every transaction goes through `around`, kept or not. */
+export const wrapping =
+  (around: (transaction: Transaction) => Transaction): Wrap =>
+  (database) => ({
+    close: () => database.close(),
+    transaction: around(database.transaction),
+    keep: (fn) => database.keep((transaction) => fn(around(transaction))),
+  });
 
 export async function serve(
   over: Partial<Options> = {},

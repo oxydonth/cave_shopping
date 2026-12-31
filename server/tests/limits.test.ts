@@ -20,9 +20,9 @@ import {
   phone,
   prepareServed,
   serve,
+  wrapping,
   type Phone,
   type Served,
-  type Wrap,
 } from './served.ts';
 
 beforeAll(prepareServed, 60_000);
@@ -44,14 +44,11 @@ async function signedIn(s: Served, name = 'person-a'): Promise<Phone> {
 function connecting() {
   let waiting = 0;
   let after = 0;
-  const wrap: Wrap = (database) => ({
-    close: () => database.close(),
-    transaction: async (fn) => {
-      const wait = waiting > 0 ? 100 : after;
-      waiting--;
-      await new Promise((done) => setTimeout(done, wait));
-      return database.transaction(fn);
-    },
+  const wrap = wrapping((transaction) => async (fn) => {
+    const wait = waiting > 0 ? 100 : after;
+    waiting--;
+    await new Promise((done) => setTimeout(done, wait));
+    return transaction(fn);
   });
   const next = (n: number, then = 0) => {
     waiting = n;
@@ -219,6 +216,23 @@ describe('a database with no room', () => {
     for (const reply of replies) {
       expect([reply.status, reply.body]).toEqual([503, { error: 'unavailable' }]);
     }
+  });
+
+  it('keeps one connection for what belongs together', async () => {
+    let connections = 0;
+    const said: string[] = [];
+    const port = await listening((socket) => {
+      connections++;
+      pretend((statement) => said.push(statement))(socket);
+    });
+    const database = openDatabase({ host: '127.0.0.1', port, max: 2 });
+    open.push(() => database.close());
+    await database.keep(async (transaction) => {
+      await transaction((query) => query('select 1'));
+      await transaction((query) => query('select 2'));
+    });
+    expect(connections).toBe(1);
+    expect(said).toEqual(['begin', 'select 1', 'commit', 'begin', 'select 2', 'commit']);
   });
 });
 

@@ -4,7 +4,7 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createAccounts, resetAccount, unclaim } from '../accounts/accounts.ts';
-import { hashPlaces, scryptKey } from '../app/password.ts';
+import { hashPlaces, scryptKey, type Derive, type Places } from '../app/password.ts';
 import { RULES, type Rules } from '../app/rules.ts';
 import type { Options } from '../app/service.ts';
 import { databaseFor } from './app-database.ts';
@@ -19,6 +19,7 @@ import {
   phone,
   prepareServed,
   serve,
+  wrapping,
   type Phone,
   type Sending,
   type Served,
@@ -460,6 +461,7 @@ describe('the service', () => {
     const s = await serve({
       database: {
         transaction: () => Promise.reject(Object.assign(new Error('secret'), { code: 'ECONNREFUSED' })),
+        keep: () => Promise.reject(new Error('not reached before')),
         close: async () => {},
       },
     });
@@ -479,9 +481,21 @@ async function held(unlimited = false) {
     await gate;
     return scryptKey(password, salt);
   };
-  const over: Partial<Options> = unlimited ? { places: () => ({ derive, release: () => {} }) } : { derive };
-  return { s: await serve(over), release };
+  const queue = hashPlaces(derive);
+  let taken = 0;
+  const places: Places = (who) => {
+    const place = unlimited ? { turn: at(derive), release: () => {} } : queue(who);
+    taken++;
+    return place;
+  };
+  return { s: await serve({ places }), release, taken: () => taken };
 }
+
+/** A turn that waits for nobody. */
+const at =
+  (derive: Derive) =>
+  <T>(fn: (derive: Derive) => Promise<T>): Promise<T> =>
+    fn(derive);
 
 /** Left waiting when a test fails, it must not fail a second time on closing. */
 const inBackground = <T>(reply: Promise<T>): Promise<T> => {
@@ -497,16 +511,19 @@ async function counted(s: Served, n: number): Promise<void> {
 }
 
 async function fiveWaitAtMost(unlimited = false): Promise<void> {
-  const { s, release } = await held(unlimited);
+  const { s, release, taken } = await held(unlimited);
   const waiting = [];
   for (let i = 0; i < 5; i++) {
     waiting.push(inBackground(signIn(s, phone(`login ${i}`), `invented ${i}`, 'a wrong guess')));
-    await counted(s, i + 1);
+    await expect.poll(taken).toBe(i + 1);
   }
+  // Only the one whose turn it is has been counted.
+  await counted(s, unlimited ? 5 : 1);
+  const before = await attempts(s);
   const sixth = inBackground(signIn(s, phone('login of person-a'), 'person-a'));
   const reply = await soon(sixth);
   // It was not counted.
-  expect(await attempts(s)).toBe(5);
+  expect(await attempts(s)).toBe(before);
   release();
   await Promise.all([...waiting, sixth]);
   expect(reply).toMatchObject({ status: 503, body: { error: 'busy' } });
@@ -542,6 +559,58 @@ async function busyIsNoTry(s: Served, from: Phone, release: () => void): Promise
   expect((await signIn(s, from, 'person-a')).body).toEqual({ result: 'ok' });
 }
 
+// A pool that runs short ----------------------------------------------------------
+
+/** A pool that has only so many connections for what follows `give(n)`. */
+function scarce() {
+  let free = Infinity;
+  const take = () => {
+    if (free-- <= 0) throw Object.assign(new Error('no free connection'), { code: '08006' });
+  };
+  const wrap: Wrap = (database) => ({
+    close: () => database.close(),
+    transaction: async (fn) => {
+      take();
+      return database.transaction(fn);
+    },
+    keep: async (fn) => {
+      take();
+      return database.keep(fn);
+    },
+  });
+  return { wrap, give: (n: number) => void (free = n) };
+}
+
+describe('a try at a password', () => {
+  it('is compared on the connection it was counted on', async () => {
+    const pool = scarce();
+    const s = await serve({}, pool.wrap);
+    const from = await signedIn(s);
+    for (let i = 0; i < 6; i++) {
+      pool.give(1);
+      expect((await signIn(s, from, 'person-a')).body).toEqual({ result: 'ok' });
+    }
+    // One connection for the session, one for the whole try.
+    pool.give(2);
+    expect((await call(s, from, '/api/wipe', { body: { password: 'not the right one' } })).body).toEqual({
+      result: 'wrong',
+    });
+  }, 60_000);
+
+  it('is not counted where there is no connection for it', async () => {
+    const pool = scarce();
+    const s = await serve({}, pool.wrap);
+    const from = await signedIn(s);
+    for (let i = 0; i < 6; i++) {
+      pool.give(0);
+      expect((await signIn(s, from, 'person-a', 'not the right one')).status).toBe(503);
+    }
+    pool.give(Infinity);
+    expect(await attempts(s)).toBe(0);
+    expect((await signIn(s, from, 'person-a')).body).toEqual({ result: 'ok' });
+  }, 60_000);
+});
+
 describe('the places in the hash queue', () => {
   it('are five', () => fiveWaitAtMost(), 60_000);
   it('are one for each network account', () => onePlaceForEach(), 60_000);
@@ -569,26 +638,21 @@ describe('the places in the hash queue', () => {
 const rules = (over: Partial<Rules>): Partial<Options> => ({ rules: over });
 
 /** A service that never looks at what `PUBLIC` may do. */
-const blind: Wrap = (database) => ({
-  close: () => database.close(),
-  transaction: (fn) =>
-    database.transaction((query) =>
+const blind: Wrap = wrapping(
+  (transaction) => (fn) =>
+    transaction((query) =>
       fn((statement, params) =>
         query(statement.includes('has_database_privilege') ? 'select false as open' : statement, params),
       ),
     ),
-});
+);
 
 /** A service that runs one statement in place of another. */
-const rewritten =
-  (old: string, made: string): Wrap =>
-  (database) => ({
-    close: () => database.close(),
-    transaction: (fn) =>
-      database.transaction((query) =>
-        fn((statement, params) => query(statement.replaceAll(old, made), params)),
-      ),
-  });
+const rewritten = (old: string, made: string): Wrap =>
+  wrapping(
+    (transaction) => (fn) =>
+      transaction((query) => fn((statement, params) => query(statement.replaceAll(old, made), params))),
+  );
 
 /** what, which check must fail, how the service is broken for it */
 const BROKEN: [string, keyof typeof CASES, Partial<Options>, Wrap?][] = [
