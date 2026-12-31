@@ -60,7 +60,10 @@ describe('unsent stamps that are too far ahead', () => {
   const server = Date.parse('2027-01-05T10:00:00Z');
   const days = 3 * 86_400_000;
 
-  it('are moved back together, the latest to the server’s time, and nothing else', () => {
+  const time = (stamp: string) => parseStamp(stamp)!.ms;
+  const limit = server + AHEAD_MS;
+
+  it('end with the latest as far ahead as the server leaves alone, in the same order', () => {
     const rows: { id: string; stamps: Record<string, string> }[] = [
       {
         id: 'a',
@@ -70,16 +73,29 @@ describe('unsent stamps that are too far ahead', () => {
         },
       },
       { id: 'b', stamps: { life: makeStamp(2, server + days - 60_000, 'aaaaaaaa', 7) } },
-      // As far ahead as the server leaves alone: it stays, or a later edit would lose.
-      { id: 'c', stamps: { life: makeStamp(1, server + AHEAD_MS, 'bbbbbbbb') } },
+      // Left alone by the server, but written before the two far ones.
+      { id: 'c', stamps: { life: makeStamp(1, limit, 'bbbbbbbb') } },
+      { id: 'd', stamps: { life: makeStamp(1, server + 1000, 'bbbbbbbb') } },
     ];
     const moved = moveBack(rows, server);
     expect(moved[0]!.stamps).toEqual({
-      name: makeStamp(1, server, 'aaaaaaaa'),
+      name: makeStamp(1, limit, 'aaaaaaaa'),
       weight: rows[0]!.stamps.weight,
     });
-    expect(moved[1]!.stamps.life).toBe(makeStamp(2, server - 60_000, 'aaaaaaaa', 7));
-    expect(moved[2]).toBe(rows[2]);
+    expect(moved[1]!.stamps.life).toBe(makeStamp(2, limit - 1, 'aaaaaaaa', 7));
+    expect(moved[2]!.stamps.life).toBe(makeStamp(1, limit - 2, 'bbbbbbbb'));
+    expect(moved[3]).toBe(rows[3]);
     expect(moveBack(moved, server + 1000)).toEqual(moved);
+  });
+
+  it('never put a change below what it changed, also after two clock errors', () => {
+    // What the server took a moment ago, from a clock a little ahead.
+    const taken = server - 30_000 + AHEAD_MS;
+    const rows = [server + 3_600_000, server + days, server + 2 * days].map((ms) => ({
+      stamps: { name: makeStamp(1, ms, 'aaaaaaaa') },
+    }));
+    const moved = moveBack(rows, server).map((row) => time(row.stamps.name));
+    expect(moved).toEqual([limit - 2, limit - 1, limit]);
+    for (const ms of moved) expect(ms).toBeGreaterThan(taken);
   });
 });

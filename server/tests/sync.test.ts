@@ -1,6 +1,6 @@
 // push and pull: the merge rule, one bad row, the status of a reply, and new columns.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { moveBack } from '../../src/sync/stamp.ts';
+import { moveBack, parseStamp } from '../../src/sync/stamp.ts';
 import { asUser, heardBy, rows } from './harness.ts';
 import {
   breakFunction,
@@ -363,7 +363,10 @@ async function secondTry(w: World, beforeSending: typeof moveBack): Promise<stri
   const [row] = beforeSending([typed.row as Columns & { stamps: Record<string, string> }], serverNow);
   const kept = { table: 'pots', row: row! };
   await push(w.db, w.a, [kept]);
-  const later = (await pull(w.db, w.b)).server_now!;
+  // The other phone has the entry by now: what it writes then is after it.
+  const found = await pull(w.db, w.b);
+  const seen = found.rows!.find((r) => r.row.id === id)!.row.stamps as Record<string, string>;
+  const later = Math.max(found.server_now!, parseStamp(seen.name)!.ms);
   await push(w.db, w.b, [
     sent('pots', id, { name: 'Written second' }, ['name'], stamp(later + 1, 1, 'bbbbbbbb')),
   ]);

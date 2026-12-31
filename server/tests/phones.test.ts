@@ -10,7 +10,7 @@ import {
   type Send,
 } from '../../src/sync/engine.ts';
 import { mergeRow, type StoredRow } from '../../src/sync/merge.ts';
-import { newDevice } from '../../src/sync/stamp.ts';
+import { AHEAD_MS, newDevice } from '../../src/sync/stamp.ts';
 import { openStore, type Store } from '../../src/sync/store.ts';
 import { groupsOf, type TableName } from '../../src/sync/tables.ts';
 import type { Tx } from '../../src/sync/tx.ts';
@@ -385,16 +385,18 @@ async function households(s: Served, runs: number): Promise<void> {
         const which = random(2);
         const tab = phone.tabs[which]!;
         const other = phone.tabs[1 - which]!;
-        const what = random(13);
+        const what = random(15);
         trail.push(`${at}${which}:${what}`);
         if (what < 2) await add(phone, tab);
-        else if (what === 2) await rename(phone, tab);
+        else if (what === 2 || what > 12) await rename(phone, tab);
         else if (what === 3) await weigh(phone, tab);
         else if (what === 4) {
           const online = !tab.d.online;
           for (const { d } of phone.tabs) d.online = online;
         } else if (what === 5) {
-          const skew = [-86_400_000, -50_000, 0, 50_000, 3_600_000][random(5)]!;
+          // Some the server leaves alone, some it would not.
+          const skews = [-86_400_000, -50_000, 0, 50_000, 90_000, 3_600_000, 30 * 86_400_000];
+          const skew = skews[random(skews.length)]!;
           for (const { d } of phone.tabs) d.skew = skew;
         } else if (what === 6) {
           const lost = random(2) ? 'reply' : 'request';
@@ -614,7 +616,10 @@ describe('a phone whose clock is wrong', () => {
     a.online = true;
     a.lose = (path) => (path === '/api/push' ? 'reply' : null);
     await a.engine.sync();
-    expect(row(a, 'pots', id)!.stamps.name!.slice(2, 15) < String(Date.now() + 5_000)).toBe(true);
+    // As far ahead as the server leaves alone, and no further.
+    const moved = Number(row(a, 'pots', id)!.stamps.name!.slice(2, 15));
+    expect(moved).toBeLessThanOrEqual(Date.now() + AHEAD_MS);
+    expect(moved).toBeGreaterThan(Date.now() + AHEAD_MS - 10_000);
     // Sent again, it keeps the time it was moved to and does not beat what came since.
     await b.engine.sync();
     await edit(b, (tx) => void tx.put('pots', id, { emptyG: 5 }));
@@ -623,6 +628,20 @@ describe('a phone whose clock is wrong', () => {
     expect(await a.engine.undo('mine')).toEqual({ ok: true });
     await settle(a, b);
     expect(row(b, 'pots', id)).toMatchObject({ name: 'first', emptyG: 5 });
+    await same(s, [a, b], 'pots', [id]);
+  });
+
+  it('keeps a change that follows one the server took a little ahead', async () => {
+    const s = await serve();
+    const [a, b] = await pair(s);
+    const id = newId();
+    a.skew = 90_000;
+    await edit(a, (tx) => void tx.put('pots', id, { name: 'a little ahead' }));
+    await a.engine.sync();
+    a.skew = 3_600_000;
+    await edit(a, (tx) => void tx.put('pots', id, { name: 'an hour ahead' }));
+    await settle(a, b);
+    expect(row(a, 'pots', id)!.name).toBe('an hour ahead');
     await same(s, [a, b], 'pots', [id]);
   });
 

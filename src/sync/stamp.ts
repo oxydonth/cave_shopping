@@ -86,32 +86,38 @@ export function createClock(device: string, now: () => number = Date.now): Clock
 export const AHEAD_MS = 120_000;
 
 /**
- * For the unsent rows, before a push: if stamps are so far ahead that the server
- * would change them, they are moved back by the same amount, the latest to
- * `serverNow`. Store the result before sending it. The server gives such a stamp
- * the time it arrives, so a second try of a lost reply would otherwise beat what
- * the other phone wrote in between. Rows without such a stamp are returned as
- * they are.
+ * For the unsent rows, before a push: if a stamp is so far ahead that the server
+ * would change it, the latest goes to `serverNow + AHEAD_MS`, the last time the
+ * server leaves alone, and every other stays below the one after it, moved no
+ * further than that takes. So their order stays, and a change still beats what it
+ * changed, which the server accepted earlier and therefore from before that time.
+ * Store the result before sending it. The server gives a far stamp the time it
+ * arrives, so a second try of a lost reply would otherwise beat what the other
+ * phone wrote in between. Rows that keep all their stamps are returned as they
+ * are.
  */
 export function moveBack<R extends { stamps: Readonly<Record<string, string>> }>(
   rows: readonly R[],
   serverNow: number,
 ): R[] {
-  const tooFar = (stamp: string) => (parseStamp(stamp)?.ms ?? 0) > serverNow + AHEAD_MS;
-  let latest = serverNow;
-  for (const row of rows) {
-    for (const stamp of Object.values(row.stamps)) {
-      if (tooFar(stamp)) latest = Math.max(latest, parseStamp(stamp)!.ms);
-    }
+  const limit = serverNow + AHEAD_MS;
+  const msOf = (stamp: string) => parseStamp(stamp)?.ms ?? 0;
+  const times = [...new Set(rows.flatMap((row) => Object.values(row.stamps).map(msOf)))];
+  if (!times.some((ms) => ms > limit)) return [...rows];
+  const moved = new Map<number, number>();
+  let below = limit + 1;
+  for (const ms of times.sort((a, b) => b - a)) {
+    below = Math.min(ms, below - 1);
+    if (below !== ms) moved.set(ms, below);
   }
-  const by = latest - serverNow;
   return rows.map((row) => {
-    if (!Object.values(row.stamps).some(tooFar)) return row;
+    if (!Object.values(row.stamps).some((stamp) => moved.has(msOf(stamp)))) return row;
     const stamps = Object.fromEntries(
       Object.entries(row.stamps).map(([group, stamp]) => {
-        if (!tooFar(stamp)) return [group, stamp];
-        const { rank, ms, counter, device } = parseStamp(stamp)!;
-        return [group, makeStamp(rank, ms - by, device, counter)];
+        const to = moved.get(msOf(stamp));
+        if (to === undefined) return [group, stamp];
+        const { rank, counter, device } = parseStamp(stamp)!;
+        return [group, makeStamp(rank, to, device, counter)];
       }),
     );
     return { ...row, stamps };
