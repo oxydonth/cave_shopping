@@ -169,7 +169,7 @@ export function deriveList(
       continue;
     changes.put.push({
       // Both phones give the same new row the same id.
-      id: row?.id ?? rowId('list_items', { planId: plan.id, list, ingredientId, part }),
+      id: row?.id ?? rowId('list_items', { source: 'plan', planId: plan.id, list, ingredientId, part }),
       ingredientId,
       text: '',
       packs,
