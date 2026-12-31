@@ -6,6 +6,7 @@ import type { Problem, WeekInput, WeekPlan } from '../domain/types.ts';
 import { createPortioner } from './portions.ts';
 import { checkOptions, checkPeople, validateWeek } from './validate.ts';
 import { draftWeek, type Draft } from './week/draft.ts';
+import { fitPacks } from './week/fit-packs.ts';
 import { nameBatches } from './week/ids.ts';
 import { openKitchen } from './week/kitchen.ts';
 import { proveImpossible } from './week/prove.ts';
@@ -67,8 +68,10 @@ export function search(input: WeekInput): { result: BuildResult; solves: number 
       maxSolves: FOR_SEARCH,
     });
     if (checked.weight === 0) {
-      const { plan, problems } = finish(input, checked.plan);
-      if (isValid(problems)) return { result: { plan }, solves: judge.solves() };
+      for (const { plan: week } of [fitPacks(kitchen, judge, checked, draft.keep), checked]) {
+        const { plan, problems } = finish(input, week);
+        if (isValid(problems)) return { result: { plan }, solves: judge.solves() };
+      }
     }
     if (!best || checked.weight < best.checked.weight) best = { checked, draft };
   }
