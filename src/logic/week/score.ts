@@ -31,6 +31,8 @@ const WEIGHT = {
   /** Food that keeps a few days only belongs to the first days. */
   shortLived: 1,
   garnish: 0.6,
+  /** After shopping: the part of the dish that is not at home. */
+  notAtHome: 4,
   freezing: 1.2,
   freezingPerKg: 2,
   goods: 0.45,
@@ -100,6 +102,13 @@ export function scoreDish(
   }
 
   const supply = kitchen.supplyOf(dish, day, slot);
+  if (kitchen.homeFirst && supply.toBuy.length > 0) {
+    const { items } = dish.recipe;
+    const missing = new Set(supply.toBuy.map((food) => food.id));
+    const all = items.reduce((sum, row) => sum + row.grams, 0);
+    const lacks = items.reduce((sum, row) => sum + (missing.has(row.ingredientId) ? row.grams : 0), 0);
+    score += (WEIGHT.notAtHome * lacks) / Math.max(1, all);
+  }
   if (supply.isShortLived) score -= WEIGHT.shortLived;
   for (const { id, keepsDays } of supply.toBuy)
     if (!soFar.bought.has(id))

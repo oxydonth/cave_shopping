@@ -263,7 +263,8 @@ buildWeek(input: WeekInput): { plan: WeekPlan } | { impossible: Problem[]; prove
 setPortions(plan, people, recipes, ingredients, opts?: { keep?: Keep; from?: DateStr }): { plan: WeekPlan; problems: Problem[] };
 eatOut(plan, who: Id[], date, slots: Slot[], as: 'eatenOut' | 'skipped', kcalAssumed: Record<string, number>, ctx: WeekInput & { bought: boolean }):
   { options: { plan: WeekPlan; move: 'later' | 'freeze' | 'drop' | 'smaller'; problems: Problem[];
-    freeze?: { stockId: Id; grams: number }[] }[] };   // with move `freeze` the dish leaves the week, so nothing is reserved.
+    freeze?: { stockId: Id; grams: number }[];
+    unused?: { stockId: Id; grams: number; useBy: DateStr | null }[] }[] };   // unused: food at home that no meal needs any more. With move `freeze` the dish leaves the week, so nothing is reserved.
                                // ctx.stock is the whole stock, as in buildWeek: food of the plans in ctx.open is subtracted
                                // inside. ctx.freezerGrams is what is left of this week's limit;   // best first
 createPortioner(people, recipes, ingredients): { solve(plan, opts?): { plan: WeekPlan; problems: Problem[] } };

@@ -86,7 +86,8 @@ const EVERYDAY_AISLES: ReadonlySet<string> = new Set(['bakery', 'grains', 'break
 
 export type Kitchen = ReturnType<typeof openKitchen>;
 
-export function openKitchen(input: WeekInput) {
+/** `homeFirst`: the food has been bought, so dishes made of what is at home are much better. */
+export function openKitchen(input: WeekInput, homeFirst = false) {
   const { people, recipes, ingredients, keep, guests } = input;
   const dates = weekDates(input.weekStart);
   const buyDate = input.today > input.shoppingDay ? input.today : input.shoppingDay;
@@ -356,6 +357,7 @@ export function openKitchen(input: WeekInput) {
 
   return {
     input,
+    homeFirst,
     /** Everything before this day has been eaten. */
     from: firstOpen < input.today ? firstOpen : input.today,
     lacksFreezer,
