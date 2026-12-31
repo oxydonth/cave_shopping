@@ -1,0 +1,286 @@
+// privacy: sample-data
+// `/api/live`: who is told of what, how a stream ends and what it may hold.
+import { request, type IncomingHttpHeaders } from 'node:http';
+import { connect, createServer, type AddressInfo, type Socket } from 'node:net';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { rowId } from '../../src/sync/ids.ts';
+import { openDatabase } from '../app/database.ts';
+import { isFor, LIVE_ALL, LIVE_EACH } from '../app/live.ts';
+import { LIMITS } from '../app/server.ts';
+import { call, closeServed, open, passwordOf, phone, prepareServed, serve, wrapping } from './served.ts';
+import type { Phone, Served, Wrap } from './served.ts';
+import { newId, personA, sent, type Sent } from './world.ts';
+
+beforeAll(prepareServed, 60_000);
+afterEach(closeServed);
+
+/** A phone of `name`, signed in. */
+async function signedIn(s: Served, name: string, from: Phone = phone(`login of ${name}`)) {
+  const body = { name, password: passwordOf(name), confirm: true };
+  expect((await call(s, from, '/api/signin', { body })).body).toEqual({ result: 'ok' });
+  return from;
+}
+
+const push = async (s: Served, from: Phone, row: Sent) => {
+  const body = { epoch: null, client: 1, wipes: [], rows: [row] };
+  expect((await call(s, from, '/api/push', { body })).body).toMatchObject({ status: 'ok', rejected: [] });
+};
+const pot = () => sent('pots', newId(), { name: 'Pot' }, ['name']);
+const weight = (date: string) => {
+  const columns = { person_id: personA, date, kg: 70 };
+  return sent('weight_entries', rowId('weight_entries', { personId: personA, date }), columns, ['kg']);
+};
+
+interface Watching {
+  status: number;
+  headers: IncomingHttpHeaders;
+  text(): string;
+  /** How often it was said that something changed. */
+  signals(): number;
+  over(): boolean;
+}
+
+function watch(s: Served, from: Phone): Promise<Watching> {
+  const cookie = from.cookie ? { cookie: `__Host-caveshop=${from.cookie}` } : {};
+  const headers = { 'tailscale-user-login': from.login, ...cookie };
+  return new Promise((resolve, reject) => {
+    const options = { host: '127.0.0.1', port: s.port, path: '/api/live', headers, agent: false };
+    const asked = request(options, (response) => {
+      let text = '';
+      let over = false;
+      response.setEncoding('utf8');
+      response.on('data', (part) => (text += part));
+      response.on('error', () => {});
+      response.on('close', () => (over = true));
+      resolve({
+        status: response.statusCode!,
+        headers: response.headers,
+        text: () => text,
+        signals: () => text.split('data:\n\n').length - 1,
+        over: () => over,
+      });
+    });
+    asked.on('error', reject);
+    asked.end();
+    open.push(async () => void asked.destroy());
+  });
+}
+
+const signals = (...streams: Watching[]) => streams.map((stream) => stream.signals());
+const soon = { timeout: 1_000, interval: 20 };
+
+describe('the live stream', () => {
+  it('tells those who may see a change that there is one, and nothing else', async () => {
+    const s = await serve();
+    const [a, b, c] = await Promise.all([1, 2, 3].map((i) => signedIn(s, `person-${'abc'[i - 1]}`)));
+    // Told in the order they came: once the last has heard, all have been asked.
+    const other = await watch(s, c!);
+    const theirs = await watch(s, b!);
+    const own = await watch(s, a!);
+    expect(own.status).toBe(200);
+    expect(own.headers).toMatchObject({ 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
+
+    await push(s, a!, pot());
+    await expect.poll(() => own.signals(), soon).toBe(1);
+    expect(signals(theirs, other)).toEqual([1, 0]);
+    // Weight that is not shared concerns its owner only.
+    await push(s, a!, weight('2027-02-01'));
+    await expect.poll(() => own.signals(), soon).toBe(2);
+    expect(signals(theirs, other)).toEqual([1, 0]);
+    const share = { table: 'weight_entries', on: true };
+    expect((await call(s, a!, '/api/share', { body: share })).status).toBe(200);
+    await expect.poll(() => own.signals(), soon).toBe(3);
+    await push(s, a!, weight('2027-02-02'));
+    await expect.poll(() => own.signals(), soon).toBe(4);
+    expect(signals(theirs, other)).toEqual([3, 0]);
+    // The signal is empty: no row, no name, no number.
+    expect(own.text()).toBe(`:\n\n${'data:\n\n'.repeat(4)}`);
+  }, 30_000);
+
+  it('knows whom a signal is for', () => {
+    const who = { householdId: 'h', personId: 'p' };
+    for (const signal of ['household:h', 'person:h:p']) expect(isFor(signal, who), signal).toBe(true);
+    for (const signal of ['household:i', 'person:h:q', 'person:i:p', 'sessions', 'other:h', '']) {
+      expect(isFor(signal, who), signal).toBe(false);
+    }
+    expect(isFor('household:', { householdId: null, personId: null })).toBe(false);
+  });
+
+  it('is not had without a session', async () => {
+    const s = await serve();
+    expect((await watch(s, phone('login of person-a'))).status).toBe(401);
+    const stale = { login: 'login of person-a', cookie: 'x'.repeat(43) };
+    expect((await watch(s, stale)).status).toBe(401);
+  });
+
+  it('ends within a second of a sign-out and a password change; another session goes on', async () => {
+    const s = await serve();
+    const first = await signedIn(s, 'person-a');
+    const second = await signedIn(s, 'person-a');
+    const b = await signedIn(s, 'person-b');
+    const [one, two, theirs] = [await watch(s, first), await watch(s, second), await watch(s, b)];
+    await call(s, first, '/api/signout', { body: {} });
+    await expect.poll(() => one.over(), soon).toBe(true);
+    await push(s, b, pot());
+    await expect.poll(() => two.signals(), soon).toBe(1);
+    expect(two.over() || theirs.over()).toBe(false);
+
+    const passwords = { current: passwordOf('person-a'), next: `${passwordOf('person-a')}, anew` };
+    expect((await call(s, second, '/api/password', { body: passwords })).body).toEqual({ result: 'ok' });
+    await expect.poll(() => two.over(), soon).toBe(true);
+    expect(theirs.over()).toBe(false);
+  }, 30_000);
+
+  it('ends within a second of the reset of its account', async () => {
+    const s = await serve();
+    const a = await signedIn(s, 'person-a');
+    const b = await signedIn(s, 'person-b');
+    const [own, theirs] = [await watch(s, a), await watch(s, b)];
+    const [salt, hash] = [Buffer.alloc(16), Buffer.alloc(32)];
+    await s.w.db.query('select private.reset_account($1, $2, $3)', ['person-a', salt, hash]);
+    await expect.poll(() => own.over(), soon).toBe(true);
+    expect(theirs.over()).toBe(false);
+  });
+
+  it('asks again who it is, also where no signal says that a session ended', async () => {
+    const s = await serve({ liveEvery: 200 });
+    const a = await signedIn(s, 'person-a');
+    const stream = await watch(s, { ...a });
+    await expect.poll(() => stream.text().length, soon).toBeGreaterThan(3);
+    expect(stream.signals()).toBe(0);
+    // A new sign-in ends the number sent along, and says nothing.
+    await signedIn(s, 'person-a', a);
+    await expect.poll(() => stream.over(), soon).toBe(true);
+  });
+
+  it(`is one of ${LIVE_EACH} for a network account, and of ${LIVE_ALL} in all`, async () => {
+    const s = await serve();
+    const a = await signedIn(s, 'person-a');
+    const b = await signedIn(s, 'person-b');
+    const c = await signedIn(s, 'person-c');
+    const mine: Watching[] = [];
+    for (let i = 0; i < LIVE_EACH; i++) mine.push(await watch(s, a));
+    // The oldest makes way, as a phone may have lost it unnoticed.
+    mine.push(await watch(s, a));
+    await expect.poll(() => mine[0]!.over(), soon).toBe(true);
+    expect(mine.slice(1).map((stream) => [stream.status, stream.over()])).toEqual(
+      Array.from({ length: LIVE_EACH }, () => [200, false]),
+    );
+    for (let i = 0; i < LIVE_ALL - LIVE_EACH; i++) expect((await watch(s, b)).status).toBe(200);
+    expect((await watch(s, c)).status).toBe(503);
+  }, 30_000);
+
+  it('takes none of the places of requests and answers, and outlasts their times', async () => {
+    const times = { ...LIMITS, requestTimeout: 1_000, headersTimeout: 500, connectionsCheckingInterval: 100 };
+    // An answer of 4 MB, more than a reader that takes nothing is sent.
+    const large = (_: unknown, response: import('node:http').ServerResponse) =>
+      void response.writeHead(200).end(Buffer.alloc(4 * 1024 * 1024));
+    const s = await serve({ sendTimeout: 800, files: large }, undefined, times);
+    const a = await signedIn(s, 'person-a');
+    const streams: Watching[] = [];
+    for (let i = 0; i < LIVE_EACH; i++) streams.push(await watch(s, a));
+    await new Promise((done) => setTimeout(done, 2 * 1000));
+    expect(streams.map((stream) => stream.over())).toEqual(streams.map(() => false));
+    const many = await Promise.all(Array.from({ length: 4 }, () => call(s, a, '/api/me')));
+    expect(many.map((reply) => reply.status)).toEqual([200, 200, 200, 200]);
+    // All 24 answers of this account are still to be had beside the streams.
+    const slow = await serve({ files: large });
+    const from = await signedIn(slow, 'person-a');
+    for (let i = 0; i < LIVE_EACH; i++) await watch(slow, from);
+    const unread = async () => {
+      const socket = connect(slow.port, '127.0.0.1');
+      open.push(async () => void socket.destroy());
+      socket.write(`GET /big HTTP/1.1\r\nhost: test\r\ntailscale-user-login: ${from.login}\r\n\r\n`);
+      const [first] = await new Promise<Buffer[]>((done) => socket.once('data', (part) => done([part])));
+      socket.pause();
+      return first!.toString().slice(0, 'HTTP/1.1 200'.length);
+    };
+    const statuses: string[] = [];
+    for (let i = 0; i < 25; i++) statuses.push(await unread());
+    expect(statuses).toEqual([...Array(24).fill('HTTP/1.1 200'), 'HTTP/1.1 503']);
+  }, 30_000);
+
+  it('listens anew once the connection for it is lost, and says so where it gets none', async () => {
+    let asked = 0;
+    let lose = () => {};
+    let ended = 0;
+    let fail = true;
+    const wrap: Wrap = (database) => ({
+      ...wrapping((transaction) => transaction)(database),
+      listen: async (channel, heard, lost) => {
+        asked++;
+        if (fail) throw Object.assign(new Error('secret'), { code: '08006' });
+        lose = lost;
+        const stop = await database.listen(channel, heard, lost);
+        return async () => {
+          ended++;
+          await stop();
+        };
+      },
+    });
+    const s = await serve({}, wrap);
+    const a = await signedIn(s, 'person-a');
+    expect((await watch(s, a)).status).toBe(503);
+    expect(s.logs).toEqual(['/api/live 503 08006']);
+    fail = false;
+    const first = await watch(s, a);
+    lose();
+    await expect.poll(() => first.over(), soon).toBe(true);
+    const second = await watch(s, a);
+    expect([second.status, asked]).toEqual([200, 3]);
+    await s.stop();
+    await expect.poll(() => second.over(), soon).toBe(true);
+    expect(ended).toBe(1);
+  });
+});
+
+// The connection that listens ------------------------------------------------------
+
+/** One message of PostgreSQL's protocol. */
+function message(type: string, ...parts: Buffer[]): Buffer {
+  const body = Buffer.concat(parts);
+  const head = Buffer.alloc(5);
+  head.write(type);
+  head.writeUInt32BE(body.length + 4, 1);
+  return Buffer.concat([head, body]);
+}
+
+describe('the connection that listens', () => {
+  it('hears the signals, and tells once that it is gone', async () => {
+    const said: string[] = [];
+    let server: Socket | null = null;
+    const listener = createServer((socket) => {
+      server = socket;
+      socket.on('data', (data) => {
+        const ready = message('Z', Buffer.from('I'));
+        if (data[0] !== 'Q'.charCodeAt(0)) {
+          if (data[0] !== 'X'.charCodeAt(0))
+            socket.write(Buffer.concat([message('R', Buffer.alloc(4)), ready]));
+          return;
+        }
+        said.push(data.subarray(5, -1).toString());
+        socket.write(Buffer.concat([message('C', Buffer.from('LISTEN\0')), ready]));
+      });
+    });
+    await new Promise<void>((done) => listener.listen(0, '127.0.0.1', done));
+    open.push(async () => {
+      server?.destroy();
+      listener.close();
+    });
+    const database = openDatabase({ host: '127.0.0.1', port: (listener.address() as AddressInfo).port });
+    open.push(() => database.close());
+    const heard: string[] = [];
+    let lost = 0;
+    await database.listen(
+      'caveshop',
+      (payload) => heard.push(payload),
+      () => lost++,
+    );
+    expect(said).toEqual(['listen caveshop']);
+    server!.write(message('A', Buffer.alloc(4), Buffer.from('caveshop\0sessions\0')));
+    await expect.poll(() => heard, soon).toEqual(['sessions']);
+    expect(lost).toBe(0);
+    server!.destroy();
+    await expect.poll(() => lost, soon).toBe(1);
+  });
+});

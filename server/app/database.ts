@@ -13,6 +13,11 @@ export interface Database {
    * them can fail for want of a free one.
    */
   keep<T>(fn: (transaction: Transaction) => Promise<T>): Promise<T>;
+  /**
+   * Calls `heard` for each signal on `channel`, over a connection of its own, and
+   * `lost` once if that connection ends. The result ends the listening.
+   */
+  listen(channel: string, heard: (payload: string) => void, lost: () => void): Promise<() => Promise<void>>;
   close(): Promise<void>;
 }
 
@@ -78,8 +83,40 @@ export function openDatabase(config: pg.PoolConfig): Database {
       client.release(broken);
     }
   }
+  async function listen(channel: string, heard: (payload: string) => void, lost: () => void) {
+    const client = new pg.Client({
+      connectionTimeoutMillis: 5_000,
+      query_timeout: QUERY_TIMEOUT,
+      keepAlive: true,
+      ...config,
+    });
+    let open = true;
+    const gone = () => {
+      if (!open) return;
+      open = false;
+      lost();
+      client.end().catch(() => {});
+    };
+    client.on('error', gone);
+    client.on('end', gone);
+    client.on('notification', (message) => heard(message.payload ?? ''));
+    try {
+      await client.connect();
+      await client.query(`listen ${channel}`);
+    } catch (error) {
+      open = false;
+      client.end().catch(() => {});
+      (error as { code?: string }).code ??= '08006';
+      throw error;
+    }
+    return async () => {
+      open = false;
+      await client.end();
+    };
+  }
   return {
     keep,
+    listen,
     transaction: (fn) => keep((transaction) => transaction(fn)),
     close: () => pool.end(),
   };

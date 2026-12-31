@@ -18,7 +18,8 @@ import {
 export interface ApiRoute {
   method: 'GET' | 'POST';
   path: string;
-  handle: Handler;
+  /** `live`: the stream of live.ts instead of one answer. */
+  handle: Handler | 'live';
   /** Answered without a session. */
   open?: true;
   /** Refused while the server is full. */
@@ -38,6 +39,7 @@ export const API: ApiRoute[] = [
   { method: 'POST', path: '/api/push', handle: push, stores: true, large: true },
   { method: 'POST', path: '/api/wipe', handle: wipe },
   { method: 'POST', path: '/api/settle-wipe', handle: settleWipe },
+  { method: 'GET', path: '/api/live', handle: 'live' },
 ];
 
 /** Outside /api/ and its checks, so that they work while the database is down. */

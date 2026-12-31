@@ -31,6 +31,12 @@ export async function databaseFor(db: Db, role: Role): Promise<Database> {
   return {
     transaction,
     keep: (fn) => fn(transaction),
+    // Not inside a transaction of another: it would be heard from its commit only.
+    listen: (channel, heard) => {
+      const turn = last.then(() => db.listen(channel, heard));
+      last = turn.catch(() => {});
+      return turn;
+    },
     close: async () => {
       await last;
     },

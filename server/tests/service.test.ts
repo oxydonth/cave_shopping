@@ -462,6 +462,7 @@ describe('the service', () => {
       database: {
         transaction: () => Promise.reject(Object.assign(new Error('secret'), { code: 'ECONNREFUSED' })),
         keep: () => Promise.reject(new Error('not reached before')),
+        listen: () => Promise.reject(new Error('not reached before')),
         close: async () => {},
       },
     });
@@ -643,6 +644,7 @@ function scarce() {
   };
   const wrap: Wrap = (database) => ({
     close: () => database.close(),
+    listen: (...args) => database.listen(...args),
     transaction: async (fn) => {
       take();
       return database.transaction(fn);

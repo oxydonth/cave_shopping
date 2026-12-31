@@ -66,6 +66,7 @@ export const wrapping =
   (around: (transaction: Transaction) => Transaction): Wrap =>
   (database) => ({
     close: () => database.close(),
+    listen: (...args) => database.listen(...args),
     transaction: around(database.transaction),
     keep: (fn) => database.keep((transaction) => fn(around(transaction))),
   });
@@ -112,6 +113,7 @@ export async function serve(
       await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
       served.port = (server.address() as AddressInfo).port;
       running = async () => {
+        await service.close();
         server.closeAllConnections();
         await new Promise((done) => server.close(done));
         await database.close();

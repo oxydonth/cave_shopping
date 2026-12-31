@@ -92,6 +92,8 @@ server.listen(socket, () => {
 
 process.on('SIGTERM', () => {
   server.close();
+  // Its connection that listens would keep the program running.
+  void service.close();
   server.closeAllConnections();
   // An open connection to the database would keep the program running.
   database.close().catch(() => {});

@@ -6,6 +6,7 @@ import { headersFor, requestPath, send, type HeaderRule } from '../../tools/buil
 import { bodyOf, LARGE_BODY, room, SMALL_BODY, tooManyValues } from './body.ts';
 import type { Database, Query, Transaction } from './database.ts';
 import { Refused, type Call, type Session } from './handlers.ts';
+import { createLive, type Watcher } from './live.ts';
 import { Busy, hashPlaces, type Derive, type Places } from './password.ts';
 import { API, OUTSIDE } from './routes.ts';
 import { COOKIE, RULES, type Rules } from './rules.ts';
@@ -34,6 +35,8 @@ export interface Options {
   rules?: Partial<Rules>;
   /** `SEND_TIMEOUT`, shorter in tests. */
   sendTimeout?: number;
+  /** How often a live stream's session is asked after; shorter in tests. */
+  liveEvery?: number;
   /** Everything outside /api/. */
   files: (request: IncomingMessage, response: ServerResponse) => void;
 }
@@ -64,6 +67,11 @@ function refusalOf(error: unknown): { status: number; code: string; state?: stri
   return { status: 500, code: 'server', state };
 }
 
+/** One answer, or a stream to open. */
+type Made = { set: string | null } & (
+  { body: object; stream?: never } | { stream: { login: string; who: () => Promise<Watcher | null> } }
+);
+
 export function createService(options: Options) {
   const { database, key, log } = options;
   const rules = { ...RULES, ...options.rules };
@@ -73,6 +81,8 @@ export function createService(options: Options) {
   const largeRoom = room(2, 1);
   // Answers on their way: a reader that is slow, or takes nothing, holds them.
   const sending = room(96, 24);
+  // Streams stay open, so they have limits of their own.
+  const live = createLive(database, options.liveEvery);
   const headers = options.headers ?? [];
   let safe = false;
 
@@ -89,8 +99,11 @@ export function createService(options: Options) {
     return safe;
   }
 
-  /** Counts an answer until it is gone. Throws `Busy` for one too many. */
-  function count(request: IncomingMessage, response: ServerResponse): void {
+  /**
+   * Counts an answer until it is gone, or until what is returned is called. Throws
+   * `Busy` for one too many.
+   */
+  function count(request: IncomingMessage, response: ServerResponse): () => void {
     const free = sending(rules.login(request) ?? '');
     const { socket } = request;
     const gone = () => {
@@ -101,6 +114,7 @@ export function createService(options: Options) {
     response.once('close', gone);
     // One waiting behind another on a connection that ends is not told itself.
     socket.once('close', gone);
+    return gone;
   }
 
   /** Cuts off who does not take the answer in time. */
@@ -135,7 +149,7 @@ export function createService(options: Options) {
    * database before those that do. `done` frees what was taken. A request that
    * stays open (`/api/live`) must give its place back before it streams.
    */
-  async function answer(request: IncomingMessage, path: string, done: (() => void)[]) {
+  async function answer(request: IncomingMessage, path: string, done: (() => void)[]): Promise<Made> {
     const route = API.find((r) => r.method === request.method && r.path === path);
     if (!route) throw new Refused(404, 'unknown');
     const login = rules.login(request);
@@ -183,6 +197,19 @@ export function createService(options: Options) {
       renewed = found.renewed;
     }
 
+    if (route.handle === 'live') {
+      // Asked again before each signal: the session may have ended.
+      const who = async (): Promise<Watcher | null> => {
+        const [found] = await run((query) =>
+          query<{ household_id: string | null; person_id: string | null }>(
+            'select household_id, person_id from private.session_info()',
+          ),
+        );
+        return found ? { householdId: found.household_id, personId: found.person_id } : null;
+      };
+      return { stream: { login, who }, set: renewed ? cookie(number!, SESSION_SECONDS) : null };
+    }
+
     if (route.large) done.push(largeRoom(login));
     const call: Call = {
       body: route.method === 'POST' ? await received(request, route.large === true) : {},
@@ -204,18 +231,29 @@ export function createService(options: Options) {
         : made.cookie === null
           ? cookie('', 0)
           : cookie(made.cookie.toString('base64url'), SESSION_SECONDS);
-    return { status: 200, body: made.body, set };
+    return { body: made.body, set };
   }
 
-  async function api(request: IncomingMessage, response: ServerResponse, path: string): Promise<void> {
+  async function api(
+    request: IncomingMessage,
+    response: ServerResponse,
+    path: string,
+    counted: () => void,
+  ): Promise<void> {
     const common = { ...headersFor(headers, path), ...rules.headers };
     const done: (() => void)[] = [];
     try {
       const made = await answer(request, path, done);
       if (made.set !== null) response.setHeader('Set-Cookie', made.set);
       drop(request, response);
+      if (made.stream) {
+        await live.open(made.stream.login, response, made.stream.who, common);
+        // A stream is none of the answers on their way, and its reader has no limit of time.
+        counted();
+        return;
+      }
       inTime(response);
-      send(response, made.status, common, JSON.stringify(made.body));
+      send(response, 200, common, JSON.stringify(made.body));
     } catch (error) {
       const { status, code, state } = refusalOf(error);
       const known = API.some((r) => r.path === path) ? path : 'unknown';
@@ -230,11 +268,14 @@ export function createService(options: Options) {
 
   return {
     check,
+    /** Ends the live streams and stops listening. */
+    close: () => live.close(),
     handle(request: IncomingMessage, response: ServerResponse): void {
       const path = requestPath(request);
       const forApi = path !== null && (path === '/api' || path.startsWith('/api/'));
+      let counted: () => void;
       try {
-        count(request, response);
+        counted = count(request, response);
       } catch {
         log(`${forApi ? 'api' : 'file'} 503`);
         const common = { ...headersFor(headers, path ?? '/'), ...rules.headers };
@@ -243,7 +284,7 @@ export function createService(options: Options) {
         return;
       }
       if (forApi) {
-        void api(request, response, path);
+        void api(request, response, path, counted);
         return;
       }
       // Nothing outside /api/ takes a body: one that comes is not read.
