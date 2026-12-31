@@ -34,6 +34,7 @@ export default {
   'ui.eatingOut.freezePortion': '{dish}: Friert den Rest heute ein.',
   'ui.eatingOut.smaller': '{dish} wird kleiner gekocht.',
   'ui.eatingOut.smallerOn': '{dish} wird kleiner gekocht, am {day}.',
+  'ui.eatingOut.sameAmount': '{dish} bleibt wie geplant.',
   'ui.eatingOut.dropped': '{dish} fällt weg.',
   'ui.eatingOut.leftOver.one': '{dish}: Eine Portion bleibt übrig.',
   'ui.eatingOut.leftOver.other': '{dish}: {count} Portionen bleiben übrig.',

@@ -1,6 +1,6 @@
 // What an answer of `eatOut` does, in plain sentences: what happens to the dish, to the food at
 // home, to the list and to the days.
-import type { DateStr, Id } from '../../domain/types.ts';
+import type { DateStr, Id, Meal, WeekPlan } from '../../domain/types.ts';
 import { formatDate, formatWeight } from '../../i18n/format.ts';
 import { t, tn } from '../../i18n/index.ts';
 import { addDays, needs, nutrition, type EatOutOption } from '../model/logic.ts';
@@ -18,6 +18,19 @@ export function told(s: Snapshot, done: Done, option: EatOutOption): string {
   return [happened(s, done, option), ...new Set(open)].join(' ');
 }
 
+const at = (m: Meal) => `${m.date}|${m.slot}|${m.personId}`;
+/** Smaller differences of a scale or a share are rounding. */
+const ROUNDING = 0.001;
+
+/** How much of a dish is eaten, in shares of the pot; a guest who stays adds the same to both sides. */
+const eaten = (plan: WeekPlan, batchId: Id) =>
+  plan.meals.reduce((sum, m) => sum + (m.batchId === batchId ? (m.share ?? 0) : 0), 0) +
+  plan.guests.reduce((sum, g) => sum + (g.batchId === batchId ? 1 : 0), 0);
+
+/**
+ * Says how the dish that lost the most differs between the two plans, and nothing that they do
+ * not show: what may still change is decided by `eatOut`, not here.
+ */
 function happened(s: Snapshot, { before, request }: Done, option: EatOutOption): string {
   const { who, date, slots, as } = request;
   const lost = before.meals.filter(
@@ -36,31 +49,28 @@ function happened(s: Snapshot, { before, request }: Done, option: EatOutOption):
   const { batch, recipe } = main;
   const dish = dishTitle(recipe);
   const after = option.plan.batches.find((b) => b.id === batch.id);
-  const portions = lost.filter((m) => m.batchId === batch.id).length;
-  // A dish that the repair had to give up altogether.
-  if (!after && !batch.cooked && option.move !== 'freeze') return t('ui.eatingOut.dropped', { dish });
-  if (option.move === 'later') {
-    if (after && !batch.cooked) return t('ui.eatingOut.moves', { dish, day: weekday(after.cookDate) });
-    // The spare portion takes the place of another meal.
-    const then = option.plan.meals.find(
-      (m) =>
-        m.batchId === batch.id &&
-        !before.meals.some(
-          (o) =>
-            o.batchId === batch.id && o.date === m.date && o.slot === m.slot && o.personId === m.personId,
-        ),
-    );
-    if (then) return t('ui.eatingOut.spare', { dish, day: weekday(then.date) });
+  if (!after) return t(option.freeze?.length ? 'ui.eatingOut.freezeFood' : 'ui.eatingOut.dropped', { dish });
+
+  const had = before.meals.filter((m) => m.batchId === batch.id);
+  const has = option.plan.meals.filter((m) => m.batchId === batch.id);
+  const [wasAt, isAt] = [new Set(had.map(at)), new Set(has.map(at))];
+  const gained = has.filter((m) => !wasAt.has(at(m))).sort((a, b) => a.date.localeCompare(b.date));
+  const missing = had.filter((m) => !isAt.has(at(m))).length;
+  const isSmaller = after.scale < batch.scale - ROUNDING;
+  if (after.cookDate !== batch.cookDate) {
+    const day = weekday(after.cookDate);
+    // Only the meals out are gone: the same dish for fewer meals, not a dish in another's place.
+    if (!gained.length && isSmaller) return t('ui.eatingOut.smallerOn', { dish, day });
+    return t('ui.eatingOut.moves', { dish, day });
   }
-  if (option.move === 'freeze') {
-    return t(batch.cooked ? 'ui.eatingOut.freezePortion' : 'ui.eatingOut.freezeFood', { dish });
-  }
-  if (option.move === 'smaller') {
-    return after && after.cookDate !== batch.cookDate
-      ? t('ui.eatingOut.smallerOn', { dish, day: weekday(after.cookDate) })
-      : t('ui.eatingOut.smaller', { dish });
-  }
-  return batch.cooked ? tn('ui.eatingOut.leftOver', portions, { dish }) : t('ui.eatingOut.dropped', { dish });
+  if (gained[0]) return t('ui.eatingOut.spare', { dish, day: weekday(gained[0].date) });
+  if (isSmaller) return t('ui.eatingOut.smaller', { dish });
+  // As much is cooked as before.
+  if (eaten(option.plan, batch.id) >= eaten(before, batch.id) - ROUNDING)
+    return t('ui.eatingOut.sameAmount', { dish });
+  if (option.portions?.some((one) => one.batchId === batch.id && one.freeze))
+    return t('ui.eatingOut.freezePortion', { dish });
+  return tn('ui.eatingOut.leftOver', Math.max(1, missing), { dish });
 }
 
 /** Not a comma: names such as "potatoes, floury" have their own. */

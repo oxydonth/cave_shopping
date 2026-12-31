@@ -216,10 +216,26 @@ function fixed(move: NonNullable<EatOutOption['move']>, problems: Problem[] = []
       );
       meals[at] = { ...meals[at]!, batchId: batchId! };
     }
-    const batches = plan.batches.map((b) =>
-      b.id === batchId && move === 'later' && !b.cooked ? { ...b, cookDate: '2027-01-08' } : b,
-    );
-    return Promise.resolve({ options: [{ plan: { ...plan, meals, batches }, move, problems }] });
+    const { cooked } = plan.batches.find((b) => b.id === batchId)!;
+    // What is not cooked leaves the week when its food is frozen or dropped.
+    const leaves = !cooked && (move === 'freeze' || move === 'drop');
+    const batches = plan.batches.flatMap((b) => {
+      if (b.id !== batchId) return [b];
+      if (leaves) return [];
+      if (move === 'later' && !cooked) return [{ ...b, cookDate: '2027-01-08' }];
+      return [move === 'smaller' ? { ...b, scale: b.scale / 2 } : b];
+    });
+    const option: EatOutOption = {
+      plan: { ...plan, batches, meals: meals.filter((m) => !(leaves && m.batchId === batchId)) },
+      move,
+      problems,
+      ...(leaves && move === 'freeze' && { freeze: [{ stockId: 'a lot', grams: 200 }] }),
+      ...(cooked &&
+        move === 'freeze' && {
+          portions: [{ batchId: batchId!, grams: 400, useBy: '2027-01-08', freeze: true }],
+        }),
+    };
+    return Promise.resolve({ options: [option] });
   };
 }
 

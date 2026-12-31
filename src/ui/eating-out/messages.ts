@@ -33,6 +33,7 @@ export default {
   'ui.eatingOut.freezePortion': '{dish}: freeze what is left over today.',
   'ui.eatingOut.smaller': '{dish} is cooked smaller.',
   'ui.eatingOut.smallerOn': '{dish} is cooked smaller, on {day}.',
+  'ui.eatingOut.sameAmount': '{dish} stays as planned.',
   'ui.eatingOut.dropped': '{dish} is dropped.',
   'ui.eatingOut.leftOver.one': '{dish}: one portion is left over.',
   'ui.eatingOut.leftOver.other': '{dish}: {count} portions are left over.',
