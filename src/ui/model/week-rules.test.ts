@@ -118,6 +118,29 @@ describe('swap candidates', () => {
     expect(others).toContainEqual({ recipeId: 'trout-fennel', because: [], keeps: 0 });
   });
 
+  it('offers a dish that is in the week already only if there is no other, and says so', () => {
+    // The invented week holds nearly every dish: each choice repeats one.
+    const without = swaps(s).candidates;
+    expect(without.length).toBeGreaterThan(0);
+    for (const c of without) expect(c.off.length).toBeGreaterThan(0);
+
+    const pot = s.recipes.get('barley-risotto')!;
+    const recipes = new Map(s.recipes).set('new-pot', { ...pot, id: 'new-pot' });
+    const changed = {
+      ...plan,
+      batches: plan.batches.map((b) => (b.recipeId === 'barley-risotto' ? { ...b, recipeId: 'ash' } : b)),
+    };
+    const { candidates, others } = swapCandidates({
+      snapshot: { ...s, recipes },
+      plan: changed,
+      mealKey: key,
+      today: FAKE_TODAY,
+    });
+    expect(candidates.map((c) => c.recipeId)).toContain('new-pot');
+    for (const c of candidates) expect(c.off).toEqual([]);
+    expect(others.some((o) => o.problem?.code === 'repeated')).toBe(true);
+  });
+
   it('counts two versions of one dish once', () => {
     const ash = s.recipes.get('ash')!;
     const recipes = new Map(s.recipes).set('ash-2', { ...ash, id: 'ash-2', rootId: 'ash' });

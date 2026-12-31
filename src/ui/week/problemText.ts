@@ -60,6 +60,10 @@ export function problemText(problem: Problem, names?: ProblemNames): string {
   if (code === 'cookDaysOver' && actual !== undefined && limit !== undefined) {
     return t('ui.week.cookDaysOver', { actual, limit });
   }
+  if (code === 'repeated' && recipe) return t('ui.week.repeated', { dish: dishTitle(recipe) });
+  if ((code === 'portionSmall' || code === 'portionLarge') && name && day) {
+    return t(`ui.week.${code}`, { name, day });
+  }
   if (code === 'freezerFull') return t('ui.week.freezerTooSmall');
   return day ? t('ui.week.problemOn', { day }) : t('ui.week.problem');
 }

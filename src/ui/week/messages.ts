@@ -132,5 +132,9 @@ export default {
   'ui.week.cookDaysOver': 'Dinner is cooked on {actual} days, you asked for {limit}.',
   'ui.week.freezerTooSmall': 'The freezer does not have enough room for this week.',
   'ui.week.problem': 'Something in this week does not fit.',
+  'ui.week.repeated': '{dish} would be in this week too often.',
+  'ui.week.portionSmall': '{name} gets a very small portion on {day}.',
+  'ui.week.portionLarge': '{name} gets a very large portion on {day}.',
+  'ui.week.closestSwaps': 'No other dish fits without a catch. These come closest.',
   'ui.week.problemOn': 'Something does not fit on {day}.',
 } as const;

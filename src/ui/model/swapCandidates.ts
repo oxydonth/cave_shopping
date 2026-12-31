@@ -1,6 +1,6 @@
 // Step 2b owns this: the dishes that can take the place of one dish of a plan (WP-6,
 // "Swap"). Step 2g takes the first.
-import type { Batch, DateStr, Id, Meal, Recipe, Slot, WeekPlan } from '../../domain/types.ts';
+import type { Batch, DateStr, Id, Meal, Problem, Recipe, Slot, WeekPlan } from '../../domain/types.ts';
 import type { Snapshot } from '../port.ts';
 import { planningStock, rankByStock } from './inventory.ts';
 import {
@@ -43,17 +43,34 @@ export interface SwapCandidate {
   minutes: number;
   /** Change of kcal of the tapped day, by person. */
   kcalChange: Record<Id, number>;
+  /** What the swap would newly break. Empty, unless no dish at all fits without. */
+  off: Problem[];
 }
 export interface Swaps {
   candidates: SwapCandidate[];
   /**
    * For "Show the other dishes". `overTime`: minutes, over the limit of that day;
-   * `keeps`: days it keeps, too few for one of the meals.
+   * `keeps`: days it keeps, too few for one of the meals. `problem`: what it would break.
    */
-  others: { recipeId: Id; because: Fit['because']; overTime?: number; keeps?: number }[];
+  others: { recipeId: Id; because: Fit['because']; overTime?: number; keeps?: number; problem?: Problem }[];
 }
 
 export const SWAPS_SHOWN = 8;
+
+/** Misses of variety and calories: with few dishes, offered and named rather than nothing. */
+const SOFT: readonly string[] = [
+  'repeated',
+  'dayOver',
+  'dayUnder',
+  'weekOver',
+  'weekUnder',
+  'proteinLow',
+  'portionSmall',
+  'portionLarge',
+  'cookDaysOver',
+];
+/** The same miss, whatever its amounts and whichever batch is named. */
+const sameMiss = (p: Problem) => [p.code, p.personId, p.date, p.slot, p.recipeId, p.ingredientId].join('|');
 
 /** A dinner dish also serves as a later lunch (WP-4). */
 const serves = (recipe: Recipe, slot: Slot, after: boolean) =>
@@ -160,7 +177,12 @@ export function swapCandidates(input: SwapInput): Swaps {
       .reduce((a, m) => a + mealNutrition(p, mealKey(m), s.recipes, s.ingredients, s.people).kcal, 0);
   const own = only ? `${batch.id}-${only}` : batch.id;
   const portioner = createPortioner(s.planningPeople, s.recipes, s.ingredients);
-  const known = new Set(portioner.solve(plan, { from: today }).problems.map((p) => JSON.stringify(p)));
+  const known = new Map(portioner.solve(plan, { from: today }).problems.map((p) => [sameMiss(p), p]));
+  // A dish that is now in the week once more counts as new.
+  const isNew = (p: Problem) => {
+    const before = known.get(sameMiss(p));
+    return !before || (p.code === 'repeated' && (p.actual ?? 0) > (before.actual ?? 0));
+  };
   const dishes = new Set<Id>();
   const candidates = ranked.flatMap((option): SwapCandidate[] => {
     const recipe = s.recipes.get(option.recipeId)!;
@@ -190,8 +212,12 @@ export function swapCandidates(input: SwapInput): Swaps {
       ],
     };
     const solved = portioner.solve(changed, { from: today });
-    // A dish that breaks something is not offered.
-    if (solved.problems.some((p) => !known.has(JSON.stringify(p)))) return [];
+    const off = solved.problems.filter(isNew);
+    const hard = off.find((p) => !SOFT.includes(p.code));
+    if (hard) {
+      others.push({ recipeId: recipe.id, because: [], problem: hard });
+      return [];
+    }
     const next = solved.plan;
     const short = new Set(option.missing.map((m) => m.ingredientId));
     const atHome = [...recipe.items]
@@ -217,6 +243,7 @@ export function swapCandidates(input: SwapInput): Swaps {
         ),
         minutes: recipe.minutes.total,
         kcalChange: Object.fromEntries(eaters.map((p) => [p.id, day(next, p.id) - day(plan, p.id)])),
+        off,
       },
     ];
   });
@@ -224,7 +251,16 @@ export function swapCandidates(input: SwapInput): Swaps {
   const group = (c: SwapCandidate) => (c.missing === 0 ? 0 : c.missing <= 2 ? 1 : 2);
   const change = (c: SwapCandidate) => Object.values(c.kcalChange).reduce((a, k) => a + Math.abs(k), 0);
   candidates.sort(
-    (a, b) => group(a) - group(b) || change(a) - change(b) || a.recipeId.localeCompare(b.recipeId),
+    (a, b) =>
+      a.off.length - b.off.length ||
+      group(a) - group(b) ||
+      change(a) - change(b) ||
+      a.recipeId.localeCompare(b.recipeId),
   );
-  return { candidates: candidates.slice(0, SWAPS_SHOWN), others };
+  // A dish that breaks something is only offered if there is no other.
+  const clean = candidates.filter((c) => !c.off.length);
+  if (!clean.length) return { candidates: candidates.slice(0, SWAPS_SHOWN), others };
+  for (const c of candidates)
+    if (c.off.length) others.push({ recipeId: c.recipeId, because: [], problem: c.off[0]! });
+  return { candidates: clean.slice(0, SWAPS_SHOWN), others };
 }

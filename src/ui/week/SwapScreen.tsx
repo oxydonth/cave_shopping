@@ -14,6 +14,7 @@ import { swapReasons, type Reason } from '../model/swapReason.ts';
 import { members } from '../model/weekView.ts';
 import { usePort, useSnapshot, useToday, type Snapshot } from '../port.ts';
 import { foodName, foodNames, inSentence } from './names.ts';
+import { problemText } from './problemText.ts';
 import { rememberWeek } from './remember.ts';
 import { savePlan } from './savePlan.ts';
 import styles from './week.module.css';
@@ -49,16 +50,18 @@ function Others({ others, snapshot: s }: { others: Swaps['others']; snapshot: Sn
       </Button>
       {open && (
         <Rows label={t('ui.week.others')}>
-          {others.map(({ recipeId, because, overTime, keeps }) => (
+          {others.map(({ recipeId, because, overTime, keeps, problem }) => (
             <Row
               key={recipeId}
               title={<DishName recipe={s.recipes.get(recipeId)!} />}
               detail={
-                overTime !== undefined
-                  ? t('ui.week.tooLong', { time: formatMinutes(overTime) })
-                  : keeps !== undefined
-                    ? t('ui.week.keepsShort')
-                    : reason(because)
+                problem
+                  ? problemText(problem, s)
+                  : overTime !== undefined
+                    ? t('ui.week.tooLong', { time: formatMinutes(overTime) })
+                    : keeps !== undefined
+                      ? t('ui.week.keepsShort')
+                      : reason(because)
               }
             />
           ))}
@@ -132,6 +135,7 @@ export function SwapScreen() {
           {t('ui.week.atHome', { food: foodNames(s.ingredients, c.atHome.slice(0, 3)) })}
         </span>
       )}
+      {c.off[0] && <span className={styles.line}>{problemText(c.off[0], s)}</span>}
       {c.without.map((w) => (
         <span key={w.personId} className={styles.line}>
           {t('ui.week.personWithout', {
@@ -219,6 +223,7 @@ export function SwapScreen() {
         </p>
       </div>
       {!candidates.length && <StateView text={t('ui.week.noSwaps')} />}
+      {!!candidates[0]?.off.length && <p className={styles.muted}>{t('ui.week.closestSwaps')}</p>}
       {[candidates.slice(0, BEST), candidates.slice(BEST)].map((group, n) => {
         const reasons = n === 0 ? swapReasons(group) : [];
         const label = t(n === 0 ? 'ui.week.top' : 'ui.week.more');
