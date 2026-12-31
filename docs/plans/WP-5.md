@@ -158,7 +158,7 @@ A different `household_id` than the stored one counts as `reset`.
 5. After every pull with status `ok` or `restored`, erase the *other* person's weight rows unless that person shares; one's own follow the table in section 3. With "do not keep weight on this device" weight rows are dropped on arrival and stored ones erased, except unsent ones, which go after they are sent. Switching it off again sets the cursor to 0, so that old ones return.
 6. Tell WP6 which tables changed, so that `deriveList` runs.
 
-**Undo:** each operation stores its touched groups before the change; the last 20 stay on this phone. Undo writes them back with new stamps and refuses a group that somebody changed since. Stock steps use WP11's `undoWrites`. `silent` operations have no undo, nor has "Delete my weight data", which asks first. Undoing an automatic write is automatic too.
+**Undo:** each operation stores its touched groups before the change; the last 20 stay on this phone. Undo writes them back with new stamps and refuses a group that somebody changed since. A row the step created is refused when any group of it changed. A calculated list row is not removed but dropped, so that the next calculation can bring it back; only a person's change stands in the way of that. Stock steps use WP11's `undoWrites`. `silent` operations have no undo, nor has "Delete my weight data", which asks first. Undoing an automatic write is automatic too.
 
 **Joining offers:** typed and automatic offers and coverage are joined here as ARCHITECTURE.md states above `OfferSource`, with `matchOffer` passed in. In doubt both offers stay.
 
