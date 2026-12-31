@@ -60,7 +60,7 @@ Each step of [WP-6](plans/WP-6.md) owns folders under `src/ui`. A folder has `me
 | 2c | `recipe`, `weigh` | – | `MarkCooked` |
 | 2d | `list` | `model/deriveList.ts` | – |
 | 2e | `status` | `model/undo.ts` | `StatusArea` (top of week and list) |
-| 2f | `eating-out` | `model/eatingOut.ts` | `EatOutButton({date})` for a day header, `EatOutMealActions({planId, mealKey, onDone})` for the meal sheet |
+| 2f | `eating-out` | – | `EatOutButton({date, dayId, onMeal})` for a day header, `EatOutMealActions({planId, mealKey, onDone})` for the meal sheet, `EatOutHost` (in `PortGate`) for the bar's "Change" |
 | 2g | `foods` | `model/foodFit.ts`, `model/foodChoice.ts` | `DontWant`, `FoodSelector({personId})`, `RulesPicker({personId})`, `ThisWeekSheet({open, onClose})` |
 
 What another step gives is already there as a stand-in with its final signature: use it, and let its owner fill it in. Panels of other packages (`MealExtras` and the rest) come from WP1's slot components.
@@ -85,7 +85,7 @@ export function XScreen() {
 ```
 
 - **Base** (`base/index.ts`): `Screen`, `Button`, `LinkButton`, `Sheet`, `Rows`, `Row`, `CheckRow`, `Field`, `NumberField`, `SelectField`, `Stepper`, `Segments`, `Card`, `Badge`, `StateView`, `SyncLabel`, `DishName`, `ProductName`, `showBar`. `#/kit` in the e2e build shows them. Colours and sizes are the variables of `base/tokens.css`; own styles go in a CSS module in your folder, with logical properties.
-- **Planning logic** comes only from `model/logic.ts` (re-exports of `src/logic`; `eatOut` and the lactose-free fields are added there for now) and `model/inventory.ts` (stand-ins with WP11's signatures until it is merged). **Types of unmerged packages** come from `port.ts`. **Today** is `useToday()`. Links: `paths.ts`; read a query with `new URLSearchParams(useLocation().search)` (`useSearchParams` fails the release check).
+- **Planning logic** comes only from `model/logic.ts` (re-exports of `src/logic`; the lactose-free fields are added there for now; `eatOut` runs in the planner's worker, `planner/client.ts`) and `model/inventory.ts` (stand-ins with WP11's signatures until it is merged). **Types of unmerged packages** come from `port.ts`. **Today** is `useToday()`. Links: `paths.ts`; read a query with `new URLSearchParams(useLocation().search)` (`useSearchParams` fails the release check).
 - **Tests** (`*.test.tsx` beside the screen) render inside `<PortProvider port={createFakePort('offline')} today={FAKE_TODAY}>`, with a router if there are links. `port.changes` records dispatches, `port.remote(change)` is the other phone, `port.replies` sets sign-in and `build` answers. Only tests may import `fake/`.
 - **In a browser:** `npm run build:e2e && node tools/build/serve.mjs dist-e2e 4174`, then `/?scenario=twoPlans&today=2027-01-06#/week` (names in `fake/scenarios.ts`). Add your routes to `SCREENS` in `tests/e2e/wp6-base.spec.ts`, or check them with the same helpers in your own spec. `SHOTS=<folder>` writes screenshots.
 - "Add to this trip" is `dispatch({ kind: 'addToTrip', itemId })`: it adds a manual row to this week's list, as `list` of a row cannot change. The list leaves out a stock-up row whose ingredient has such a row.
