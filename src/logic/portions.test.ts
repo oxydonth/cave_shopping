@@ -1,5 +1,6 @@
 // privacy: sample-data
 import { describe, expect, it } from 'vitest';
+import { rng } from '../domain/random.ts';
 import type { Meal, Person, Problem, Recipe, Slot, WeekPlan } from '../domain/types.ts';
 import { batchItems, itemsForBatch, mealKey, mealNutrition } from './nutrition.ts';
 import { createPortioner, setPortions } from './portions.ts';
@@ -17,14 +18,14 @@ const scaleOf = (plan: WeekPlan, id: string) => plan.batches.find((one) => one.i
 const kcalOn = (plan: WeekPlan, personId: string, n: number, recipes: ReadonlyMap<string, Recipe>) =>
   plan.meals
     .filter((one) => one.personId === personId && one.date === day(n))
-    .reduce((sum, one) => sum + mealNutrition(plan, mealKey(one), recipes, FOODS).kcal, 0);
+    .reduce((sum, one) => sum + mealNutrition(plan, mealKey(one), recipes, FOODS, []).kcal, 0);
 
 // Per serving: porridge 370, rice 350, stew 700 (rice 100 g + oil 38.9 g), snack 300.
 const porridge = dish('porridge', ['breakfast'], [['oats', 200]]);
 const rice = dish('rice-dish', ['lunch'], [['rice', 200]]);
 const stew = dish(
   'stew',
-  ['dinner'],
+  ['lunch', 'dinner'],
   [
     ['rice', 200],
     ['oil', (700 / 900) * 100],
@@ -206,11 +207,10 @@ describe('portions worked out by hand', () => {
     );
     const all = recipeMap(eggs, stew);
     const { plan: solved, problems } = setPortions(plan, [one], all, FOODS);
-    // The stew is asked for as a lunch, which the portions do not mind.
     expect(ofDay(problems)).toEqual([]);
     expect(batchItems(eggs, scaleOf(solved, 'b'), FOODS)[0]!.pieces).toBe(4);
     expect(kcalOn(solved, 'person-a', 0, all)).toBeCloseTo(1000, 6);
-    expect(mealNutrition(solved, `person-a|${day(0)}|lunch`, all, FOODS).kcal).toBeCloseTo(700.96, 6);
+    expect(mealNutrition(solved, `person-a|${day(0)}|lunch`, all, FOODS, []).kcal).toBeCloseTo(700.96, 6);
   });
 
   it('is honest about a day with a very large meal out', () => {
@@ -232,6 +232,35 @@ describe('portions worked out by hand', () => {
     expect(over).toMatchObject({ severity: 'warning', personId: 'person-a', date: day(0) });
     expect(over.actual).toBeCloseTo(2680, 6);
     expect(over.limit).toBeCloseTo(2394.75, 6);
+  });
+
+  it('fills the plate when even that is too little', () => {
+    // Lunch and dinner are skipped, 3 whole eggs are the most: with a fourth the plate has 476 of 400 g.
+    // So 160.2 g of egg and 239.8 of radish: 224.28 + 35.97 kcal, and 1.8 servings of porridge.
+    const eggs = dish(
+      'eggs',
+      ['snack'],
+      [
+        ['egg', 213.6],
+        ['radish', 300],
+      ],
+    );
+    const skipped = (slot: Slot): Meal => ({ personId: 'person-a', date: day(0), slot, kind: 'skipped' });
+    const plan = week(
+      [batch('b', 'porridge', 0, 0), batch('s', 'eggs', 0, 0)],
+      [
+        meal('person-a', 0, 'breakfast', 'b'),
+        skipped('lunch'),
+        skipped('dinner'),
+        meal('person-a', 0, 'snack', 's'),
+      ],
+    );
+    const all = recipeMap(porridge, eggs);
+    const { plan: solved, problems } = setPortions(plan, [a()], all, FOODS);
+    expect(ofDay(problems)).toEqual([]);
+    const most = 1.8 * 370 + 224.28 + 35.97;
+    expect(kcalOn(solved, 'person-a', 0, all)).toBeLessThan(most + 0.1);
+    expect(kcalOn(solved, 'person-a', 0, all)).toBeGreaterThan(most - 10);
   });
 
   it('counts a meal out without an estimate as an ordinary meal', () => {
@@ -319,6 +348,26 @@ describe('what is fixed', () => {
     expect(scaleOf(solved, 'b')).toBe(scaleOf(start, 'b'));
     expect(solved.meals.find((one) => one.slot === 'breakfast')).toEqual(eaten);
     expect(scaleOf(solved, 's')).not.toBeCloseTo(scaleOf(start, 's'), 3);
+  });
+
+  it('a kept `without` comes along, also where the plan has none', () => {
+    const bowl = dish(
+      'bowl',
+      ['dinner'],
+      [
+        ['rice', 200],
+        ['radish', 100, 'rp'],
+      ],
+    );
+    const one = person('person-a', {
+      dailyKcal: 1400,
+      proteinMinG: 0,
+      slotShares: { breakfast: 0, lunch: 0, dinner: 1, snack: 0 },
+    });
+    const plan = week([batch('d', 'bowl', 0, 0)], [meal('person-a', 0, 'dinner', 'd')]);
+    const keep = { batches: [], meals: [meal('person-a', 0, 'dinner', 'd', undefined, ['radish'])] };
+    const { plan: solved } = setPortions(plan, [one], recipeMap(bowl), FOODS, { keep });
+    expect(solved.meals[0]!.without).toEqual(['radish']);
   });
 
   it('new tastes reach the free meals of a running week, also those from a cooked batch', () => {
@@ -410,6 +459,45 @@ describe('random weeks', () => {
     },
   );
 
+  it('ends and complains, whichever number is none', { timeout: 60_000 }, () => {
+    const values = [NaN, Infinity, -1];
+    for (let seed = 1; seed <= runs(300); seed++) {
+      const random = rng(seed);
+      const { people, plan } = randomWeek(seed, { guests: true, mealsOut: true });
+      const value = values[Math.floor(random() * values.length)]!;
+      const used = plan.batches[Math.floor(random() * plan.batches.length)]!;
+      const recipe = structuredClone(poolRecipes.get(used.recipeId)!);
+      const row = recipe.items[Math.floor(random() * recipe.items.length)]!;
+      const food = structuredClone(poolIngredients.get(row.ingredientId)!);
+      const damage = [
+        () => (row.grams = value),
+        () => (food.per100g.kcal = value),
+        () => (food.per100g.protein = value),
+        () => (food.edibleShare = value),
+        () => (food.cookedFactor = value),
+        () => (food.gramsPerPiece = value),
+        () => plan.guests.push({ date: used.cookDate, slot: 'dinner', batchId: used.id, servings: value }),
+        () =>
+          plan.meals.push({
+            personId: 'person-a',
+            date: day(0),
+            slot: 'lunch',
+            kind: 'eatenOut',
+            kcalAssumed: value,
+          }),
+        () => (people[0]!.dailyKcal = value),
+      ];
+      damage[Math.floor(random() * damage.length)]!();
+      const recipesNow = new Map(poolRecipes).set(recipe.id, recipe);
+      const foodsNow = new Map(poolIngredients).set(food.id, food);
+      const { problems } = setPortions(plan, people, recipesNow, foodsNow);
+      expect(
+        errors(problems).map((problem) => problem.code),
+        `seed ${seed}`,
+      ).toContain('badInput');
+    }
+  });
+
   it('copes with an empty week, a target that cannot be planned and an unknown dish', () => {
     expect(JSON.stringify(setPortions(week([], []), [a()], recipes, FOODS))).not.toMatch(/NaN|null/);
     const bad = setPortions(oneDay(['person-a']), [a({ bufferKcal: 2100 })], recipes, FOODS);
@@ -424,5 +512,22 @@ describe('random weeks', () => {
       batchId: 'b',
       recipeId: 'gone',
     });
+  });
+
+  it('is fast enough for hundreds of tries', { timeout: 60_000 }, () => {
+    // The budget is 0.2 s for 250. Ten times that, in the best of five rounds, only fails when
+    // something has become slower by an order of magnitude, not when the computer is busy.
+    const tries = Array.from({ length: 250 }, (_, n) => {
+      const { people, plan } = randomWeek(n + 1, { avoided: 3, guests: true, mealsOut: true });
+      return { plan, portioner: createPortioner(people, poolRecipes, poolIngredients) };
+    });
+    const budget = 200;
+    let best = Infinity;
+    for (let round = 0; round < 5 && best > budget; round++) {
+      const start = performance.now();
+      for (const { plan, portioner } of tries) portioner.solve(plan);
+      best = Math.min(best, performance.now() - start);
+    }
+    expect(best).toBeLessThan(10 * budget);
   });
 });

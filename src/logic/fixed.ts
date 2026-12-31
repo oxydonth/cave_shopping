@@ -13,6 +13,8 @@ import type {
 import { dishId, mealKey } from './nutrition.ts';
 
 export interface Fixed {
+  /** Before the day of the change: eaten already. */
+  past(date: DateStr): boolean;
   /** The amount stays. */
   batch(batch: Batch): boolean;
   /** Dish and day stay, the amount may still be free. */
@@ -35,6 +37,7 @@ export function fixedParts(keep: Keep | undefined, from: DateStr | undefined): F
   const batch = ({ id, cooked, cookDate }: Batch) =>
     !!cooked || isPast(cookDate) || (batches.get(id)?.scale ?? 0) > 0 || shared.has(id);
   return {
+    past: isPast,
     batch,
     dish: (one) => batch(one) || batches.has(one.id),
     meal: (one) => {

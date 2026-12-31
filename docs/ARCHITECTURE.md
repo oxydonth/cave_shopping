@@ -233,8 +233,9 @@ aroundDishes(ingredientId, recipes, people, ingredients): { recipeId: Id; swaps?
 recipeMeat(recipe, ingredients, swaps?): NonNullable<Ingredient['meat']>;          // the kinds in one pot
 nutrition(recipe, scale, ingredients): { kcal; protein; fat; carbs; fibre };      // not proportional to scale: whole pieces
 batchItems(recipe, scale, ingredients): { ingredientId; grams; pieces?; group?; raw?; plate? }[];   // at most one `plate` row per ingredient and recipe
-mealNutrition(plan, mealKey, recipes, ingredients): { kcal; protein; fat; carbs; fibre };   // share x total is wrong once `without` is set;
-                               // here and in itemsForBatch every id in `without` is left out, even if its `plate` mark was removed later
+mealNutrition(plan, mealKey, recipes, ingredients, people): { kcal; protein; fat; carbs; fibre };   // share x total is wrong once `without` is set;
+                               // here and in itemsForBatch every id in `without` is left out, even if its `plate` mark was removed later.
+                               // a meal out without `kcalAssumed` counts as an ordinary meal of that slot, as in solve and validateWeek; hence `people`
 potStep(recipe, ingredients): 2 | null;           // 2 = raw animal food with `pieceStep` is under one piece at scale 1 (half a chicken): every batch has scale 2, 4
                                // and so on, and one serving is a quarter of scale 2, never half of scale 1. null = any scale. plans/cook-around.md
 itemsForBatch(plan, batchId, recipes, ingredients):
@@ -249,8 +250,9 @@ deriveSwaps(plan, people, recipes, ingredients, today): { plan: WeekPlan; ask: {
                                // Runs whenever the port calculates its snapshot; buildWeek, eatOut and WP9 call swapsFor for dishes they place
 notFor(recipe, swaps, person, ingredients): Id[];                                 // foods really in this pot that the person must not get; [] = fine
 validateWeek(plan, people, recipes, ingredients, opts?: { tripDay?: DateStr | null; stock?: StockItem[]; freezerGrams?: number;
-  meatDinners?: WeekInput['meatDinners'] }): Problem[];
+  keep?: Keep; from?: DateStr; timeLimits?: WeekInput['timeLimits']; cookDays?: number; meatDinners?: WeekInput['meatDinners'] }): Problem[];
                                // later trip: fresh from that day; null = no trip, all must be covered; stock = what is at home counts
+                               // keep, from: as for setPortions; what only they cause is a warning. timeLimits, cookDays: checked only if given
 buildWeek(input: WeekInput): { plan: WeekPlan } | { impossible: Problem[]; proven: boolean; closest: WeekPlan; problems: Problem[] };
                                // closest is always usable; problems are its own, every relaxation included; impossible says why
 setPortions(plan, people, recipes, ingredients, opts?: { keep?: Keep; from?: DateStr }): { plan: WeekPlan; problems: Problem[] };

@@ -19,14 +19,22 @@ import {
   DAY_TOLERANCE,
   PLATE_GRAMS,
   PORTION,
+  ROUNDING,
   SERVINGS_AT_SCALE_1,
   UNASSIGNED_MAX,
   WEEK_DAYS,
   WEEK_TOLERANCE,
   plannedKcal,
 } from './limits.ts';
-import { edibleGramsPerPiece, getIngredient, rowIsLeftOut, wholePieces } from './nutrition.ts';
-import { checkPeople, checkWeek, outKcal } from './validate.ts';
+import {
+  edibleGramsPerPiece,
+  getIngredient,
+  isAmount,
+  outKcal,
+  rowIsLeftOut,
+  wholePieces,
+} from './nutrition.ts';
+import { checkPeople, checkWeek, isSound } from './validate.ts';
 
 export interface PortionOptions {
   /** `scale: 0` or a missing `share` is still to be chosen, everything else in here is fixed. */
@@ -45,11 +53,12 @@ export interface Portioner {
 
 const EPSILON = 1e-9;
 /** Distance from the edge where a piece more or less is rounded in. */
-const EDGE = 1e-6;
+const EDGE = ROUNDING / 10;
 const REPAIR_ROUNDS = 3;
 /** Scales tried per batch: nearest to the wish, and nearest to what the days lack. */
 const NEAREST_SCALES = 4;
 const LACKING_SCALES = 3;
+const FULL_SCALES = 2;
 /** A portion this part beyond its limits is a rounding matter. */
 const SLACK = 0.001;
 /** Second try for protein with the day this part above its target. */
@@ -404,6 +413,9 @@ function setPieces(pots: readonly Pot[]): void {
       const candidates = pot.scales.slice(0, NEAREST_SCALES);
       if (Math.abs(lacking) > 1)
         candidates.push(...scalesFor(pot, Math.max(now / 2, now + lacking)).slice(0, LACKING_SCALES));
+      // More than fits on the plates is never eaten, so what just fits is worth a try too.
+      const most = pot.portions.reduce((sum, one) => sum + one.max * one.factor, 0);
+      if (now + lacking > most) candidates.push(...scalesFor(pot, most).slice(0, FULL_SCALES));
       const attempt = (scale: number) => {
         setScale(pot, scale);
         for (const day of days) fillDay(day);
@@ -465,6 +477,15 @@ export function createPortioner(
   const prepared = new Map<Id, Prepared>();
   const fits = new Map<Id, Map<Id, Fit>>();
 
+  const usable = new Map<Id, boolean>();
+  const canUse = (id: Id): boolean => {
+    let found = usable.get(id);
+    if (found === undefined) {
+      found = isKnown({ recipes, ingredients }, id) && isSound(recipes.get(id)!, ingredients);
+      usable.set(id, found);
+    }
+    return found;
+  };
   const preparedFor = (recipe: Recipe): Prepared => {
     let found = prepared.get(recipe.id);
     if (!found) prepared.set(recipe.id, (found = prepare(recipe, ingredients)));
@@ -478,7 +499,7 @@ export function createPortioner(
     return found;
   };
   for (const recipe of recipes.values())
-    if (!recipe.retired && isKnown({ recipes, ingredients }, recipe.id)) {
+    if (!recipe.retired && canUse(recipe.id)) {
       preparedFor(recipe);
       for (const person of people) fitOf(recipe, person);
     }
@@ -486,7 +507,7 @@ export function createPortioner(
   function solve(input: WeekPlan, opts: PortionOptions = {}): Portioned {
     const plan = withKept(input, opts.keep);
     if (canPlan) portion(plan, opts);
-    return { plan, problems: checkWeek(plan, people, recipes, ingredients, opts, fitOf) };
+    return { plan, problems: checkWeek(plan, people, recipes, ingredients, opts, fitOf, canUse) };
   }
 
   /** Changes `plan`, which is a copy. */
@@ -507,9 +528,10 @@ export function createPortioner(
     );
     const pots = new Map<Id, Pot>();
     for (const batch of plan.batches) {
-      if (!isKnown({ recipes, ingredients }, batch.recipeId)) continue;
+      // What cannot be calculated with is left as it is; the check names it.
+      if (!canUse(batch.recipeId) || batch.scale === Infinity) continue;
       const guests = plan.guests.reduce(
-        (sum, guest) => sum + (guest.batchId === batch.id ? guest.servings : 0),
+        (sum, guest) => sum + (guest.batchId === batch.id && isAmount(guest.servings) ? guest.servings : 0),
         0,
       );
       pots.set(batch.id, {

@@ -1,6 +1,6 @@
 // privacy: sample-data
 import { describe, expect, it } from 'vitest';
-import type { Id, Person, Problem, Recipe, Slot, WeekPlan } from '../domain/types.ts';
+import type { Id, Ingredient, Person, Problem, Recipe, Slot, WeekPlan } from '../domain/types.ts';
 import { SLOTS } from './limits.ts';
 import {
   FOODS,
@@ -259,6 +259,177 @@ describe('meals out are facts', () => {
   });
 });
 
+describe('facts excuse only what cannot be helped', () => {
+  /** Sunday without a dinner at home; breakfast, lunch and snack in servings. */
+  const sunday = (
+    dinner: { kcalAssumed: number } | 'skipped',
+    breakfast: number,
+    lunch: number,
+    snack: number,
+    more: Partial<Person> = {},
+  ) => {
+    const one = valid();
+    const out = mealOf(one, 'dinner0');
+    if (dinner === 'skipped') Object.assign(out, { kind: 'skipped', batchId: undefined });
+    else Object.assign(out, { kind: 'eatenOut', batchId: undefined, ...dinner });
+    one.plan.batches = one.plan.batches.filter((batch) => batch.id !== 'dinner0');
+    eat(one, 'breakfast0', breakfast);
+    eat(one, 'lunch0', lunch);
+    eat(one, 'snack0', snack);
+    one.people = [eater(more)];
+    return summary(check(one).filter((problem) => problem.date === day(0)));
+  };
+
+  it('too much beside a large meal out is an error', () => {
+    // 1700 + 1080 + 900 + 400 = 4080 kcal; 1700 + 300 + 250 + 80 = 2330 is possible, 32 more is near.
+    expect(sunday({ kcalAssumed: 1700 }, 1.8, 1.8, 2)).toEqual(['dayOver error']);
+    expect(sunday({ kcalAssumed: 1700 }, 0.5, 0.5, 0.4)).toEqual(['dayOver warning']);
+    expect(sunday({ kcalAssumed: 1700 }, 0.55, 0.5, 0.4)).toEqual(['dayOver warning']);
+    expect(sunday({ kcalAssumed: 1700 }, 0.6, 0.5, 0.4)).toEqual(['dayOver error']);
+  });
+  it('too little beside a skipped meal is one, too', () => {
+    // Protein would be missing as well, so none is asked for. At most 1080 + 900 + 400 = 2380 kcal.
+    const none = { proteinMinG: 0 };
+    expect(sunday('skipped', 1, 1, 1, none)).toEqual(['dayUnder error']);
+    // 100 kcal out: 100 + 1080 + 400 = 1580 with the smallest lunch is not the best either.
+    expect(sunday({ kcalAssumed: 100 }, 1.8, 0.5, 2, none)).toEqual(['dayUnder error']);
+  });
+  it('as little as the plates allow is a fact', () => {
+    const one = valid();
+    for (const id of ['dinner0', 'lunch0'])
+      Object.assign(mealOf(one, id), { kind: 'skipped', batchId: undefined });
+    one.plan.batches = one.plan.batches.filter((batch) => !['dinner0', 'lunch0'].includes(batch.id));
+    const found = (breakfast: number, snack: number, proteinMinG: number) => {
+      eat(one, 'breakfast0', breakfast);
+      eat(one, 'snack0', snack);
+      one.people = [eater({ proteinMinG })];
+      return summary(check(one).filter((problem) => problem.date === day(0)));
+    };
+    // 1080 + 400 = 1480 kcal with 52 g of protein are the most.
+    expect(found(1.8, 2, 0)).toEqual(['dayUnder warning']);
+    expect(found(1.5, 1, 0)).toEqual(['dayUnder error']);
+    expect(found(1.8, 2, 54)).toEqual(['dayUnder warning', 'proteinLow warning']);
+    // 28 g, although 52 are possible.
+    expect(found(1, 1, 54)).toEqual(['dayUnder error', 'proteinLow error']);
+  });
+  it('knows that whole pieces can be too large for the plate', () => {
+    // A serving is 2 eggs of 53.4 g and 150 g of radish; 3 eggs from 1.25 servings, 4 from 1.75. The
+    // plate of 400 g is full at 160.2 + 1.5985 x 150; the fourth egg would make it 476 g.
+    const snack = (servings: number) => {
+      const one = valid();
+      one.recipes.set(
+        'snack-a',
+        dish(
+          'snack-a',
+          ['snack'],
+          [
+            ['egg', 213.6],
+            ['radish', 300],
+          ],
+        ),
+      );
+      for (const id of ['dinner0', 'lunch0'])
+        Object.assign(mealOf(one, id), { kind: 'skipped', batchId: undefined });
+      one.plan.batches = one.plan.batches.filter((batch) => !['dinner0', 'lunch0'].includes(batch.id));
+      eat(one, 'breakfast0', 1.8);
+      eat(one, 'snack0', servings);
+      one.people = [eater({ proteinMinG: 0 })];
+      return check(one).find((problem) => problem.date === day(0) && problem.code === 'dayUnder');
+    };
+    expect(snack(1.59)).toMatchObject({ severity: 'warning' });
+    // 1 serving is 2 eggs and 183 kcal instead of 260; more would fit.
+    expect(snack(1)).toMatchObject({ severity: 'error' });
+  });
+  it('does not excuse too much from a pot that is already cooked', () => {
+    const one = valid();
+    eat(one, 'dinner0', 1.5);
+    batchOf(one, 'dinner0').cooked = true;
+    expect(summary(check(one))).toContain('dayOver error');
+  });
+});
+
+describe('the week', () => {
+  it('is no fact without any fixed day, even if the smallest portions are too much', () => {
+    // 300 + 250 + 400 + 80 = 1030 kcal are 1.5% above 1015: fine for a day, not for the week.
+    const one = valid();
+    for (const batch of one.plan.batches) batch.scale = batch.id.startsWith('snack') ? 0.2 : 0.25;
+    one.people = [eater({ dailyKcal: 1015, proteinMinG: 0 })];
+    expect(summary(check(one))).toEqual(['targetLow warning', 'weekOver error']);
+  });
+  it('is a fact when the days that have passed are the reason', () => {
+    // Six days 2.5% above, 52.5 kcal each: the last could only make up for 63 of 315.
+    const one = valid();
+    for (const n of DAYS) eat(one, `dinner${n}`, (800 + (n < 6 ? 52.5 : -60)) / 800);
+    one.opts = { from: day(6) };
+    expect(summary(check(one))).toEqual(['weekOver warning']);
+    // It does not even try.
+    eat(one, 'dinner6', 1.05);
+    expect(summary(check(one))).toEqual(['weekOver error']);
+  });
+});
+
+describe('numbers that are none', () => {
+  const badKcal = (kcalAssumed: number) => (one: Valid) => {
+    Object.assign(mealOf(one, 'dinner0'), { kind: 'eatenOut', batchId: undefined, kcalAssumed });
+    one.plan.batches = one.plan.batches.filter((batch) => batch.id !== 'dinner0');
+  };
+  const spare = (recipe: Recipe) => (one: Valid) => {
+    one.recipes.set('spare', recipe);
+    one.plan.batches.push(batch('extra', 'spare', 1, 0));
+  };
+  const foods = (change: object) => new Map(FOODS).set('spread', { ...FOODS.get('spread')!, ...change });
+  const cases: [string, (one: Valid) => void, ReadonlyMap<Id, Ingredient>?][] = [
+    ['a meal out of NaN kcal', badKcal(NaN)],
+    ['a meal out of -500 kcal', badKcal(-500)],
+    ['an endless meal out', badKcal(Infinity)],
+    ['grams in a dish', spare(dish('spare', ['dinner'], [['rice', NaN]]))],
+    ['negative grams in a dish', spare(dish('spare', ['dinner'], [['rice', -1]]))],
+    ['minutes', spare(dish('spare', ['dinner'], [['rice', 1]], { minutes: { active: 1, total: NaN } }))],
+    [
+      'days of leftovers',
+      spare(dish('spare', ['dinner'], [['rice', 1]], { leftovers: { days: NaN, freezable: false } })),
+    ],
+    [
+      'calories of a food',
+      spare(dish('spare', ['dinner'], [['spread', 1]])),
+      foods({ per100g: { ...FOODS.get('spread')!.per100g, kcal: NaN } }),
+    ],
+    ['the edible share', spare(dish('spare', ['dinner'], [['spread', 1]])), foods({ edibleShare: 0 })],
+    [
+      'keeping times',
+      spare(dish('spare', ['dinner'], [['spread', 1]])),
+      foods({ keepsDays: { closed: NaN, opened: 1 } }),
+    ],
+    ['the freezer', (one) => (one.opts = { freezerGrams: NaN })],
+    ['the cooking days', (one) => (one.opts = { cookDays: NaN })],
+    ['the time limits', (one) => (one.opts = { timeLimits: { 3: NaN } })],
+    ['the stock', (one) => (one.opts = { stock: [stockItem('s', 'rice', NaN, 300)] })],
+  ];
+  it.each(cases)('are named: %s', (_, damage, ingredients = FOODS) => {
+    const one = valid();
+    damage(one);
+    const problems = validateWeek(one.plan, one.people, one.recipes, ingredients, one.opts);
+    expect(summary(problems)).toEqual(['badInput error']);
+  });
+  it('are named for guests', () => {
+    const one = valid();
+    one.plan.guests.push(guests(0, 'dinner', 'dinner0', Infinity));
+    expect(summary(check(one))).toContain('badInput error');
+  });
+});
+
+it('rounding is no mistake, a real difference is', () => {
+  const servings = (size: number) => {
+    const one = valid();
+    eat(one, 'breakfast0', size);
+    eat(one, 'lunch0', 1.3);
+    eat(one, 'dinner0', 1.18);
+    return summary(check(one));
+  };
+  expect(servings(0.499998)).toEqual([]);
+  expect(servings(0.4999)).toEqual(['portionSmall error']);
+});
+
 describe('repetition', () => {
   const porridge = dish('porridge', ['breakfast'], [oats(400)]);
   const recipes = recipeMap(porridge, { ...porridge, id: 'porridge-own', rootId: 'porridge' });
@@ -325,6 +496,91 @@ describe('repetition', () => {
   });
 });
 
+it('nobody gets a dish twice on a day, from two batches either', () => {
+  const one = valid();
+  // The snack is the breakfast again, cooked the day before.
+  one.recipes.set(
+    'breakfast-a',
+    dish('breakfast-a', ['breakfast', 'snack'], [oats(600)], { leftovers: { days: 1, freezable: false } }),
+  );
+  batchOf(one, 'snack1').recipeId = 'breakfast-a';
+  batchOf(one, 'snack1').cookDate = day(0);
+  eat(one, 'snack1', 0.4);
+  const twice = check(one).filter((problem) => problem.code === 'repeated' && problem.personId);
+  expect(twice).toMatchObject([
+    { personId: 'person-a', date: day(1), actual: 2, limit: 1, severity: 'error' },
+  ]);
+});
+
+describe('what a person goes without', () => {
+  const withoutOf = (row: Row, avoided: boolean, from?: string) => {
+    const one = valid();
+    addTo(one, 0, row);
+    mealOf(one, 'dinner0').without = [row[0]];
+    if (avoided) one.people = [eater({ avoids: [{ what: { ingredientId: row[0] }, when: 'raw' }] })];
+    if (from) one.opts = { from };
+    return check(one).map(({ code, severity, ingredientId }) => [code, severity, ingredientId]);
+  };
+  it('must be on the plate, not in the pot', () => {
+    expect(withoutOf(['carrot', 20], false)).toEqual([['badInput', 'error', 'carrot']]);
+    expect(withoutOf(['radish', 20, 'rp'], true)).toEqual([]);
+  });
+  it('should be something the person avoids', () => {
+    expect(withoutOf(['radish', 20, 'rp'], false)).toEqual([['needlessWithout', 'warning', 'radish']]);
+  });
+  it('stays as it was for a meal that has been eaten', () => {
+    expect(withoutOf(['carrot', 20], false, day(1))).toEqual([]);
+    expect(withoutOf(['radish', 20, 'rp'], false, day(1))).toEqual([]);
+  });
+});
+
+describe('dishes in the wrong place', () => {
+  it('a dish for another meal', () => {
+    const one = valid();
+    one.recipes.set('snack-b', dish('snack-b', ['breakfast'], [oats(200)]));
+    expect(summary(check(one))).toEqual(['wrongSlot error']);
+    one.opts = { keep: { batches: one.plan.batches, meals: [] } };
+    expect(summary(check(one))).toEqual(['wrongSlot warning']);
+  });
+  it('but the rest of a dinner makes a lunch, only not on the same day', () => {
+    const one = valid();
+    one.recipes.set(
+      'lunch-b',
+      dish('lunch-b', ['dinner'], [rice(500)], { leftovers: { days: 1, freezable: false } }),
+    );
+    expect(
+      new Set(
+        check(one)
+          .filter((p) => p.code === 'wrongSlot')
+          .map((p) => p.date),
+      ),
+    ).toEqual(new Set([day(4), day(5), day(6)]));
+    for (const n of [4, 5, 6]) batchOf(one, `lunch${n}`).cookDate = day(n - 1);
+    expect(check(one).filter((p) => p.code === 'wrongSlot')).toEqual([]);
+  });
+  it('a retired dish, unless the plan already has it', () => {
+    const one = valid();
+    one.recipes.set('dinner-3', { ...one.recipes.get('dinner-3')!, retired: true });
+    expect(check(one)).toMatchObject([{ code: 'retired', severity: 'warning', batchId: 'dinner3' }]);
+    one.opts = { keep: { batches: [batchOf(one, 'dinner3')], meals: [] } };
+    expect(check(one)).toEqual([]);
+  });
+  it('guests at a pot that is not on the table', () => {
+    const one = valid();
+    // Monday's guests get what is left of Sunday, while the household has something else.
+    one.recipes.set('dinner-0', {
+      ...one.recipes.get('dinner-0')!,
+      leftovers: { days: 1, freezable: false },
+    });
+    batchOf(one, 'dinner0').scale = 1;
+    mealOf(one, 'dinner0').share = 0.5;
+    one.plan.guests.push(guests(1, 'dinner', 'dinner0', 1));
+    expect(check(one)).toMatchObject([
+      { code: 'guestsAlone', severity: 'warning', batchId: 'dinner0', date: day(1) },
+    ]);
+  });
+});
+
 describe('freshness and freezer', () => {
   const found = (change: (one: Valid) => void, opts: ValidateOptions = {}) => {
     const one = valid();
@@ -385,6 +641,19 @@ describe('freshness and freezer', () => {
 });
 
 describe('what was fixed before', () => {
+  it('excluded food is a warning only once it has been eaten', () => {
+    const one = valid();
+    one.people = [eater({ excludedRecipes: ['dinner-3'] })];
+    const found = (opts: ValidateOptions) => {
+      one.opts = opts;
+      return summary(check(one));
+    };
+    const keep = { batches: one.plan.batches, meals: one.plan.meals };
+    expect(found({ from: day(4) })).toEqual(['excluded warning']);
+    expect(found({ from: day(3) })).toEqual(['excluded error']);
+    expect(found({ keep })).toEqual(['excluded error']);
+    expect(found({ keep, from: day(3) })).toEqual(['excluded error']);
+  });
   it('is a warning, but never for excluded food', () => {
     const one = valid();
     batchOf(one, 'dinner1').cookDate = day(0);

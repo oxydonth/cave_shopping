@@ -6,11 +6,12 @@ import type {
   Id,
   Ingredient,
   Meal,
+  Person,
   Recipe,
   Slot,
   WeekPlan,
 } from '../domain/types.ts';
-import { SERVINGS_AT_SCALE_1 } from './limits.ts';
+import { SERVINGS_AT_SCALE_1, SLOTS, plannedKcal } from './limits.ts';
 
 type Recipes = ReadonlyMap<Id, Recipe>;
 type Ingredients = ReadonlyMap<Id, Ingredient>;
@@ -136,18 +137,41 @@ export function rowIsLeftOut(
   return !!row.plate || !items.some((other) => other.plate && other.ingredientId === row.ingredientId);
 }
 
-/** What one person eats at a meal; a meal out counts its assumed calories, a skipped one nothing. */
+/** Whether an estimate for a meal out can be used. */
+export const isAmount = (value: number): boolean => value >= 0 && value < Infinity;
+
+/** Calories of a meal out. Without a usable estimate it counts as an ordinary meal of that slot. */
+export function outKcal(
+  meal: Pick<Meal, 'slot' | 'kcalAssumed'>,
+  person: Pick<Person, 'dailyKcal' | 'bufferKcal' | 'slotShares'>,
+): number {
+  if (meal.kcalAssumed !== undefined && isAmount(meal.kcalAssumed)) return meal.kcalAssumed;
+  const all = SLOTS.reduce((sum, slot) => sum + person.slotShares[slot], 0);
+  return all > 0 ? (plannedKcal(person) * person.slotShares[meal.slot]) / all : 0;
+}
+
+/**
+ * What one person eats at a meal; a skipped one counts nothing. A meal out counts as in `outKcal`, for
+ * which `people` are needed: the solver and the validator use the same rule.
+ */
 export function mealNutrition(
   plan: WeekPlan,
   key: string,
   recipes: Recipes,
   ingredients: Ingredients,
+  people: readonly Person[],
 ): Nutrients {
   const meal = plan.meals.find((candidate) => mealKey(candidate) === key);
   if (!meal) throw new RangeError(`Unknown meal: ${key}`);
   const none: Nutrients = { kcal: 0, protein: 0, fat: 0, carbs: 0, fibre: 0 };
   if (meal.kind === 'skipped') return none;
-  if (meal.kind === 'eatenOut') return { ...none, kcal: meal.kcalAssumed ?? 0 };
+  if (meal.kind === 'eatenOut') {
+    if (meal.kcalAssumed !== undefined && isAmount(meal.kcalAssumed))
+      return { ...none, kcal: meal.kcalAssumed };
+    const person = people.find((one) => one.id === meal.personId);
+    if (!person) throw new RangeError(`Unknown person: ${meal.personId}`);
+    return { ...none, kcal: outKcal(meal, person) };
+  }
   const batch = getBatch(plan, meal.batchId);
   const items = batchItems(getRecipe(recipes, batch.recipeId), batch.scale, ingredients);
   const eaten = items.filter((item) => !rowIsLeftOut(items, item, meal.without));

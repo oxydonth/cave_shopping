@@ -62,6 +62,9 @@ export const THAWED_DAYS = 2;
 /** Room in the freezer in grams of compact food. Estimates, not measured. */
 export const FREEZER_FACTOR = { breadAndHerbs: 3, frozenVegetables: 1.5, other: 1 } as const;
 
+/** So little beside a limit is a rounding error. The solver stays well within it, the validator accepts it. */
+export const ROUNDING = 1e-5;
+
 /** Calories the planned meals of a day aim at; all tolerances and slot shares refer to it. */
 export function plannedKcal(person: Pick<Person, 'dailyKcal' | 'bufferKcal'>): number {
   return person.dailyKcal - person.bufferKcal;

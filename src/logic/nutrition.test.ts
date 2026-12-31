@@ -2,7 +2,7 @@
 // Every expected number here was worked out by hand from the round values in test/mini.ts.
 import { describe, expect, it } from 'vitest';
 import { batchItems, cookedGrams, itemsForBatch, mealNutrition, nutrition } from './nutrition.ts';
-import { FOODS, batch, day, dish, guests, meal, recipeMap, week } from './test/mini.ts';
+import { FOODS, batch, day, dish, guests, meal, person, recipeMap, week } from './test/mini.ts';
 import { poolIngredients, poolRecipes } from './test/pool.ts';
 
 const omelette = dish(
@@ -104,13 +104,15 @@ const keyA = `person-a|${day(0)}|dinner`;
 const keyB = `person-b|${day(0)}|dinner`;
 
 describe('one person at one meal', () => {
+  const people = [person('person-a')];
+
   it('counts what is left without the avoided item', () => {
     // A: rice 1050 + mince 1000 + cooked carrot 80 + yoghurt 120 = 2250 kcal, of which 0.4.
-    const a = mealNutrition(dinner, keyA, recipes, FOODS);
+    const a = mealNutrition(dinner, keyA, recipes, FOODS, people);
     expect(a.kcal).toBeCloseTo(900, 9);
     expect(a.protein).toBeCloseTo(0.4 * (21 + 100 + 2 + 8), 9);
     // B: 1050 + 1000 + 80 + sticks 64 = 2194 kcal, of which 0.35.
-    expect(mealNutrition(dinner, keyB, recipes, FOODS).kcal).toBeCloseTo(767.9, 9);
+    expect(mealNutrition(dinner, keyB, recipes, FOODS, people).kcal).toBeCloseTo(767.9, 9);
   });
 
   it('knows meals out, skipped and unknown ones', () => {
@@ -121,9 +123,33 @@ describe('one person at one meal', () => {
         { personId: 'person-a', date: day(2), slot: 'lunch', kind: 'skipped' },
       ],
     );
-    expect(mealNutrition(plan, `person-a|${day(1)}|lunch`, recipes, FOODS).kcal).toBe(700);
-    expect(mealNutrition(plan, `person-a|${day(2)}|lunch`, recipes, FOODS).kcal).toBe(0);
-    expect(() => mealNutrition(plan, `person-a|${day(3)}|lunch`, recipes, FOODS)).toThrow(RangeError);
+    expect(mealNutrition(plan, `person-a|${day(1)}|lunch`, recipes, FOODS, people).kcal).toBe(700);
+    expect(mealNutrition(plan, `person-a|${day(2)}|lunch`, recipes, FOODS, people).kcal).toBe(0);
+    expect(() => mealNutrition(plan, `person-a|${day(3)}|lunch`, recipes, FOODS, people)).toThrow(RangeError);
+  });
+
+  it('counts a meal out without a usable estimate as an ordinary one, without the buffer', () => {
+    // 3000 less 400 free, of which lunch has 0.3.
+    const buffered = [person('person-a', { bufferKcal: 400 })];
+    const out = (kcalAssumed?: number) =>
+      week(
+        [],
+        [
+          {
+            personId: 'person-a',
+            date: day(1),
+            slot: 'lunch',
+            kind: 'eatenOut',
+            ...(kcalAssumed !== undefined && { kcalAssumed }),
+          },
+        ],
+      );
+    const kcal = (estimate?: number) =>
+      mealNutrition(out(estimate), `person-a|${day(1)}|lunch`, recipes, FOODS, buffered).kcal;
+    expect(kcal()).toBeCloseTo(780, 9);
+    expect(kcal(NaN)).toBeCloseTo(780, 9);
+    expect(kcal(0)).toBe(0);
+    expect(() => mealNutrition(out(), `person-a|${day(1)}|lunch`, recipes, FOODS, [])).toThrow(RangeError);
   });
 
   it('stays the same for a past meal when the recipe loses its mark', () => {
@@ -137,7 +163,9 @@ describe('one person at one meal', () => {
       ),
     };
     const changed = recipeMap(unmarked);
-    expect(mealNutrition(dinner, keyB, changed, FOODS)).toEqual(mealNutrition(dinner, keyB, recipes, FOODS));
+    expect(mealNutrition(dinner, keyB, changed, FOODS, people)).toEqual(
+      mealNutrition(dinner, keyB, recipes, FOODS, people),
+    );
     const grams = (all: typeof recipes) =>
       itemsForBatch(dinner, 'b1', all, FOODS).find((item) => item.ingredientId === 'yoghurt')!.grams;
     expect(grams(changed)).toBeCloseTo(130, 9);
