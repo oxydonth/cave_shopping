@@ -3,10 +3,12 @@
 import type { Batch, Id, Keep, Meal, Problem, WeekPlan } from '../../domain/types.ts';
 import type { Portioner } from '../portions.ts';
 import { checkFreshness } from '../validate.ts';
-import { mainSlot, mayReplace } from './choose.ts';
+import { mainSlot, mayReplace, soFarWithout } from './choose.ts';
 import type { Dish, Kitchen } from './kitchen.ts';
-import { NOTHING_YET, scoreDish } from './score.ts';
+import { scoreDish } from './score.ts';
 
+/** Random replacements are varied enough. */
+const NO_MOODS = new Map<Id, number>();
 /** Rules that no answer may break. */
 const HARD: ReadonlySet<string> = new Set([
   'notFresh',
@@ -44,9 +46,18 @@ export function createJudge(kitchen: Kitchen, portioner: Portioner) {
   const { people, recipes, ingredients, open, stock, today, freezerGrams, timeLimits, cookDays } =
     kitchen.input;
   let solves = 0;
-  const judge = (draft: WeekPlan, keep: Keep): Checked => {
+  /** Everything but freshness and the freezer. */
+  const portion = (draft: WeekPlan, keep: Keep): Checked => {
     solves++;
     const { plan, problems } = portioner.solve(draft, { keep, timeLimits, cookDays });
+    const errors = problems.filter((problem) => problem.severity === 'error');
+    return { plan, errors, weight: weigh(errors) };
+  };
+  /** Weeks that are worse than `atMost` are not looked at any further. */
+  const judge = (draft: WeekPlan, keep: Keep, atMost = Infinity): Checked => {
+    const portioned = portion(draft, keep);
+    if (portioned.weight > atMost) return portioned;
+    const { plan } = portioned;
     const freshness = checkFreshness(plan, people, recipes, ingredients, {
       open,
       stock,
@@ -54,10 +65,10 @@ export function createJudge(kitchen: Kitchen, portioner: Portioner) {
       freezerGrams,
       keep,
     });
-    const errors = [...problems, ...freshness].filter((problem) => problem.severity === 'error');
+    const errors = [...portioned.errors, ...freshness.filter((problem) => problem.severity === 'error')];
     return { plan, errors, weight: weigh(errors) };
   };
-  return { judge, solves: () => solves };
+  return { portion, judge, solves: () => solves };
 }
 
 const mealsOf = (plan: WeekPlan, batchId: Id): Meal[] =>
@@ -91,7 +102,7 @@ export function repairWeek(draft: WeekPlan, options: Repair): Checked {
     const batches = now.plan.batches.map((one) =>
       one === batch ? { ...one, recipeId: dish.recipe.id, scale: 0 } : one,
     );
-    const next = judge.judge({ ...now.plan, batches }, keep);
+    const next = judge.judge({ ...now.plan, batches }, keep, now.weight);
     if (next.weight <= now.weight) now = next;
   }
   return now;
@@ -130,11 +141,12 @@ function replacement(kitchen: Kitchen, plan: WeekPlan, batch: Batch, random: () 
     .choices(slot, eaters, day)
     .filter((dish) => dish.id !== now && mayReplace(kitchen, plan.batches, plan.meals, batch, dish, own));
   if (possible.length === 0) return null;
+  const soFar = soFarWithout(kitchen, plan, batch, NO_MOODS);
   let best: Dish | null = null;
   let least = Infinity;
   for (let n = 0; n < TRIED; n++) {
     const dish = possible[Math.floor(random() * possible.length)]!;
-    const score = scoreDish(kitchen, dish, { slot, day, eaters }, NOTHING_YET, random);
+    const score = scoreDish(kitchen, dish, { slot, day, eaters }, soFar, random);
     if (score < least) {
       least = score;
       best = dish;

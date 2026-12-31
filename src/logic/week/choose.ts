@@ -1,8 +1,8 @@
 // Finds the best dish for one place in the week and remembers what the week holds so far.
-import type { Batch, Id, Meal, Slot } from '../../domain/types.ts';
+import type { Batch, Id, Meal, Slot, WeekPlan } from '../../domain/types.ts';
 import { DAYS_PER_DISH } from '../limits.ts';
 import type { Dish, Kitchen } from './kitchen.ts';
-import { roomFor, scoreDish, type Place } from './score.ts';
+import { eatenKey, roomFor, scoreDish, type Place, type SoFar } from './score.ts';
 
 /** For dinners: other days could use the dish as well, so keep it for them. Weaker in the first starts. */
 const LATER = { first: 0.5, then: 0.8, from: 2 } as const;
@@ -19,23 +19,28 @@ interface Wish extends Place {
 }
 export type Chooser = ReturnType<typeof createChooser>;
 
+export const drawMoods = (kitchen: Kitchen, random: () => number): SoFar['moodOf'] =>
+  new Map(kitchen.dishes.map((dish) => [dish.id, random()]));
+
 export function createChooser(kitchen: Kitchen, random: () => number, attempt: number) {
   const { freezerGrams } = kitchen.input;
   const used = new Map<Id, number>();
   const dinnersOf = new Map<string, number>();
-  const goods = new Set<Id>();
-  /** Days on which a person eats a dish, by `person|dish`. */
+  const bought = new Set<Id>();
+
   const daysOf = new Map<string, Set<number>>();
   const dinners = new Set<Id>();
   let room = 0;
-  const soFar = { used, dinnersOf, goods };
+  const mains = new Map<string, number>();
+  const moodOf = drawMoods(kitchen, random);
+  const soFar = { used, moodOf, mains, dinnersOf, bought, daysOf };
 
   /** Books a dish that is in the week, whoever chose it. */
   const take = (dish: Dish, place: Place): void => {
-    room += roomFor(kitchen, dish, place, goods);
-    for (const { ingredient } of kitchen.supplyOf(dish, place.day, place.slot).goods)
-      goods.add(ingredient.id);
+    room += roomFor(kitchen, dish, place, bought);
+    for (const { id } of kitchen.supplyOf(dish, place.day, place.slot).toBuy) bought.add(id);
     used.set(dish.id, (used.get(dish.id) ?? 0) + 1);
+    for (const main of dish.mains) mains.set(main, (mains.get(main) ?? 0) + 1);
     if (place.slot === 'dinner') {
       dinners.add(dish.id);
       dinnersOf.set(dish.recipe.cuisine, (dinnersOf.get(dish.recipe.cuisine) ?? 0) + 1);
@@ -43,7 +48,7 @@ export function createChooser(kitchen: Kitchen, random: () => number, attempt: n
   };
   /** Books that somebody eats a dish on a day. */
   const eat = (dish: Dish, person: number, day: number): void => {
-    const key = `${person}|${dish.id}`;
+    const key = eatenKey(person, dish);
     const days = daysOf.get(key);
     if (days) days.add(day);
     else daysOf.set(key, new Set([day]));
@@ -52,7 +57,7 @@ export function createChooser(kitchen: Kitchen, random: () => number, attempt: n
   const isRepeated = (dish: Dish, { slot, day, eaters }: Place): boolean => {
     if (slot === 'dinner' ? used.has(dish.id) : dinners.has(dish.id)) return true;
     return eaters.some((person) => {
-      const days = daysOf.get(`${person}|${dish.id}`);
+      const days = daysOf.get(eatenKey(person, dish));
       return days !== undefined && (days.has(day) || days.size >= DAYS_PER_DISH);
     });
   };
@@ -69,7 +74,7 @@ export function createChooser(kitchen: Kitchen, random: () => number, attempt: n
     let least = Infinity;
     for (const dish of kitchen.choices(slot, eaters, day, relax.time)) {
       if (isRepeated(dish, wish) || (allowed && !allowed(dish))) continue;
-      const needs = roomFor(kitchen, dish, wish, goods);
+      const needs = roomFor(kitchen, dish, wish, bought);
       if (needs > 0 && room + needs > freezerGrams && !relax.freezer) continue;
       let score = scoreDish(kitchen, dish, wish, soFar, random);
       if (later.length > 0)
@@ -95,6 +100,34 @@ export function createChooser(kitchen: Kitchen, random: () => number, attempt: n
       pick(wish, { time: false, freezer: true }) ??
       (wish.orSlow ? pick(wish, { time: true, freezer: true }) : null),
   };
+}
+
+/** What a finished week holds apart from one batch, for choosing another dish in its place. */
+export function soFarWithout(
+  kitchen: Kitchen,
+  plan: WeekPlan,
+  without: Batch,
+  moodOf: SoFar['moodOf'],
+): SoFar {
+  const used = new Map<Id, number>();
+  const bought = new Set<Id>();
+  const mains = new Map<string, number>();
+  const daysOf = new Map<string, Set<number>>();
+  const positions = new Map(kitchen.input.people.map((person, at) => [person.id, at]));
+  for (const batch of plan.batches) {
+    const dish = batch === without ? null : kitchen.dishOfBatch(batch);
+    if (!dish) continue;
+    used.set(dish.id, (used.get(dish.id) ?? 0) + 1);
+    for (const main of dish.mains) mains.set(main, (mains.get(main) ?? 0) + 1);
+    const day = Math.max(0, kitchen.dayOf(batch.cookDate));
+    for (const { id } of kitchen.supplyOf(dish, day, 'lunch').toBuy) bought.add(id);
+    for (const meal of plan.meals) {
+      if (meal.batchId !== batch.id) continue;
+      const key = eatenKey(positions.get(meal.personId) ?? -1, dish);
+      daysOf.set(key, (daysOf.get(key) ?? new Set()).add(kitchen.dayOf(meal.date)));
+    }
+  }
+  return { used, moodOf, mains, bought, daysOf, dinnersOf: new Map() };
 }
 
 /** Whether another dish may take the place of this batch without repeating itself. */

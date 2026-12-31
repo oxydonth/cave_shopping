@@ -46,6 +46,9 @@ export interface Dish {
   id: Id;
   /** By position of the person. */
   servings: Serving[];
+  /** The food that brings most of the protein, unless it is bread, oats or the like, and the heaviest
+   * vegetable or fruit; all kinds of one food together. */
+  mains: string[];
   /** Calories and protein by which rounding to whole pieces can change one meal. */
   slack: { kcal: number; protein: number };
   /** Contains a speciality item that is not at home. */
@@ -67,18 +70,15 @@ export interface Supply {
   freeze: number;
   /** Goods from the frozen aisle to buy, in bought weight. */
   goods: { ingredient: Ingredient; grams: number }[];
+  /** Everything that is not at home. */
+  toBuy: Ingredient[];
   /** Has food that keeps a few days only, and uses it in time. */
   isShortLived: boolean;
 }
 
 const SHORT_LIVED_DAYS = 3;
-const BOUGHT_ON_THE_DAY: Supply = {
-  isFresh: true,
-  garnishes: 0,
-  freeze: 0,
-  goods: [],
-  isShortLived: false,
-};
+/** Nobody tires of what comes from here. */
+const EVERYDAY_AISLES: ReadonlySet<string> = new Set(['bakery', 'grains', 'breakfast', 'baking']);
 
 export type Kitchen = ReturnType<typeof openKitchen>;
 
@@ -210,6 +210,23 @@ export function openKitchen(input: WeekInput) {
   const usual = new Set(
     people.flatMap((person) => Object.values(person.usual).map(({ recipeId }) => recipeId)),
   );
+  const mainsOf = (recipe: Recipe): string[] => {
+    const heaviest = (weightOf: (food: Ingredient, grams: number) => number): Ingredient | null => {
+      let best: Ingredient | null = null;
+      let most = 0;
+      for (const { ingredientId, grams } of recipe.items) {
+        const weight = weightOf(ingredients.get(ingredientId)!, grams);
+        if (weight <= most) continue;
+        most = weight;
+        best = ingredients.get(ingredientId)!;
+      }
+      return best;
+    };
+    const protein = heaviest((food, grams) => food.per100g.protein * grams);
+    const fresh = heaviest((food, grams) => (food.aisle === 'produce' ? grams : 0));
+    const mains = [protein && !EVERYDAY_AISLES.has(protein.aisle) ? protein : null, fresh];
+    return [...new Set(mains.flatMap((food) => (food ? [food.family ?? food.id] : [])))];
+  };
   const dishOf = (recipe: Recipe): Dish => {
     const slack = { kcal: 0, protein: 0 };
     let lacksSpeciality = false;
@@ -221,7 +238,7 @@ export function openKitchen(input: WeekInput) {
       if (ingredient.stockUp && !homeOf.has(ingredientId)) lacksSpeciality = true;
     }
     const servings = people.map((_, person) => servingOf(recipe, person));
-    return { recipe, id: dishId(recipe), servings, slack, lacksSpeciality };
+    return { recipe, id: dishId(recipe), servings, mains: mainsOf(recipe), slack, lacksSpeciality };
   };
   const dishes = [...recipes.values()]
     .filter(
@@ -246,7 +263,14 @@ export function openKitchen(input: WeekInput) {
   // ---------------------------------------------------------------- freshness
   const supplyAt = (dish: Dish, day: number, scale: number): Supply => {
     const age = daysBetween(buyDate, dates[day]!);
-    const supply: Supply = { isFresh: true, garnishes: 0, freeze: 0, goods: [], isShortLived: false };
+    const supply: Supply = {
+      isFresh: true,
+      garnishes: 0,
+      freeze: 0,
+      goods: [],
+      toBuy: [],
+      isShortLived: false,
+    };
     let kcal = 0;
     let garnishKcal = 0;
     for (const row of dish.recipe.items) {
@@ -254,6 +278,7 @@ export function openKitchen(input: WeekInput) {
       const grams = (row.grams * scale) / ingredient.edibleShare;
       kcal += ingredient.per100g.kcal * row.grams;
       if (atHome(ingredient, day, !!row.raw) >= grams) continue;
+      supply.toBuy.push(ingredient);
       const how = keeping(ingredient, !!row.raw, !!row.raw && !!row.plate && !ingredient.rawAnimal, age);
       if (how === 'no') supply.isFresh = false;
       else if (how === 'garnish') {
@@ -270,22 +295,34 @@ export function openKitchen(input: WeekInput) {
   const supplies = new Map<Dish, Supply[]>();
   /** For two servings. The dinner of the last day is bought on the next trip if need be. */
   const supplyOf = (dish: Dish, day: number, slot: Slot): Supply => {
-    if (slot === 'dinner' && day === WEEK_DAYS - 1) return BOUGHT_ON_THE_DAY;
     let byDay = supplies.get(dish);
     if (!byDay) supplies.set(dish, (byDay = []));
-    return (byDay[day] ??= supplyAt(dish, day, 1));
+    const isBoughtThen = slot === 'dinner' && day === WEEK_DAYS - 1;
+    const found = byDay[isBoughtThen ? WEEK_DAYS : day];
+    if (found) return found;
+    const supply = supplyAt(dish, day, 1);
+    if (isBoughtThen)
+      Object.assign(supply, { isFresh: true, garnishes: 0, freeze: 0, goods: [], isShortLived: false });
+    return (byDay[isBoughtThen ? WEEK_DAYS : day] = supply);
   };
 
   const limitOn = (day: number): number => input.timeLimits[weekday(dates[day]!)] ?? Infinity;
+  const chosen = new Map<string, readonly Dish[]>();
   /** Dishes that may be cooked on that day for all these people. */
-  const choices = (slot: Slot, eaters: readonly number[], day: number, anyTime = false): Dish[] =>
-    dishes.filter(
+  const choices = (slot: Slot, eaters: readonly number[], day: number, anyTime = false): readonly Dish[] => {
+    const key = `${slot}|${day}|${anyTime}|${eaters.join()}`;
+    const known = chosen.get(key);
+    if (known) return known;
+    const found = dishes.filter(
       (dish) =>
         dish.recipe.slots.includes(slot) &&
         (anyTime || dish.recipe.minutes.total <= limitOn(day)) &&
         eaters.every((person) => dish.servings[person]!.fits) &&
         supplyOf(dish, day, slot).isFresh,
     );
+    chosen.set(key, found);
+    return found;
+  };
 
   return {
     input,
