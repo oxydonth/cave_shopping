@@ -1,15 +1,22 @@
 // What has to go into the freezer and comes out of it, on the real port and the built-in dishes.
-import { describe, expect, it } from 'vitest';
-import type { DateStr, WeekPlan } from '../../domain/types.ts';
+import { act, cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { DateStr } from '../../domain/types.ts';
 import { freezerSpace } from '../../logic/place.ts';
+import { SlotsContext } from '../../app/slot-context.ts';
+import { SlotPanels } from '../../app/SlotPanels.tsx';
+import { BarOutlet } from '../base/BarOutlet.tsx';
+import { hideBar } from '../base/index.ts';
 import { openStore, setupOf } from '../fake/scenarios.ts';
 import '../list/routes.tsx';
 import { boughtActions, canFreeze, cookUses, toWrites } from '../model/inventory.ts';
 import { addDays, itemsForBatch } from '../model/logic.ts';
-import type { AppPort, Snapshot } from '../port.ts';
+import { PortProvider, type AppPort, type Snapshot } from '../port.ts';
 import { createRealPort } from '../real/port.ts';
 import { weekInput } from '../week/weekInput.ts';
 import { freezeLines, storeLine, type Line, type LineKind } from './freezing.ts';
+import stockSlot from './slot.tsx';
 
 /** A Saturday: the week that starts the next day is bought today. */
 const SHOPPING: DateStr = '2027-01-02';
@@ -76,8 +83,6 @@ async function tapAll(under: Under): Promise<void> {
   throw new Error('The card does not end');
 }
 
-const planOf = (under: Under): WeekPlan => under.port.getSnapshot().plans[0]!;
-
 /** "Mark as cooked" for the dishes of the day; returns the raw animal food that was not there. */
 async function cook({ port, day }: Under): Promise<string[]> {
   const s = port.getSnapshot();
@@ -108,6 +113,34 @@ const lotsOf = (under: Under, ingredientId: string) =>
 const LATE_MINCE = 14;
 
 const SEEDS = Array.from({ length: 16 }, (_, n) => n + 1);
+
+afterEach(() => {
+  cleanup();
+  hideBar();
+});
+
+/** Every meal of a dish with minced beef after today is eaten out. */
+async function dropMince({ port, day }: Under): Promise<void> {
+  const s = port.getSnapshot();
+  const plan = s.plans[0]!;
+  const mince = new Set(
+    plan.batches
+      .filter((b) => b.cookDate > day)
+      .filter((b) =>
+        itemsForBatch(plan, b.id, s.recipes, s.ingredients).some((i) => i.ingredientId === 'beef-mince'),
+      )
+      .map((b) => b.id),
+  );
+  const meals = plan.meals.map((m) =>
+    mince.has(m.batchId!)
+      ? { personId: m.personId, date: m.date, slot: m.slot, kind: 'eatenOut' as const }
+      : m,
+  );
+  const batches = plan.batches.filter((b) => !mince.has(b.id));
+  const guests = plan.guests.filter((g) => !mince.has(g.batchId));
+  const next = { ...plan, meals, batches, guests };
+  await port.dispatch({ opId: op(), kind: 'savePlan', plan: next, chains: [] });
+}
 
 describe('after "Done shopping"', () => {
   it('asks for nothing that was just bought, also what has to be frozen', async () => {
@@ -246,34 +279,49 @@ describe('the freezer card', () => {
     const under = await built(LATE_MINCE);
     await shop(under);
     const line = kinds(under, 'freeze').find((l) => l.ingredientId === 'beef-mince')!;
-    const plan = planOf(under);
-    const mince = new Set(
-      plan.batches
-        .filter(
-          (b) =>
-            itemsForBatch(
-              plan,
-              b.id,
-              under.port.getSnapshot().recipes,
-              under.port.getSnapshot().ingredients,
-            ).some((i) => i.ingredientId === 'beef-mince') && b.cookDate > '2027-01-03',
-        )
-        .map((b) => b.id),
-    );
-    const meals = plan.meals.map((m) =>
-      mince.has(m.batchId!)
-        ? { personId: m.personId, date: m.date, slot: m.slot, kind: 'eatenOut' as const }
-        : m,
-    );
-    const batches = plan.batches.filter((b) => !mince.has(b.id));
-    const guests = plan.guests.filter((g) => !mince.has(g.batchId));
-    await under.port.dispatch({
-      opId: op(),
-      kind: 'savePlan',
-      plan: { ...plan, meals, batches, guests },
-      chains: [],
-    });
+    await dropMince(under);
     expect(storeLine(under.port.getSnapshot(), under.day, line, op())).toBe('gone');
     expect(rowNames(under.port.getSnapshot())).toEqual([]);
+  });
+
+  it('says on its last day to use or freeze what no dish takes any more', async () => {
+    const under = await built(LATE_MINCE);
+    await shop(under);
+    await dropMince(under);
+    under.day = '2027-01-03';
+    const of = () => lines(under).filter((l) => l.ingredientId === 'beef-mince');
+    expect(of().map((l) => l.kind)).toEqual(['spare']);
+    await under.port.dispatch({ opId: op(), kind: 'saveSettings', patch: { freezerGrams: 0 } });
+    expect(of().map((l) => l.kind)).toEqual(['useToday']);
+  });
+});
+
+describe('the card on the screen', () => {
+  it('stands on the week and above the list, one tap stores it and Undo takes it back', async () => {
+    const under = await built(LATE_MINCE);
+    await shop(under);
+    const user = userEvent.setup();
+    const props = { weekStart: WEEK };
+    render(
+      <SlotsContext value={[stockSlot]}>
+        <PortProvider port={under.port} today={under.day}>
+          <SlotPanels place="WeekCard" props={props} />
+          <SlotPanels place="ListHeader" props={props} />
+          <BarOutlet />
+        </PortProvider>
+      </SlotsContext>,
+    );
+    // Words put into a text are set apart for right-to-left reading.
+    const text = /^Freeze today: .beef mince, up to 20\s% fat, [\d,.]+\sg., for .Thursday.$/;
+    expect(screen.getAllByText(text)).toHaveLength(2);
+    const was = under.port.getSnapshot().stock;
+    const button = screen.getAllByRole('button', { name: 'Frozen', description: text })[0]!;
+    await user.click(button);
+    expect(screen.queryByText(text)).toBeNull();
+    screen.getByText('Stored as frozen.');
+    expect(under.port.getSnapshot().stock).not.toEqual(was);
+    await act(() => user.click(screen.getByRole('button', { name: 'Undo' })));
+    expect(under.port.getSnapshot().stock).toEqual(was);
+    expect(screen.getAllByText(text)).toHaveLength(2);
   });
 });

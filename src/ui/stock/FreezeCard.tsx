@@ -49,7 +49,8 @@ export function FreezeCard() {
   };
 
   const text = (line: Line) => {
-    const what = `${inSentence(foodName(s.ingredients, line.ingredientId))} ${formatWeight(Math.round(line.grams))}`;
+    const food = inSentence(foodName(s.ingredients, line.ingredientId));
+    const what = `${food}, ${formatWeight(Math.round(line.grams))}`;
     const day = line.day === undefined ? '' : formatDate(line.day, 'weekday');
     switch (line.kind) {
       case 'freeze':
