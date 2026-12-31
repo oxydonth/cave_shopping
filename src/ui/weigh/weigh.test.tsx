@@ -133,6 +133,8 @@ describe('weighing', () => {
       kind: 'savePlan',
       plan: {
         ...plan,
+        // Due today: of a later pot, amounts that do not add up are set right.
+        batches: plan.batches.map((b) => (b.id === BATCH ? { ...b, cookDate: FAKE_TODAY } : b)),
         meals: plan.meals.map((m) =>
           m.batchId === BATCH && m.personId === 'person-b' ? { ...m, without: ['barberry'] } : m,
         ),

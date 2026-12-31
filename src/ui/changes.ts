@@ -1,5 +1,4 @@
-// What a `Change` does to the store of WP5. The fake port runs it on
-// `openMemorySync`, the real port will run it on the real one.
+// What a `Change` does to the store of WP5: the port runs it on whatever `Sync` it is given.
 import type { DateStr, Id, Label, WeekPlan, Write } from '../domain/types.ts';
 import { rowId, type Sync, type TableName, type Tx } from '../sync/index.ts';
 import type { SyncData } from './contract.ts';
@@ -86,7 +85,13 @@ function savePlan(tx: Tx, data: SyncData, plan: WeekPlan, chains: string[] | und
   tx.saveWeek(plan, chains ?? data.planInfo.get(plan.id)?.chains ?? []);
 }
 
-function edit(tx: Tx, data: SyncData, change: Exclude<Change, { kind: 'undo' }>, today: DateStr) {
+function edit(
+  tx: Tx,
+  data: SyncData,
+  change: Exclude<Change, { kind: 'undo' }>,
+  today: DateStr,
+  shown: WeekPlan[],
+) {
   switch (change.kind) {
     case 'savePerson':
       return savePerson(tx, data, change);
@@ -178,6 +183,7 @@ function edit(tx: Tx, data: SyncData, change: Exclude<Change, { kind: 'undo' }>,
       return tx.finishShopping(items, change.on, writes);
     }
     case 'cookBatch': {
+      for (const plan of shown) savePlan(tx, data, plan, undefined);
       const plans = data.plans;
       const done = new Set(plans.flatMap((p) => p.batches).flatMap((b) => (b.cooked ? [b.id] : [])));
       for (const { batchId, uses } of change.batches) {
@@ -211,7 +217,13 @@ function edit(tx: Tx, data: SyncData, change: Exclude<Change, { kind: 'undo' }>,
   }
 }
 
-export async function applyChange(sync: Sync, change: Change, today: DateStr): Promise<void> {
+/** `shown`: weeks to store as the screen showed them, in the same step as a `cookBatch`. */
+export async function applyChange(
+  sync: Sync,
+  change: Change,
+  today: DateStr,
+  shown: WeekPlan[] = [],
+): Promise<void> {
   if (change.kind === 'undo') {
     const reply = await sync.undo(change.of);
     if (!reply.ok) throw new UndoRefused(reply.reason);
@@ -220,7 +232,7 @@ export async function applyChange(sync: Sync, change: Change, today: DateStr): P
   const silent = change.kind === 'rows' && change.silent;
   await sync.edit(
     change.opId,
-    (tx) => edit(tx, sync.snapshot(), change, today),
+    (tx) => edit(tx, sync.snapshot(), change, today, shown),
     silent ? { silent } : undefined,
   );
 }

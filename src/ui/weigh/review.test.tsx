@@ -170,9 +170,10 @@ describe('a dish swapped under the cook', () => {
 });
 
 describe('plates', () => {
+  // The pot is due today: of a later one, amounts that do not add up are set right.
   const guests = (port: FakePort, scale: number, shares: [number, number]) =>
     change(port, (plan) => ({
-      batches: plan.batches.map((b) => (b.id === BATCH ? { ...b, scale } : b)),
+      batches: plan.batches.map((b) => (b.id === BATCH ? { ...b, scale, cookDate: FAKE_TODAY } : b)),
       meals: plan.meals.map((m) =>
         m.batchId === BATCH ? { ...m, share: shares[m.personId === 'person-a' ? 0 : 1] } : m,
       ),
