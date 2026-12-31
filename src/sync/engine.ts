@@ -17,8 +17,12 @@ const MAX_ROWS = 500;
 const MAX_BYTES = 1_000_000;
 const RETRY_FIRST = 2 * 1000;
 const RETRY_MOST = 60 * 1000;
-/** A request without an answer would hold back every later sync, and a sign-out. */
-export const SEND_LIMIT = 30 * 1000;
+/**
+ * A request without an answer would hold back every later sync. The server gives a
+ * request half a minute to arrive and a minute to take its answer, and a slow
+ * network may need both.
+ */
+export const SEND_LIMIT = 90 * 1000;
 
 /** One request to the service; it rejects when the server is not reached. */
 export type Send = (path: string, body?: object) => Promise<{ status: number; body: unknown }>;
@@ -354,17 +358,22 @@ export async function createEngine(options: EngineOptions) {
     return !def.owner || (person !== null && record.row.personId === person);
   }
 
+  /** Each gives up waiting for one request under way: at a sign-out. */
+  const waits = new Set<(why: Stop) => void>();
+
   /** `body` is made after the look at the store, from what is there then. */
   async function call(path: string, body?: () => object): Promise<{ status: number; body: unknown }> {
     // Before every send, also without a word from the tab that changed it.
     if (await store.look()) refresh();
-    if (!ours()) throw new Stop(null);
+    if (leaving || !ours()) throw new Stop(null);
     let reply;
     let late: ReturnType<typeof setTimeout> | undefined;
+    let giveUp!: (why: Stop) => void;
     try {
       reply = await Promise.race([
         send(path, body?.()),
         new Promise<never>((_, fail) => {
+          waits.add((giveUp = fail));
           late = setTimeout(() => fail(new Stop('unreachable')), sendLimit);
         }),
       ]);
@@ -372,6 +381,7 @@ export async function createEngine(options: EngineOptions) {
       throw error instanceof Stop ? error : new Stop('offline');
     } finally {
       clearTimeout(late);
+      waits.delete(giveUp);
     }
     if (reply.status === 401) {
       await keep((draft) => draft.meta({ account: 'signInAgain' }));
@@ -765,11 +775,12 @@ export async function createEngine(options: EngineOptions) {
 
     /**
      * After signing out or erasing: nothing of the account stays. Fails if it
-     * could not be erased. Other tabs are not waited for: every change of theirs
-     * asks first who is signed in.
+     * could not be erased. Neither the network nor another tab is waited for:
+     * every change of theirs asks first who is signed in.
      */
     async forget(): Promise<void> {
       leaving = true;
+      for (const fail of waits) fail(new Stop(null));
       try {
         await working.catch(() => {});
         await eraseAll();

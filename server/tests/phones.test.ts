@@ -10,6 +10,8 @@ import {
   type EngineOptions,
   type Send,
 } from '../../src/sync/engine.ts';
+import { LIMITS } from '../app/server.ts';
+import { SEND_TIMEOUT } from '../app/service.ts';
 import { mergeRow, type StoredRow } from '../../src/sync/merge.ts';
 import { AHEAD_MS, newDevice } from '../../src/sync/stamp.ts';
 import { openStore, type Store } from '../../src/sync/store.ts';
@@ -780,18 +782,39 @@ describe('signing out', () => {
     await round;
   }, 10_000);
 
-  it('waits for a request of its own only so long', async () => {
-    expect(SEND_LIMIT).toBe(30_000);
+  it('gives a request as long as the server gives it', () => {
+    expect(SEND_LIMIT).toBeGreaterThanOrEqual(LIMITS.requestTimeout + SEND_TIMEOUT);
+  });
+
+  it('does not wait for a request of its own that gets no answer', async () => {
     const s = await serve();
-    const a = await device(s, 'person-a', { sendLimit: 2 * 1000 });
+    const a = await device(s);
+    a.calls.length = 0;
     const answer = hang(a);
     const round = a.engine.sync();
+    await vi.waitFor(() => expect(a.calls.length).toBe(1));
     await a.engine.forget();
     await round;
     expect(a.engine.state().account).toBe('out');
     expect([...a.store.contents.records.keys()]).toEqual([]);
     answer();
-  }, 10_000);
+  });
+
+  it('sends nothing more of a round once it has begun', async () => {
+    const s = await serve();
+    const a = await device(s);
+    a.calls.length = 0;
+    let out: Promise<void> | undefined;
+    // Between two requests, as the first answer is stored.
+    a.changing = () => {
+      a.changing = null;
+      hang(a);
+      out = a.engine.forget();
+    };
+    await a.engine.sync();
+    await out;
+    expect(a.calls.length).toBe(1);
+  });
 
   it('says that the server does not answer where a request gets none', async () => {
     const s = await serve();
@@ -1460,7 +1483,7 @@ describe('what the app sees', () => {
     expect(await a.engine.signedIn('person-b')).toBe(false);
   });
 
-  it('erases the phone only when a sync under way has ended', async () => {
+  it('erases the phone for good while a sync is under way', async () => {
     const s = await serve();
     const [a] = await pair(s);
     let answer!: () => void;
@@ -1472,12 +1495,11 @@ describe('what the app sees', () => {
     };
     const round = a.engine.sync();
     await vi.waitFor(() => expect(a.during).toBeNull());
-    let gone = false;
-    const forgotten = a.engine.forget().then(() => (gone = true));
-    await new Promise((done) => setTimeout(done, 200));
-    expect(gone).toBe(false);
+    await a.engine.forget();
+    // What arrives only now is not stored.
     answer();
-    await Promise.all([round, forgotten]);
+    await round;
+    await a.store.look();
     expect([...a.store.contents.records.keys()]).toEqual([]);
     expect(a.engine.state().account).toBe('out');
   });
