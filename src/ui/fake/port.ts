@@ -201,8 +201,9 @@ export function createFakePort(
       return replies.changePassword === 'ok' ? sync.changePassword(current, next) : replies.changePassword;
     },
     async signOut(o) {
-      const discarded = replies.signOut === 'unsent' && o.discardUnsent;
-      if (replies.signOut !== 'ok' && !discarded) return replies.signOut;
+      const { unsent } = getSnapshot().sync;
+      const answer = replies.signOut === 'ok' && unsent > 0 ? 'unsent' : replies.signOut;
+      if (answer !== 'ok' && !(answer === 'unsent' && o.discardUnsent)) return answer;
       const reply = await sync.signOut(o);
       delete override.account;
       changed();
