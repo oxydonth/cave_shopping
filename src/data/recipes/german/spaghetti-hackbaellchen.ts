@@ -70,7 +70,7 @@ export default {
     'Brown the balls all round in {rapeseed-oil} in a wide pan, about 8 minutes, and take them out.',
     'Fry {onion} in the same pan for 4 minutes, add {garlic} and {tomato-paste} for 1 minute, then {chopped-tomatoes}, {oregano} and {salt:0.25} (more to taste).',
     'Return the balls, cover and simmer for about 12 minutes, until the centre has had 70 °C for 2 minutes, no pink is left and the juices run clear. Cut one open to see.',
-    'Boil {spaghetti} in water with {salt:0.25} (more to taste) as long as the pack says and drain.',
+    'Meanwhile boil {spaghetti} in water with {salt:0.25} (more to taste) as long as the pack says and drain.',
     'Put {parmesan}, grated, in a small bowl at the table; everyone takes what they like. Serve the pasta with the sauce and meatballs.',
     'Leftovers: into shallow boxes and the fridge within 2 hours, at 7 °C or colder, or freeze then. Keep hot food at 60 °C or more. Keep the cheese apart; reheat the rest until steaming.',
   ],

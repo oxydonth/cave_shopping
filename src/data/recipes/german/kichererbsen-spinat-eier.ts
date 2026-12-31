@@ -53,7 +53,7 @@ export default {
   steps: [
     'Dice the onion, crush the garlic, wash the spinach and rinse the chickpeas.',
     'Fry {onion} in {rapeseed-oil} for 4 minutes, add {garlic} and {cumin} for 1 minute.',
-    'Add {chopped-tomatoes}, {spinach}, {chickpeas-can}, {salt} (more to taste) and {black-pepper}. Cover and simmer for 8 minutes, stirring now and then.',
+    'Add {chopped-tomatoes}, {spinach}, {chickpeas-can}, {salt} (more to taste) and {black-pepper}. Cover and simmer for 3 minutes until the spinach wilts, then boil uncovered for about 4 minutes, until most of the liquid has gone.',
     'Make four hollows, break {egg} into them, cover and cook for about 6 minutes, until whites and yolks are set all the way through.',
     'Leftovers: fill shallow boxes and get them into the fridge within 2 hours, at 7 °C or colder. Until then or at the table, hot food stays at 60 °C or more. Reheat until steaming.',
   ],

@@ -638,7 +638,7 @@ export const expected: Expected = {
       ['black-pepper', 0.5],
     ],
     band: [560, 650],
-    minutes: { active: 30, total: 35 },
+    minutes: { active: 35, total: 45 },
     leftovers: { days: 1, freezable: false },
     labels: ['egg'],
     cookEarly: false,
