@@ -1,0 +1,114 @@
+// What makes one dish better than another at a place in the week. Lower is better. Only wishes are
+// weighed here; whether a dish may be served at all is decided in kitchen.ts and by the validator.
+import type { Id, Slot } from '../../domain/types.ts';
+import { plannedKcal } from '../limits.ts';
+import { choosePacks, packsTotal } from '../packs.ts';
+import { freezerSpace } from '../place.ts';
+import type { Dish, Kitchen } from './kitchen.ts';
+
+const WEIGHT = {
+  random: 0.6,
+  /** Each time the dish is in the week already. */
+  used: 2,
+  /** Calories out of reach, as a part of what the meal should bring. */
+  kcalMissed: 4,
+  proteinMissed: 1.5,
+  recent: 1,
+  speciality: 0.5,
+  leftOut: 0.1,
+  rating: 0.5,
+  prefer: 0.6,
+  cuisine: 0.5,
+  /** Food that keeps a few days only belongs to the first days. */
+  shortLived: 1,
+  garnish: 0.6,
+  freezing: 1.2,
+  freezingPerKg: 2,
+  goods: 0.45,
+  goodsPerKg: 1.5,
+} as const;
+/** Dinners of one cuisine before another one is preferred. */
+const DINNERS_OF_ONE_CUISINE = 4;
+/** A dinner that is also eaten the next day needs more than one meal's food. */
+const LEFTOVER_FACTOR = 1.7;
+
+export interface Place {
+  slot: Slot;
+  day: number;
+  eaters: readonly number[];
+}
+/** What the week holds so far. */
+export interface SoFar {
+  used: ReadonlyMap<Id, number>;
+  dinnersOf: ReadonlyMap<string, number>;
+  /** Frozen goods that are bought anyway. */
+  goods: ReadonlySet<Id>;
+}
+export const NOTHING_YET: SoFar = { used: new Map(), dinnersOf: new Map(), goods: new Set() };
+
+export function scoreDish(
+  kitchen: Kitchen,
+  dish: Dish,
+  { slot, day, eaters }: Place,
+  soFar: SoFar,
+  random: () => number,
+): number {
+  const { people, recentRecipes, ratings, prefer } = kitchen.input;
+  let score = WEIGHT.random * random() + WEIGHT.used * (soFar.used.get(dish.id) ?? 0);
+  if (recentRecipes.includes(dish.id)) score += WEIGHT.recent;
+  if (dish.lacksSpeciality) score += WEIGHT.speciality;
+  score -= WEIGHT.rating * (ratings[dish.id] ?? 0) + WEIGHT.prefer * (prefer?.[dish.id] ?? 0);
+  if (slot === 'dinner' && (soFar.dinnersOf.get(dish.recipe.cuisine) ?? 0) >= DINNERS_OF_ONE_CUISINE)
+    score += WEIGHT.cuisine;
+
+  for (const at of eaters) {
+    const serving = dish.servings[at]!;
+    const target = kitchen.targetOf(at, day, slot);
+    const missed = Math.max(0, target - serving.max[slot], serving.min[slot] - target);
+    score += (WEIGHT.kcalMissed * missed) / target;
+    const person = people[at]!;
+    const needed = person.proteinMinG / plannedKcal(person);
+    const density = serving.kcal > 0 ? serving.protein / serving.kcal : 0;
+    if (density < needed) score += (WEIGHT.proteinMissed * (needed - density)) / needed;
+    score += WEIGHT.leftOut * serving.leftOut;
+  }
+
+  const supply = kitchen.supplyOf(dish, day, slot);
+  if (supply.isShortLived) score -= WEIGHT.shortLived;
+  score += WEIGHT.garnish * supply.garnishes;
+  if (supply.freeze > 0) score += WEIGHT.freezing + (WEIGHT.freezingPerKg * supply.freeze) / 1000;
+  const goods = goodsRoom(dish, 1, kitchen, day, slot, soFar.goods);
+  if (goods > 0) score += WEIGHT.goods + (WEIGHT.goodsPerKg * goods) / 1000;
+  return score;
+}
+
+/** Room for the packs of frozen goods that have to be bought for it. */
+function goodsRoom(
+  dish: Dish,
+  scale: number,
+  kitchen: Kitchen,
+  day: number,
+  slot: Slot,
+  bought: ReadonlySet<Id>,
+): number {
+  return kitchen
+    .supplyOf(dish, day, slot)
+    .goods.filter(({ ingredient }) => !bought.has(ingredient.id))
+    .reduce(
+      (sum, { ingredient, grams }) =>
+        sum + freezerSpace(ingredient, packsTotal(choosePacks(Math.max(1, grams * scale), ingredient.packs))),
+      0,
+    );
+}
+
+/** About how much room in the freezer the dish takes for these people. */
+export function roomFor(kitchen: Kitchen, dish: Dish, place: Place, bought: ReadonlySet<Id>): number {
+  const { slot, day, eaters } = place;
+  const kcal = eaters.reduce((sum, at) => sum + kitchen.targetOf(at, day, slot), 0);
+  const perScale = 2 * Math.max(1, ...eaters.map((at) => dish.servings[at]!.kcal));
+  const isTwice = slot === 'dinner' && dish.recipe.leftovers.days > 0;
+  const scale = (kcal / perScale) * (isTwice ? LEFTOVER_FACTOR : 1);
+  return (
+    kitchen.supplyOf(dish, day, slot).freeze * scale + goodsRoom(dish, scale, kitchen, day, slot, bought)
+  );
+}
