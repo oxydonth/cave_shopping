@@ -27,8 +27,14 @@ export interface Database {
  */
 export const QUERY_TIMEOUT = 35_000;
 
+/**
+ * A connection that only listens can go silent without ending: it is asked `every`
+ * so often, and given up where no answer comes within `limit`.
+ */
+export const SIGN_OF_LIFE = { every: 25 * 1000, limit: 10 * 1000 };
+
 /** What is not given here comes from the PG* variables. */
-export function openDatabase(config: pg.PoolConfig): Database {
+export function openDatabase(config: pg.PoolConfig, sign = SIGN_OF_LIFE): Database {
   const pool = new pg.Pool({
     max: 5,
     connectionTimeoutMillis: 5_000,
@@ -91,9 +97,11 @@ export function openDatabase(config: pg.PoolConfig): Database {
       ...config,
     });
     let open = true;
+    let beat: ReturnType<typeof setInterval> | undefined;
     const gone = () => {
       if (!open) return;
       open = false;
+      clearInterval(beat);
       lost();
       client.end().catch(() => {});
     };
@@ -109,8 +117,21 @@ export function openDatabase(config: pg.PoolConfig): Database {
       (error as { code?: string }).code ??= '08006';
       throw error;
     }
+    let asking = false;
+    const ask = () => {
+      if (asking) return;
+      asking = true;
+      const late = setTimeout(gone, sign.limit);
+      client
+        .query('select 1')
+        .then(() => (asking = false), gone)
+        .finally(() => clearTimeout(late));
+    };
+    // It may have ended just now: then nothing would stop the asking.
+    if (open) beat = setInterval(ask, sign.every);
     return async () => {
       open = false;
+      clearInterval(beat);
       await client.end();
     };
   }

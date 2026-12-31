@@ -1,11 +1,13 @@
 // privacy: sample-data
 // `/api/live`: who is told of what, how a stream ends and what it may hold.
-import { request, type IncomingHttpHeaders } from 'node:http';
+import { EventEmitter } from 'node:events';
+import { request, type IncomingHttpHeaders, type ServerResponse } from 'node:http';
 import { connect, createServer, type AddressInfo, type Socket } from 'node:net';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { rowId } from '../../src/sync/ids.ts';
-import { openDatabase } from '../app/database.ts';
-import { isFor, LIVE_ALL, LIVE_EACH } from '../app/live.ts';
+import { openDatabase, type Database } from '../app/database.ts';
+import { createLive, isFor, LIVE_ALL, LIVE_EACH, type Watcher } from '../app/live.ts';
+import { Busy } from '../app/password.ts';
 import { LIMITS } from '../app/server.ts';
 import { call, closeServed, open, passwordOf, phone, prepareServed, serve, wrapping } from './served.ts';
 import type { Phone, Served, Wrap } from './served.ts';
@@ -65,6 +67,16 @@ function watch(s: Served, from: Phone): Promise<Watching> {
     open.push(async () => void asked.destroy());
   });
 }
+
+/** Asks for a file and takes nothing of it but the first piece, which tells the status. */
+const unreadBy = (s: Served, from: Phone) => async () => {
+  const socket = connect(s.port, '127.0.0.1');
+  open.push(async () => void socket.destroy());
+  socket.write(`GET /big HTTP/1.1\r\nhost: test\r\ntailscale-user-login: ${from.login}\r\n\r\n`);
+  const [first] = await new Promise<Buffer[]>((done) => socket.once('data', (part) => done([part])));
+  socket.pause();
+  return first!.toString().slice(0, 'HTTP/1.1 200'.length);
+};
 
 const signals = (...streams: Watching[]) => streams.map((stream) => stream.signals());
 const soon = { timeout: 1_000, interval: 20 };
@@ -185,7 +197,7 @@ describe('the live stream', () => {
   it('takes none of the places of requests and answers, and outlasts their times', async () => {
     const times = { ...LIMITS, requestTimeout: 1_000, headersTimeout: 500, connectionsCheckingInterval: 100 };
     // An answer of 4 MB, more than a reader that takes nothing is sent.
-    const large = (_: unknown, response: import('node:http').ServerResponse) =>
+    const large = (_: unknown, response: ServerResponse) =>
       void response.writeHead(200).end(Buffer.alloc(4 * 1024 * 1024));
     const s = await serve({ sendTimeout: 800, files: large }, undefined, times);
     const a = await signedIn(s, 'person-a');
@@ -199,17 +211,58 @@ describe('the live stream', () => {
     const slow = await serve({ files: large });
     const from = await signedIn(slow, 'person-a');
     for (let i = 0; i < LIVE_EACH; i++) await watch(slow, from);
-    const unread = async () => {
-      const socket = connect(slow.port, '127.0.0.1');
-      open.push(async () => void socket.destroy());
-      socket.write(`GET /big HTTP/1.1\r\nhost: test\r\ntailscale-user-login: ${from.login}\r\n\r\n`);
-      const [first] = await new Promise<Buffer[]>((done) => socket.once('data', (part) => done([part])));
-      socket.pause();
-      return first!.toString().slice(0, 'HTTP/1.1 200'.length);
-    };
+    const unread = unreadBy(slow, from);
     const statuses: string[] = [];
     for (let i = 0; i < 25; i++) statuses.push(await unread());
     expect(statuses).toEqual([...Array(24).fill('HTTP/1.1 200'), 'HTTP/1.1 503']);
+  }, 30_000);
+
+  it('ends a stream whose session is gone before it is told of the household', async () => {
+    const s = await serve();
+    const a = await signedIn(s, 'person-a');
+    const b = await signedIn(s, 'person-b');
+    const stream = await watch(s, a);
+    await push(s, b, pot());
+    await expect.poll(() => stream.signals(), soon).toBe(1);
+    // Ended without a word, and long before the next beat.
+    await s.w.db.query(
+      'delete from private.sessions where user_id = (select id from private.accounts where name = $1)',
+      ['person-a'],
+    );
+    await push(s, b, pot());
+    await expect.poll(() => stream.over(), soon).toBe(true);
+    expect(stream.signals()).toBe(1);
+  });
+
+  it('frees the place of an answer once where the phone leaves while the stream opens', async () => {
+    let begin = () => {};
+    let asked = false;
+    const wrap: Wrap = (database) => ({
+      ...wrapping((transaction) => transaction)(database),
+      listen: (...args) => {
+        asked = true;
+        return new Promise((done) => (begin = () => done(database.listen(...args))));
+      },
+    });
+    // An answer of 4 MB, more than a reader that takes nothing is sent.
+    const large = (_: unknown, response: ServerResponse) =>
+      void response.writeHead(200).end(Buffer.alloc(4 * 1024 * 1024));
+    const s = await serve({ files: large }, wrap);
+    const a = await signedIn(s, 'person-a');
+    const unread = unreadBy(s, a);
+    expect(await unread()).toBe('HTTP/1.1 200');
+    const headers = { 'tailscale-user-login': a.login, cookie: `__Host-caveshop=${a.cookie}` };
+    const options = { host: '127.0.0.1', port: s.port, path: '/api/live', headers, agent: false };
+    const left = request(options).on('error', () => {});
+    left.end();
+    await expect.poll(() => asked, soon).toBe(true);
+    left.destroy();
+    await new Promise((done) => setTimeout(done, 200));
+    begin();
+    await new Promise((done) => setTimeout(done, 200));
+    const statuses: string[] = [];
+    for (let i = 0; i < 24; i++) statuses.push(await unread());
+    expect(statuses).toEqual([...Array(23).fill('HTTP/1.1 200'), 'HTTP/1.1 503']);
   }, 30_000);
 
   it('listens anew once the connection for it is lost, and says so where it gets none', async () => {
@@ -246,6 +299,112 @@ describe('the live stream', () => {
   });
 });
 
+// The streams by themselves ---------------------------------------------------------
+
+/** The end of a stream as the service holds it: what was written, and no phone. */
+function reader() {
+  const said: string[] = [];
+  const socket = Object.assign(new EventEmitter(), { destroyed: false });
+  const made = Object.assign(new EventEmitter(), {
+    socket,
+    destroyed: false,
+    ended: false,
+    writableLength: 0,
+    writeHead: () => {},
+    write: (text: string) => void said.push(text),
+    end: () => void (made.ended = true),
+    destroy: () => void (made.destroyed = true),
+  });
+  return { said, made, response: made as unknown as ServerResponse };
+}
+
+/** A database of which only the listening is asked for. */
+function listeningOnly() {
+  const db = {
+    listens: 0,
+    stopped: 0,
+    hear: (() => {}) as (signal: string) => void,
+    /** Lets a listening that was asked for begin. */
+    begin: () => {},
+    database: undefined as unknown as Database,
+  };
+  db.database = {
+    listen: (...[, heard]: Parameters<Database['listen']>) => {
+      db.listens++;
+      db.hear = heard;
+      return new Promise((done) => (db.begin = () => done(async () => void db.stopped++)));
+    },
+  } as unknown as Database;
+  return db;
+}
+
+describe('the streams by themselves', () => {
+  const own: Watcher = { householdId: 'h', personId: 'p' };
+  const asked = async () => own;
+
+  async function streams(who: (() => Promise<Watcher | null>)[], askLimit?: number) {
+    const db = listeningOnly();
+    const live = createLive(db.database, 60_000, askLimit);
+    open.push(() => live.close());
+    const readers = [];
+    for (const [i, ask] of who.entries()) {
+      const r = reader();
+      const opened = live.open(`login ${i}`, r.response, ask, {});
+      db.begin();
+      await opened;
+      readers.push(r);
+    }
+    return { db, live, readers };
+  }
+
+  it('asks each on its own, and ends one that is not answered for in time', async () => {
+    let gone = false;
+    const hang = () => new Promise<never>(() => {});
+    const { db, readers } = await streams([hang, async () => (gone ? null : own)], 2 * 1000);
+    const [hung, other] = readers;
+    db.hear('household:h');
+    await expect.poll(() => other!.said.at(-1), soon).toBe('data:\n\n');
+    gone = true;
+    // Told while the first is still being asked after.
+    db.hear('sessions');
+    await expect.poll(() => other!.made.ended, soon).toBe(true);
+    expect(hung!.made.ended).toBe(false);
+    await expect.poll(() => hung!.made.ended, { timeout: 4_000 }).toBe(true);
+    expect(hung!.said).toEqual([':\n\n']);
+  });
+
+  it('ends one within a second where nothing answers for it', async () => {
+    const { db, readers } = await streams([() => new Promise<never>(() => {})]);
+    db.hear('sessions');
+    await expect.poll(() => readers[0]!.made.ended, soon).toBe(true);
+  });
+
+  it('cuts off a reader that takes nothing', async () => {
+    const { db, readers } = await streams([asked, asked]);
+    const [slow, fine] = readers;
+    slow!.made.writableLength = 2 * 1000;
+    db.hear('household:h');
+    await expect.poll(() => slow!.made.destroyed, soon).toBe(true);
+    await expect.poll(() => fine!.said.length, soon).toBe(2);
+    expect([slow!.said.length, fine!.made.destroyed]).toEqual([1, false]);
+  });
+
+  it('listens no more once closed, also where it was about to', async () => {
+    const db = listeningOnly();
+    const live = createLive(db.database);
+    const before = reader();
+    const opening = live.open('login', before.response, asked, {});
+    const closing = live.close();
+    db.begin();
+    await expect(opening).rejects.toBeInstanceOf(Busy);
+    await closing;
+    expect([db.listens, db.stopped]).toEqual([1, 1]);
+    await expect(live.open('login', reader().response, asked, {})).rejects.toBeInstanceOf(Busy);
+    expect(db.listens).toBe(1);
+    expect(before.said).toEqual([]);
+  });
+});
+
 // The connection that listens ------------------------------------------------------
 
 /** One message of PostgreSQL's protocol. */
@@ -258,11 +417,13 @@ function message(type: string, ...parts: Buffer[]): Buffer {
 }
 
 describe('the connection that listens', () => {
-  it('hears the signals, and tells once that it is gone', async () => {
+  /** Only as much of PostgreSQL as a connection that listens needs. */
+  async function postgres(sign?: { every: number; limit: number }) {
     const said: string[] = [];
-    let server: Socket | null = null;
+    const fake = { said, silent: false, socket: null as Socket | null };
     const listener = createServer((socket) => {
-      server = socket;
+      fake.socket = socket;
+      socket.on('error', () => {});
       socket.on('data', (data) => {
         const ready = message('Z', Buffer.from('I'));
         if (data[0] !== 'Q'.charCodeAt(0)) {
@@ -271,16 +432,22 @@ describe('the connection that listens', () => {
           return;
         }
         said.push(data.subarray(5, -1).toString());
-        socket.write(Buffer.concat([message('C', Buffer.from('LISTEN\0')), ready]));
+        if (!fake.silent) socket.write(Buffer.concat([message('C', Buffer.from('LISTEN\0')), ready]));
       });
     });
     await new Promise<void>((done) => listener.listen(0, '127.0.0.1', done));
     open.push(async () => {
-      server?.destroy();
+      fake.socket?.destroy();
       listener.close();
     });
-    const database = openDatabase({ host: '127.0.0.1', port: (listener.address() as AddressInfo).port });
+    const port = (listener.address() as AddressInfo).port;
+    const database = openDatabase({ host: '127.0.0.1', port }, sign);
     open.push(() => database.close());
+    return { fake, database };
+  }
+
+  it('hears the signals, and tells once that it is gone', async () => {
+    const { fake, database } = await postgres();
     const heard: string[] = [];
     let lost = 0;
     await database.listen(
@@ -288,11 +455,29 @@ describe('the connection that listens', () => {
       (payload) => heard.push(payload),
       () => lost++,
     );
-    expect(said).toEqual(['listen caveshop']);
-    server!.write(message('A', Buffer.alloc(4), Buffer.from('caveshop\0sessions\0')));
+    expect(fake.said).toEqual(['listen caveshop']);
+    fake.socket!.write(message('A', Buffer.alloc(4), Buffer.from('caveshop\0sessions\0')));
     await expect.poll(() => heard, soon).toEqual(['sessions']);
     expect(lost).toBe(0);
-    server!.destroy();
+    fake.socket!.destroy();
     await expect.poll(() => lost, soon).toBe(1);
+  });
+
+  it('gives up a connection that went silent without ending', async () => {
+    const { fake, database } = await postgres({ every: 50, limit: 250 });
+    let lost = 0;
+    const stop = await database.listen(
+      'caveshop',
+      () => {},
+      () => lost++,
+    );
+    // Answered, it is asked again and again.
+    await expect.poll(() => fake.said.filter((sql) => sql === 'select 1').length, soon).toBeGreaterThan(2);
+    expect(lost).toBe(0);
+    fake.silent = true;
+    await expect.poll(() => lost, soon).toBe(1);
+    await stop();
+    await expect.poll(() => fake.socket!.destroyed, soon).toBe(true);
+    expect(lost).toBe(1);
   });
 });

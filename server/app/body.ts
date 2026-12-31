@@ -21,7 +21,11 @@ export function room(all: number, each: number): (who: string) => () => void {
     if (total >= all || mine >= each) throw new Busy();
     total++;
     held.set(who, mine + 1);
+    let taken = true;
     return () => {
+      // Told of an end twice, it frees one place.
+      if (!taken) return;
+      taken = false;
       total--;
       const left = held.get(who)! - 1;
       if (left > 0) held.set(who, left);
