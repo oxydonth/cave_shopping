@@ -5,7 +5,7 @@ import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLang } from '../../i18n/lang.ts';
-import { hideBar } from '../base/index.ts';
+import { hideBar, showBar } from '../base/index.ts';
 import { createFakePort, FAKE_TODAY, type FakePort } from '../fake/index.tsx';
 import { PortProvider } from '../port.ts';
 import slot from '../slot.tsx';
@@ -265,6 +265,12 @@ describe('data and account', () => {
     expect(port.getSnapshot().sync.account).toBe('in');
     await press('Sign out and lose them');
     expect(port.getSnapshot().sync.account).toBe('out');
+  });
+
+  it('shows no "Undo" beside deleting', async () => {
+    showBar({ message: 'Saved.', undo: 'x' });
+    show(createFakePort(), '/account/delete');
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull());
   });
 
   it('deletes only after a second page and the own password', async () => {

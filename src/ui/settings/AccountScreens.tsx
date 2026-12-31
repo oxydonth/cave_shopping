@@ -1,8 +1,8 @@
 // Password, signing out and deleting everything: the pages that need the home server.
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { t, tn } from '../../i18n/index.ts';
-import { Button, Screen, showBar } from '../base/index.ts';
+import { Button, hideBar, Screen, showBar } from '../base/index.ts';
 import { clearStart } from '../start/progress.ts';
 import { START_PATH } from '../paths.ts';
 import { usePort, useSnapshot, type Reply } from '../port.ts';
@@ -139,6 +139,9 @@ export function DeleteScreen() {
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const { refusal, refuse, left, waiting } = useRefusal();
+
+  // "Undo" of an earlier change must not stand beside a step that has none.
+  useEffect(hideBar, []);
 
   const submit = async () => {
     setTried(true);

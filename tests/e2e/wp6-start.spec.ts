@@ -187,3 +187,110 @@ for (const phone of PHONES) {
     }
   });
 }
+
+/** Tab until the focus is on this control. */
+async function tabTo(page: Page, name: RegExp) {
+  for (let i = 0; i < 40; i++) {
+    const at = await page.evaluate(() => {
+      const el = document.activeElement as HTMLInputElement | null;
+      return (el?.getAttribute('aria-label') ?? el?.labels?.[0]?.textContent ?? el?.textContent ?? '').trim();
+    });
+    if (name.test(at.replace(/[\u2066-\u2069]/g, ''))) return;
+    await page.keyboard.press('Tab');
+  }
+  throw new Error(`not reached with Tab: ${name}`);
+}
+
+test('the first start works with the keyboard alone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await open(page, 'start', { scenario: 'firstStart' });
+  const heading = page.getByRole('heading', { level: 1 });
+  await tabTo(page, /^Name for signing in/);
+  await page.keyboard.type('robin');
+  await tabTo(page, /^Password/);
+  await page.keyboard.type(['any', 'word'].join('-'));
+  await page.keyboard.press('Enter');
+  await expect(heading).toHaveText('I am…');
+  await tabTo(page, /^Robin$/);
+  await page.keyboard.press('Space');
+  await tabTo(page, /^I am Robin/);
+  await page.keyboard.press('Enter');
+  await expect(heading).toContainText('how much do you eat');
+  await expect(heading).toBeFocused();
+  await tabTo(page, /^Calories a day/);
+  await page.keyboard.type('2300');
+  await page.keyboard.press('Enter');
+  await expect(heading).toContainText('Kim');
+  await expect(heading).toBeFocused();
+  await tabTo(page, /^Calories a day/);
+  await page.keyboard.type('1900');
+  await page.keyboard.press('Enter');
+  await expect(heading).toContainText('What must');
+  await tabTo(page, /^Alcohol/);
+  await page.keyboard.press('Space');
+  const sheet = page.getByRole('dialog', { name: 'Avoid vinegar too?' });
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole('checkbox', { name: /^Alcohol/ })).toBeChecked();
+  await tabTo(page, /^Next$/);
+  await page.keyboard.press('Enter');
+  await expect(heading).toContainText('Kim');
+});
+
+for (const phone of PHONES) {
+  test(`sheets and rarer states fit ${phone.name}`, async ({ page }) => {
+    const de = phone.lang === 'de';
+    const say = (en: string, german: string) => (de ? german : en);
+    const button = (en: string, german: string) =>
+      page.getByRole('button', { name: say(en, german), exact: true });
+    await page.emulateMedia({ colorScheme: phone.colorScheme, reducedMotion: 'reduce' });
+    await page.setViewportSize(phone);
+    const look = async (name: string) => {
+      await shot(page, `more-${phone.name}-${name}`);
+      expect.soft(await faults(page), name).toEqual([]);
+    };
+    const at = (route: string, scenario = 'week') =>
+      open(page, route, { scenario, text: phone.text, lang: phone.lang });
+
+    await at('settings/person/person-b/rules');
+    await page.getByRole('checkbox', { name: say('Alcohol', 'Alkohol') }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await look('vinegar');
+
+    await at('settings/person/person-a/usual');
+    await page.getByRole('button', { name: say('Breakfast', 'Frühstück') }).click();
+    await page.getByRole('dialog').getByLabel(say('Every day', 'Jeden Tag')).selectOption({ index: 1 });
+    await look('usual');
+
+    await at('settings/household/pots');
+    await button('Add a pot', 'Topf hinzufügen').click();
+    await button('Save', 'Speichern').click();
+    await look('pot');
+
+    await at('settings/person/person-a/target');
+    await page.getByLabel(say('Calories a day', 'Kalorien am Tag')).fill('1100');
+    await button('Save', 'Speichern').click();
+    await look('low');
+    await button('Save', 'Speichern').click();
+    await expect(
+      page.getByRole('button', { name: say('Update this week?', 'Diese Woche anpassen?') }),
+    ).toBeVisible();
+    await look('saved');
+
+    await at('settings/account/delete');
+    await button('Go on to deleting', 'Weiter zum Löschen').click();
+    await button('Delete all data now', 'Jetzt alle Daten löschen').click();
+    await look('delete');
+
+    await at('start', 'newHousehold');
+    await page.getByLabel(say('Name for signing in', 'Name zum Anmelden')).fill('robin');
+    await page.getByLabel(say('Password', 'Passwort'), { exact: true }).fill(['any', 'word'].join('-'));
+    await button('Sign in', 'Anmelden').click();
+    await button('Next', 'Weiter').click();
+    await look('names');
+
+    await at('start', 'signInAgain');
+    await look('again');
+  });
+}
