@@ -13,6 +13,9 @@ import type { Status } from './status.ts';
 
 const SESSION_SECONDS = 180 * 86_400;
 
+/** How long a reader has to take an answer, before the connection is cut. */
+export const SEND_TIMEOUT = 60_000;
+
 export interface Options {
   database: Database;
   /** The one address the app is opened at. */
@@ -29,6 +32,8 @@ export interface Options {
   /** Replaced by the tests, which break it on purpose. */
   places?: Places;
   rules?: Partial<Rules>;
+  /** `SEND_TIMEOUT`, shorter in tests. */
+  sendTimeout?: number;
   /** Everything outside /api/. */
   files: (request: IncomingMessage, response: ServerResponse) => void;
 }
@@ -66,6 +71,8 @@ export function createService(options: Options) {
   // Requests at work, and bodies of many rows: a phone sends those one at a time.
   const atWork = room(32, 4);
   const largeRoom = room(2, 1);
+  // Answers on their way: a reader that is slow, or takes nothing, holds them.
+  const sending = room(96, 24);
   const headers = options.headers ?? [];
   let safe = false;
 
@@ -80,6 +87,26 @@ export function createService(options: Options) {
     if (found!.open) options.unsafe();
     else safe = true;
     return safe;
+  }
+
+  /** Counts an answer until it is gone. Throws `Busy` for one too many. */
+  function count(request: IncomingMessage, response: ServerResponse): void {
+    const free = sending(rules.login(request) ?? '');
+    const { socket } = request;
+    const gone = () => {
+      response.off('close', gone);
+      socket.off('close', gone);
+      free();
+    };
+    response.once('close', gone);
+    // One waiting behind another on a connection that ends is not told itself.
+    socket.once('close', gone);
+  }
+
+  /** Cuts off who does not take the answer in time. */
+  function inTime(response: ServerResponse): void {
+    const late = setTimeout(() => response.destroy(), options.sendTimeout ?? SEND_TIMEOUT);
+    response.once('close', () => clearTimeout(late));
   }
 
   const cookie = (value: string, seconds: number) =>
@@ -181,12 +208,14 @@ export function createService(options: Options) {
       const made = await answer(request, path, done);
       if (made.set !== null) response.setHeader('Set-Cookie', made.set);
       close();
+      inTime(response);
       send(response, made.status, common, JSON.stringify(made.body));
     } catch (error) {
       const { status, code, state } = refusalOf(error);
       const known = API.some((r) => r.path === path) ? path : 'unknown';
       log(`${known} ${status}${state ? ` ${state}` : ''}`);
       close();
+      inTime(response);
       send(response, status, common, JSON.stringify({ error: code }));
     } finally {
       for (const free of done) free();
@@ -197,13 +226,23 @@ export function createService(options: Options) {
     check,
     handle(request: IncomingMessage, response: ServerResponse): void {
       const path = requestPath(request);
-      if (path !== null && (path === '/api' || path.startsWith('/api/'))) {
+      const forApi = path !== null && (path === '/api' || path.startsWith('/api/'));
+      try {
+        count(request, response);
+      } catch {
+        log(`${forApi ? 'api' : 'file'} 503`);
+        const common = { ...headersFor(headers, path ?? '/'), ...rules.headers, Connection: 'close' };
+        send(response, 503, common, JSON.stringify({ error: 'busy' }));
+        return;
+      }
+      if (forApi) {
         void api(request, response, path);
         return;
       }
       // Nothing outside /api/ takes a body: one that comes is not read.
       const { 'content-length': length, 'transfer-encoding': encoding } = request.headers;
       if (encoding !== undefined || Number(length) > 0) response.shouldKeepAlive = false;
+      inTime(response);
       const outside = OUTSIDE.find((r) => r.path === path);
       (outside?.handle ?? options.files)(request, response);
     },

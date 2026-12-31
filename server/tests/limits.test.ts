@@ -9,8 +9,10 @@ import { connect, createServer, type AddressInfo, type Server, type Socket } fro
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { createStaticHandler, listFiles } from '../../tools/build/static.ts';
 import { openDatabase } from '../app/database.ts';
 import { appServer, LIMITS } from '../app/server.ts';
+import { SEND_TIMEOUT } from '../app/service.ts';
 import {
   call,
   closeServed,
@@ -219,6 +221,80 @@ async function listening(handle: (socket: Socket) => void): Promise<number> {
 
 const MB = 1024 * 1024;
 
+/** A request whose answer is never read. */
+function deaf(port: number, target: string, login: string, more: string[] = [], body = '') {
+  const socket = connect(port, '127.0.0.1');
+  socket.on('error', () => {});
+  const lines = [`${body ? 'POST' : 'GET'} ${target} HTTP/1.1`, 'host: test'];
+  socket.write([...lines, `tailscale-user-login: ${login}`, ...more, '', body].join('\r\n'));
+  socket.pause();
+  open.push(async () => void socket.destroy());
+  return socket;
+}
+
+/** The status of a GET, without keeping what is sent. */
+const got = (port: number, target: string, login: string) =>
+  new Promise<number>((resolve, reject) => {
+    const headers = { 'tailscale-user-login': login };
+    const sent = request({ host: '127.0.0.1', port, path: target, headers, agent: false }, (response) => {
+      response.resume();
+      resolve(response.statusCode!);
+    });
+    sent.on('error', reject);
+    sent.end();
+  });
+
+/** A service whose files are one large one and a small one. */
+async function withFiles(over: Parameters<typeof serve>[0] = {}, wrap?: Parameters<typeof serve>[1]) {
+  const root = mkdtempSync(path.join(tmpdir(), 'files-'));
+  open.push(async () => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(path.join(root, 'big.js'), Buffer.alloc(8 * MB, 'x'));
+  writeFileSync(path.join(root, 'index.html'), '<!doctype html>');
+  const config = { format: 1 as const, release: '0.0.0' };
+  const files = createStaticHandler({ files: listFiles(root), rules: [], config });
+  return serve({ files, ...over }, wrap);
+}
+
+describe('a reader that takes nothing', () => {
+  it('keeps only so many answers of one network account on their way', async () => {
+    const s = await withFiles();
+    for (let i = 0; i < 24; i++) deaf(s.port, '/big.js', 'one');
+    await expect.poll(() => got(s.port, '/', 'one')).toBe(503);
+    expect(await got(s.port, '/api/me', 'one')).toBe(503);
+    expect(await got(s.port, '/', 'two')).toBe(200);
+  });
+
+  it('is cut off after a minute, and its places are free again', async () => {
+    expect(SEND_TIMEOUT).toBe(60_000);
+    const s = await withFiles({ sendTimeout: 1_500 });
+    for (let i = 0; i < 24; i++) deaf(s.port, '/big.js', 'one');
+    await expect.poll(() => got(s.port, '/', 'one')).toBe(503);
+    await expect.poll(() => got(s.port, '/', 'one'), { timeout: 5_000 }).toBe(200);
+  }, 10_000);
+
+  it('is cut off also where it asked the database', async () => {
+    const large = wrapping(
+      (transaction) => (fn) =>
+        transaction((query) =>
+          fn(async <T>(sql: string, values?: unknown[]) =>
+            sql.includes('public.pull') ? ([{ r: { a: 'x'.repeat(8 * MB) } }] as T[]) : query<T>(sql, values),
+          ),
+        ),
+    );
+    const s = await serve({ sendTimeout: 1_500 }, large);
+    const from = await signedIn(s);
+    const body = JSON.stringify({ since: 0, epoch: null, client: 1, wipes: [] });
+    const head = [...headersOf(from).slice(1), `content-length: ${body.length}`];
+    for (let i = 0; i < 24; i++) {
+      deaf(s.port, '/api/pull', from.login, head, body);
+      // One at a time at work: each has its answer before the next asks.
+      await new Promise((done) => setTimeout(done, 20));
+    }
+    await expect.poll(async () => (await call(s, from, '/api/me')).status).toBe(503);
+    await expect.poll(async () => (await call(s, from, '/api/me')).status, { timeout: 5_000 }).toBe(200);
+  }, 20_000);
+});
+
 describe('a database with no room', () => {
   it('is "not reached", also for who waits for a free connection', async () => {
     // Takes the connection and says nothing.
@@ -354,7 +430,7 @@ describe('the program', () => {
     const many = Array.from({ length: 3 * 1000 }, () => statusOf(socket, '/api/me', 'one'));
     const statuses = await Promise.all(many);
     // Answered, or closed because too many were open.
-    expect(statuses.filter((status) => status !== 401 && status !== 0)).toEqual([]);
+    expect(statuses.filter((status) => status !== 401 && status !== 503 && status !== 0)).toEqual([]);
     const peak = /VmHWM:\s+(\d+)/.exec(readFileSync(`/proc/${program.pid}/status`, 'utf8'))![1];
     console.log('MEASURED', statuses.filter((c) => c === 401).length, peak);
     // In kB; the container has 160 MB.
