@@ -562,9 +562,9 @@
     "blsName": "Kichererbse reif",
     "cookedCode": "G770432",
     "checkedBy": "opus",
-    "note": "Boiled chickpeas in BLS hold less water than the bean factor of 2.5 assumes; the factor is an analogue",
+    "note": "The dry matter of the two rows gives a factor of 2.42, so the factor is right: the raw row adds up to only 91.3 g, and 317 kcal may be about 30 too low",
     "excuses": {
-      "cooked": "Boiled chickpeas in BLS hold less water than the bean factor of 2.5 assumes; the factor is an analogue"
+      "cooked": "The dry matter of the two rows gives a factor of 2.42, so the factor is right: the raw row adds up to only 91.3 g, and 317 kcal may be about 30 too low"
     }
   },
   "kidney-beans-dry": {
@@ -659,7 +659,8 @@
   "sour-cherries-jar": {
     "code": "F212902",
     "blsName": "Sauerkirsche gezuckert, Konserve, abgetropft",
-    "checkedBy": "opus"
+    "checkedBy": "opus",
+    "note": "Sweetened and drained lies below raw (69 kcal) because the fruit loses into the liquid; BLS has the unsweetened tin at 31"
   },
   "tuna-can": {
     "code": "T121902",

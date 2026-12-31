@@ -4,7 +4,12 @@ export function archivePath(path: string | undefined, root?: string): string;
 export function makeExtract(
   matches: Record<string, { code: string; cookedCode?: string }>,
   archive: Archive,
-): { sha256: string; version: string; foods: Record<string, Omit<BlsFood, 'code' | 'traces'>> };
+): {
+  attribution: string;
+  sha256: string;
+  version: string;
+  foods: Record<string, Omit<BlsFood, 'code' | 'traces'>>;
+};
 export function score(seed: Seed, food: { de: string; en: string }): number;
 export function candidates(
   seed: Seed,

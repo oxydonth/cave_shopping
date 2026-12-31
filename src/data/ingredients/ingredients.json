@@ -1,5 +1,5 @@
 {
-  "attribution": "Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0 – Deutsche Nährstoffdatenbank. DOI 10.25826/Data20251217-134202-0 (https://doi.org/10.25826/Data20251217-134202-0). CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changed: selection of foods, energy recalculated.",
+  "attribution": "Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0 – Deutsche Nährstoffdatenbank. DOI 10.25826/Data20251217-134202-0 (https://doi.org/10.25826/Data20251217-134202-0). CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changed: selection of foods, energy recalculated. Some values are estimates or are taken from similar foods.",
   "ingredients": [
     {
       "id": "onion",
@@ -885,7 +885,10 @@
     },
     {
       "id": "pork-shoulder",
-      "name": { "de": "Schweineschulter, ohne Knochen", "en": "Pork shoulder, boneless" },
+      "name": {
+        "de": "Schweineschulter, ohne Knochen, Fett und Schwarte",
+        "en": "Pork shoulder, boneless, trimmed of fat and rind"
+      },
       "source": { "kind": "bls", "ref": "U665100" },
       "per100g": { "kcal": 134.51, "protein": 20.51, "fat": 5.83, "carbs": 0, "fibre": 0, "alcohol": 0 },
       "edibleShare": 1,
@@ -901,7 +904,7 @@
     },
     {
       "id": "pork-loin",
-      "name": { "de": "Schweinelachs, ohne Knochen", "en": "Pork loin, boneless" },
+      "name": { "de": "Schweinelachs, ohne Knochen", "en": "Pork loin, lean, boneless" },
       "source": { "kind": "bls", "ref": "U578100" },
       "per100g": { "kcal": 115.39, "protein": 23.56, "fat": 2.35, "carbs": 0, "fibre": 0, "alcohol": 0 },
       "edibleShare": 1,

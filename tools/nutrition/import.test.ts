@@ -159,6 +159,7 @@ describe('the import', () => {
     );
     const extract = makeExtract({ carrot: { code: 'G1', cookedCode: 'G2' } }, all);
     expect(Object.keys(extract.foods)).toEqual(['G1', 'G2']);
+    expect(extract.attribution).toContain('estimates');
     expect(() => makeExtract({ a: { code: 'G9' } }, all)).toThrow('G9');
     const offered = candidates({ state: 'raw', search: { de: 'Möhre roh', en: 'carrot raw' } }, all.foods);
     expect(offered.map((c) => c.code)).toEqual(['G1', 'G3', 'G2']);

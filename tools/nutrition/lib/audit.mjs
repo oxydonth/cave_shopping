@@ -179,9 +179,13 @@ function state({ seed, ingredient, sources, food, match }, ctx) {
   if (!STATES.includes(seed.state)) wrong('state');
   // The word and name checks of a row from elsewhere read its sourceName.
   if (seed.other && !seed.other.sourceName?.trim()) wrong('sourceName');
-  if (seed.state === 'raw' || seed.state === 'dry' || tables.FINISHED_AT_HOME.includes(id)) {
-    if (COOKING_DE.test(de) || COOKING_EN.test(en)) wrong('cooking word');
-  }
+  const asBought = seed.state === 'raw' || seed.state === 'dry';
+  // In English the BLS calls cured cooked ware "cooked" as sold, so for food
+  // sold ready only the German word tells a second cooking.
+  if (asBought && (COOKING_DE.test(de) || COOKING_EN.test(en))) wrong('cooking word');
+  else if (tables.FINISHED_AT_HOME.includes(id) && COOKING_DE.test(de)) wrong('cooking word');
+  const marinated = /mariniert|marinated/i;
+  if (marinated.test(`${de} ${en}`) && !marinated.test(`${seed.name.de} ${seed.name.en}`)) wrong('marinated');
   if (!sources.nutrition) return found;
   // Without the cooked row nothing checks the factor, so say why there is none.
   if (seed.state === 'dry' && ingredient.cookedFactor && !match?.cookedCode && !seed.noCookedRow?.trim())

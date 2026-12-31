@@ -556,6 +556,14 @@ export const ASK_FIRST: ReadonlySet<string> = new Set(
     'Krabben',
     'Suppenfleisch',
     'apple puree',
+    // Pulses the list has dried only, though shops sell them in tins too
+    'Pintobohnen',
+    'Wachtelbohnen',
+    'pinto beans',
+    'loobia chiti',
+    'Tellerlinsen',
+    'brown lentils',
+    'green lentils',
   ].map(foldWord),
 );
 

@@ -568,4 +568,35 @@ describe('build', () => {
     expect(kassler(5)).toEqual([]);
     for (const days of [2, 8]) expect(kassler(days)).toContain('limits kassler keepsDays.closed');
   });
+
+  it('stops at a ready food whose row was cooked again', () => {
+    const row = (id: string, de: string) =>
+      failures((w) => {
+        w.seeds.push({ ...structuredClone(w.seeds[0]!), id, name: { de: id, en: id }, state: 'ready' });
+        w.extract.foods['B1'] = { de, en: 'Cooked cured ware', values: code(w, 'carrot').values };
+        w.matches[id] = { code: 'B1', blsName: de, checkedBy: 'opus' };
+      }).filter((f) => f === `state ${id} cooking word`);
+    for (const [id, de] of [
+      ['kassler', 'Kasseler gekocht'],
+      ['kassler', 'Kasseler gebraten'],
+      ['smoked-salmon', 'Lachs pochiert'],
+      ['ham-cooked', 'Schwein Schinken Rohpökelware gebraten'],
+      ['wiener-sausage', 'Wiener Würstchen gegrillt'],
+    ] as const)
+      expect(row(id, de), de).toHaveLength(1);
+    expect(row('ham-cooked', 'Schwein Kochschinken, Kochpökelware')).toEqual([]);
+  });
+
+  it('refuses a marinated row unless the name says so', () => {
+    for (const id of ['chicken-breast', 'beef-mince'])
+      expect(failures((w) => rename(w, id, 'Fleisch mariniert, roh', 'Meat marinated, raw'))).toContain(
+        `state ${id} marinated`,
+      );
+    expect(
+      failures((w, seed) => {
+        rename(w, 'chicken-breast', 'Fleisch mariniert, roh', 'Meat marinated, raw');
+        seed('chicken-breast').name = { de: 'Hähnchen, mariniert', en: 'Chicken, marinated' };
+      }),
+    ).toEqual([]);
+  });
 });

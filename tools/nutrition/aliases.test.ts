@@ -112,6 +112,13 @@ describe('the alias list', () => {
     ['Krabben', 'prawns-frozen'],
     ['Suppenfleisch', 'beef-stewing'],
     ['apple puree', 'apple-sauce'],
+    ['Pintobohnen', 'pinto-beans-dry'],
+    ['Wachtelbohnen', 'pinto-beans-dry'],
+    ['pinto beans', 'pinto-beans-dry'],
+    ['loobia chiti', 'pinto-beans-dry'],
+    ['Tellerlinsen', 'brown-lentils-dry'],
+    ['brown lentils', 'brown-lentils-dry'],
+    ['green lentils', 'brown-lentils-dry'],
   ])('offers %s but is never sure of it', (word, id) => {
     expect(lookup(word)).toEqual([id]);
     expect(sureId(word, aliases, names)).toBeUndefined();

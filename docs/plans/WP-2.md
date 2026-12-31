@@ -73,7 +73,7 @@ type Sources = { nutrition: FieldSource; edibleShare: FieldSource; packs: FieldS
 
 `Finding.values` holds numbers and field names, never a sentence, because the interface text goes through `t()`. Ids may be slugs or UUIDs, so own ingredients pass the same check.
 
-`sources.json` is not loaded by the app, so it costs no download time. BLS attribution: "Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0 – Deutsche Nährstoffdatenbank. DOI 10.25826/Data20251217-134202-0. CC BY 4.0. Changed: selection of foods, energy recalculated." WP6 shows it in the app; it also goes in a `README` in the data folder.
+`sources.json` is not loaded by the app, so it costs no download time. BLS attribution: "Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0 – Deutsche Nährstoffdatenbank. DOI 10.25826/Data20251217-134202-0. CC BY 4.0. Changed: selection of foods, energy recalculated. Some values are estimates or are taken from similar foods." WP6 shows it in the app; it also goes in a `README` in the data folder.
 
 ### Import
 
@@ -237,6 +237,12 @@ A label decides what a person with an allergy or a religious rule gets to see, s
 | `barberries` | 298 | Estimate; no source |
 | `dried-lime` | 236 | Estimate; no source |
 | `white-beans-dry` | 334 | The BLS row adds up to 108.5 g, so it is perhaps 30 kcal too high |
+| `chickpeas-dry` | 317 | The BLS row adds up to 91.3 g, so it may be 30 kcal too low |
+| `almonds` | 544 | The BLS row adds up to 91.1 g, so it is probably too low |
+| `almond-slivers` | 544 | As `almonds`: BLS gives blanched ones the same values |
+| `yoghurt-1-5` | 62 | Near whole milk yoghurt |
+| `creme-fraiche` | 265 | The BLS row holds 27 g fat under a 30 % name |
+| `sour-cherries-jar` | 52 | Below raw fruit (69); shops' jars with more sugar lie higher |
 
 At matching 17 ranges were moved, each with its reason in `ranges.json`, and the lock was renewed with them.
 
@@ -370,7 +376,7 @@ Errors fail the build. Warnings need a `note` in `matches.json`, otherwise they 
 | `limits` | error | `gramsPerMl` outside 0.85–1.45; pack outside 5–5,000 g (saffron from 0.1 g); `cookedFactor` of a `dry` food outside 2.0–3.5, else 0.5–1.25; `closed` outside the aisle's limits: meat 1–30, but `rawAnimal` 1–3 (not in the `frozen` aisle), fish 1–14, bakery 2–14, produce 2–90, dairy 5–90, frozen 90–365, all others 60–730 |
 | `rawAnimal` | error | Set differs from the 19 ids listed; `kassler` not 3–7 days closed; fresh mince and fish not 1 day; fresh poultry not 2 |
 | `labels`, `names` | error | An id in `VINEGAR` does not exist; labels differ from the table; a name says "ohne …" and the label is set; an id in the "ohne" table lacks the words in either language; two vinegars without the family `vinegar` |
-| `state` | error | `raw` or `dry`: the source's name contains a cooking word (`gekocht`, `gegart`, `gebraten`, `gegrillt`, `gedünstet`, `geschmort`, `gebacken`, `frittiert`, `pochiert`, `gedämpft`, `gargezogen`, `gratiniert`, `getoastet`, and the English ones: `boiled`, `cooked`, `fried`, `roasted`, `baked`, `poached`, `steamed`, `toasted`). `raw` meat, fish or vegetable: under 40 g water, or none of `roh`, `raw`, `tiefgefroren` in the name without the excuse `raw-word` (BLS leaves out "roh" for frozen food). Raw meat over 25 g protein. `dry`: over 20 g water. `drained`: name without `abgetropft`/`drained`, or water outside 50–95 g (tuna and olives: excuse `water`). `bacon` and `bratwurst`, sold ready but cooked at home, take no cooking word either. A blank `sourceName` fails; a `dry` food with a `cookedFactor` and no `cookedCode` states why in `noCookedRow` |
+| `state` | error | `raw` or `dry`: the source's name contains a cooking word (`gekocht`, `gegart`, `gebraten`, `gegrillt`, `gedünstet`, `geschmort`, `gebacken`, `frittiert`, `pochiert`, `gedämpft`, `gargezogen`, `gratiniert`, `getoastet`, and the English ones: `boiled`, `cooked`, `fried`, `roasted`, `baked`, `poached`, `steamed`, `toasted`). `raw` meat, fish or vegetable: under 40 g water, or none of `roh`, `raw`, `tiefgefroren` in the name without the excuse `raw-word` (BLS leaves out "roh" for frozen food). Raw meat over 25 g protein. `dry`: over 20 g water. `drained`: name without `abgetropft`/`drained`, or water outside 50–95 g (tuna and olives: excuse `water`). `bacon`, `bratwurst`, `ham-cooked`, `kassler`, `smoked-salmon` and `wiener-sausage`, sold ready, take no cooking word either. A marinated row fails unless the name says so. A blank `sourceName` fails; a `dry` food with a `cookedFactor` and no `cookedCode` states why in `noCookedRow` |
 | `sources` | error | A filled field without a source, a duplicate id, or a match for an unknown id; an `analogue` or `assumed` value without a note; a match without `checkedBy`, or beside an `other` row; a `cookedCode` whose row is not cooked or does not keep every word of the raw name |
 | `sources` | error | `black-tea` is the one infusion: its dry leaves are bought and stay in the pot, so the build counts them as 0 without any source row. The flag on another id, or a match on this one, fails |
 | `aliases` | error | An id without an entry or an entry without an id; a repeated or empty word; Arabic ك or ي; a shared word that is not accepted |

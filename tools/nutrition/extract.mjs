@@ -4,6 +4,7 @@
 import { realpathSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { attribution } from '../../src/data/ingredients/attribution.ts';
 import { formatJson, readInput } from './build.mjs';
 import { BLS_VERSION, readFoods } from './lib/bls.mjs';
 
@@ -22,6 +23,7 @@ export function archivePath(path, root = ROOT) {
 export function makeExtract(matches, { sha256, foods }) {
   const codes = [...new Set(Object.values(matches).flatMap((m) => [m.code, m.cookedCode ?? []].flat()))];
   return {
+    attribution,
     sha256,
     version: BLS_VERSION,
     foods: Object.fromEntries(

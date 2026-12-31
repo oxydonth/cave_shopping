@@ -308,8 +308,8 @@
   {
     "id": "pork-shoulder",
     "name": {
-      "de": "Schweineschulter, ohne Knochen",
-      "en": "Pork shoulder, boneless"
+      "de": "Schweineschulter, ohne Knochen, Fett und Schwarte",
+      "en": "Pork shoulder, boneless, trimmed of fat and rind"
     },
     "state": "raw",
     "search": {
@@ -354,7 +354,7 @@
     "id": "pork-loin",
     "name": {
       "de": "Schweinelachs, ohne Knochen",
-      "en": "Pork loin, boneless"
+      "en": "Pork loin, lean, boneless"
     },
     "state": "raw",
     "search": {
