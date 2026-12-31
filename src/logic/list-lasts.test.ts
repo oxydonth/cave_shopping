@@ -343,4 +343,43 @@ describe('small cases against every possible distribution', () => {
     // The plan counted 19 in 9,000; a little too much is bought then, never too little.
     expect(worse).toBeLessThanOrEqual(Math.ceil(count * 0.004));
   });
+
+  it('has enough for every dish after buying the list', { timeout: 60_000 }, () => {
+    // Keeps 14 days closed and 4 opened, so all of the week can be bought at once.
+    const curd = food('curd', 'dairy', [60, 4], [14, 4], [500, 1000]);
+    const known = new Map([[curd.id, curd]]);
+    const random = rng(11);
+    const upTo = (n: number) => Math.floor(random() * n);
+    for (let n = 0; n < runs(5000); n++) {
+      const cooked = Array.from({ length: 2 + upTo(5) }, () => ({
+        day: upTo(7),
+        raw: random() < 0.5,
+        grams: 20 + upTo(400),
+      }));
+      const stock = Array.from({ length: upTo(4) }, (_, at): StockItem => {
+        const opened = random() < 0.5;
+        return {
+          id: `s${at}`,
+          ingredientId: curd.id,
+          grams: 20 + upTo(480),
+          opened,
+          useBy: day(upTo(opened ? 4 : 9)),
+          place: random() < 0.2 ? 'freezer' : 'fridge',
+          level: 'exact',
+        };
+      });
+      const recipes = recipeMap(
+        ...cooked.map(({ raw, grams }, at) => dish(`d${at}`, ['lunch'], [[curd.id, grams, raw ? 'r' : '']])),
+      );
+      const plan = week(
+        cooked.map((one, at) => batch(`b${at}`, `d${at}`, 1, one.day)),
+        cooked.map((one, at) => meal('person-a', one.day, 'lunch', `b${at}`, 1)),
+      );
+      const { needs } = allocate(plan, stock, recipes, known, plan.shoppingDay);
+      const { items } = toPacks(needs, () => null, { ingredients: known, shoppingDay: plan.shoppingDay });
+      const after = stockAfterShopping(items, stock, known, plan.shoppingDay);
+      const { needs: still } = allocate(plan, after, recipes, known, plan.shoppingDay);
+      expect(still, JSON.stringify({ cooked, stock })).toEqual([]);
+    }
+  });
 });

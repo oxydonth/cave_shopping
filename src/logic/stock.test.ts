@@ -343,6 +343,26 @@ describe('not before its time', () => {
     expect(later).toMatchObject([{ grams: 100, firstUse: day(6) }]);
   });
 
+  it('takes no frozen food from meals that cannot wait', () => {
+    // 160 g fresh and 28 g frozen for 150 g today and 30 g raw tomorrow; the last dinner gets the rest.
+    const { needs, later } = run(
+      [
+        [0, 'lunch', [['chives', 150]]],
+        [1, 'lunch', [['chives', 30, 'r']]],
+        [6, 'dinner', [['chives', 68]]],
+      ],
+      [
+        stockItem('fresh', 'chives', 160, 4, { opened: true }),
+        stockItem('frozen', 'chives', 28, 100, { place: 'freezer' }),
+      ],
+      undefined,
+      day(0),
+    );
+    expect(needs).toEqual([]);
+    expect(later).toMatchObject([{ ingredientId: 'chives', firstUse: day(6) }]);
+    expect(later[0]!.grams).toBeCloseTo(150 + 30 + 68 - 160 - 28, 9);
+  });
+
   it('knows no past days', () => {
     const { needs, uses } = run(onDays([0, 1, 4], 'lunch', [['rice', 100]]), [], undefined, day(2));
     expect(needs).toEqual([{ ingredientId: 'rice', grams: 100, firstUse: day(4), usedGrams: 100 }]);
@@ -386,6 +406,17 @@ describe('two plans', () => {
     expect(allocate(next.plan, [], recipes, FOODS, day(6), { open: [old.plan] }).needs).toEqual([
       { ingredientId: 'mince', grams: 800, firstUse: day(6), usedGrams: 800 },
     ]);
+  });
+
+  it('serves the last dinner first on its own day', () => {
+    // As when it is cooked: the pack at home is for tonight, tomorrow's is bought.
+    const old = weekOf([6, 'dinner', [['mince', 400]]]);
+    const next = nextWeek([0, 'lunch', [['mince', 400]]]);
+    const recipes = new Map([...old.recipes, ...next.recipes]);
+    const stock = [stockItem('s', 'mince', 400, 7)];
+    const seen = allocate(next.plan, stock, recipes, FOODS, day(6), { open: [old.plan] });
+    expect(seen.uses).toEqual([]);
+    expect(seen.needs).toMatchObject([{ grams: 400, firstUse: day(7) }]);
   });
 });
 
