@@ -1,0 +1,289 @@
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { build, run } from './build.mjs';
+import { COOKED_RICE, world, type Seed, type World } from './test/world.ts';
+
+/** What stops the build, as `rule id field`, after planting a fault. */
+function failures(plant: (w: World, seed: (id: string) => Seed) => void): string[] {
+  const w = world();
+  plant(w, (id) => w.seeds.find((s) => s.id === id)!);
+  return build(w).failed.map((f) => `${f.rule} ${f.id} ${String(f.values['field'] ?? '')}`.trim());
+}
+const code = (w: World, id: string) => w.extract.foods[w.matches[id]!.code]!;
+
+describe('build', () => {
+  it('builds the invented world, with vinegar, wine and kohlrabi', () => {
+    const result = build(world());
+    expect(result.failed).toEqual([]);
+    expect(result.findings.map((f) => `${f.rule} ${f.id}`)).toEqual(['other-energy wine-vinegar']);
+    const by = new Map(result.ingredients.map((i) => [i.id, i]));
+    expect(by.get('kohlrabi')?.per100g.kcal).toBe(27.7);
+    expect(by.get('wine-vinegar')?.per100g.kcal).toBe(20);
+    expect(by.get('carrot')).toMatchObject({
+      aisle: 'produce',
+      stockUp: false,
+      source: { kind: 'bls', ref: 'T0' },
+    });
+    expect(result.sources['wine-vinegar']).toMatchObject({
+      otherKcal: 18,
+      nutrition: { key: 'bls:T11', quality: 'published' },
+    });
+  });
+
+  it('takes every nutrient from the BLS row', () => {
+    const w = world();
+    for (const i of build(w).ingredients) {
+      const { values } = code(w, i.id);
+      expect([i.per100g.protein, i.per100g.fat, i.per100g.carbs, i.per100g.fibre, i.per100g.alcohol]).toEqual(
+        [values['PROT625'], values['FAT'], values['CHO'], values['FIBT'], values['ALC']],
+      );
+    }
+  });
+
+  it('asks for a source for every filled field', () => {
+    for (const field of ['edibleShare', 'packs', 'keepsDays', 'gramsPerPiece'])
+      expect(failures((_, seed) => delete seed('carrot').sources[field])).toEqual([
+        `sources carrot ${field}`,
+      ]);
+    expect(failures((_, seed) => delete seed('milk-1-5').sources['gramsPerMl'])).toEqual([
+      'sources milk-1-5 gramsPerMl',
+    ]);
+    expect(failures((_, seed) => delete seed('basmati-rice').sources['cookedFactor'])).toEqual([
+      'sources basmati-rice cookedFactor',
+    ]);
+    expect(failures((w) => delete w.matches['carrot'])).toContain('sources carrot nutrition');
+    expect(failures((w) => delete w.extract.foods['T0'])).toEqual(['sources carrot nutrition']);
+    expect(failures((w) => w.seeds.push(w.seeds[0]!))).toContain('sources carrot duplicate id');
+    expect(failures((w) => w.seeds.shift())).toContain('sources carrot seed');
+  });
+
+  it('uses a source other than the BLS', () => {
+    const w = world();
+    delete w.matches['carrot'];
+    const seed = w.seeds[0]!;
+    seed.other = {
+      kind: 'other',
+      ref: 'invented row',
+      sourceName: 'Carrot, raw',
+      carbMethod: 'byDifference',
+      protein: 1,
+      fat: 0.2,
+      carbohydrate: 9,
+      fibre: 3,
+    };
+    seed.sources['nutrition'] = { key: 'usda:0', quality: 'published' };
+    const result = build(w);
+    expect(result.failed).toEqual([]);
+    expect(result.ingredients[0]?.per100g.carbs).toBe(6);
+    expect(result.ingredients[0]?.source).toEqual({ kind: 'other', ref: 'invented row' });
+  });
+
+  it('stops at cooked rice under a dry id', () => {
+    const found = failures((w) => {
+      w.extract.foods['T9'] = COOKED_RICE;
+      delete w.matches['basmati-rice']!.cookedCode;
+    });
+    expect(found).toEqual(
+      expect.arrayContaining([
+        'state basmati-rice cooking word',
+        'state basmati-rice water',
+        'expected basmati-rice kcal',
+      ]),
+    );
+  });
+
+  it('stops at a boiled carrot under a raw id', () => {
+    expect(
+      failures((w) => Object.assign(code(w, 'carrot'), { de: 'Möhre gekocht', en: 'Carrot boiled' })),
+    ).toEqual(['state carrot cooking word', 'state carrot raw']);
+  });
+
+  it('judges raw and drained entries', () => {
+    expect(failures((w) => (code(w, 'carrot').values['WATER'] = 30))).toContain('state carrot water');
+    expect(failures((w) => Object.assign(code(w, 'carrot'), { de: 'Möhre', en: 'Carrot' }))).toEqual([
+      'state carrot raw',
+    ]);
+    expect(failures((w) => Object.assign(code(w, 'tuna-can'), { de: 'Thunfisch', en: 'Tuna' }))).toEqual([
+      'state tuna-can drained',
+    ]);
+    expect(failures((w) => (code(w, 'tuna-can').values['WATER'] = 40))).toContain('state tuna-can water');
+    expect(
+      failures((w) => {
+        code(w, 'tuna-can').values['WATER'] = 40;
+        w.matches['tuna-can']!.note = 'checked';
+      }),
+    ).toEqual([]);
+  });
+
+  it('compares the published energy, forgiving only the oligosaccharide error', () => {
+    expect(failures((w) => (code(w, 'carrot').values['ENERCC'] = 50))).toEqual(['published-energy carrot']);
+  });
+
+  it('holds kcal, share and piece weight against the ranges', () => {
+    expect(failures((_, seed) => (seed('egg').edibleShare = 0.09))).toContain('expected egg edibleShare');
+    expect(
+      failures((_, seed) => {
+        seed('carrot').gramsPerPiece = 900;
+        seed('carrot').packs = [{ grams: 900, label: 'lose' }];
+      }),
+    ).toEqual(['expected carrot gramsPerPiece']);
+    expect(failures((w) => (w.ranges['carrot']!['kcal'] = [20, 80]))).toEqual(['expected carrot kcal width']);
+    expect(failures((w) => (w.ranges['carrot']!['edibleShare'] = [0.7, 0.9]))).toEqual([
+      'expected carrot edibleShare width',
+    ]);
+    expect(failures((w) => (w.ranges['carrot']!['gramsPerPiece'] = [50, 100]))).toEqual([
+      'expected carrot gramsPerPiece width',
+    ]);
+    expect(failures((w) => delete w.ranges['carrot'])).toEqual([
+      'expected carrot kcal range',
+      'expected carrot edibleShare range',
+      'expected carrot gramsPerPiece range',
+    ]);
+  });
+
+  it('wants a note for a range widened after the lock', () => {
+    const widen = (w: World) => {
+      w.lock = structuredClone(w.ranges);
+      w.ranges['carrot']!['kcal'] = [20, 55];
+    };
+    expect(failures(widen)).toEqual(['expected carrot kcal widened']);
+    expect(
+      failures((w) => {
+        widen(w);
+        w.ranges['carrot']!['note'] = 'young carrots';
+      }),
+    ).toEqual([]);
+  });
+
+  it('keeps packs, days, pieces and factors within limits', () => {
+    expect(failures((_, seed) => (seed('milk-1-5').gramsPerMl = 1.6))).toEqual([
+      'limits milk-1-5 gramsPerMl',
+    ]);
+    expect(failures((_, seed) => delete seed('white-wine').gramsPerMl)).toEqual([
+      'limits white-wine gramsPerMl',
+    ]);
+    expect(failures((_, seed) => (seed('carrot').keepsDays.closed = 200))).toEqual([
+      'limits carrot keepsDays.closed',
+    ]);
+    expect(failures((_, seed) => (seed('basmati-rice').cookedFactor = 1.2))).toContain(
+      'limits basmati-rice cookedFactor',
+    );
+    expect(failures((_, seed) => (seed('toast-bread').packs = [{ grams: 6000, label: 'x' }]))).toEqual([
+      'limits toast-bread packs',
+    ]);
+    expect(failures((_, seed) => delete seed('egg').pieceStep)).toEqual(['limits egg pieceStep']);
+    expect(failures((_, seed) => (seed('egg').gramsPerPiece = 70))).toContain('limits egg gramsPerPiece');
+    expect(failures((_, seed) => delete seed('beef-mince').keepsDays.frozen)).toEqual([
+      'limits beef-mince keepsDays.frozen',
+    ]);
+    expect(failures((_, seed) => (seed('egg').keepsDays.frozen = 30))).toEqual([
+      'limits egg keepsDays.frozen',
+    ]);
+    expect(failures((_, seed) => (seed('trout').keepsDays.frozen = 90))).toEqual([
+      'limits trout keepsDays.frozen',
+    ]);
+  });
+
+  it('knows the raw animal foods', () => {
+    expect(failures((_, seed) => (seed('tuna-can').rawAnimal = true))).toEqual([
+      'limits tuna-can keepsDays.closed',
+      'rawAnimal tuna-can rawAnimal',
+    ]);
+    expect(failures((_, seed) => delete seed('trout').rawAnimal)).toContain('rawAnimal trout rawAnimal');
+    expect(failures((_, seed) => (seed('beef-mince').keepsDays.closed = 2))).toEqual([
+      'rawAnimal beef-mince keepsDays.closed',
+    ]);
+    const cookedChicken = failures((w) =>
+      Object.assign(code(w, 'chicken-breast'), {
+        de: 'Hähnchen Brust gegart',
+        en: 'Chicken breast cooked',
+        values: { ...code(w, 'chicken-breast').values, PROT625: 31, ENERCC: 133 },
+      }),
+    );
+    expect(cookedChicken).toEqual(
+      expect.arrayContaining(['state chicken-breast cooking word', 'state chicken-breast protein']),
+    );
+  });
+
+  it('holds families against the table', () => {
+    const family = { id: 'mint', de: 'Minze', en: 'Mint' };
+    expect(failures((w) => w.families!.push(family))).toEqual(['families mint members']);
+    expect(failures((_, seed) => (seed('carrot').family = 'roots'))).toEqual([
+      'shape carrot family',
+      'families carrot family',
+    ]);
+    expect(failures((w) => (w.families![0]!.de = ''))).toContain('families milk label');
+    // An invented mixed sauce with a family link is caught by the table.
+    expect(failures((_, seed) => (seed('kohlrabi').family = 'tomato'))).toEqual(['families kohlrabi family']);
+    // A retired member still counts.
+    expect(failures((_, seed) => Object.assign(seed('milk-1-5'), { retired: true }))).toEqual([]);
+  });
+
+  it('holds labels and "without" names against the tables', () => {
+    expect(failures((_, seed) => (seed('toast-bread').labels = []))).toEqual(['labels toast-bread labels']);
+    expect(failures((_, seed) => (seed('toast-bread').labels = ['gluten', 'lactose']))).toEqual([
+      'labels toast-bread labels',
+      'names toast-bread lactose',
+    ]);
+    expect(failures((_, seed) => (seed('toast-bread').name.de = 'Toastbrot, Weizen'))).toEqual([
+      'names toast-bread name.de',
+    ]);
+    expect(failures((_, seed) => (seed('toast-bread').name.en = 'Toast bread'))).toEqual([
+      'names toast-bread name.en',
+    ]);
+    expect(failures((w) => w.vinegar!.contains.push('nothing'))).toEqual(['names nothing VINEGAR']);
+    expect(
+      failures((w) => {
+        w.seeds.push({ ...w.seeds.find((s) => s.id === 'wine-vinegar')!, id: 'apple-vinegar' });
+        w.matches['apple-vinegar'] = w.matches['wine-vinegar']!;
+        w.ranges['apple-vinegar'] = w.ranges['wine-vinegar']!;
+        w.aliases['apple-vinegar'] = ['apple vinegar'];
+        w.accepted.shared!['weinessig'] = ['wine-vinegar', 'apple-vinegar'];
+        w.accepted.shared!['wine vinegar'] = ['wine-vinegar', 'apple-vinegar'];
+      }),
+      // An id that is not in ids.ts has no aisle either.
+    ).toEqual(['shape apple-vinegar aisle', 'names wine-vinegar family', 'names apple-vinegar family']);
+  });
+
+  it('keeps one clean alias list', () => {
+    expect(failures((w) => delete w.aliases['carrot'])).toEqual(['aliases carrot entry']);
+    expect(failures((w) => (w.aliases['unicorn'] = ['x']))).toEqual(['aliases unicorn id']);
+    expect(failures((w) => w.aliases['carrot']!.push('Kohlrabi'))).toEqual([
+      'aliases kohlrabi shared',
+      'aliases carrot shared',
+    ]);
+    expect(failures((w) => w.aliases['carrot']!.push('x', 'X'))).toEqual(['aliases carrot repeated']);
+    expect(failures((w) => w.aliases['carrot']!.push(' '))).toEqual(['aliases carrot empty']);
+    expect(failures((w) => w.aliases['carrot']!.push('\u0643'))).toEqual(['aliases carrot Arabic']);
+    expect(failures((w) => delete w.accepted.shared!['milk'])).toEqual([
+      'aliases milk-1-5 shared',
+      'aliases milk-3-5 shared',
+    ]);
+    const lost = failures((w) => (w.aliases['milk-1-5'] = ['Milch']));
+    expect(lost).toEqual(['aliases milk-1-5 family word en']);
+    expect(
+      failures((w) => {
+        w.aliases['milk-1-5'] = ['Milch'];
+        w.accepted.familyExceptions = [{ family: 'milk', lang: 'en', id: 'milk-1-5', note: 'invented' }];
+      }),
+    ).toEqual([]);
+  });
+
+  it('wants a note for a warning', () => {
+    expect(failures((w) => delete w.matches['wine-vinegar']!.note)).toEqual(['other-energy wine-vinegar']);
+    expect(failures((w) => (code(w, 'carrot').values['WATER'] = 75))).toEqual(['balance carrot']);
+    expect(failures((w) => (w.extract.foods['C2']!.values['CHO'] = 40))).toEqual(['cooked basmati-rice']);
+  });
+
+  it('writes the two files and notices when they no longer match', async () => {
+    const out = mkdtempSync(join(tmpdir(), 'nutrition-'));
+    expect((await run(world(), out, { check: true })).stale).toEqual(['ingredients.json', 'sources.json']);
+    await run(world(), out);
+    expect((await run(world(), out, { check: true })).stale).toEqual([]);
+    const path = join(out, 'ingredients.json');
+    writeFileSync(path, readFileSync(path, 'utf8').replace('"fat": 14', '"fat": 14.5'));
+    expect((await run(world(), out, { check: true })).stale).toEqual(['ingredients.json']);
+  });
+});

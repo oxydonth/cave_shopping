@@ -1,0 +1,161 @@
+// The tables of docs/plans/WP-2.md that the build holds the seeds against. They
+// are written here a second time on purpose: a slip in a seed does not pass.
+
+const list = (text) => text.split(/\s+/).filter(Boolean);
+
+/** Ids by the labels they carry; every other id has none. */
+export const LABEL_GROUPS = [
+  [
+    ['pork', 'meat'],
+    list('mixed-mince pork-shoulder pork-loin pork-neck kassler bacon ham-cooked wiener-sausage'),
+  ],
+  [['pork', 'meat', 'gluten', 'lactose', 'egg'], ['bratwurst']],
+  [
+    ['meat'],
+    list(`beef-mince lamb-mince beef-stewing beef-roulade lamb-shoulder lamb-shank chicken-breast
+      chicken-breast-sliced chicken-thigh chicken-whole turkey-breast`),
+  ],
+  [['fish'], list('salmon-fillet trout smoked-salmon tuna-can saithe-frozen prawns-frozen')],
+  [
+    ['gluten'],
+    list(`mixed-rye-bread wholemeal-bread toast-bread wheat-roll flatbread lavash oat-drink spaghetti
+      short-pasta pearl-barley wheat-flour semolina breadcrumbs rolled-oats reshteh`),
+  ],
+  [
+    ['gluten', 'egg'],
+    ['spaetzle-fresh', 'egg-noodles'],
+  ],
+  [['gluten', 'alcohol'], ['beer']],
+  [['alcohol'], ['white-wine', 'red-wine']],
+  [['egg'], ['egg', 'mayonnaise']],
+  [
+    ['lactose'],
+    list(`milk-1-5 milk-3-5 yoghurt-1-5 yoghurt-3-5 greek-yoghurt quark-low-fat cream sour-cream
+      creme-fraiche butter gouda emmental parmesan feta mozzarella cream-cheese ghee kashk`),
+  ],
+  [['nuts'], list('peanut-butter walnuts almonds pistachio-slivers almond-slivers')],
+];
+
+export const expectedLabels = (id) => LABEL_GROUPS.find(([, ids]) => ids.includes(id))?.[0] ?? [];
+
+/** What each name must say the food is without. */
+export const WITHOUT = Object.fromEntries(
+  [
+    [
+      ['milk'],
+      list(`mixed-rye-bread wholemeal-bread toast-bread wheat-roll lavash breadcrumbs spaetzle-fresh
+        spinach-frozen peas-frozen cocoa mayonnaise`),
+    ],
+    [['milk', 'egg'], ['flatbread']],
+    [
+      ['milk', 'gluten'],
+      list(`kale-frozen ham-cooked chicken-breast-sliced kassler bacon wiener-sausage
+        vegetable-broth-powder potato-dumpling-dough`),
+    ],
+    [['egg'], list('spaghetti short-pasta reshteh gouda emmental parmesan')],
+    [['gluten'], list('baking-powder advieh kashk')],
+    [['wine'], list('mustard sauerkraut red-cabbage-jar')],
+    [['alcohol'], list('rose-water verjuice')],
+  ].flatMap(([what, ids]) => ids.map((id) => [id, what])),
+);
+
+/** The word in each language, and the label a "without" name must not have. */
+export const WITHOUT_WORDS = {
+  milk: { de: 'Milch', en: 'milk', label: 'lactose' },
+  egg: { de: 'Ei', en: 'egg', label: 'egg' },
+  gluten: { de: 'Gluten', en: 'gluten', label: 'gluten' },
+  wine: { de: 'Wein', en: 'wine', label: 'alcohol' },
+  alcohol: { de: 'Alkohol', en: 'alcohol', label: 'alcohol' },
+};
+
+export const FAMILY_MEMBERS = {
+  onion: list('onion red-onion spring-onion'),
+  tomato: list('tomato cherry-tomato chopped-tomatoes passata tomato-paste'),
+  potato: list('potato-waxy potato-floury'),
+  'green-beans': list('green-beans green-beans-frozen'),
+  'broad-beans': list('broad-beans-frozen broad-beans-dry'),
+  spinach: list('spinach spinach-frozen'),
+  'red-cabbage': list('red-cabbage red-cabbage-jar'),
+  chilli: list('chilli chilli-flakes'),
+  dill: list('dill dried-dill'),
+  mint: list('mint dried-mint'),
+  apple: list('apple apple-sauce'),
+  'kidney-beans': list('kidney-beans-dry kidney-beans-can'),
+  'white-beans': list('white-beans-dry white-beans-can'),
+  chickpeas: list('chickpeas-dry chickpeas-can'),
+  lentils: list('brown-lentils-dry red-lentils-dry'),
+  rice: list('basmati-rice parboiled-rice round-rice'),
+  pasta: list('spaghetti short-pasta egg-noodles'),
+  flatbread: list('flatbread lavash'),
+  almonds: list('almonds almond-slivers'),
+  sesame: list('sesame tahini'),
+  milk: list('milk-1-5 milk-3-5'),
+  yoghurt: list('yoghurt-1-5 yoghurt-3-5 greek-yoghurt'),
+  beef: list('beef-mince beef-stewing beef-roulade mixed-mince'),
+  lamb: list('lamb-mince lamb-shoulder lamb-shank'),
+  chicken: list('chicken-breast chicken-breast-sliced chicken-thigh chicken-whole'),
+  salmon: list('salmon-fillet smoked-salmon'),
+  celery: list('celery celeriac'),
+};
+
+export const MINCE = list('beef-mince mixed-mince lamb-mince');
+export const POULTRY = list('chicken-breast chicken-thigh chicken-whole turkey-breast');
+const FRESH_FISH = list('salmon-fillet trout');
+export const RAW_ANIMAL = [
+  ...MINCE,
+  ...list('beef-stewing beef-roulade lamb-shoulder lamb-shank pork-shoulder pork-loin pork-neck'),
+  ...POULTRY,
+  ...FRESH_FISH,
+  ...list('saithe-frozen prawns-frozen'),
+];
+/** Days `closed` that are fixed, not only limited. */
+export const FIXED_CLOSED = Object.fromEntries([
+  ...[...MINCE, ...FRESH_FISH].map((id) => [id, 1]),
+  ...POULTRY.map((id) => [id, 2]),
+]);
+
+export const PIECE_STEPS = {
+  egg: 1,
+  bratwurst: 1,
+  'wiener-sausage': 1,
+  trout: 1,
+  'chicken-whole': 1,
+  'dried-lime': 1,
+  'wheat-roll': 0.5,
+};
+
+/** Longest time in a home freezer. An id that is not here is not for freezing. */
+export const FREEZE_DAYS = Object.fromEntries(
+  [
+    [
+      60,
+      [
+        ...MINCE,
+        ...list(`kassler bacon ham-cooked chicken-breast-sliced bratwurst wiener-sausage smoked-salmon
+          salmon-fillet trout mixed-rye-bread wholemeal-bread toast-bread wheat-roll flatbread lavash`),
+      ],
+    ],
+    [
+      180,
+      [
+        ...POULTRY,
+        ...list(`beef-stewing beef-roulade lamb-shoulder lamb-shank pork-shoulder pork-loin pork-neck butter
+          parsley dill chives coriander-leaf mint chilli spinach green-beans`),
+      ],
+    ],
+  ].flatMap(([days, ids]) => ids.map((id) => [id, days])),
+);
+
+export const LIQUIDS = list(`milk-1-5 milk-3-5 oat-drink cream rapeseed-oil olive-oil sunflower-oil
+  wine-vinegar white-wine red-wine beer rose-water verjuice kashk pomegranate-molasses`);
+
+/** `keepsDays.closed` by aisle; other aisles 60 to 730. */
+export const CLOSED_LIMITS = {
+  meat: [1, 30],
+  fish: [1, 14],
+  bakery: [2, 14],
+  produce: [2, 90],
+  dairy: [5, 90],
+  frozen: [90, 365],
+};
+export const RAW_ANIMAL_LIMITS = [1, 3];
