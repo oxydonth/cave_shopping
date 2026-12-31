@@ -58,9 +58,9 @@ function connecting() {
 }
 
 /** A request written by hand, so that its body can stay unfinished. */
-function unfinished(port: number, target: string, headers: string[], start = '') {
+function unfinished(port: number, target: string, headers: string[], start = '', method = 'POST') {
   const socket = connect(port, '127.0.0.1');
-  const lines = [`POST ${target} HTTP/1.1`, 'host: test', ...headers, '', start];
+  const lines = [`${method} ${target} HTTP/1.1`, 'host: test', ...headers, '', start];
   let text = '';
   socket.on('data', (chunk) => (text += chunk));
   socket.on('error', () => {});
@@ -138,6 +138,13 @@ describe('how much is read', () => {
     expect(await unknown.ended()).toMatchObject({ status: 'HTTP/1.1 404 Not Found', closed: true });
     const file = unfinished(s.port, '/somewhere', chunked, chunk('x'));
     expect(await file.ended()).toMatchObject({ closed: true });
+    // A GET has no body either: one that comes is not read.
+    for (const target of ['/somewhere', '/api/me']) {
+      for (const more of ['transfer-encoding: chunked', 'content-length: 1000']) {
+        const got = unfinished(s.port, target, headersOf(from, more), '', 'GET');
+        expect(await got.ended()).toMatchObject({ closed: true });
+      }
+    }
   });
 
   it('for only a few requests at once', async () => {

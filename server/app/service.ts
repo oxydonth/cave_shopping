@@ -201,8 +201,9 @@ export function createService(options: Options) {
         void api(request, response, path);
         return;
       }
-      // Nothing outside /api/ takes a body.
-      if (request.method !== 'GET' && request.method !== 'HEAD') response.shouldKeepAlive = false;
+      // Nothing outside /api/ takes a body: one that comes is not read.
+      const { 'content-length': length, 'transfer-encoding': encoding } = request.headers;
+      if (encoding !== undefined || Number(length) > 0) response.shouldKeepAlive = false;
       const outside = OUTSIDE.find((r) => r.path === path);
       (outside?.handle ?? options.files)(request, response);
     },
