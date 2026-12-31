@@ -101,9 +101,10 @@ export function swapTarget({
   if (!date || !slot || !s.people.some((p) => p.id === personId)) return null;
   const there = plan.meals.filter((m) => m.date === date && m.slot === slot);
   const hasDish = (m: Meal) => plan.batches.some((b) => b.id === m.batchId);
+  // Out or skipped: all who are so at that meal, as one row of the day shows them, or "only" one.
   const who =
     meal && meal.kind !== 'batch'
-      ? [personId]
+      ? there.filter((m) => m.kind === meal.kind && (!only || m.personId === only)).map((m) => m.personId)
       : s.people
           .map((p) => p.id)
           .filter((id) => !there.some((m) => m.personId === id && (m.kind !== 'batch' || hasDish(m))));
