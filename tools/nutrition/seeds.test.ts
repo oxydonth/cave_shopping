@@ -77,7 +77,7 @@ describe('the tables of the build', () => {
     expect(sorted(tables.RAW_ANIMAL)).toEqual(
       sorted(ticked(raw).filter((id) => INGREDIENT_IDS.includes(id))),
     );
-    expect(tables.RAW_ANIMAL).toHaveLength(18);
+    expect(tables.RAW_ANIMAL).toHaveLength(19);
     const steps = between('| Step | Ids |', '- **Keeping times:**');
     expect(tables.PIECE_STEPS).toEqual(
       Object.fromEntries([

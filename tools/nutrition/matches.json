@@ -316,7 +316,7 @@
     "code": "W512000",
     "blsName": "Kasseler Rippenspeer, Kochpökelware, geräuchert",
     "checkedBy": "opus",
-    "note": "Loin, cured, smoked and cooked, as sold ready in the pack; W510000 is the raw-cured one"
+    "note": "Loin, cured, smoked and cooked, as sold ready in the pack; W510000 is the raw-cured one. Often sold cured but uncooked, so it is marked rawAnimal and keeps as raw cured meat; the value stays that of the ready loin"
   },
   "bacon": {
     "code": "W411300",

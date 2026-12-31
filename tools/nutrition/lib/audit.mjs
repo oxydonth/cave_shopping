@@ -102,7 +102,8 @@ function limits({ seed, ingredient }, ctx) {
 
   const aisle = ctx.aisleOf(id);
   let closed = tables.CLOSED_LIMITS[aisle] ?? [60, 730];
-  if (seed.rawAnimal && aisle !== 'frozen') closed = tables.RAW_ANIMAL_LIMITS;
+  if (seed.rawAnimal && aisle !== 'frozen')
+    closed = tables.CURED_RAW.includes(id) ? tables.CURED_RAW_LIMITS : tables.RAW_ANIMAL_LIMITS;
   if (outside(keepsDays.closed, closed)) wrong('keepsDays.closed', keepsDays.closed);
 
   const freeze = tables.FREEZE_DAYS[id];
@@ -120,7 +121,10 @@ function limits({ seed, ingredient }, ctx) {
 function rawAnimal({ seed, ingredient }) {
   const { id } = seed;
   const found = [];
-  if (Boolean(seed.rawAnimal) !== tables.RAW_ANIMAL.includes(id) || (seed.rawAnimal && seed.state !== 'raw'))
+  if (
+    Boolean(seed.rawAnimal) !== tables.RAW_ANIMAL.includes(id) ||
+    (seed.rawAnimal && seed.state !== 'raw' && !tables.CURED_RAW.includes(id))
+  )
     found.push(finding(id, 'rawAnimal', { field: 'rawAnimal' }));
   const fixed = tables.FIXED_CLOSED[id];
   if (fixed !== undefined && ingredient.keepsDays.closed !== fixed)

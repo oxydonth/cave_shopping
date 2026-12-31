@@ -106,7 +106,15 @@ export const FAMILY_MEMBERS = {
 export const MINCE = list('beef-mince mixed-mince lamb-mince');
 export const POULTRY = list('chicken-breast chicken-thigh chicken-whole turkey-breast');
 const FRESH_FISH = list('salmon-fillet trout');
+/**
+ * Sold cured, often uncooked: cooked through at home like raw meat, though the
+ * values are those of the ready cut, and it keeps longer than fresh meat.
+ */
+export const CURED_RAW = ['kassler'];
+export const CURED_RAW_LIMITS = [3, 7];
+
 export const RAW_ANIMAL = [
+  ...CURED_RAW,
   ...MINCE,
   ...list('beef-stewing beef-roulade lamb-shoulder lamb-shank pork-shoulder pork-loin pork-neck'),
   ...POULTRY,

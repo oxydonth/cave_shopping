@@ -941,10 +941,11 @@
         { "grams": 400, "label": "Packung" },
         { "grams": 600, "label": "Packung" }
       ],
-      "keepsDays": { "closed": 14, "opened": 3, "frozen": 60 },
+      "keepsDays": { "closed": 5, "opened": 3, "frozen": 60 },
       "aisle": "meat",
       "stockUp": false,
-      "labels": ["pork", "meat", "gluten", "lactose"]
+      "labels": ["pork", "meat", "gluten", "lactose"],
+      "rawAnimal": true
     },
     {
       "id": "bacon",

@@ -553,4 +553,19 @@ describe('build', () => {
       'sources carrot excuses',
     ]);
   });
+
+  it('lets cured meat sold uncooked be ready and raw animal, with its own days', () => {
+    const kassler = (closed: number) =>
+      failures((w) => {
+        w.seeds.push({
+          ...structuredClone(w.seeds.find((s) => s.id === 'beef-mince')!),
+          id: 'kassler',
+          name: { de: 'Kasseler', en: 'Kassler' },
+          state: 'ready',
+          keepsDays: { closed, opened: 3, frozen: 60 },
+        });
+      }).filter((f) => /^(rawAnimal|limits) kassler/.test(f));
+    expect(kassler(5)).toEqual([]);
+    for (const days of [2, 8]) expect(kassler(days)).toContain('limits kassler keepsDays.closed');
+  });
 });

@@ -5,4 +5,6 @@ export const FINISHED_AT_HOME: string[];
 export const EXCUSABLE: string[];
 export const FAMILY_MEMBERS: Record<string, string[]>;
 export const RAW_ANIMAL: string[];
+export const CURED_RAW: string[];
+export const CURED_RAW_LIMITS: [number, number];
 export const PIECE_STEPS: Record<string, number>;

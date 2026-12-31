@@ -507,11 +507,15 @@
     "nutrition": {
       "key": "bls:W512000",
       "quality": "published",
-      "note": "Loin, cured, smoked and cooked, as sold ready in the pack; W510000 is the raw-cured one"
+      "note": "Loin, cured, smoked and cooked, as sold ready in the pack; W510000 is the raw-cured one. Often sold cured but uncooked, so it is marked rawAnimal and keeps as raw cured meat; the value stays that of the ready loin"
     },
     "edibleShare": { "key": "no-waste", "quality": "assumed" },
     "packs": { "key": "estimate", "quality": "assumed" },
-    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "keepsDays": {
+      "key": "estimate",
+      "quality": "assumed",
+      "note": "planning values for cured, uncooked pork; the pack date wins"
+    },
     "otherKcal": 0
   },
   "bacon": {
