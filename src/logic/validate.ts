@@ -672,17 +672,19 @@ function addMeal(
   const whole = wholeFor(one, meal, ingredients);
   const kcal = whole.kcal * share;
   const protein = whole.protein * share;
-  const isFixed = fixed.meal(meal);
+  const servings = SERVINGS_AT_SCALE_1 * batch.scale * share;
+  // A dish eaten every day is the household's own choice, others are to fit around it.
+  const isChosen = isUsual(meal, recipe, person);
+  const usual = isChosen && meal.slot !== 'dinner' ? person.usual[meal.slot]!.servings : NaN;
+  const isFixed = fixed.meal(meal) || Math.abs(servings - usual) <= ROUNDING * usual;
   day.kcal += kcal;
   day.protein += protein;
   day.eaten.push({ meal, one, kcal, protein, isFree: !isFixed });
   if (!isFixed) day.isFree = true;
-  // A dish eaten every day is the household's own choice, others are to fit around it.
-  if (isFixed ? !isUsual(meal, recipe, person) : fixed.batch(batch)) day.isBound = true;
+  if (isFixed ? !isChosen : fixed.batch(batch)) day.isBound = true;
 
   const { min } = PORTION[meal.slot];
   const max = largestPortion(meal, batch, whole);
-  const servings = SERVINGS_AT_SCALE_1 * batch.scale * share;
   const isSmall = servings < min * (1 - ROUNDING);
   if (!isSmall && servings <= max * (1 + ROUNDING)) return [];
   // Of an amount that is fixed too little can be left, but nobody has to take too much.
