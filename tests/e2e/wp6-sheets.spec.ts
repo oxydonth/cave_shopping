@@ -130,3 +130,33 @@ for (const phone of [{ width: 320, height: 568 }, ...PHONES]) {
     expect(button.y + button.height).toBeLessThanOrEqual(title.y + title.height);
   });
 }
+
+const NAV = [
+  {
+    name: 'list',
+    hash: '#/list',
+    sheet: (page: Page) => page.getByRole('button', { name: '+ Add' }),
+  },
+  {
+    name: 'week',
+    hash: '#/week',
+    sheet: (page: Page) => today(page).getByRole('button', { name: /^Dinner/ }),
+  },
+];
+
+for (const { name, hash, sheet } of NAV) {
+  test(`a tab tapped right after "Close" counts, ${name}`, async ({ page }) => {
+    await page.setViewportSize(PHONES[0]!);
+    await open(page, hash);
+    await sheet(page).click();
+    await settle(page);
+    // At its left end; the tab is the last one, far from there.
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Close' })
+      .click({ position: { x: 20, y: 24 } });
+    await page.waitForTimeout(150);
+    await page.getByRole('link', { name: 'More' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'More' })).toBeVisible();
+  });
+}
