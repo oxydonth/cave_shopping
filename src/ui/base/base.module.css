@@ -360,7 +360,15 @@ label.rowMain {
 }
 
 .stepper .stepperLabel {
-  flex: 1 1 8rem;
+  flex: 1 1 6rem;
+}
+
+/* Never broken between "−" and "+". */
+.stepperParts {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap);
+  margin-inline-start: auto;
 }
 
 .stepper output {

@@ -27,21 +27,23 @@ export function Stepper({
       <span id={id} className={styles.stepperLabel}>
         {label}
       </span>
-      <Button
-        aria-label={t('ui.common.less', { what: label })}
-        disabled={value <= min}
-        onClick={() => onChange(Math.max(min, value - step))}
-      >
-        −
-      </Button>
-      <output aria-live="polite">{format(value)}</output>
-      <Button
-        aria-label={t('ui.common.more', { what: label })}
-        disabled={value >= max}
-        onClick={() => onChange(Math.min(max, value + step))}
-      >
-        +
-      </Button>
+      <span className={styles.stepperParts}>
+        <Button
+          aria-label={t('ui.common.less', { what: label })}
+          disabled={value <= min}
+          onClick={() => onChange(Math.max(min, value - step))}
+        >
+          −
+        </Button>
+        <output aria-live="polite">{format(value)}</output>
+        <Button
+          aria-label={t('ui.common.more', { what: label })}
+          disabled={value >= max}
+          onClick={() => onChange(Math.min(max, value + step))}
+        >
+          +
+        </Button>
+      </span>
     </div>
   );
 }
