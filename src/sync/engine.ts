@@ -1,0 +1,666 @@
+// Edits, undo and syncing on the phone (WP-5 section 4). Everything is stored
+// before it is shown or sent, so that nothing is lost when the app is closed.
+import type { Id } from '../domain/types.ts';
+import type { SyncState, Tx, Unsubscribe, UndoReply } from './index.ts';
+import { isoTime, planConflicts, toSyncData, type SyncData } from './map.ts';
+import { mergeRow, type StoredRow } from './merge.ts';
+import { createClock, moveBack, newer, rankOf } from './stamp.ts';
+import { keyOf, type Draft, type RowRecord, type Store, type UndoStep } from './store.ts';
+import { groupsOf, isTableName, snake, TABLES, type TableName } from './tables.ts';
+import { runEdit, same, undoChanges } from './tx.ts';
+
+/** What the server may ask apps to have at least. */
+export const CLIENT = 1;
+
+const UNDO_STEPS = 20;
+const MAX_ROWS = 500;
+const MAX_BYTES = 1_000_000;
+const RETRY_FIRST = 2 * 1000;
+const RETRY_MOST = 60 * 1000;
+
+/** One request to the service; it rejects when the server is not reached. */
+export type Send = (path: string, body?: object) => Promise<{ status: number; body: unknown }>;
+
+export interface EngineOptions {
+  store: Store;
+  send: Send;
+  now?: () => number;
+  /** The app's release: after an update, refused rows are tried again. */
+  release?: string;
+  /** Replaced by the tests, which break it on purpose. */
+  merge?: typeof mergeRow;
+}
+
+interface Head {
+  status: string;
+  household_id?: string;
+  person_id?: string | null;
+  revoked?: string | null;
+  epoch?: string;
+  wipes?: string[];
+  server_now?: number;
+}
+interface WireRow {
+  table: string;
+  row: Record<string, unknown>;
+}
+interface Pulled extends Head {
+  rows: WireRow[];
+  next: number;
+  more: boolean;
+}
+interface Pushed extends Head {
+  rows: WireRow[];
+  rejected: { index: number; code: string }[];
+}
+
+/** Ends a round of syncing with what the person should see. */
+class Stop {
+  readonly server: SyncState['server'] | null;
+  constructor(server: SyncState['server'] | null) {
+    this.server = server;
+  }
+}
+/** The server's copy was restored: begin again. */
+class Again {}
+
+const INTERNAL = new Set(['household_id', 'seq', 'updated_at']);
+
+const camel = (column: string): string =>
+  column.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
+
+export function fromServer(row: Record<string, unknown>): StoredRow {
+  const found = Object.entries(row).filter(([column]) => !INTERNAL.has(column));
+  return Object.fromEntries(found.map(([column, value]) => [camel(column), value])) as StoredRow;
+}
+
+export const toServer = (row: StoredRow): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(row).map(([column, value]) => [snake(column), value]));
+
+/** Rows that not everyone in the household may see: weight, goals, notes. */
+const isPrivate = (table: string): boolean => isTableName(table) && TABLES[table].read !== 'household';
+
+/** Whether an unsent change of this phone gave way to "cooked". */
+function overruledBy(record: RowRecord, server: StoredRow): boolean {
+  if (!isTableName(record.table)) return false;
+  return record.unsent.some((group) => {
+    const columns = groupsOf(record.table as TableName)[group] ?? [];
+    return (
+      newer(server.stamps[group], record.row.stamps[group]) &&
+      rankOf(server.stamps[group]) === 2 &&
+      rankOf(record.row.stamps[group]) < 2 &&
+      columns.some((column) => !same(server[column], record.row[column]))
+    );
+  });
+}
+
+export async function createEngine(options: EngineOptions) {
+  const { store, send, now = Date.now, release, merge = mergeRow } = options;
+  const { contents } = store;
+  const clock = createClock(contents.meta.device, now);
+  const meta = () => contents.meta;
+
+  /** Never behind what is stored, and not ahead of the server because of it. */
+  function seeAll() {
+    for (const record of contents.records.values()) clock.see(record.row.stamps);
+    if (meta().lastSync !== null) clock.correct(now() + meta().correction);
+  }
+  seeAll();
+
+  if (release !== undefined && release !== meta().release) {
+    await store.change((draft) => {
+      for (const { table, id } of [...contents.rejected.values()]) draft.accept(table, id);
+      draft.meta({ release });
+    });
+  }
+
+  const reader = {
+    read: (table: TableName, id: Id) => contents.tables.get(table)?.get(id),
+    rows: (table: TableName) => contents.tables.get(table)?.values() ?? [],
+  };
+
+  // What the screens read -------------------------------------------------------
+
+  let server: SyncState['server'] = 'ok';
+  let notices: SyncState['notices'] = [];
+  let wrongPerson = false;
+  const overruled = new Set<Id>();
+
+  const none = new Map<string, Map<Id, StoredRow>>();
+  const view = () => (meta().account === 'out' ? none : contents.tables);
+  const context = () => ({
+    me: meta().account === 'out' ? null : (meta().identity?.personId ?? null),
+    keepsWeight: meta().keepsWeight,
+  });
+  let data: SyncData = toSyncData(view(), context());
+  const readState = (): SyncState => ({
+    account: meta().account,
+    wrongPerson,
+    unsent: [...contents.records.values()].filter((r) => r.dirty).length,
+    rejected: contents.rejected.size,
+    lastSync: meta().lastSync,
+    notices,
+    planConflicts: planConflicts(view()),
+    overruled: [...overruled],
+    server,
+  });
+  let state = readState();
+
+  const dataListeners = new Set<() => void>();
+  const stateListeners = new Set<(state: SyncState) => void>();
+  const syncListeners = new Set<(tables: ReadonlySet<TableName>) => void>();
+  const listen = <T>(set: Set<T>, cb: T): Unsubscribe => {
+    set.add(cb);
+    return () => set.delete(cb);
+  };
+
+  /** `changed` left out: everything may have. */
+  function refresh(changed?: ReadonlySet<string>) {
+    const before = data;
+    data = toSyncData(view(), context(), data, changed);
+    const next = readState();
+    const differs = JSON.stringify(next) !== JSON.stringify(state);
+    if (differs) state = next;
+    const other = before.me !== data.me || before.keepsWeight !== data.keepsWeight;
+    if (changed === undefined || changed.size > 0 || other) for (const cb of dataListeners) cb();
+    if (differs) for (const cb of stateListeners) cb(state);
+  }
+
+  /** Stores, then shows. Returns the tables that changed. */
+  async function write(fn: (draft: Draft, changed: Set<string>) => void): Promise<Set<string>> {
+    const changed = new Set<string>();
+    await store.change((draft) =>
+      fn(
+        {
+          ...draft,
+          put: (record, local) => {
+            changed.add(record.table);
+            draft.put(record, local);
+          },
+          remove: (table, id) => {
+            changed.add(table);
+            draft.remove(table, id);
+          },
+          clear: () => {
+            for (const table of contents.tables.keys()) changed.add(table);
+            draft.clear();
+          },
+        },
+        changed,
+      ),
+    );
+    refresh(changed);
+    return changed;
+  }
+
+  /** Tells of what arrived, once it is stored. */
+  function arrived(tables: Set<string>) {
+    const known = new Set([...tables].filter(isTableName));
+    if (known.size > 0) for (const cb of syncListeners) cb(known);
+  }
+
+  // Weight ------------------------------------------------------------------------
+
+  /** An undo step holds the values: none stays for a private row that is gone. */
+  function dropStaleUndo(draft: Draft) {
+    const gone = (step: UndoStep) =>
+      step.changes.some((c) => isPrivate(c.table) && !contents.records.has(keyOf(c.table, c.id)));
+    for (const step of contents.undo.filter(gone)) draft.dropUndo(step.n);
+  }
+
+  /**
+   * Another person's weight goes unless it is shared; one's own goes if this phone
+   * is not to keep it. Unsent rows stay until they are sent.
+   */
+  function erase(draft: Draft) {
+    const me = meta().identity?.personId ?? null;
+    const shared = new Set(
+      [...(contents.tables.get('person_shares')?.values() ?? [])]
+        .filter((s) => s.shared === true && !s.deleted)
+        .map((s) => `${String(s.tableName)}/${String(s.personId)}`),
+    );
+    for (const { table, id, row, dirty } of [...contents.records.values()]) {
+      if (dirty || !isPrivate(table)) continue;
+      const others = me !== null && row.personId !== me && !shared.has(`${table}/${String(row.personId)}`);
+      if (others || !meta().keepsWeight) draft.remove(table, id);
+    }
+    dropStaleUndo(draft);
+  }
+
+  // Replies -----------------------------------------------------------------------
+
+  /** What a reply says before its rows. Throws if the round ends here. */
+  async function heed(head: Head): Promise<void> {
+    // Signed out while the reply was on its way.
+    const identity = meta().identity;
+    if (!identity) throw new Stop(null);
+    if (head.status === 'no_household') {
+      await write((draft) => draft.meta({ account: 'signInAgain' }));
+      throw new Stop('noHousehold');
+    }
+    if (head.status === 'upgrade' || head.status === 'reset' || head.status === 'wipeUnknown') {
+      throw new Stop(head.status);
+    }
+    // Another household at this address: nothing of this one belongs there.
+    if (identity.householdId !== null && head.household_id !== identity.householdId) throw new Stop('reset');
+    const known = { epoch: head.epoch!, wipes: head.wipes! };
+    if (head.status === 'restored') {
+      // The server went back in time: all that this phone may write is sent again.
+      await write((draft) => {
+        for (const record of [...contents.records.values()]) {
+          // Sharing is off after a restore, also where the copy never knew of it.
+          if (record.table === 'person_shares') draft.remove(record.table, record.id);
+          else if (mayWrite(record, head.person_id ?? identity.personId)) {
+            draft.put({ ...record, dirty: true }, true);
+          }
+        }
+        draft.meta({ ...known, cursor: 0 });
+      });
+      throw new Again();
+    }
+    await write((draft) => {
+      let { personId } = identity;
+      // A wrong "I am …" was taken back: those rows are gone, also unsent ones.
+      if (personId !== null && head.revoked === personId) {
+        const revoked = (row: StoredRow) => row.personId === personId;
+        for (const { table, id, row } of [...contents.records.values()]) {
+          if (isPrivate(table) && revoked(row)) draft.remove(table, id);
+        }
+        dropStaleUndo(draft);
+        personId = null;
+      }
+      if (personId === null && head.person_id && head.person_id !== head.revoked) personId = head.person_id;
+      const correction = head.server_now! - now();
+      clock.correct(head.server_now!);
+      draft.meta({
+        ...known,
+        correction,
+        identity: { ...identity, householdId: head.household_id!, personId },
+      });
+    });
+  }
+
+  /** Whether this phone sends such a row for this person. */
+  function mayWrite(record: RowRecord, person: string | null): boolean {
+    if (!isTableName(record.table)) return false;
+    const def = TABLES[record.table];
+    if (def.writer === 'server') return false;
+    return !def.owner || (person !== null && record.row.personId === person);
+  }
+
+  async function call(path: string, body?: object): Promise<{ status: number; body: unknown }> {
+    let reply;
+    try {
+      reply = await send(path, body);
+    } catch {
+      throw new Stop('offline');
+    }
+    if (reply.status === 401) {
+      await write((draft) => draft.meta({ account: 'signInAgain' }));
+      throw new Stop(null);
+    }
+    if (reply.status === 507) throw new Stop('full');
+    if (reply.status === 400 || reply.status === 413 || reply.status === 200) return reply;
+    throw new Stop('unreachable');
+  }
+
+  const known = () => ({ epoch: meta().epoch, client: CLIENT, wipes: meta().wipes });
+
+  // Pull --------------------------------------------------------------------------
+
+  async function pull(): Promise<Head> {
+    const found: WireRow[] = [];
+    let since = meta().cursor;
+    let head: Pulled;
+    do {
+      const reply = await call('/api/pull', { since, ...known() });
+      if (reply.status !== 200) throw new Stop('unreachable');
+      head = reply.body as Pulled;
+      await heed(head);
+      found.push(...head.rows);
+      since = head.next;
+    } while (head.more);
+
+    const changed = await write((draft) => {
+      for (const { table, row } of found) {
+        const incoming = fromServer(row);
+        clock.see(incoming.stamps);
+        const local = contents.records.get(keyOf(table, incoming.id));
+        if (!local?.dirty) {
+          if (!meta().keepsWeight && isPrivate(table)) draft.remove(table, incoming.id);
+          // One's own change comes back: nothing to tell anybody.
+          else if (!local || !same(local.row, incoming)) {
+            draft.put({ table, row: incoming, dirty: false, unsent: [] }, false);
+          }
+          continue;
+        }
+        if (overruledBy(local, incoming)) overruled.add(incoming.id);
+        // The server's row is the base: what this app does not know stays.
+        const merged = merge(table, incoming, local.row);
+        const dirty = merged !== incoming;
+        if (!dirty) draft.accept(table, incoming.id);
+        draft.put({ table, row: merged, dirty, unsent: dirty ? local.unsent : [] }, false);
+      }
+      erase(draft);
+      draft.meta({ cursor: since });
+    });
+    arrived(changed);
+    return head;
+  }
+
+  // Push --------------------------------------------------------------------------
+
+  /** Stamps the server would change are moved first, with the undo steps' own. */
+  async function settleTime(serverNow: number) {
+    const dirty = [...contents.records.values()].filter((r) => r.dirty);
+    const moved = moveBack(
+      dirty.map((r) => r.row),
+      serverNow,
+    );
+    if (moved.every((row, i) => row === dirty[i]!.row)) return;
+    await write((draft) => {
+      const steps = contents.undo.map((step) => ({ ...step, changes: [...step.changes] }));
+      const touched = new Set<number>();
+      moved.forEach((row, i) => {
+        const record = dirty[i]!;
+        if (row === record.row) return;
+        draft.put({ ...record, row }, false);
+        for (const step of steps) {
+          step.changes.forEach((change, at) => {
+            if (change.table !== record.table || change.id !== record.id) return;
+            const stamps = { ...change.after.stamps };
+            for (const [group, stamp] of Object.entries(record.row.stamps)) {
+              if (stamps[group] !== stamp || row.stamps[group] === stamp) continue;
+              stamps[group] = row.stamps[group]!;
+              touched.add(step.n);
+            }
+            step.changes[at] = { ...change, after: { ...change.after, stamps } };
+          });
+        }
+      });
+      for (const step of steps) if (touched.has(step.n)) draft.setUndo(step);
+    });
+  }
+
+  /** Unsent rows this phone may send now, parents first. */
+  function toSend(person: string | null): RowRecord[] {
+    const identity = meta().identity!;
+    // Own rows go only while the server sees the same person as this phone does.
+    const own = person !== null && person === identity.personId ? person : null;
+    return [...contents.records.values()]
+      .filter((record) => {
+        if (!record.dirty || !mayWrite(record, own)) return false;
+        const refused = contents.rejected.get(keyOf(record.table, record.id));
+        // A missing parent may have arrived meanwhile.
+        return !refused || refused.rev !== record.rev || refused.code === '23503';
+      })
+      .sort((a, b) => TABLES[a.table as TableName].position - TABLES[b.table as TableName].position);
+  }
+
+  async function pushBatch(batch: RowRecord[]): Promise<void> {
+    const rows = batch.map((r) => ({ table: r.table, row: toServer(r.row) }));
+    const reply = await call('/api/push', { rows, ...known() });
+    if (reply.status !== 200) {
+      // The call as a whole was refused: halve it until the bad row is alone.
+      if (batch.length > 1) {
+        const half = Math.ceil(batch.length / 2);
+        await pushBatch(batch.slice(0, half));
+        await pushBatch(batch.slice(half));
+        return;
+      }
+      const [record] = batch as [RowRecord];
+      await write((draft) =>
+        draft.reject({ table: record.table, id: record.id, code: 'request', rev: record.rev }),
+      );
+      return;
+    }
+    const head = reply.body as Pushed;
+    await heed(head);
+    const changed = await write((draft) => {
+      for (const { table, row } of head.rows) {
+        const incoming = fromServer(row);
+        clock.see(incoming.stamps);
+        const sent = batch.find((r) => r.table === table && r.id === incoming.id);
+        const local = contents.records.get(keyOf(table, incoming.id));
+        if (!sent || !local) continue;
+        draft.accept(table, incoming.id);
+        if (overruledBy(local, incoming)) overruled.add(incoming.id);
+        // Changed again while it was on its way: what is new stays unsent.
+        const merged = local.rev === sent.rev ? incoming : merge(table, incoming, local.row);
+        const dirty = merged !== incoming;
+        draft.put({ table, row: merged, dirty, unsent: dirty ? local.unsent : [] }, false);
+      }
+      for (const { index, code } of head.rejected) {
+        const sent = batch[index]!;
+        draft.reject({ table: sent.table, id: sent.id, code, rev: sent.rev });
+      }
+      erase(draft);
+    });
+    arrived(changed);
+  }
+
+  async function push(records: RowRecord[]): Promise<void> {
+    let batch: RowRecord[] = [];
+    let size = 0;
+    for (const record of records) {
+      const bytes = new TextEncoder().encode(JSON.stringify(record.row)).length;
+      if (batch.length > 0 && (batch.length === MAX_ROWS || size + bytes > MAX_BYTES)) {
+        await pushBatch(batch);
+        batch = [];
+        size = 0;
+      }
+      batch.push(record);
+      size += bytes;
+    }
+    if (batch.length > 0) await pushBatch(batch);
+  }
+
+  // A round -----------------------------------------------------------------------
+
+  async function readNotices(): Promise<void> {
+    const me = await call('/api/me');
+    if (me.status === 200) notices = (me.body as { notices: SyncState['notices'] }).notices;
+  }
+
+  async function round(): Promise<void> {
+    const head = await pull();
+    await settleTime(head.server_now!);
+    let person = head.person_id ?? null;
+    const identity = meta().identity!;
+    // A copy from before "I am …" was chosen: the choice is made again.
+    if (person === null && identity.personId !== null) {
+      await push(toSend(null).filter((r) => r.table === 'people'));
+      const reply = await call('/api/claim', { personId: identity.personId });
+      if ((reply.body as { claimed?: boolean }).claimed) person = identity.personId;
+    }
+    wrongPerson = meta().identity!.personId !== null && person !== meta().identity!.personId;
+    await push(toSend(person));
+  }
+
+  async function oneSync(): Promise<void> {
+    if (meta().account !== 'in' || meta().identity === null) return;
+    const before = server;
+    server = 'syncing';
+    refresh(new Set());
+    let restored = false;
+    try {
+      for (let restarts = 0; ; restarts++) {
+        try {
+          await round();
+          break;
+        } catch (error) {
+          if (!(error instanceof Again) || restarts >= 3) throw error;
+          restored = true;
+        }
+      }
+      await readNotices();
+      await write((draft) => draft.meta({ lastSync: isoTime(now() + meta().correction) }));
+      server = restored ? 'restored' : 'ok';
+    } catch (error) {
+      if (error instanceof Stop) {
+        server = error.server ?? 'ok';
+        // A full server still says why.
+        if (server === 'full') await readNotices().catch(() => {});
+      } else {
+        server = error instanceof Again ? 'unreachable' : before;
+        throw error;
+      }
+    } finally {
+      refresh(new Set());
+    }
+  }
+
+  /** Waits for other tabs, where the browser can tell of them. */
+  function alone<T>(fn: () => Promise<T>): Promise<T> {
+    const locks = (globalThis.navigator as { locks?: LockManager } | undefined)?.locks;
+    return locks ? (locks.request('cave_shopping:sync', fn) as Promise<T>) : fn();
+  }
+
+  // One round at a time, also across tabs; a call meanwhile asks for one more.
+  let running: Promise<void> | null = null;
+  let again = false;
+  function sync(): Promise<void> {
+    if (running) {
+      again = true;
+      return running;
+    }
+    const rounds = async () => {
+      do {
+        again = false;
+        await oneSync();
+      } while (again);
+    };
+    running = alone(rounds).finally(() => {
+      running = null;
+    });
+    return running;
+  }
+
+  // When to sync ------------------------------------------------------------------
+
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let due = 0;
+  let retry = RETRY_FIRST;
+  let stop: (() => void) | null = null;
+
+  /** A sync that is due sooner stays. */
+  function later(delay: number) {
+    const at = performance.now() + delay;
+    if (!stop || (timer !== null && due <= at)) return;
+    if (timer !== null) clearTimeout(timer);
+    due = at;
+    timer = setTimeout(() => {
+      timer = null;
+      void sync()
+        .catch(() => {})
+        .then(() => {
+          const failed = server === 'offline' || server === 'unreachable';
+          later(failed ? retry : RETRY_MOST);
+          retry = failed ? Math.min(retry * 2, RETRY_MOST) : RETRY_FIRST;
+        });
+    }, delay);
+  }
+
+  /** Syncs now, after edits, when the app is seen again or back online, and every minute. */
+  function start(page: Pick<Window, 'addEventListener' | 'removeEventListener'> = window) {
+    stop?.();
+    const soon = () => later(0);
+    page.addEventListener('online', soon);
+    page.addEventListener('visibilitychange', soon);
+    stop = () => {
+      page.removeEventListener('online', soon);
+      page.removeEventListener('visibilitychange', soon);
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+      stop = null;
+    };
+    soon();
+  }
+
+  return {
+    state: () => state,
+    onState: (cb: (state: SyncState) => void) => listen(stateListeners, cb),
+    snapshot: () => data,
+    subscribe: (cb: () => void) => listen(dataListeners, cb),
+    onSynced: (cb: (tables: ReadonlySet<TableName>) => void) => listen(syncListeners, cb),
+    sync,
+    start,
+
+    async edit(opId: Id, fn: (tx: Tx) => void, o?: { silent?: true }): Promise<void> {
+      if (meta().account === 'out') throw new Error('Not signed in');
+      await write((draft) => {
+        const changes = runEdit(reader, clock, fn);
+        for (const change of changes) {
+          const old = contents.records.get(keyOf(change.table, change.id));
+          const unsent = [...new Set([...(old?.unsent ?? []), ...change.groups])];
+          draft.put({ table: change.table, row: change.after, dirty: true, unsent }, true);
+          draft.accept(change.table, change.id);
+          overruled.delete(change.id);
+        }
+        if (!o?.silent && changes.length > 0) draft.addUndo(opId, changes, UNDO_STEPS);
+      });
+      later(500);
+    },
+
+    async undo(opId: Id): Promise<UndoReply> {
+      let reply: UndoReply = { ok: false, reason: 'unknown' };
+      await write((draft) => {
+        const step = contents.undo.findLast((s) => s.opId === opId);
+        if (!step) return;
+        const changes = undoChanges(step.changes, reader, clock);
+        if (!changes) {
+          reply = { ok: false, reason: 'changedSince' };
+          return;
+        }
+        for (const change of changes) {
+          const old = contents.records.get(keyOf(change.table, change.id));
+          const unsent = [...new Set([...(old?.unsent ?? []), ...change.groups])];
+          draft.put({ table: change.table, row: change.after, dirty: true, unsent }, true);
+          draft.accept(change.table, change.id);
+        }
+        draft.dropUndo(step.n);
+        reply = { ok: true };
+      });
+      later(500);
+      return reply;
+    },
+
+    /** After a sign-in. False: the phone holds another account's entries. */
+    async signedIn(name: string): Promise<boolean> {
+      const identity = meta().identity;
+      if (identity && identity.name !== name) return false;
+      await write((draft) =>
+        draft.meta({ account: 'in', identity: identity ?? { name, householdId: null, personId: null } }),
+      );
+      refresh();
+      return true;
+    },
+
+    /** After signing out or erasing: nothing of the account stays. */
+    async forget(): Promise<void> {
+      await running?.catch(() => {});
+      await alone(() => write((draft) => draft.clear()));
+      server = 'ok';
+      notices = [];
+      wrongPerson = false;
+      overruled.clear();
+      refresh();
+    },
+
+    async keepWeightHere(on: boolean): Promise<void> {
+      await write((draft) => {
+        draft.meta({ keepsWeight: on, ...(on ? { cursor: 0 } : {}) });
+        erase(draft);
+      });
+      refresh();
+      later(0);
+    },
+
+    close(): void {
+      stop?.();
+      store.close();
+    },
+  };
+}
+
+export type Engine = Awaited<ReturnType<typeof createEngine>>;

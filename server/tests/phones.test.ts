@@ -1,0 +1,811 @@
+// privacy: sample-data
+// Two phones with the real engine and store, against the real service and SQL.
+import 'fake-indexeddb/auto';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  createEngine,
+  fromServer,
+  type Engine,
+  type EngineOptions,
+  type Send,
+} from '../../src/sync/engine.ts';
+import { mergeRow, type StoredRow } from '../../src/sync/merge.ts';
+import { newDevice } from '../../src/sync/stamp.ts';
+import { openStore, type Store } from '../../src/sync/store.ts';
+import { groupsOf, type TableName } from '../../src/sync/tables.ts';
+import type { Tx } from '../../src/sync/tx.ts';
+import { asOwner, rows } from './harness.ts';
+import {
+  call,
+  closeServed,
+  open,
+  passwordOf,
+  phone as networkPhone,
+  prepareServed,
+  serve,
+  type Phone,
+  type Served,
+} from './served.ts';
+import { breakFunction, contents, newId, personA, personB, own } from './world.ts';
+
+// Two phones and a database each time: slow on a busy machine.
+vi.setConfig({ testTimeout: 60_000 });
+beforeAll(prepareServed, 60_000);
+afterEach(closeServed);
+
+// A phone -------------------------------------------------------------------------
+
+interface Device {
+  engine: Engine;
+  store: Store;
+  from: Phone;
+  /** What this phone's clock is wrong by. */
+  skew: number;
+  online: boolean;
+  /** Whether the next such request, or its reply, is lost. */
+  lose: ((path: string) => 'request' | 'reply' | null) | null;
+  /** Runs while a reply is on its way. */
+  during: ((path: string) => Promise<void>) | null;
+  /** Answers a request with this status in the server's place. */
+  refuse: ((path: string, body?: object) => number | null) | null;
+  /** Every request made. */
+  calls: { path: string; body?: object }[];
+  /** The release the app is started as. */
+  release?: string;
+  /** As after the app was killed: only what is stored is left. */
+  restart(): Promise<void>;
+  signIn(): Promise<boolean>;
+}
+
+let devices = 0;
+
+async function device(s: Served, name = 'person-a', over: Partial<EngineOptions> = {}): Promise<Device> {
+  const database = `phone-${++devices}`;
+  const send: Send = async (path, body) => {
+    d.calls.push({ path, body });
+    if (!d.online) throw new Error('offline');
+    const status = d.refuse?.(path, body);
+    if (status) return { status, body: {} };
+    const lost = d.lose?.(path);
+    if (lost) d.lose = null;
+    if (lost === 'request') throw new Error('lost');
+    const reply = await call(s, d.from, path, body ? { body } : {});
+    await d.during?.(path);
+    if (lost === 'reply') throw new Error('lost');
+    return { status: reply.status, body: reply.body };
+  };
+  const begin = async () => {
+    d.store = await openStore(newDevice, database);
+    const now = () => Date.now() + d.skew;
+    d.engine = await createEngine({ store: d.store, send, now, release: d.release, ...over });
+  };
+  const d = {
+    from: networkPhone(`login of ${name}`),
+    skew: 0,
+    online: true,
+    lose: null,
+    during: null,
+    refuse: null,
+    calls: [],
+    restart: async () => {
+      d.engine.close();
+      await begin();
+    },
+    signIn: async () => {
+      const body = { name, password: passwordOf(name), confirm: true };
+      expect((await call(s, d.from, '/api/signin', { body })).body).toEqual({ result: 'ok' });
+      return d.engine.signedIn(name);
+    },
+  } as unknown as Device;
+  await begin();
+  open.push(async () => d.engine.close());
+  expect(await d.signIn()).toBe(true);
+  await d.engine.sync();
+  expect(d.engine.state().server).toBe('ok');
+  return d;
+}
+
+/** Both send and take until both have all. */
+async function settle(a: Device, b: Device): Promise<void> {
+  for (const d of [a, b]) {
+    d.online = true;
+    d.lose = null;
+    d.during = null;
+  }
+  await a.engine.sync();
+  await b.engine.sync();
+  await a.engine.sync();
+}
+
+const edit = (d: Device, fn: (tx: Tx) => void) => d.engine.edit(newId(), fn);
+const record = (d: Device, table: TableName, id: string) => d.store.contents.records.get(`${table}/${id}`);
+const row = (d: Device, table: TableName, id: string) => record(d, table, id)?.row;
+const held = (d: Device, table: TableName): StoredRow[] => [
+  ...(d.store.contents.tables.get(table)?.values() ?? []),
+];
+
+async function onServer(s: Served, table: TableName): Promise<Map<string, StoredRow>> {
+  const found = (await contents(s.w.db, s.w.home))[table] as Record<string, unknown>[];
+  return new Map(found.map((r) => [r.id as string, fromServer(r)]));
+}
+
+/** The phones hold what the server holds, and nothing is left to send. */
+async function same(s: Served, phones: Device[], table: TableName, ids?: string[]): Promise<void> {
+  const server = await onServer(s, table);
+  for (const d of phones) {
+    for (const id of ids ?? [...server.keys()])
+      expect(row(d, table, id), `${table} ${id}`).toEqual(server.get(id));
+    expect(d.engine.state().unsent).toBe(0);
+  }
+}
+
+const pair = async (s: Served, over: Partial<EngineOptions> = {}) =>
+  [await device(s, 'person-a', over), await device(s, 'person-b', over)] as const;
+
+// Seeded histories ------------------------------------------------------------------
+
+function seeded(seed: number) {
+  let state = seed;
+  return (n: number) => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return Math.floor((state / 2 ** 32) * n);
+  };
+}
+
+/**
+ * Two phones edit two pots in every order, offline, with wrong clocks, lost
+ * requests and replies, a killed app and edits during a sync. An own record keeps
+ * the highest stamp of every group with what was written; all three must end so.
+ */
+async function histories(s: Served, runs: number, over: Partial<EngineOptions> = {}): Promise<void> {
+  const [a, b] = await pair(s, over);
+  for (let history = 0; history < runs; history++) {
+    const random = seeded(history + 1);
+    const ids = [newId(), newId()];
+    const expected = new Map<string, { stamp: string; values: unknown[] }>();
+    const trail: string[] = [];
+
+    /** Notes what `fn` wrote: the groups whose stamp it changed. */
+    const noted = async (d: Device, fn: () => Promise<unknown>) => {
+      const before = new Map(ids.map((id) => [id, row(d, 'pots', id)?.stamps ?? {}]));
+      await fn();
+      for (const id of ids) {
+        const after = row(d, 'pots', id);
+        for (const [group, stamp] of Object.entries(after?.stamps ?? {})) {
+          const key = `${id} ${group}`;
+          if (before.get(id)![group] === stamp || stamp <= (expected.get(key)?.stamp ?? '')) continue;
+          expected.set(key, { stamp, values: groupsOf('pots')[group]!.map((c) => after![c] ?? null) });
+        }
+      }
+    };
+
+    const write = (d: Device) => {
+      const id = ids[random(2)]!;
+      const kind = random(5);
+      return noted(d, () =>
+        d.engine.edit(newId(), (tx) => {
+          if (kind === 0) tx.remove('pots', id);
+          else if (kind < 3) tx.put('pots', id, { name: `name ${random(1000)}` });
+          else tx.put('pots', id, { emptyG: random(1000) });
+        }),
+      );
+    };
+    const undo = (d: Device) => {
+      const step = d.store.contents.undo.at(-1);
+      return step ? noted(d, () => d.engine.undo(step.opId)) : Promise.resolve();
+    };
+
+    for (let step = 0; step < 14; step++) {
+      const d = random(2) ? a : b;
+      const what = random(12);
+      trail.push(`${d === a ? 'a' : 'b'}${what}`);
+      if (what < 4) await write(d);
+      else if (what === 4) await undo(d);
+      else if (what === 5) d.online = !d.online;
+      else if (what === 6) d.skew = (random(3) - 1) * 50_000;
+      else if (what === 7) d.lose = (path) => (path === '/api/push' ? 'reply' : null);
+      else if (what === 8) d.lose = (path) => (path === '/api/push' ? 'request' : null);
+      else if (what === 9) await d.restart();
+      else {
+        if (what === 11) {
+          await write(d);
+          let once = true;
+          d.during = async (path) => {
+            if (path !== (random(2) ? '/api/push' : '/api/pull') || !once) return;
+            once = false;
+            await write(d);
+          };
+        }
+        await d.engine.sync();
+        d.during = null;
+      }
+    }
+    await settle(a, b);
+    const server = await onServer(s, 'pots');
+    for (const [key, { stamp, values }] of expected) {
+      const [id, group] = key.split(' ') as [string, string];
+      const columns = groupsOf('pots')[group]!;
+      for (const [where, found] of [
+        ['server', server.get(id)],
+        ['a', row(a, 'pots', id)],
+        ['b', row(b, 'pots', id)],
+      ] as const) {
+        expect(
+          [found?.stamps[group], ...columns.map((c) => found?.[c] ?? null)],
+          `history ${history} (${trail.join(' ')}): ${group} on ${where}`,
+        ).toEqual([stamp, ...values]);
+      }
+    }
+    for (const d of [a, b]) expect(d.engine.state()).toMatchObject({ unsent: 0, rejected: 0 });
+  }
+}
+
+const RUNS = process.env.GITHUB_REF === 'refs/heads/main' ? 500 : 50;
+
+describe('two phones, one of them often offline', () => {
+  it(
+    `lose no entry over ${RUNS} histories`,
+    async () => {
+      await histories(await serve(), RUNS);
+    },
+    RUNS * 1_000 + 30_000,
+  );
+
+  it('fails if a reply overwrites what was changed meanwhile', async () => {
+    const careless: typeof mergeRow = (_, server) => server!;
+    await expect(histories(await serve(), RUNS, { merge: careless })).rejects.toThrow(/history \d+/);
+  }, 120_000);
+
+  it('fails if a later edit does not bring a removed row back', async () => {
+    const s = await serve();
+    await breakFunction(
+      s.w.db,
+      'private.merge_row()',
+      'loop\n      if coalesce',
+      "loop\n      if g <> 'life' and coalesce",
+    );
+    await expect(histories(s, RUNS)).rejects.toThrow(/history \d+/);
+  }, 120_000);
+});
+
+// Fixed cases ------------------------------------------------------------------------
+
+const milk = (d: Device) =>
+  edit(
+    d,
+    (tx) =>
+      void tx.put(
+        'list_items',
+        { source: 'manual', list: 'week', part: 1, planId: null },
+        { text: 'Milk', packs: [] },
+      ),
+  );
+
+describe('fixed cases', () => {
+  it('keeps both "Milk" that were added apart', async () => {
+    const s = await serve();
+    const [a, b] = await pair(s);
+    await milk(a);
+    await milk(b);
+    await settle(a, b);
+    for (const d of [a, b]) {
+      expect(held(d, 'list_items').filter((i) => i.text === 'Milk')).toHaveLength(2);
+    }
+    await same(s, [a, b], 'list_items');
+  });
+
+  it('keeps a tick and an edit, and brings back what was edited after a removal', async () => {
+    const s = await serve();
+    const [a, b] = await pair(s);
+    await milk(a);
+    await settle(a, b);
+    const { id } = held(a, 'list_items').find((i) => i.text === 'Milk')!;
+    await edit(a, (tx) => void tx.put('list_items', id, { checked: true }));
+    await edit(b, (tx) => void tx.put('list_items', id, { text: 'Oat drink' }));
+    await settle(a, b);
+    expect(row(b, 'list_items', id)).toMatchObject({ checked: true, text: 'Oat drink', deleted: false });
+    await edit(a, (tx) => tx.remove('list_items', id));
+    await edit(b, (tx) => void tx.put('list_items', id, { checked: false }));
+    await settle(a, b);
+    expect(row(a, 'list_items', id)).toMatchObject({ deleted: false, checked: false });
+    await same(s, [a, b], 'list_items', [id]);
+  });
+
+  it('keeps both chosen plans of a week until one is chosen', async () => {
+    const s = await serve();
+    const [a, b] = await pair(s);
+    const plans = [newId(), newId()];
+    for (const [i, d] of [a, b].entries()) {
+      await edit(d, (tx) => {
+        tx.put('week_plans', plans[i]!, { weekStart: '2027-03-07', shoppingDay: '2027-03-08', chains: [] });
+        tx.choosePlan(plans[i]!);
+      });
+    }
+    await settle(a, b);
+    expect(a.engine.state().planConflicts).toContainEqual({
+      weekStart: '2027-03-07',
+      planIds: [...plans].sort(),
+    });
+    await edit(a, (tx) => tx.choosePlan(plans[1]!));
+    await settle(a, b);
+    expect(b.engine.state().planConflicts.filter((c) => c.weekStart === '2027-03-07')).toEqual([]);
+    expect(b.engine.snapshot().planInfo.get(plans[1]!)?.chosen).toBe(true);
+  });
+
+  it('keeps allergies that each phone added', async () => {
+    const s = await serve();
+    const [a, b] = await pair(s);
+    const add = (d: Device, ref: string) =>
+      edit(d, (tx) => void tx.put('exclusions', { personId: personA, kind: 'label', ref }, {}));
+    await add(a, 'celery');
+    await add(b, 'mustard');
+    await settle(a, b);
+    for (const d of [a, b]) {
+      expect(held(d, 'exclusions').map((e) => e.ref)).toEqual(expect.arrayContaining(['celery', 'mustard']));
+    }
+  });
+
+  it('lets "cooked" beat a recipe swap, says so, and lets who knows take it back', async () => {
+    const s = await serve();
+    const [a, b] = await pair(s);
+    const [plan, batch] = [newId(), newId()];
+    await edit(a, (tx) => {
+      tx.put('week_plans', plan, { weekStart: '2027-03-07', shoppingDay: '2027-03-08', chains: [] });
+      tx.put('batches', batch, { planId: plan, recipeId: 'lentil-stew', scale: 1, cookDate: '2027-03-09' });
+    });
+    await settle(a, b);
+    const log = { batchId: batch, group: null, cookedOn: '2027-03-09', netGrams: 100, potId: null };
+    await edit(a, (tx) => tx.cookBatch(batch, [log], []));
+    // Later by the clock, on the phone that has not heard of it.
+    await edit(b, (tx) => void tx.put('batches', batch, { recipeId: 'bean-soup' }));
+    await settle(a, b);
+    for (const d of [a, b]) {
+      expect(row(d, 'batches', batch)).toMatchObject({ recipeId: 'lentil-stew', cookedOn: '2027-03-09' });
+    }
+    expect(b.engine.state().overruled).toEqual([batch]);
+    expect(a.engine.state().overruled).toEqual([]);
+    await edit(b, (tx) => void tx.put('batches', batch, { cookedOn: null }));
+    await settle(b, a);
+    expect(row(a, 'batches', batch)!.cookedOn).toBeNull();
+    expect(b.engine.state().overruled).toEqual([]);
+  });
+
+  it('lets a person beat what the app writes by itself, in both orders', async () => {
+    const s = await serve();
+    const [a, b] = await pair(s);
+    const ids = [newId(), newId()];
+    await edit(a, (tx) =>
+      tx.auto((auto) => ids.forEach((id) => auto.put('pots', id, { name: 'from the app' }))),
+    );
+    await settle(a, b);
+    const byApp = (d: Device, id: string) =>
+      edit(d, (tx) => tx.auto((auto) => void auto.put('pots', id, { name: 'from the app, later' })));
+    const byPerson = (d: Device, id: string) => edit(d, (tx) => void tx.put('pots', id, { name: 'by hand' }));
+    await byPerson(a, ids[0]!);
+    await byApp(b, ids[0]!);
+    await byApp(b, ids[1]!);
+    b.skew = -60_000;
+    await byPerson(a, ids[1]!);
+    await settle(b, a);
+    for (const id of ids) expect(row(b, 'pots', id)!.name).toBe('by hand');
+    await same(s, [a, b], 'pots', ids);
+  });
+});
+
+// A wrong clock, lost replies ---------------------------------------------------------
+
+describe('a phone whose clock is wrong', () => {
+  it('moves its stamps back before sending, and undo still works', async () => {
+    const s = await serve();
+    const [a, b] = await pair(s);
+    const id = newId();
+    await edit(a, (tx) => void tx.put('pots', id, { name: 'first', emptyG: 1 }));
+    await settle(a, b);
+    a.online = false;
+    a.skew = 3_600_000;
+    await a.engine.edit('mine', (tx) => void tx.put('pots', id, { name: 'an hour ahead' }));
+    a.online = true;
+    a.lose = (path) => (path === '/api/push' ? 'reply' : null);
+    await a.engine.sync();
+    expect(row(a, 'pots', id)!.stamps.name!.slice(2, 15) < String(Date.now() + 5_000)).toBe(true);
+    // Sent again, it keeps the time it was moved to and does not beat what came since.
+    await b.engine.sync();
+    await edit(b, (tx) => void tx.put('pots', id, { emptyG: 5 }));
+    await b.engine.sync();
+    await a.engine.sync();
+    expect(await a.engine.undo('mine')).toEqual({ ok: true });
+    await settle(a, b);
+    expect(row(b, 'pots', id)).toMatchObject({ name: 'first', emptyG: 5 });
+    await same(s, [a, b], 'pots', [id]);
+  });
+
+  it('does not beat the other phone by sending again after a lost reply', async () => {
+    const s = await serve();
+    const [a, b] = await pair(s);
+    const id = newId();
+    await edit(a, (tx) => void tx.put('pots', id, { name: 'first' }));
+    await settle(a, b);
+    a.skew = 3_600_000;
+    await edit(a, (tx) => void tx.put('pots', id, { name: 'from a' }));
+    a.lose = (path) => (path === '/api/push' ? 'reply' : null);
+    await a.engine.sync();
+    expect(a.engine.state()).toMatchObject({ server: 'offline', unsent: 1 });
+    await b.engine.sync();
+    await edit(b, (tx) => void tx.put('pots', id, { name: 'from b, later' }));
+    await b.engine.sync();
+    await settle(a, b);
+    expect(row(a, 'pots', id)!.name).toBe('from b, later');
+  });
+});
+
+// Refused rows, a full server, large sends ----------------------------------------------
+
+const PUSHES = (d: Device) => d.calls.filter((c) => c.path === '/api/push');
+
+describe('what the server does not take', () => {
+  it('shows a bad row, sends the others, and tries it again after an edit', async () => {
+    const s = await serve();
+    const [a, b] = await pair(s);
+    const [good, bad] = [newId(), newId()];
+    await edit(a, (tx) => {
+      tx.put('pots', bad, { name: 'bad', emptyG: -1 });
+      tx.put('pots', good, { name: 'good', emptyG: 1 });
+    });
+    await settle(a, b);
+    expect(row(b, 'pots', good)!.name).toBe('good');
+    expect(row(b, 'pots', bad)).toBeUndefined();
+    expect(a.engine.state()).toMatchObject({ unsent: 1, rejected: 1, server: 'ok' });
+    // Not sent again as it is.
+    const before = PUSHES(a).length;
+    await a.engine.sync();
+    expect(PUSHES(a).length).toBe(before);
+    // Still there after a restart, and tried again by a new release.
+    await a.restart();
+    expect(a.engine.state()).toMatchObject({ unsent: 1, rejected: 1 });
+    a.release = 'next';
+    await a.restart();
+    expect(a.engine.state()).toMatchObject({ unsent: 1, rejected: 0 });
+    await a.engine.sync();
+    expect(a.engine.state()).toMatchObject({ unsent: 1, rejected: 1 });
+    await edit(a, (tx) => void tx.put('pots', bad, { emptyG: 2 }));
+    await settle(a, b);
+    expect(a.engine.state()).toMatchObject({ unsent: 0, rejected: 0 });
+    expect(row(b, 'pots', bad)!.emptyG).toBe(2);
+  });
+
+  it('tries a row again whose parent was missing', async () => {
+    const s = await serve();
+    const [a] = await pair(s);
+    const [plan, batch] = [newId(), newId()];
+    await edit(a, (tx) => {
+      tx.put('week_plans', plan, { weekStart: '2027-03-07', shoppingDay: 'soon', chains: [] });
+      tx.put('batches', batch, { planId: plan, recipeId: 'lentil-stew', scale: 1, cookDate: '2027-03-09' });
+    });
+    await a.engine.sync();
+    expect(a.store.contents.rejected.get(`batches/${batch}`)!.code).toBe('23503');
+    await edit(a, (tx) => void tx.put('week_plans', plan, { shoppingDay: '2027-03-08' }));
+    await a.engine.sync();
+    expect(a.engine.state()).toMatchObject({ unsent: 0, rejected: 0 });
+  });
+
+  it('keeps entries while the server is full', async () => {
+    const s = await serve();
+    const [a, b] = await pair(s);
+    const id = newId();
+    await edit(a, (tx) => void tx.put('pots', id, { name: 'kept' }));
+    s.status = { full: true, notices: [{ code: 'spaceLow', since: '2027-01-01T00:00:00.000Z' }] };
+    await a.engine.sync();
+    expect(a.engine.state()).toMatchObject({ server: 'full', unsent: 1, rejected: 0 });
+    expect(a.engine.state().notices).toEqual(s.status.notices);
+    s.status = { full: false, notices: [{ code: 'spaceLow', since: '2027-01-01T00:00:00.000Z' }] };
+    await settle(a, b);
+    expect(a.engine.state().notices).toEqual(s.status.notices);
+    await same(s, [a, b], 'pots', [id]);
+  });
+
+  it('halves a call that is refused whole until the bad row is alone', async () => {
+    const s = await serve();
+    const [a] = await pair(s);
+    const ids = Array.from({ length: 9 }, () => newId());
+    a.refuse = (path, body) => (path === '/api/push' && JSON.stringify(body).includes('huge') ? 413 : null);
+    await edit(a, (tx) =>
+      ids.forEach((id, i) => tx.put('pots', id, { name: i === 6 ? 'huge' : `pot ${i}` })),
+    );
+    await a.engine.sync();
+    expect(a.engine.state()).toMatchObject({ unsent: 1, rejected: 1, server: 'ok' });
+    expect(a.store.contents.rejected.get(`pots/${ids[6]}`)!.code).toBe('request');
+    expect([...(await onServer(s, 'pots')).keys()]).toEqual(
+      expect.arrayContaining(ids.filter((_, i) => i !== 6)),
+    );
+  });
+
+  it('sends many rows in calls of at most 500', async () => {
+    const s = await serve();
+    const [a, b] = await pair(s);
+    await edit(a, (tx) => {
+      for (let i = 0; i < 1100; i++) tx.put('pots', newId(), { name: `pot ${i}` });
+    });
+    a.calls.length = 0;
+    await a.engine.sync();
+    expect(PUSHES(a).map((c) => (c.body as { rows: unknown[] }).rows.length)).toEqual([500, 500, 100]);
+    await b.engine.sync();
+    expect(held(b, 'pots').filter((p) => String(p.name).startsWith('pot ')).length).toBe(1100);
+  }, 60_000);
+
+  it('asks for an update and keeps the entries', async () => {
+    const s = await serve();
+    const [a] = await pair(s);
+    await edit(a, (tx) => void tx.put('pots', newId(), { name: 'kept' }));
+    await own(s.w.db, 'update private.meta set min_client = 2');
+    await a.engine.sync();
+    expect(a.engine.state()).toMatchObject({ server: 'upgrade', unsent: 1 });
+  });
+});
+
+// Restored copies and wipes -------------------------------------------------------------
+
+/** A copy of the server's database as it is now. */
+async function copy(s: Served) {
+  await s.stop();
+  const image = await s.w.db.dump();
+  await s.restart();
+  return image;
+}
+
+/** `caveshop restore`: the copy takes the database's place. */
+async function restore(s: Served, image: Awaited<ReturnType<typeof copy>>): Promise<void> {
+  const [old] = await asOwner(s.w.db, () =>
+    rows<{ r: unknown }>(s.w.db, 'select private.list_epochs() as r'),
+  );
+  const db = await image.open();
+  open.push(() => db.close());
+  await asOwner(db, () => db.query('select private.after_restore($1)', [JSON.stringify(old!.r)]));
+  s.w = { ...s.w, db };
+  await s.restart();
+}
+
+const wipe = async (s: Served, d: Device) =>
+  expect((await call(s, d.from, '/api/wipe', { body: { password: passwordOf('person-a') } })).body).toEqual({
+    result: 'ok',
+  });
+
+describe('a restored copy, and "Delete all data"', () => {
+  it('gets back what was entered after the copy, once both have signed in again', async () => {
+    const s = await serve();
+    const [a, b] = await pair(s);
+    const image = await copy(s);
+    const [one, two] = [newId(), newId()];
+    await edit(a, (tx) => void tx.put('pots', one, { name: 'after the copy' }));
+    await settle(a, b);
+    await restore(s, image);
+    await edit(b, (tx) => void tx.put('pots', two, { name: 'while signed out' }));
+    for (const d of [a, b]) {
+      await d.engine.sync();
+      expect(d.engine.state().account).toBe('signInAgain');
+      expect(held(d, 'pots').length).toBeGreaterThan(0);
+      await d.signIn();
+      await d.engine.sync();
+      expect(d.engine.state().server).toBe('restored');
+    }
+    await settle(a, b);
+    await same(s, [a, b], 'pots', [one, two]);
+  });
+
+  it('keeps every entry over one copy and then an older one, with sharing off', async () => {
+    const s = await serve();
+    const [a, b] = await pair(s);
+    const ids = [newId(), newId()];
+    const older = await copy(s);
+    await edit(a, (tx) => void tx.put('pots', ids[0]!, { name: 'first' }));
+    await settle(a, b);
+    const newer = await copy(s);
+    await call(s, a.from, '/api/share', { body: { table: 'weight_entries', on: true } });
+    await edit(b, (tx) => void tx.put('pots', ids[1]!, { name: 'second' }));
+    await settle(b, a);
+    await settle(a, b);
+    const others = () => held(b, 'weight_entries').filter((w) => w.personId === personA);
+    expect(others().length).toBeGreaterThan(0);
+    for (const image of [newer, older]) {
+      await restore(s, image);
+      for (const d of [a, b]) {
+        await d.engine.sync();
+        await d.signIn();
+        await d.engine.sync();
+      }
+      await settle(a, b);
+      await same(s, [a, b], 'pots', ids);
+      expect(others()).toEqual([]);
+    }
+  });
+
+  it('claims the person again after a copy from before "I am …"', async () => {
+    const s = await serve();
+    const [a, b] = await pair(s);
+    await own(s.w.db, 'update private.members set person_id = null');
+    await a.engine.sync();
+    await b.engine.sync();
+    const [found] = await rows<{ n: number }>(
+      s.w.db,
+      'select count(*)::int as n from private.members where person_id in ($1, $2)',
+      [personA, personB],
+    );
+    expect(found!.n).toBe(2);
+    expect(a.engine.state().wrongPerson).toBe(false);
+  });
+
+  it("erases one's own weight after a wrong claim was taken back", async () => {
+    const s = await serve();
+    const [a] = await pair(s);
+    expect(held(a, 'weight_entries').length).toBeGreaterThan(0);
+    a.online = false;
+    await edit(
+      a,
+      (tx) => void tx.put('weight_entries', { personId: personA, date: '2027-03-01' }, { kg: 60 }),
+    );
+    await asOwner(s.w.db, () => s.w.db.query("select private.unclaim('person-a')"));
+    a.online = true;
+    await a.engine.sync();
+    expect(held(a, 'weight_entries')).toEqual([]);
+    expect(a.engine.snapshot().me).toBeNull();
+    expect(a.engine.state().unsent).toBe(0);
+    expect(await a.engine.undo('unknown')).toEqual({ ok: false, reason: 'unknown' });
+  });
+
+  it('brings nothing back after a wipe, not even from a phone that was offline', async () => {
+    const s = await serve();
+    const [a, b] = await pair(s);
+    b.online = false;
+    await edit(b, (tx) => void tx.put('pots', newId(), { name: 'offline' }));
+    await wipe(s, a);
+    b.online = true;
+    await b.engine.sync();
+    expect(b.engine.state()).toMatchObject({ server: 'reset', unsent: 1 });
+    expect(Object.values(await contents(s.w.db, s.w.home)).flat()).toEqual([]);
+    await b.engine.forget();
+    expect(b.engine.state()).toMatchObject({ account: 'out', unsent: 0 });
+    expect(b.engine.snapshot().pots).toEqual([]);
+  });
+
+  it('asks before anything moves when the copy is older than a wipe', async () => {
+    const s = await serve();
+    const [a, b] = await pair(s);
+    const image = await copy(s);
+    await wipe(s, a);
+    await a.engine.sync();
+    expect(a.engine.state().server).toBe('reset');
+    await b.engine.forget();
+    expect(await b.signIn()).toBe(true);
+    await b.engine.sync();
+    await restore(s, image);
+    // The server of the new machine has not heard of the wipe.
+    await own(s.w.db, "delete from private.epochs where kind in ('wiped', 'restored')");
+    await own(
+      s.w.db,
+      "insert into private.epochs (household_id, kind) select id, 'restored' from private.households",
+    );
+    await b.signIn();
+    const id = newId();
+    await edit(b, (tx) => void tx.put('pots', id, { name: 'after the wipe' }));
+    b.calls.length = 0;
+    await b.engine.sync();
+    expect(b.engine.state()).toMatchObject({ server: 'wipeUnknown', unsent: 1 });
+    expect(b.calls.map((c) => c.path)).toEqual(['/api/pull']);
+    const body = { password: passwordOf('person-b'), wipes: b.store.contents.meta.wipes, keepDeleted: true };
+    expect((await call(s, b.from, '/api/settle-wipe', { body })).body).toEqual({ result: 'ok' });
+    await b.engine.sync();
+    expect([...(await onServer(s, 'pots')).keys()]).toEqual([id]);
+  });
+});
+
+// Weight on the phone -------------------------------------------------------------------
+
+describe('weight on a phone', () => {
+  const weights = (d: Device, person: string) =>
+    held(d, 'weight_entries').filter((w) => w.personId === person && !w.deleted).length;
+
+  it('is the own one only, and the other one while it is shared', async () => {
+    const s = await serve();
+    const [a, b] = await pair(s);
+    expect(weights(a, personA)).toBeGreaterThan(0);
+    expect(weights(a, personB)).toBe(0);
+    const share = (on: boolean) => call(s, a.from, '/api/share', { body: { table: 'weight_entries', on } });
+    await share(true);
+    await b.engine.sync();
+    expect(weights(b, personA)).toBe(weights(a, personA));
+    await share(false);
+    await b.engine.sync();
+    expect(weights(b, personA)).toBe(0);
+    expect(weights(b, personB)).toBeGreaterThan(0);
+  });
+
+  it('is not kept if the phone is told so, after unsent entries are sent', async () => {
+    const s = await serve();
+    const [a] = await pair(s);
+    a.online = false;
+    await a.engine.edit(
+      'weigh',
+      (tx) => void tx.put('weight_entries', { personId: personA, date: '2027-03-01' }, { kg: 60 }),
+    );
+    await a.engine.keepWeightHere(false);
+    expect(held(a, 'weight_entries').map((w) => w.date)).toEqual(['2027-03-01']);
+    expect(a.engine.snapshot().weight).toEqual([]);
+    a.online = true;
+    await a.engine.sync();
+    expect(held(a, 'weight_entries')).toEqual([]);
+    // Nor in the undo steps.
+    expect(a.store.contents.undo).toEqual([]);
+    expect(await a.engine.undo('weigh')).toEqual({ ok: false, reason: 'unknown' });
+    expect([...(await onServer(s, 'weight_entries')).values()].map((w) => w.date)).toContain('2027-03-01');
+    await a.engine.keepWeightHere(true);
+    await a.engine.sync();
+    expect(a.engine.snapshot().weight.map((w) => w.date)).toContain('2027-03-01');
+  });
+});
+
+// The interface ----------------------------------------------------------------------
+
+describe('what the app sees', () => {
+  it('tells of what arrived from the other phone, and keeps the other account out', async () => {
+    const s = await serve();
+    const [a, b] = await pair(s);
+    const arrived: string[] = [];
+    b.engine.onSynced((tables) => arrived.push(...tables));
+    let drawn = 0;
+    b.engine.subscribe(() => drawn++);
+    await edit(a, (tx) => void tx.put('pots', newId(), { name: 'new' }));
+    await settle(a, b);
+    expect(arrived).toEqual(['pots']);
+    expect(drawn).toBeGreaterThan(0);
+    expect(b.engine.snapshot().pots.map((p) => p.name)).toContain('new');
+    expect(b.engine.state().lastSync).toMatch(/^\d{4}-\d\d-\d\dT/);
+    expect(await a.engine.signedIn('person-b')).toBe(false);
+  });
+
+  it('keeps an unsent entry and its undo step over a restart', async () => {
+    const s = await serve();
+    const [a, b] = await pair(s);
+    const id = newId();
+    a.online = false;
+    await a.engine.edit('add', (tx) => void tx.put('pots', id, { name: 'offline' }));
+    await a.restart();
+    expect(a.engine.state().unsent).toBe(1);
+    expect(await a.engine.undo('add')).toEqual({ ok: true });
+    await settle(a, b);
+    expect(row(b, 'pots', id)!.deleted).toBe(true);
+  });
+
+  it('syncs by itself and waits longer after each failure, a minute at most', async () => {
+    const s = await serve();
+    const [a] = await pair(s);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      a.online = false;
+      a.calls.length = 0;
+      const page = new EventTarget();
+      a.engine.start(page as unknown as Window);
+      const after = async (ms: number) => {
+        await vi.advanceTimersByTimeAsync(ms);
+        // The round itself runs on real promises.
+        for (let i = 0; i < 20; i++) await new Promise((done) => setImmediate(done));
+        return a.calls.length;
+      };
+      expect(await after(0)).toBe(1);
+      expect(await after(1_999)).toBe(1);
+      expect(await after(1)).toBe(2);
+      for (const [wait, calls] of [
+        [4_000, 3],
+        [8_000, 4],
+        [16_000, 5],
+        [32_000, 6],
+        [60_000, 7],
+        [60_000, 8],
+      ]) {
+        expect(await after(wait!)).toBe(calls);
+      }
+      page.dispatchEvent(new Event('online'));
+      expect(await after(0)).toBe(9);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

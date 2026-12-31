@@ -1,0 +1,258 @@
+// The phone's copy in IndexedDB, with the same rows in memory. Every change is one
+// transaction: an edit and the note that it is unsent are stored together or not
+// at all. Whoever changes the layout raises STORE_VERSION; upgrades keep `rows`.
+import { openDB, type IDBPDatabase, type IDBPTransaction } from 'idb';
+import type { StoredRow } from './merge.ts';
+import { STORE_VERSION } from './store-version.ts';
+import type { Change } from './tx.ts';
+
+export const STORE_NAME = 'cave_shopping:local';
+
+export interface RowRecord {
+  table: string;
+  row: StoredRow;
+  id: string;
+  /** Goes up with every change made on this phone. */
+  rev: number;
+  /** Not yet on the server. */
+  dirty: boolean;
+  /** The merge groups changed here since the server last had the row. */
+  unsent: string[];
+}
+
+export interface Rejected {
+  table: string;
+  id: string;
+  code: string;
+  /** The row's `rev` when it was refused. */
+  rev: number;
+}
+
+export interface UndoStep {
+  n: number;
+  opId: string;
+  changes: Change[];
+}
+
+export interface Meta {
+  account: 'in' | 'out' | 'signInAgain';
+  identity: { name: string; householdId: string | null; personId: string | null } | null;
+  cursor: number;
+  epoch: string | null;
+  /** The wipes the server has told of. */
+  wipes: string[];
+  /** Server time minus this phone's. */
+  correction: number;
+  device: string;
+  keepsWeight: boolean;
+  lastSync: string | null;
+  /** The release that last looked at the refused rows. */
+  release: string | null;
+}
+
+export const keyOf = (table: string, id: string): string => `${table}/${id}`;
+
+/** What one change may do. Each call takes effect at once, in memory and in the store. */
+export interface Draft {
+  /** `local`: made on this phone, not copied from the server. */
+  put(record: Omit<RowRecord, 'id' | 'rev'>, local: boolean): void;
+  remove(table: string, id: string): void;
+  reject(entry: Rejected): void;
+  accept(table: string, id: string): void;
+  addUndo(opId: string, changes: Change[], keep: number): void;
+  setUndo(step: UndoStep): void;
+  dropUndo(n: number): void;
+  meta(patch: Partial<Meta>): void;
+  /** Everything but the device's own letters. */
+  clear(): void;
+}
+
+export interface Contents {
+  records: Map<string, RowRecord>;
+  /** The rows alone, by table. */
+  tables: Map<string, Map<string, StoredRow>>;
+  rejected: Map<string, Rejected>;
+  undo: UndoStep[];
+  meta: Meta;
+}
+
+export interface Store {
+  /** As of the last change; another tab's changes come with the next one. */
+  readonly contents: Contents;
+  change<T>(fn: (draft: Draft) => T): Promise<T>;
+  close(): void;
+}
+
+const STORES = ['rows', 'rejected', 'undo', 'kv'] as const;
+type Tx = IDBPTransaction<unknown, (typeof STORES)[number][], 'readwrite'>;
+
+export function openDatabase(name: string = STORE_NAME): Promise<IDBPDatabase> {
+  return openDB(name, STORE_VERSION, {
+    upgrade(db, from) {
+      if (from < 1) {
+        db.createObjectStore('rows', { keyPath: ['table', 'id'] });
+        db.createObjectStore('rejected', { keyPath: ['table', 'id'] });
+        db.createObjectStore('undo', { keyPath: 'n' });
+        db.createObjectStore('kv');
+      }
+    },
+    // A newer app in another tab wants to upgrade: make way.
+    blocking(_, __, event) {
+      (event.target as IDBDatabase).close();
+    },
+  });
+}
+
+const fresh = (device: string): Meta => ({
+  account: 'out',
+  identity: null,
+  cursor: 0,
+  epoch: null,
+  wipes: [],
+  correction: 0,
+  device,
+  keepsWeight: true,
+  lastSync: null,
+  release: null,
+});
+
+/**
+ * Fails with `VersionError` if a newer app has used the store: then nothing is
+ * changed, and the app asks for a reload.
+ */
+export async function openStore(device: () => string, name: string = STORE_NAME): Promise<Store> {
+  const db = await openDatabase(name);
+  const contents: Contents = {
+    records: new Map(),
+    tables: new Map(),
+    rejected: new Map(),
+    undo: [],
+    meta: fresh(device()),
+  };
+  /** The number of changes the memory has seen; -1: read it all again. */
+  let version = -1;
+
+  function hold(record: RowRecord) {
+    contents.records.set(keyOf(record.table, record.id), record);
+    let table = contents.tables.get(record.table);
+    if (!table) contents.tables.set(record.table, (table = new Map()));
+    table.set(record.id, record.row);
+  }
+
+  async function load(tx: Tx, found: number) {
+    const [records, rejected, undo, meta] = await Promise.all([
+      tx.objectStore('rows').getAll() as Promise<RowRecord[]>,
+      tx.objectStore('rejected').getAll() as Promise<Rejected[]>,
+      tx.objectStore('undo').getAll() as Promise<UndoStep[]>,
+      tx.objectStore('kv').get('meta') as Promise<Meta | undefined>,
+    ]);
+    contents.records.clear();
+    contents.tables.clear();
+    records.forEach(hold);
+    contents.rejected = new Map(rejected.map((r) => [keyOf(r.table, r.id), r]));
+    contents.undo = undo;
+    contents.meta = meta ?? contents.meta;
+    version = found;
+  }
+
+  function draftOf(tx: Tx, waiting: Promise<unknown>[]): Draft {
+    const rows = tx.objectStore('rows');
+    const rejected = tx.objectStore('rejected');
+    const undo = tx.objectStore('undo');
+    const draft: Draft = {
+      put(record, local) {
+        const old = contents.records.get(keyOf(record.table, record.row.id));
+        const made = { ...record, id: record.row.id, rev: (old?.rev ?? 0) + (local ? 1 : 0) };
+        hold(made);
+        waiting.push(rows.put(made));
+      },
+      remove(table, id) {
+        contents.records.delete(keyOf(table, id));
+        contents.tables.get(table)?.delete(id);
+        waiting.push(rows.delete([table, id]));
+        draft.accept(table, id);
+      },
+      reject(entry) {
+        contents.rejected.set(keyOf(entry.table, entry.id), entry);
+        waiting.push(rejected.put(entry));
+      },
+      accept(table, id) {
+        if (!contents.rejected.delete(keyOf(table, id))) return;
+        waiting.push(rejected.delete([table, id]));
+      },
+      addUndo(opId, changes, keep) {
+        const step = { n: (contents.undo.at(-1)?.n ?? 0) + 1, opId, changes };
+        contents.undo.push(step);
+        waiting.push(undo.put(step));
+        while (contents.undo.length > keep) draft.dropUndo(contents.undo[0]!.n);
+      },
+      setUndo(step) {
+        contents.undo = contents.undo.map((s) => (s.n === step.n ? step : s));
+        waiting.push(undo.put(step));
+      },
+      dropUndo(n) {
+        contents.undo = contents.undo.filter((s) => s.n !== n);
+        waiting.push(undo.delete(n));
+      },
+      meta(patch) {
+        contents.meta = { ...contents.meta, ...patch };
+      },
+      clear() {
+        contents.records.clear();
+        contents.tables.clear();
+        contents.rejected.clear();
+        contents.undo = [];
+        contents.meta = fresh(contents.meta.device);
+        waiting.push(rows.clear(), rejected.clear(), undo.clear());
+      },
+    };
+    return draft;
+  }
+
+  async function run<T>(fn: (draft: Draft) => T): Promise<T> {
+    const tx = db.transaction([...STORES], 'readwrite');
+    const done = tx.done;
+    // Also if the transaction fails before anyone waits for it.
+    done.catch(() => {});
+    const waiting: Promise<unknown>[] = [done];
+    try {
+      const kv = tx.objectStore('kv');
+      const found = ((await kv.get('version')) as number | undefined) ?? 0;
+      if (found !== version) await load(tx, found);
+      const result = fn(draftOf(tx, waiting));
+      waiting.push(kv.put(contents.meta, 'meta'), kv.put(found + 1, 'version'));
+      version = found + 1;
+      await Promise.all(waiting);
+      return result;
+    } catch (error) {
+      version = -1;
+      for (const request of waiting) request.catch(() => {});
+      try {
+        tx.abort();
+      } catch {
+        // Already over.
+      }
+      // What was changed in memory is read again.
+      await done.catch(() => {});
+      throw error;
+    }
+  }
+
+  let last: Promise<unknown> = Promise.resolve();
+  const change = <T>(fn: (draft: Draft) => T): Promise<T> => {
+    const turn = last.then(async () => {
+      try {
+        return await run(fn);
+      } catch (error) {
+        // Read again, so that memory shows what is stored.
+        await run(() => {}).catch(() => {});
+        throw error;
+      }
+    });
+    last = turn.catch(() => {});
+    return turn;
+  };
+
+  await change(() => {});
+  return { contents, change, close: () => db.close() };
+}
