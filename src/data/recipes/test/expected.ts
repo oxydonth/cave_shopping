@@ -715,6 +715,30 @@ export const expected: Expected = {
     labels: ['egg'],
     cookEarly: false,
   },
+  'thunfisch-tomaten-nudeln': {
+    folder: 'german',
+    cuisine: 'german',
+    title: { en: 'Pasta with tuna and tomato sauce', de: 'Nudeln mit Thunfisch-Tomatensoße' },
+    slots: ['lunch', 'dinner'],
+    items: [
+      ['chopped-tomatoes', 400],
+      ['tuna-can', 200],
+      ['short-pasta', 180],
+      ['carrot', 100],
+      ['onion', 80],
+      ['tomato-paste', 20],
+      ['rapeseed-oil', 20],
+      ['garlic', 8],
+      ['salt', 4],
+      ['oregano', 1],
+      ['black-pepper', 0.5],
+    ],
+    band: [560, 660],
+    minutes: { active: 15, total: 25 },
+    leftovers: { days: 2, freezable: true },
+    labels: ['fish', 'gluten'],
+    cookEarly: false,
+  },
   'ghormeh-sabzi': {
     folder: 'persian',
     cuisine: 'persian',
@@ -1839,6 +1863,10 @@ export const expected: Expected = {
 
 /** Every warning and every exception to `rawMissing`, each with its reason. No other error can be allowed. */
 export const allowed: Record<Id, { rule: RecipeRuleName; reason: string }[]> = {
+  'ofenfisch-kartoffelsalat': [
+    { rule: 'fatHigh', reason: 'Oil for the crumbed fish and the salad dressing' },
+  ],
+  'thunfisch-bohnen-salat': [{ rule: 'fatHigh', reason: 'A cold salad where the oil is the dressing' }],
   'bratkartoffeln-spiegelei': [{ rule: 'fatHigh', reason: 'Raw potatoes fried in the pan and a fried egg' }],
   kaesespaetzle: [{ rule: 'fatHigh', reason: 'Onions browned in butter and oil, and a dressing' }],
   senfeier: [{ rule: 'fatHigh', reason: 'Butter sauce and oil for the salad' }],
