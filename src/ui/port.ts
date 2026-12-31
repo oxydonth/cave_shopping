@@ -137,11 +137,13 @@ export const newId = (): Id => crypto.randomUUID();
 interface PortValue {
   port: AppPort;
   today?: DateStr;
+  /** What the screens below show instead of the newest data: the week holds back the other phone's changes. */
+  view?: (() => Snapshot) | undefined;
 }
 const PortContext = createContext<PortValue | null>(null);
 
-export function PortProvider({ port, today, children }: PortValue & { children: ReactNode }) {
-  return createElement(PortContext, { value: { port, today } }, children);
+export function PortProvider({ port, today, view, children }: PortValue & { children: ReactNode }) {
+  return createElement(PortContext, { value: { port, today, view } }, children);
 }
 
 /** `false` in a build without a port: the release, until the real port exists. */
@@ -161,5 +163,6 @@ export function useToday(): DateStr {
 /** The snapshot keeps its identity until something changes, so the selector may build new values. */
 export function useSnapshot<T>(selector: (snapshot: Snapshot) => T): T {
   const port = usePort();
-  return selector(useSyncExternalStore(port.subscribe, port.getSnapshot));
+  const view = useContext(PortContext)?.view ?? port.getSnapshot;
+  return selector(useSyncExternalStore(port.subscribe, view));
 }
