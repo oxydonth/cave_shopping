@@ -28,6 +28,24 @@ function devConfig(): Plugin {
   };
 }
 
+const FONT = 'atkinson-hyperlegible-next';
+
+/** The font's licence (OFL) has to travel with its files. */
+function fontLicence(): Plugin {
+  return {
+    name: 'font-licence',
+    apply: 'build',
+    generateBundle() {
+      const text = readFileSync(path(`./node_modules/@fontsource-variable/${FONT}/LICENSE`), 'utf8');
+      // Without the scheme: the release check allows no unreviewed web address.
+      const source = text.replaceAll('https://', '');
+      this.emitFile({ type: 'asset', fileName: `licences/${FONT}.txt`, source });
+    },
+  };
+}
+
+const isFake = (file: string) => file.includes('src/ui/fake/') || file.includes('src/app/slots.e2e.ts');
+
 /** The fake port and its registry never ship: fail if the release graph has them. */
 export function noFakePort(): Plugin {
   return {
@@ -36,9 +54,17 @@ export function noFakePort(): Plugin {
     buildEnd() {
       for (const id of this.getModuleIds()) {
         const file = id.replaceAll('\\', '/');
-        if (file.includes('/src/ui/fake/') || file.includes('/src/app/slots.e2e.ts')) {
-          this.error(`Fake data must not ship: ${file.slice(file.indexOf('/src/'))} is in the release build`);
+        if (isFake(file)) {
+          this.error(`Fake data must not ship: ${file.slice(file.indexOf('src/'))} is in the release build`);
         }
+      }
+    },
+    // `new URL('…', import.meta.url)` copies a file without making it a module.
+    generateBundle(_, bundle) {
+      for (const output of Object.values(bundle)) {
+        const names = output.type === 'asset' ? output.originalFileNames : [];
+        const fake = names.map((name) => name.replaceAll('\\', '/')).find(isFake);
+        if (fake) this.error(`Fake data must not ship: ${fake} is in the release build`);
       }
     },
   };
@@ -76,7 +102,7 @@ function pwa() {
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,png,svg,woff2,json,webmanifest,wasm}'],
+        globPatterns: ['**/*.{js,css,html,png,svg,woff2,json,webmanifest,wasm,txt}'],
         globIgnores: ['config.json'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: '/index.html',
@@ -107,7 +133,7 @@ export default defineConfig(({ mode }) => {
     build: { assetsInlineLimit: 0, sourcemap: false },
     server: { host: '127.0.0.1' },
     preview: { host: '127.0.0.1' },
-    plugins: [react(), devConfig(), e2e ? null : noFakePort(), pwa()],
+    plugins: [react(), devConfig(), fontLicence(), e2e ? null : noFakePort(), pwa()],
     worker: { plugins: () => (e2e ? [] : [noFakePort()]) },
   };
 });

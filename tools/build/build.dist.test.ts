@@ -48,6 +48,24 @@ describe('the fake port', () => {
     await expect(vite('production', plantedImport)).rejects.toThrow(/Fake data must not ship/);
   });
 
+  it('makes it fail as a file named by `new URL` too', async () => {
+    const plantedUrl: Plugin = {
+      name: 'planted-url',
+      enforce: 'pre',
+      transform(code, id) {
+        if (!id.endsWith('/src/app/main.tsx')) return;
+        return `${code}\nconsole.log(new URL('../ui/fake/data.ts', import.meta.url).href);`;
+      },
+    };
+    await expect(vite('production', plantedUrl)).rejects.toThrow(/Fake data must not ship/);
+  });
+
+  it('comes with the licence of the font', async () => {
+    const outDir = await vite('production', { name: 'as-it-is' });
+    const licence = readFileSync(path.join(outDir, 'licences/atkinson-hyperlegible-next.txt'), 'utf8');
+    expect(licence).toContain('SIL OPEN FONT LICENSE');
+  });
+
   it('is in the e2e build', async () => {
     const outDir = await vite('e2e', testFake);
     const code = filesIn(outDir)
