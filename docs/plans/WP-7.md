@@ -9,10 +9,30 @@ Goal: current food offers from Kaufland and Aldi Nord arrive in the household's 
 | Machine-readable rules | Both `robots.txt` files allow the pages used here, and the pages say `index,follow`. Kaufland blocks its store finder data (`klstorefinder`), so we never call it. German law (§ 44b UrhG) ties a reservation for online works to machine-readable form and requires copies to be deleted after use |
 | Kaufland data | One script block `window.SSR['<uuid>'] = {…}` holds everything as JSON: 967 entries, 632 unique, this week plus part of next week |
 | Aldi data | `__NEXT_DATA__` holds everything as JSON, start and end dates included. Next week: `https://www.aldi-nord.de/angebote-vorschau.html`, same format. **Item and section end dates often disagree:** 31 of 177 food items this week and 80 of 199 in the preview end 3 to 4 days later than their section. Nothing on the page says which is right |
-| Kaufland branches | Offers and prices differ by branch. Public third-party code selects one with the cookie `x-aem-variant=<code>` and reads the branch's article numbers from `/.kloffers.storeName=<code>.json`; the page itself names that second address. Without a cookie the site is reported to guess a region from the IP address. **Not tried by us** |
+| Kaufland branches | Offers and prices differ by branch. Public third-party code selects one with the cookie `x-aem-variant=<code>` and reads the branch's article numbers from `/.kloffers.storeName=<code>.json`; the page itself names that second address. Without a cookie the site is reported to guess a region from the IP address. Confirmed by the gate below |
 | Crossed-out prices | Both shops mix their own former price with the maker's recommended price (UVP). Kaufland: 384 own, 40 "UVP". Aldi, two pages: 60 without a label, 150 "UVP". For multi-buy the crossed-out price covers all packs, like the price |
 | Computing | A 3.4 MB Kaufland page and both Aldi pages, read and parsed in one Node 22 process on a desktop limited to 192 MB: under 0.1 s, peak 72 MB. Not measured on the server, and without network and database code |
 | Trial of the rules below on the saved pages | Pack and price agree with the printed base price for 291 of 292 offers at Kaufland and all 315 at Aldi. All 7 multi-buy deals are read. No usable offer is dropped by the bounds; one without a normal price leaves only its card offer |
+
+### Gate (31 December 2026)
+Repeat it whenever a reader changes. Twelve requests in all, at least 5 s apart, with the user agent below; all answered 200, none redirected or refused. This is not legal advice.
+
+| Chain | Checked | Result |
+|---|---|---|
+| Kaufland | `robots.txt`; sitemap (6296 addresses); imprint; links and meta tag of the offers page; response headers | **Allowed.** No rule matches the offers page or the branch list. No terms of use found or linked, no machine-readable reservation in what was read |
+| Aldi Nord | `robots.txt`; sitemap index and its page sitemap (677 addresses); the "Teilnahmebedingungen & AGB" overview; imprint; response headers | **Allowed.** No rule matches the two offer pages. The overview lists only terms for charging stations and competitions, the imprint has no usage clause. The single terms pages behind the overview and the other three sitemaps (products, stores, help) were not read |
+
+Kaufland branch test with two branches in different regions, neither the household's (food offers of sections 01 to 08 valid this week, counted by article number):
+
+| Measure | Branch A | Branch B |
+|---|---|---|
+| Food offers | 330 | 322 |
+| Share in its own branch list | 100% | 100% |
+| Share in the other branch's list | 86.7% | 88.8% |
+
+- **The cookie works:** 44 food articles stand only on page A, 36 only on page B. Of the 286 on both, 2 differ in price.
+- **Limits of the branch check: 95% and 60% stay.** A foreign list matches clearly less than the own one, so an ignored cookie cannot reach `complete`, and coverage may be `complete` at 95% or more. A page of another region still matched 87%, so the 60% limit catches only a broken page or list, not an ignored cookie. One pair on one day.
+- A page is 3.3 MB unpacked and about 245 kB as sent; the list about 39 kB. The size limits count unpacked bytes.
 
 ## 2. Design
 ### Decisions
@@ -33,9 +53,9 @@ Goal: current food offers from Kaufland and Aldi Nord arrive in the household's 
 | `server/offers/main.ts` | The program, argument `kaufland` or `aldi-nord`. Settings, due check, fetch, read, check, write. The only file with clock and database; only `fetch.ts` uses the network |
 | `server/offers/fetch.ts`, `robots.ts` | `fetchPage(url, opts): Promise<{ text } \| { reason }>` with all limits below; `mayFetch(robotsText, path): boolean`. WP8's private evaluation uses both |
 | `server/offers/kaufland.ts`, `aldi.ts` | `readKaufland(html, branchList \| null, today): ReadResult`, `readAldi(html, week: 'current' \| 'next', today): ReadResult` |
-| `server/offers/pack.ts` | `parsePack(text): Pack \| null`, `parseBase(text): Base \| null`. No imports; the entry screen uses it too |
+| `server/offers/pack.ts` | `parsePack(text): Pack \| null`, `parseBase(text): Base \| null`; for the readers `resolvePack({ text, priceCents, packCount, base, drainedGrams? }): { pack, compared, agreed }`, which also does the pack rules that need a price. No imports; the entry screen uses it too |
 | `server/offers/hints.ts` | `HINTS`, `type Hint`, `findHints(texts: string[]): Hint[]`, `readFat(title: string, texts: string[]): number \| undefined`. No imports; WP8 and the entry screen use it too |
-| `server/offers/food.ts`, `health.ts`, `schedule.ts` | `isFood(chain, sections, item)`; `checkHealth(result, history): { reason: Reason \| null; thin: boolean }`; `isDue(state, today)`, `coverage(result, thin, today): OfferCoverage[]` |
+| `server/offers/food.ts`, `health.ts`, `schedule.ts` | `isFood(chain, sections, item: { title, packText, base })`; `checkHealth(result, history): { reason: Reason \| null; thin: boolean }`; `isDue(state, today)`, `coverage(result, thin, today): OfferCoverage[]` |
 | `server/offers/testing/pages.ts` | Builds invented pages |
 | `src/ui/offer-entry/` | `slot.tsx`, `messages.ts`, `quickLine.ts`, `EntryScreen.tsx`, `SourceStatus.tsx`, `SourceSettings.tsx`, `shops.ts` (`shopKey`, `activeShops`, pure) |
 
@@ -92,7 +112,7 @@ The list holds article numbers and dates but no prices, so it cannot prove that 
 ### Reading Aldi Nord
 1. `https://www.aldi-nord.de/angebote.html`, then `…/angebote-vorschau.html`. If only the second fails, this week is stored with reason `preview`.
 2. Parse the `__NEXT_DATA__` script, then parse the string `props.pageProps.apiData` again. Take the entry named `OFFER_GET`. `req.week` must be `current` or `next` as expected, else `wrongWeek`.
-3. Products are in `res.algoliaDataMap`, sections in `res.categories[].content[]` (`title`, `productIds`). Some blocks have neither (banners), and some ids have no product. Skip both, and items with `isRecall` or without `isAvailable`.
+3. Products are in `res.algoliaDataMap`, sections in `res.categories[].content[]` (`title`, `productIds`); the section's `startDate` and `endDate` stand one level up, on `res.categories[]`. Some blocks have neither (banners), and some ids have no product. Skip both, and items with `isRecall` or without `isAvailable`.
 
 ### Field mapping
 | `Offer` | Kaufland | Aldi Nord |
@@ -246,7 +266,7 @@ All pages are invented: made-up brands, articles and ids, built by code. Request
 ## 5. Risks and known limits
 - Both sources are undocumented and can change any week. The checks notice it; manual entry bridges the gap.
 - A page that changes meaning but still looks healthy gets through. The base price comparison catches most price and pack errors.
-- Branch selection relies on third-party code until step 1 confirms it. If it fails, Kaufland becomes a manual shop.
+- Branch selection rests on an undocumented cookie (confirmed in step 1). If it stops working, the branch check notices most of it: coverage drops to `partial`.
 - Aldi offers that really run into the next week are missing from Sunday until Monday's run.
 - If the server is off or busy at the start time, that run is skipped and the data gets older. The app shows its age.
 - The filters and hint words were tuned on a New Year week. Unknown section names fall back to the base price rule.
