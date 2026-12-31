@@ -21,7 +21,9 @@ export function RecipeScreen() {
     );
   }
   const items =
-    plan && batchId ? itemsForBatch(plan, batchId, s.recipes, s.ingredients) : batchItems(recipe, 1);
+    plan && batchId
+      ? itemsForBatch(plan, batchId, s.recipes, s.ingredients)
+      : batchItems(recipe, 1, s.ingredients);
   return (
     <Screen
       title={<DishName recipe={recipe} />}

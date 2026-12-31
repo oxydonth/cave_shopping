@@ -1,15 +1,21 @@
 // One state per scenario; `?scenario=<name>` picks one in the e2e build.
-import type { DateStr, Id, Problem, StockItem } from '../../domain/types.ts';
-import { AISLES } from '../../data/ingredients/index.ts';
-import type { SignInReply, SyncData, SyncState } from '../contract.ts';
+import type { DateStr, Id, Problem, StockItem, WeekPlan } from '../../domain/types.ts';
+import type { SampleRow } from '../../sync/index.ts';
+import type { SyncState } from '../contract.ts';
 import { addDays, weekStartOf } from '../model/logic.ts';
-import { people, pots, profiles, settings, shops } from './data.ts';
+import { householdRows, listRows, lotRows, peopleRows, planRows } from './rows.ts';
 import { cookBefore, makeList, makeStock, makeWeek } from './week.ts';
 
-export interface FakeState {
-  data: SyncData;
-  sync: SyncState;
+export interface FakeSetup {
+  me: Id | null;
+  signedIn: boolean;
+  people: 'none' | 'named' | 'set';
+  household: boolean;
+  plans: WeekPlan[];
+  chains: string[]; // shops of the list rows
   stock: StockItem[];
+  /** What the connection adds to the state of the memory store. */
+  sync: Partial<SyncState>;
   problems: Record<Id, Problem[]>;
 }
 
@@ -24,122 +30,71 @@ export const NOTICE_CODES = [
   'statusOld',
 ] as const;
 
-export const emptyData = (): SyncData => ({
-  me: 'person-a',
-  people: structuredClone(people),
-  profiles: structuredClone(profiles),
-  settings: { ...settings, aisleOrder: AISLES.map((a) => a.id) },
-  lookupAsked: false,
-  shops: structuredClone(shops),
-  pots: structuredClone(pots),
-  plans: [],
-  planInfo: new Map(),
-  cookLogs: [],
-  list: [],
-  lots: [],
-  moves: [],
-  householdItems: [],
-  offers: [],
-  coverage: [],
-  sources: [],
-  typedCoverage: [],
-  receipts: [],
-  pricePoints: [],
-  decisions: new Map(),
-  notSold: [],
-  acceptedWeeks: new Map(),
-  predictions: [],
-  trialEntries: [],
-  own: { recipes: new Map(), versions: new Map(), marks: [], ingredients: new Map() },
-  barcodes: new Map(),
-  ratings: [],
-  weight: [],
-  shares: [],
-  weightPrefs: null,
-  weightGoals: [],
-  targetNotes: [],
-  keepsWeight: false,
-});
-
 /** An ordinary day: a plan for this week, past days cooked, a list and some stock. */
-function week(today: DateStr): FakeState {
+function week(today: DateStr): FakeSetup {
   const weekStart = weekStartOf(today, 6);
-  const plan = cookBefore(makeWeek('plan-1', weekStart, addDays(weekStart, -1)), today);
-  const stock = makeStock(today);
   return {
-    data: {
-      ...emptyData(),
-      plans: [plan],
-      planInfo: new Map([[plan.id, { chains: [], chosen: true, chosenAt: `${weekStart}T08:00:00Z` }]]),
-      list: makeList(plan, stock, today),
-    },
-    sync: {
-      account: 'in',
-      wrongPerson: false,
-      unsent: 0,
-      rejected: 0,
-      lastSync: `${today}T12:10:00Z`,
-      notices: [],
-      planConflicts: [],
-      overruled: [],
-      server: 'ok',
-    },
-    stock,
+    me: 'person-a',
+    signedIn: true,
+    people: 'set',
+    household: true,
+    plans: [cookBefore(makeWeek('plan-1', weekStart, addDays(weekStart, -1)), today)],
+    chains: [],
+    stock: makeStock(today),
+    sync: { lastSync: `${today}T12:10:00Z` },
     problems: {},
   };
 }
 
-type Change = (state: FakeState, today: DateStr) => void;
+type Change = (setup: FakeSetup, today: DateStr) => void;
 
 const server =
   (value: SyncState['server'], unsent = 3): Change =>
   (s) => {
-    s.sync.server = value;
-    s.sync.unsent = unsent;
+    Object.assign(s.sync, { server: value, unsent });
+  };
+
+const sync =
+  (patch: (today: DateStr, s: FakeSetup) => Partial<SyncState>): Change =>
+  (s, today) => {
+    Object.assign(s.sync, patch(today, s));
   };
 
 const noPlan: Change = (s) => {
-  s.data = { ...s.data, plans: [], planInfo: new Map(), list: [] };
+  s.plans = [];
 };
 
 const SCENARIOS = {
   week: () => {},
   noPlan,
-  /** Signed out, nothing known yet. */
+  /** Signed out; after signing in only the two names are there. */
   firstStart: (s) => {
-    s.data = { ...emptyData(), me: null, people: [], profiles: [], shops: [], pots: [] };
-    s.sync.account = 'out';
+    Object.assign(s, { me: null, signedIn: false, people: 'named', household: false, plans: [], stock: [] });
     s.sync.lastSync = null;
-    s.stock = [];
   },
   /** Signed in, people there, "I am…" still open. */
   secondPhone: (s) => {
-    s.data = { ...s.data, me: null };
+    s.me = null;
   },
   /** Past dishes of the week are not marked. */
   yesterday: (s) => {
-    s.data.plans = s.data.plans.map((p) => ({
-      ...p,
-      batches: p.batches.map((b) => ({ ...b, cooked: false })),
-    }));
+    s.plans = s.plans.map((p) => ({ ...p, batches: p.batches.map((b) => ({ ...b, cooked: false })) }));
   },
   shoppingDay: (s, today) => {
-    s.data.plans = s.data.plans.map((p) => ({ ...p, shoppingDay: today }));
+    s.plans = s.plans.map((p) => ({ ...p, shoppingDay: today }));
   },
-  twoShops: (s, today) => {
-    s.data.list = makeList(s.data.plans[0]!, s.stock, today, ['aldi', 'kaufland']);
+  twoShops: (s) => {
+    s.chains = ['aldi', 'kaufland'];
   },
   twoPlans: (s) => {
-    const first = s.data.plans[0]!;
-    const second = makeWeek('plan-2', first.weekStart, first.shoppingDay, { seed: 1 });
-    s.data.plans = [first, second];
-    s.sync.planConflicts = [{ weekStart: first.weekStart, planIds: [first.id, second.id] }];
+    const first = s.plans[0]!;
+    s.plans.push(makeWeek('plan-2', first.weekStart, first.shoppingDay, { seed: 1 }));
   },
   /** Two meals point to a dish that is gone. */
   brokenPlan: (s, today) => {
-    const plan = s.data.plans[0]!;
+    const plan = s.plans[0]!;
     const gone = plan.meals.find((m) => m.date === today && m.slot === 'dinner')!.batchId;
-    s.data.plans = [{ ...plan, batches: plan.batches.filter((b) => b.id !== gone) }];
+    s.plans = [{ ...plan, batches: plan.batches.filter((b) => b.id !== gone) }];
     s.problems = { [plan.id]: [{ code: 'missingMeal', severity: 'error', date: today, slot: 'dinner' }] };
   },
   offline: server('offline'),
@@ -151,31 +106,34 @@ const SCENARIOS = {
   reset: server('reset'),
   wipeUnknown: server('wipeUnknown'),
   noHousehold: server('noHousehold'),
-  signInAgain: (s) => {
-    s.sync.account = 'signInAgain';
-  },
-  wrongPerson: (s) => {
-    s.sync.wrongPerson = true;
-  },
-  rejected: (s) => {
-    s.sync.rejected = 1;
-  },
-  overruled: (s) => {
-    s.sync.overruled = [s.data.plans[0]!.batches[0]!.id];
-  },
-  notices: (s, today) => {
-    s.sync.notices = NOTICE_CODES.map((code) => ({ code, since: `${addDays(today, -4)}T03:00:00Z` }));
-  },
+  signInAgain: sync(() => ({ account: 'signInAgain' })),
+  wrongPerson: sync(() => ({ wrongPerson: true })),
+  rejected: sync(() => ({ rejected: 1 })),
+  overruled: sync((_, s) => ({ overruled: [s.plans[0]!.batches[0]!.id] })),
+  notices: sync((today) => ({
+    notices: NOTICE_CODES.map((code) => ({ code, since: `${addDays(today, -4)}T03:00:00Z` })),
+  })),
 } satisfies Record<string, Change>;
 
 export type Scenario = keyof typeof SCENARIOS;
 export const SCENARIO_NAMES = Object.keys(SCENARIOS) as Scenario[];
 export const isScenario = (name: string): name is Scenario => Object.hasOwn(SCENARIOS, name);
 
-export function stateOf(scenario: Scenario, today: DateStr): FakeState {
-  const state = week(today);
-  SCENARIOS[scenario](state, today);
-  return state;
+export function setupOf(scenario: Scenario, today: DateStr): FakeSetup {
+  const setup = week(today);
+  SCENARIOS[scenario](setup, today);
+  return setup;
+}
+
+export function rowsOf(s: FakeSetup, today: DateStr): SampleRow[] {
+  const [first] = s.plans;
+  return [
+    ...(s.people === 'none' ? [] : peopleRows(s.people === 'set')),
+    ...(s.household ? householdRows() : []),
+    ...s.plans.flatMap((plan) => planRows(plan)),
+    ...(first ? listRows(makeList(first, s.stock, today, s.chains)) : []),
+    ...lotRows(s.stock, today),
+  ];
 }
 
 /** The preview of a week with no perfect answer. */
@@ -193,7 +151,7 @@ export const closestProblems = (weekStart: DateStr): Problem[] => [
 ];
 
 export type FakeReplies = {
-  signIn: SignInReply;
+  signIn: 'ok' | 'wrong' | 'confirmPhone' | 'otherPhone' | { waitSeconds: number } | 'offline';
   claimPerson: boolean;
   /** `build` answers with the closest week and its problems. */
   closest: boolean;

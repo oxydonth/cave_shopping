@@ -4,7 +4,7 @@ import { formatDate, formatKcal } from '../../i18n/format.ts';
 import { t } from '../../i18n/index.ts';
 import { DishName, LinkButton, Row, Rows, Screen, StateView } from '../base/index.ts';
 import { EatOutButton } from '../eating-out/index.ts';
-import { mealKey, mealNutrition } from '../model/logic.ts';
+import { mealKey, mealNutrition, SLOTS } from '../model/logic.ts';
 import { dishTitle, personName } from '../model/names.ts';
 import { planAt } from '../model/plans.ts';
 import { cookPath, recipePath } from '../paths.ts';
@@ -16,7 +16,9 @@ export function WeekScreen() {
   const s = useSnapshot((snapshot) => snapshot);
   const plan = planAt(s, today);
   const cards = usePanels('WeekCard', { weekStart: plan?.weekStart ?? today });
-  const meals = plan?.meals.filter((m) => m.date === today) ?? [];
+  const meals = (plan?.meals.filter((m) => m.date === today) ?? []).sort(
+    (a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot) || a.personId.localeCompare(b.personId),
+  );
   const recipeOf = (batchId?: string) =>
     s.recipes.get(plan?.batches.find((b) => b.id === batchId)?.recipeId ?? '');
   // Of today's uncooked dishes the one that takes longest.
@@ -60,7 +62,8 @@ export function WeekScreen() {
                   }
                   detail={`${t(`ui.week.${meal.slot}`)} · ${personName(s.profiles, meal.personId)}`}
                   value={
-                    recipe && formatKcal(mealNutrition(plan, mealKey(meal), s.recipes, s.ingredients).kcal)
+                    recipe &&
+                    formatKcal(mealNutrition(plan, mealKey(meal), s.recipes, s.ingredients, s.people).kcal)
                   }
                 />
               );

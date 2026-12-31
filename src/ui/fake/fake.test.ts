@@ -60,14 +60,13 @@ describe('the fake port', () => {
     expect(before.list[0]!.checked).toBe(false);
   });
 
-  it('undoes the last step only', async () => {
+  it('undoes an earlier step while its rows are as it left them', async () => {
     const port = createFakePort();
     await tick(port, 'a');
     await port.dispatch({ opId: 'b', kind: 'saveSettings', patch: { freezerGrams: 0 } });
-    await expect(port.dispatch({ opId: 'u', kind: 'undo', of: 'a' })).rejects.toThrow(UndoRefused);
-    await port.dispatch({ opId: 'u', kind: 'undo', of: 'b' });
-    expect(port.getSnapshot().settings.freezerGrams).toBe(1500);
-    expect(port.getSnapshot().list[0]!.checked).toBe(true);
+    await port.dispatch({ opId: 'u', kind: 'undo', of: 'a' });
+    expect(port.getSnapshot().list[0]!.checked).toBe(false);
+    expect(port.getSnapshot().settings.freezerGrams).toBe(0);
   });
 
   it('plays the second phone', async () => {
@@ -76,8 +75,9 @@ describe('the fake port', () => {
     port.onSynced(synced);
     await tick(port, 'a');
     expect(synced).not.toHaveBeenCalled();
-    port.remote({ opId: 'r', kind: 'saveSettings', patch: { freezerGrams: 0 } });
-    expect(synced).toHaveBeenCalledWith(new Set(['settings']));
+    const item = port.getSnapshot().list[0]!;
+    await port.remote({ opId: 'r', kind: 'checkItem', itemId: item.id, packs: null });
+    expect(synced).toHaveBeenCalledWith(new Set(['list_items']));
     await expect(port.dispatch({ opId: 'u', kind: 'undo', of: 'a' })).rejects.toThrow(UndoRefused);
   });
 
@@ -87,7 +87,8 @@ describe('the fake port', () => {
     const batchId = plans[0]!.batches.find((b) => !b.cooked)!.id;
     const use = { lotId: stock[0]!.id, grams: 100, opens: true };
     for (const opId of ['a', 'b']) {
-      await port.dispatch({ opId, kind: 'cookBatch', batches: [{ batchId, uses: [use] }], logs: [] });
+      const log = { batchId, group: null, cookedOn: FAKE_TODAY, netGrams: null, potId: null };
+      await port.dispatch({ opId, kind: 'cookBatch', batches: [{ batchId, uses: [use] }], logs: [log] });
     }
     expect(port.getSnapshot().stock[0]!.grams).toBe(stock[0]!.grams - 100);
   });
@@ -98,7 +99,7 @@ describe('the fake port', () => {
       port.dispatch({ opId: table, kind: 'rows', puts: [{ table, id: 'x', patch: { name: 'n' } }] });
     await put('pots');
     expect(port.getSnapshot().pots.at(-1)).toMatchObject({ id: 'x', name: 'n' });
-    await expect(put('nothing')).rejects.toThrow(/cannot write/);
+    await expect(put('nothing')).rejects.toThrow(/unknown table/);
   });
 
   it('builds a week that keeps the meals out, or the closest one', async () => {

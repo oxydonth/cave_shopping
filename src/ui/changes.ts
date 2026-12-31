@@ -1,0 +1,192 @@
+// What a `Change` does to the store of WP5. The fake port runs it on
+// `openMemorySync`, the real port will run it on the real one.
+import type { DateStr, Id, Label, WeekPlan, Write } from '../domain/types.ts';
+import { rowId, type Sync, type TableName, type Tx } from '../sync/index.ts';
+import type { SyncData } from './contract.ts';
+import { toWrites } from './model/inventory.ts';
+import { UndoRefused, type Change } from './port.ts';
+
+/** `tx.put` for a table known only at run time; the store checks table and columns. */
+const put = (tx: Tx, table: string, id: Id | object, patch: object) =>
+  (tx.put as (t: TableName, i: unknown, p: unknown) => Id)(table as TableName, id, patch);
+
+const apply = (tx: Tx, writes: Write[]) => {
+  for (const w of writes) put(tx, w.table, w.id, w.patch);
+};
+
+/** Only what the patch names, under the column names of the tables. */
+const columns = (patch: object, names: Record<string, string>) =>
+  Object.fromEntries(
+    Object.entries(patch)
+      .filter(([key]) => key in names)
+      .map(([key, value]) => [names[key]!, value]),
+  );
+
+const same = (names: string) => Object.fromEntries(names.split(' ').map((n) => [n, n]));
+
+function exclusion(tx: Tx, personId: Id, kind: 'label' | 'recipe', ref: string, on: boolean) {
+  const fixed = { personId, kind, ref: ref as Label };
+  if (on) tx.put('exclusions', fixed, { deleted: false });
+  else tx.remove('exclusions', rowId('exclusions', fixed));
+}
+
+function savePerson(tx: Tx, data: SyncData, change: Extract<Change, { kind: 'savePerson' }>) {
+  const { id, patch } = change;
+  const own = columns(patch, same('dailyKcal proteinMinG bufferKcal slotShares'));
+  if (Object.keys(own).length) put(tx, 'people', id, own);
+  const old = data.people.find((p) => p.id === id);
+  for (const [key, kind] of [
+    ['excludedLabels', 'label'],
+    ['excludedRecipes', 'recipe'],
+  ] as const) {
+    const next = patch[key] as string[] | undefined;
+    if (!next) continue;
+    for (const ref of new Set([...(old?.[key] ?? []), ...next]))
+      exclusion(tx, id, kind, ref, next.includes(ref));
+  }
+  if (patch.avoids) {
+    setAvoid(
+      tx,
+      id,
+      patch.avoids,
+      (old?.avoids ?? []).map((a) => a.what),
+      data,
+    );
+  }
+  if (patch.usual) {
+    for (const slot of ['breakfast', 'lunch', 'snack'] as const) {
+      const usual = patch.usual[slot];
+      if (usual) tx.put('usual_meals', { personId: id, slot }, { ...usual, deleted: false });
+      else tx.remove('usual_meals', rowId('usual_meals', { personId: id, slot }));
+    }
+  }
+}
+
+function setAvoid(
+  tx: Tx,
+  personId: Id,
+  set: SyncData['people'][number]['avoids'],
+  clear: SyncData['people'][number]['avoids'][number]['what'][],
+  data: SyncData,
+) {
+  const row = (what: (typeof clear)[number]) =>
+    'family' in what
+      ? { personId, kind: 'family' as const, ref: what.family }
+      : { personId, kind: 'ingredient' as const, ref: what.ingredientId };
+  const kept = new Set(set.map((a) => JSON.stringify(row(a.what))));
+  const gone = new Set(clear.map((what) => JSON.stringify(row(what))));
+  for (const a of data.people.find((p) => p.id === personId)?.avoids ?? []) {
+    const key = JSON.stringify(row(a.what));
+    if (gone.has(key) && !kept.has(key)) tx.remove('avoids', rowId('avoids', row(a.what)));
+  }
+  for (const a of set) tx.put('avoids', row(a.what), { when: a.when, deleted: false });
+}
+
+function savePlan(tx: Tx, data: SyncData, plan: WeekPlan, chains: string[] | undefined) {
+  tx.saveWeek(plan, chains ?? data.planInfo.get(plan.id)?.chains ?? []);
+}
+
+function edit(tx: Tx, data: SyncData, change: Exclude<Change, { kind: 'undo' }>, today: DateStr) {
+  switch (change.kind) {
+    case 'savePerson':
+      return savePerson(tx, data, change);
+    case 'saveProfile':
+      put(tx, 'people', change.id, columns(change.patch, same('displayName language rulesAnswered')));
+      return;
+    case 'savePot':
+      put(tx, 'pots', change.id, columns(change.patch, { name: 'name', emptyGrams: 'emptyG' }));
+      return;
+    case 'deletePot':
+      return tx.remove('pots', change.id);
+    case 'saveSettings':
+      for (const [key, value] of Object.entries(change.patch)) {
+        if (key !== 'timeLimits') tx.put('settings', { key }, { value });
+      }
+      if (change.patch.timeLimits) {
+        for (let day = 1; day <= 7; day++) {
+          const value = change.patch.timeLimits[day as 1] ?? null;
+          tx.put('settings', { key: `timeLimit:${day}` }, { value });
+        }
+      }
+      return;
+    case 'savePlan':
+      savePlan(tx, data, change.plan, change.chains);
+      return apply(tx, change.puts ?? []);
+    case 'choosePlan':
+      return tx.choosePlan(change.planId);
+    case 'setAvoid':
+      if (change.label) exclusion(tx, change.personId, 'label', change.label, true);
+      return setAvoid(tx, change.personId, change.set, change.clear, data);
+    case 'setLabel':
+      return exclusion(tx, change.personId, 'label', change.label, change.on);
+    case 'checkItem':
+      tx.put('list_items', change.itemId, { checked: change.packs !== null, checkedPacks: change.packs });
+      return;
+    case 'saveItems':
+      for (const id of change.remove) tx.remove('list_items', id);
+      for (const item of change.add) {
+        const { id, weekPlanId, neededGrams, source, list, part, ...rest } = item;
+        const fixed = { planId: weekPlanId, source, list, part };
+        tx.put('list_items', id, { ...fixed, ...rest, neededG: neededGrams, dropped: false });
+      }
+      return;
+    case 'finishShopping': {
+      // trip = 1 + the highest finished trip of this plan and chain.
+      const items = change.items.map(({ id, chain }) => {
+        const row = data.list.find((i) => i.id === id);
+        const trips = data.list
+          .filter((i) => i.weekPlanId === row?.weekPlanId && i.chain === (chain ?? row?.chain ?? null))
+          .map((i) => i.finished?.trip ?? 0);
+        return { id, chain, trip: Math.max(0, ...trips) + 1 };
+      });
+      const writes = toWrites(change.actions, data.lots, data.moves, new Map(), change.opId, change.on);
+      if ('refused' in writes) throw new Error(writes.refused);
+      return tx.finishShopping(items, change.on, writes);
+    }
+    case 'cookBatch': {
+      const plans = data.plans;
+      const done = new Set(plans.flatMap((p) => p.batches).flatMap((b) => (b.cooked ? [b.id] : [])));
+      for (const { batchId, uses } of change.batches) {
+        // Once only, also if asked twice.
+        if (done.has(batchId)) continue;
+        const writes = toWrites(
+          [{ do: 'cook', batchId, uses }],
+          data.lots,
+          data.moves,
+          new Map(),
+          change.opId,
+          today,
+        );
+        if ('refused' in writes) throw new Error(writes.refused);
+        const logs = change.logs.filter((l) => l.batchId === batchId);
+        tx.cookBatch(batchId, logs, writes);
+      }
+      const skip = new Set(change.skip);
+      for (const plan of plans) {
+        for (const { personId, date, slot } of plan.meals) {
+          if (!skip.has(`${personId}|${date}|${slot}`)) continue;
+          const patch = { kind: 'skipped' as const, batchId: null, share: null, without: null };
+          tx.put('meals', { planId: plan.id, personId, date, slot }, patch);
+        }
+      }
+      return;
+    }
+    case 'rows':
+      if (change.plan) savePlan(tx, data, change.plan, undefined);
+      return apply(tx, change.puts);
+  }
+}
+
+export async function applyChange(sync: Sync, change: Change, today: DateStr): Promise<void> {
+  if (change.kind === 'undo') {
+    const reply = await sync.undo(change.of);
+    if (!reply.ok) throw new UndoRefused(reply.reason);
+    return;
+  }
+  const silent = change.kind === 'rows' && change.silent;
+  await sync.edit(
+    change.opId,
+    (tx) => edit(tx, sync.snapshot(), change, today),
+    silent ? { silent } : undefined,
+  );
+}
