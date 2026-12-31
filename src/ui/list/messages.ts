@@ -5,6 +5,9 @@ export default {
   'ui.list.allTaken': 'Everything is in the trolley.',
   'ui.list.trolley': 'In the trolley ({n})',
   'ui.list.inTrolley': 'In the trolley',
+  'ui.list.open.one': '{count} still open.',
+  'ui.list.open.other': '{count} still open.',
+  'ui.list.amountChanged': '{name}: amount changed.',
   'ui.list.notSaved': 'Not saved. Please try again.',
   'ui.list.doneNone': 'Done shopping',
   'ui.list.for': 'Bought for',
@@ -37,8 +40,6 @@ export default {
   'ui.list.removed': '“{name}” removed.',
   'ui.list.toTrip': 'Add to this trip',
   'ui.list.toTripDone': '“{name}” is on this trip.',
-  'ui.list.taken': '{name} is in the trolley.',
-  'ui.list.putBack': '{name} is back on the list.',
   'ui.list.changed': '“{name}” saved.',
 
   'ui.list.stockUpTab': 'Stock-up ({n})',

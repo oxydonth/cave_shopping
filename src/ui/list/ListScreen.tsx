@@ -1,4 +1,5 @@
-// The shopping list (docs/plans/WP-6.md, "List"): in walking order, a tap ticks. A
+// The shopping list (docs/plans/WP-6.md, "List"): in walking order, a tap ticks, and
+// taps again to take it back. A
 // ticked row stays where it is while the page is open; who comes back finds it in the
 // trolley at the end. The rows themselves are derived by the port.
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -19,7 +20,8 @@ import {
   showBar,
   StateView,
 } from '../base/index.ts';
-import { currentPlans, openPlans, takenAlong, toFreeze } from '../model/deriveList.ts';
+import { useBar } from '../base/bar.ts';
+import { currentPlans, packsOf, openPlans, takenAlong, toFreeze } from '../model/deriveList.ts';
 import { boughtActions } from '../model/inventory.ts';
 import { weekStartOf } from '../model/logic.ts';
 import { mealsFor, sectionsOf, type Section } from '../model/shopping.ts';
@@ -28,6 +30,8 @@ import { StatusArea } from '../status/index.ts';
 import { AddSheet } from './AddSheet.tsx';
 import { useHeldList } from './held.ts';
 import { plainName } from './ItemName.tsx';
+import { useTapGuard } from './guard.ts';
+import { useKeepPlace } from './keepPlace.ts';
 import { ListRow } from './ListRow.tsx';
 import { RowSheet } from './RowSheet.tsx';
 import styles from './list.module.css';
@@ -40,12 +44,15 @@ function aisleName(id: Aisle | null): string {
   return getLang() === 'en' ? `${aisle.de} · ${aisle.en}` : aisle.de;
 }
 
+/** The food of a row on its list, whichever part of it the row is. */
+const restOf = (r: ListItem) => `${r.weekPlanId}|${r.list}|${r.ingredientId}`;
+
 export function ListScreen() {
   const port = usePort();
   const today = useToday();
   const snapshot = useSnapshot((s) => s);
   const { ingredients, settings, plans, planInfo, stock, recipes } = snapshot;
-  const { live, rows, waiting, show, touched } = useHeldList();
+  const { live, rows: held, waiting, show, touched } = useHeldList();
   const [tab, setTab] = useState<Tab>('week');
   const [more, setMore] = useState<Id | null>(null);
   const [adding, setAdding] = useState(false);
@@ -65,7 +72,15 @@ export function ListScreen() {
   const [putBack, setPutBack] = useState<ReadonlySet<Id>>(new Set());
   // Unticked on the other phone: it waits behind "Show" like its other changes.
   const returned = live.filter((r) => away.has(r.id) && !r.checked && !r.finished && !putBack.has(r.id));
-  const changes = waiting + returned.length;
+  // While changes wait, no row comes that was not there, also not one that an own
+  // tick brings along. `mine`: rows added here, and food taken less of here.
+  const [seen, setSeen] = useState(() => new Set(port.getSnapshot().list.map((r) => r.id)));
+  const [mine, setMine] = useState<ReadonlySet<string>>(new Set());
+  const frozen = waiting + returned.length > 0;
+  const rows = frozen ? held.filter((r) => seen.has(r.id) || mine.has(r.id) || mine.has(restOf(r))) : held;
+  if (!frozen && rows.some((r) => !seen.has(r.id))) setSeen(new Set([...seen, ...rows.map((r) => r.id)]));
+  const changes = waiting + returned.length + (held.length - rows.length);
+  const keep = (key: string) => setMine((keys) => new Set(keys).add(key));
   const showAll = () => {
     show();
     setAway((ids) => new Set([...ids].filter((id) => !returned.some((r) => r.id === id))));
@@ -86,16 +101,18 @@ export function ListScreen() {
 
   const ingredientOf = (item: ListItem) => ingredients.get(item.ingredientId ?? '');
   // A speciality item that is already on this trip is not offered a second time.
-  const visible = rows.filter(
-    (r) =>
-      !r.finished &&
-      !(
-        r.list === 'stockUp' &&
-        r.source === 'plan' &&
-        !r.checked &&
-        takenAlong(live, r.weekPlanId, r.ingredientId!).length > 0
-      ),
-  );
+  const onList = (among: ListItem[]) => (r: ListItem) =>
+    !r.finished &&
+    !(
+      r.list === 'stockUp' &&
+      r.source === 'plan' &&
+      !r.checked &&
+      takenAlong(among, r.weekPlanId, r.ingredientId!).length > 0
+    );
+  // Among the rows shown: what the other phone took along waits like the rest.
+  const visible = rows.filter(onList(rows));
+  /** Still to take, the rows behind "Show" included. */
+  const open = live.filter((r) => !r.checked && onList(live)(r));
   const trolley = visible.filter((r) => away.has(r.id));
   const inPlace = visible.filter((r) => !away.has(r.id));
   const stockUps = inPlace.filter((r) => r.list === 'stockUp');
@@ -112,12 +129,12 @@ export function ListScreen() {
   /** What is being stored now: a second tap on the same thing does nothing. */
   const pending = useRef(new Set<string>());
   /** The bar says what is stored, so it comes afterwards; `false`: not stored. */
-  const store = async (what: string, change: Change, message: string): Promise<boolean> => {
+  const store = async (what: string, change: Change, message?: string): Promise<boolean> => {
     if (pending.current.has(what)) return false;
     pending.current.add(what);
     try {
       await port.dispatch(change);
-      showBar({ message, undo: change.opId });
+      if (message) showBar({ message, undo: change.opId });
       return true;
     } catch (error) {
       console.error(error);
@@ -128,19 +145,22 @@ export function ListScreen() {
     }
   };
 
-  const tick = (item: ListItem, packs: ListItem['packs'] | null) => {
-    const name = plainName(item, ingredientOf(item));
-    touched(item.id);
-    if (!packs) setPutBack((ids) => new Set(ids).add(item.id));
-    void store(
-      item.id,
-      { opId: newId(), kind: 'checkItem', itemId: item.id, packs },
-      t(packs ? 'ui.list.taken' : 'ui.list.putBack', { name }),
-    );
+  /** No bar: a second tap on the row takes it back. A changed amount is told of. */
+  const tick = (item: ListItem, packs: ListItem['packs'] | null, message?: string) => {
+    // A row the other phone changed keeps its look; one it removed goes.
+    if (!live.some((r) => r.id === item.id)) touched(item.id);
+    setPutBack((ids) => {
+      const next = new Set(ids);
+      if (packs) next.delete(item.id);
+      else next.add(item.id);
+      return next;
+    });
+    void store(item.id, { opId: newId(), kind: 'checkItem', itemId: item.id, packs }, message);
   };
 
   const save = (add: ListItem[], remove: Id[], message: string) => {
     for (const id of [...add.map((r) => r.id), ...remove]) touched(id);
+    for (const { id } of add) keep(id);
     const opId = newId();
     return store(opId, { opId, kind: 'saveItems', add, remove }, message);
   };
@@ -166,7 +186,7 @@ export function ListScreen() {
   const takeAlong = (item: ListItem) => {
     const opId = newId();
     // The row it adds has this id.
-    touched(opId);
+    keep(opId);
     const message = t('ui.list.toTripDone', { name: plainName(item, ingredientOf(item)) });
     void store(`take|${item.id}`, { opId, kind: 'addToTrip', itemId: item.id }, message);
   };
@@ -179,6 +199,8 @@ export function ListScreen() {
       row.chain ?? planInfo.get(row.weekPlanId ?? '')?.chains[0] ?? settings.usualChain ?? asked ?? null;
     if (done.length === 0) return;
     if (!asked && snapshot.shops.some((s) => s.isOn) && done.some((r) => chainOf(r) === null)) {
+      // In a sheet the bar would move into it, and back.
+      hideBar();
       setAsking(true);
       return;
     }
@@ -234,6 +256,30 @@ export function ListScreen() {
       ? mealsFor(openedPlan, opened.ingredientId, recipes, ingredients, today)
       : [];
 
+  const toggleTrolley = () => {
+    // What was unticked there is open again: closed, it is back in its place.
+    if (trolleyOpen) {
+      const back = new Set(live.filter((r) => !r.checked && putBack.has(r.id)).map((r) => r.id));
+      setAway((ids) => new Set([...ids].filter((id) => !back.has(id))));
+    }
+    setTrolleyOpen(!trolleyOpen);
+  };
+
+  const inOrder = sections.flatMap((s) => s.aisles.flatMap((a) => a.rows));
+  const bar = useBar();
+  const onPage = JSON.stringify([
+    inOrder.map((r) => r.id),
+    inCart.length > 0 && trolleyOpen ? inCart.map((r) => r.id) : inCart.length > 0,
+  ]);
+  useTapGuard(
+    JSON.stringify([
+      [adding, more, asking, trolleyOpen, current, empty, changes > 0, stockUps.length > 0],
+      onPage,
+    ]),
+    bar,
+  );
+  const spare = useKeepPlace(bar, onPage);
+
   return (
     <Screen
       title={t('ui.list')}
@@ -254,7 +300,13 @@ export function ListScreen() {
             {/* There from the start: a button that appears would move the rows. */}
             {!empty && (
               <Button variant="main" disabled={ticked.length === 0} onClick={() => void finish()}>
-                {ticked.length ? t('ui.list.done', { n: ticked.length }) : t('ui.list.doneNone')}
+                {/* As wide with none ticked as with many: a button that grows moves the list. */}
+                <span className={styles.done}>
+                  <span aria-hidden="true">{t('ui.list.done', { n: 88 })}</span>
+                  <span>
+                    {ticked.length ? t('ui.list.done', { n: ticked.length }) : t('ui.list.doneNone')}
+                  </span>
+                </span>
               </Button>
             )}
           </div>
@@ -276,6 +328,7 @@ export function ListScreen() {
         />
       )}
       {empty &&
+        open.length === 0 &&
         (inUse.some((p) => p.weekStart >= thisWeek) ? (
           <StateView text={t('ui.list.empty')} />
         ) : (
@@ -285,8 +338,12 @@ export function ListScreen() {
           />
         ))}
       <div className={styles.group}>
-        {!empty && here.length === 0 && current === 'week' && (
-          <p className={styles.note}>{t(trolley.length ? 'ui.list.allTaken' : 'ui.list.empty')}</p>
+        {(!empty || open.length > 0) && here.length === 0 && current === 'week' && (
+          <p className={styles.note}>
+            {open.length
+              ? tn('ui.list.open', open.length)
+              : t(trolley.length ? 'ui.list.allTaken' : 'ui.list.empty')}
+          </p>
         )}
         {sections.map((section) => {
           const heading = headingOf(section);
@@ -306,7 +363,7 @@ export function ListScreen() {
         {inCart.length > 0 && (
           <section className={styles.group}>
             <h2 className={styles.trolley}>
-              <Button aria-expanded={trolleyOpen} onClick={() => setTrolleyOpen(!trolleyOpen)}>
+              <Button aria-expanded={trolleyOpen} onClick={toggleTrolley}>
                 {t('ui.list.trolley', { n: inCart.filter((r) => r.checked).length })}
                 <span aria-hidden="true">{trolleyOpen ? '▴' : '▾'}</span>
               </Button>
@@ -314,8 +371,7 @@ export function ListScreen() {
             {trolleyOpen && <Rows label={t('ui.list.inTrolley')}>{inCart.map(row)}</Rows>}
           </section>
         )}
-        {/* Where the bar comes up, so that it covers no row at the end of the list. */}
-        {!empty && <div className={styles.end} />}
+        <div ref={spare} className={styles.spare} />
       </div>
 
       <AddSheet
@@ -333,7 +389,11 @@ export function ListScreen() {
           onClose={() => setMore(null)}
           onTaken={(packs) => {
             setMore(null);
-            tick(opened, packs);
+            // What is left of it is a row of its own, and may show.
+            keep(restOf(opened));
+            const name = plainName(opened, ingredientOf(opened));
+            const changed = JSON.stringify(packs) !== JSON.stringify(packsOf(opened));
+            tick(opened, packs, changed ? t('ui.list.amountChanged', { name }) : undefined);
           }}
           onText={(text) => {
             setMore(null);

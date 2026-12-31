@@ -29,18 +29,59 @@
 
 .actions {
   display: grid;
-  /* Side by side and as high as each other, however the words wrap. */
-  grid-auto-flow: column;
-  /* Equal where the words allow it, never narrower than a word. */
-  grid-auto-columns: minmax(min-content, 1fr);
+  /* "+ Add" as wide as its words, "Done shopping" the rest: on one line where it can. */
+  grid-template-columns: auto minmax(min-content, 1fr);
   gap: var(--gap);
 }
 
-/* Room for two lines from the start: a longer word must not move the rows above. */
 .actions > * {
-  min-block-size: calc(2lh + 1rem);
+  min-block-size: var(--target);
+  padding-inline: var(--gap);
   overflow-wrap: normal;
   hyphens: manual;
+}
+
+.actions > :only-child {
+  grid-column: 1 / -1;
+}
+
+.done {
+  display: grid;
+  place-items: center;
+}
+
+.done > * {
+  grid-area: 1 / 1;
+}
+
+.done > [aria-hidden] {
+  visibility: hidden;
+}
+
+/* The live regions above the buttons take no room while they are empty. */
+div:has(> .actions) > [role='status']:empty {
+  margin-block-start: calc(-1 * var(--gap));
+}
+
+/* Rows as low and names as wide as the touch areas allow. */
+.group li {
+  column-gap: calc(var(--gap) / 2);
+}
+
+.group li > label {
+  column-gap: var(--gap);
+  padding-block: calc(var(--gap) / 2);
+  padding-inline: var(--gap);
+}
+
+.group li > button {
+  min-inline-size: var(--target);
+  padding-inline: 0;
+}
+
+.spare {
+  flex-shrink: 0;
+  margin-block-start: calc(-1 * var(--gap));
 }
 
 .trolley {
@@ -61,11 +102,6 @@
   display: flex;
   flex-direction: column;
   flex-basis: 100%;
-}
-
-.end {
-  flex-shrink: 0;
-  min-block-size: 5rem;
 }
 
 .note {

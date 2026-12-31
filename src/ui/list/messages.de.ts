@@ -6,6 +6,9 @@ export default {
   'ui.list.allTaken': 'Alles liegt im Wagen.',
   'ui.list.trolley': 'Im Wagen ({n})',
   'ui.list.inTrolley': 'Im Wagen',
+  'ui.list.open.one': '{count} ist noch offen.',
+  'ui.list.open.other': '{count} sind noch offen.',
+  'ui.list.amountChanged': '{name}: Menge geändert.',
   'ui.list.notSaved': 'Nicht gespeichert. Bitte noch einmal versuchen.',
   'ui.list.doneNone': 'Einkauf fertig',
   'ui.list.for': 'Gekauft für',
@@ -38,9 +41,6 @@ export default {
   'ui.list.removed': '„{name}“ ist gestrichen.',
   'ui.list.toTrip': 'Diesmal mitbringen',
   'ui.list.toTripDone': '„{name}“ kommt diesmal mit.',
-  // Without a verb: a name may be singular or plural.
-  'ui.list.taken': '{name}: im Wagen.',
-  'ui.list.putBack': '{name}: wieder auf der Liste.',
   'ui.list.changed': '„{name}“ gespeichert.',
 
   'ui.list.stockUpTab': 'Vorrat ({n})',
