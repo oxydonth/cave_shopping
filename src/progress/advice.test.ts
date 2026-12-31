@@ -402,9 +402,13 @@ describe('hiding a notice', () => {
     const lost = [...line(0, -100, -30, 85), ...line(0)];
     const ctx = context('hold');
     const checkedKg = unplannedTrend(entries(lost), person(), ctx, TODAY)!;
-    expect(judge({ series: lost, ctx: { checkedKg } }).notices).toEqual([]);
-    expect(judge({ series: lost, ctx: { checkedKg: checkedKg / 0.979 } }).notices).toEqual(['unplannedLoss']);
-    expect(judge({ series: lost, ctx: { checkedKg: checkedKg / 0.981 } }).notices).toEqual([]);
+    expect(judge({ series: lost, ctx: { checkedKg, checkedOn: at(60) } }).notices).toEqual([]);
+    expect(judge({ series: lost, ctx: { checkedKg: checkedKg / 0.979, checkedOn: at(60) } }).notices).toEqual(
+      ['unplannedLoss'],
+    );
+    expect(judge({ series: lost, ctx: { checkedKg: checkedKg / 0.981, checkedOn: at(60) } }).notices).toEqual(
+      [],
+    );
   });
 });
 
@@ -428,30 +432,34 @@ describe('few weigh-ins', () => {
   });
 
   it('needs four entries over 21 days', () => {
-    const three = weekly(-2).filter((p) => p.day !== 48);
-    expect(judge({ series: three, ctx: lose }).notices).toEqual([]);
+    const five = weekly(-2).filter((p) => p.day >= 34);
+    expect(judge({ series: five, ctx: lose }).notices).toEqual(['tooFast']);
+    const four = five.slice(1); // three on the Sunday before
+    expect(judge({ series: four, ctx: lose }).notices).toEqual([]);
   });
 });
 
 describe('a short "lose"', () => {
   const series = [...line(0, -100, -30, 85), ...line(0)];
-  const flip = (days: number) => ({
+  // 8% down within a phase of "lose" that begins on day 20
+  const within = [...line(0, -100, 20), ...line(0, 21, 62, 69)];
+  const flip = (from: number, days: number) => ({
     goals: [
       { date: at(-200), goal: 'hold' as const },
-      { date: at(63 - days), goal: 'lose' as const },
-      { date: at(63), goal: 'hold' as const },
+      { date: at(from), goal: 'lose' as const },
+      { date: at(from + days), goal: 'hold' as const },
     ],
   });
 
   it('under 14 days neither ends nor restarts the other checks', () => {
     for (const days of [1, 13]) {
-      expect(judge({ series, ctx: flip(days) }).notices).toContain('unplannedLoss');
+      expect(judge({ series: within, ctx: flip(20, days) }).notices).toContain('unplannedLoss');
     }
-    expect(judge({ series, ctx: flip(14) }).notices).toEqual([]);
+    expect(judge({ series: within, ctx: flip(20, 14) }).notices).toEqual([]);
   });
 
   it('under 14 days so far does not silence them', () => {
-    const goals = flip(5).goals.slice(0, 2);
+    const goals = flip(58, 5).goals.slice(0, 2);
     expect(judge({ series, ctx: { goals } }).notices).toContain('unplannedLoss');
   });
 });
@@ -473,5 +481,94 @@ describe('regaining after a loss', () => {
   it('gets one once the trend is back within 5%', () => {
     const back = [...line(0, 0, 30, 70), ...series(0.6).filter((p) => p.day > 30)];
     expect(judge({ series: back, today: at(264) }).change).toMatchObject({ to: 2200 });
+  });
+});
+
+describe('second review', () => {
+  const lose = { goals: context('lose').goals };
+
+  it('lets "I have had this checked" expire after 180 days, or once regained', () => {
+    // weighed again only long after the check, so nothing since shows a higher weight
+    const lost = [...line(0, -200, -125, 85), ...line(0, 20, 62)];
+    const checkedKg = 75.1;
+    const stored = (day: number) => ({ checkedKg, checkedOn: at(day) });
+    expect(judge({ series: lost, ctx: stored(-116) }).notices).toEqual([]);
+    expect(judge({ series: lost, ctx: stored(-117) }).notices).toEqual(['unplannedLoss']);
+    expect(judge({ series: lost, ctx: stored(64) }).notices).toEqual(['unplannedLoss']);
+    expect(judge({ series: lost, ctx: { checkedKg } }).notices).toEqual(['unplannedLoss']);
+    // regained after the check, then lost again
+    const again = [
+      ...line(0, -200, -100, 85),
+      ...line(0, -99, -60, 75),
+      ...line(0, -59, -20, 80),
+      ...line(0, -19, 62, 74.5),
+    ];
+    expect(judge({ series: again, ctx: stored(-70) }).notices).toEqual(['unplannedLoss']);
+  });
+
+  it('never says "on track" for "lose" below a body mass index of 20', () => {
+    const heightCm = 100 * Math.sqrt(72 / 19);
+    const result = judge({ series: line(-0.5), ctx: { ...lose, heightCm } });
+    expect(result).toMatchObject({ state: 'limitBmi', change: null });
+  });
+
+  it('ignores a date to hide until that is more than 28 days ahead', () => {
+    const fast = (day: number) =>
+      judge({ series: line(-2), ctx: { ...lose, hiddenUntil: { tooFast: at(day) } } }).notices;
+    expect(fast(63 + 28)).toEqual([]);
+    expect(fast(63 + 29)).toEqual(['tooFast']);
+  });
+
+  it('judges a past week with the goals known then', () => {
+    // 6% down under "hold"; "lose" from day 140 on, which lasts
+    const series = [...line(0, 0, 99, 85), ...line(-1, 0, 41, 85), ...line(0, 0, 70, 79.9)].map((p, i) => ({
+      day: i,
+      kg: p.kg,
+    }));
+    const goals = [
+      { date: at(-40), goal: 'hold' as const },
+      { date: at(140), goal: 'lose' as const },
+    ];
+    expect(judge({ series, ctx: { goals }, today: at(150) }).notices).toContain('unplannedLoss');
+    expect(judge({ series, ctx: { goals }, today: at(203) })).toMatchObject({
+      state: 'recentLoss',
+      change: null,
+    });
+  });
+
+  it('tells a fast loss from a weigh-in every 10 days', () => {
+    const tens = (rate: number) => line(rate, 0, 62).filter((p) => p.day % 10 === 2);
+    expect(judge({ series: tens(-3), ctx: { ...lose, heightCm: null } }).notices).toEqual(['tooFast']);
+    expect(judge({ series: tens(-0.5), ctx: lose }).notices).toEqual([]);
+  });
+
+  it('compares "hold" with the highest trend of a whole year', () => {
+    const series = [
+      ...line(0, 0, 90, 75),
+      ...line(0, 91, 320, 67.5),
+      ...line(0.5, 0, 62, 67.5).map((p) => ({ ...p, day: p.day + 321 })),
+    ];
+    expect(judge({ series, today: at(384) })).toMatchObject({ state: 'recentLoss', change: null });
+  });
+
+  it('adds up what is lost outside "lose", however often the goal changes', () => {
+    const series = line(-0.7, 0, 250, 80);
+    const goals = [{ date: at(-200), goal: 'hold' as 'hold' | 'lose' }];
+    for (let day = 20; day < 250; day += 28) {
+      goals.push({ date: at(day), goal: 'lose' }, { date: at(day + 14), goal: 'hold' });
+    }
+    expect(judge({ series, ctx: { goals }, today: at(245) }).notices).toContain('unplannedLoss');
+  });
+
+  it('states since when and how much', () => {
+    const facts = (series: Reading[], ctx = context('hold')) =>
+      targetAdvice(entries(series), person(), ctx, TODAY)!.facts;
+    const lost = [...line(0, -100, -30, 85), ...line(0)];
+    expect(facts(lost).unplannedLoss!.pct).toBeCloseTo(11.8, 0);
+    expect(facts(lost).unplannedLoss!.since < TODAY).toBe(true);
+    const falling = facts(line(-0.8, 34)).falling!;
+    expect(falling.since).toBe(at(35));
+    expect(falling.pct).toBeCloseTo(0.86, 1);
+    expect(facts(line(-2)).tooFast).toMatchObject({ since: at(35) });
   });
 });

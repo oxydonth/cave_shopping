@@ -34,4 +34,5 @@ export const context = (goal: Goal, heightCm: number | null = 175, dailyKcal = 2
   declinedOn: null,
   hiddenUntil: {},
   checkedKg: null,
+  checkedOn: null,
 });

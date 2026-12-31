@@ -101,6 +101,7 @@ const scenario = fc.tuple(history, target).chain(([{ series, days }, dailyKcal])
       fc.record({ tooFast: day.map(at), falling: day.map(at), unplannedLoss: day.map(at) }),
     ),
     checkedKg: rare(fc.constant(null as number | null), fc.double({ min: 40, max: 140, noNaN: true })),
+    checkedOn: day.map(at),
     newestNote: rare(fc.constant(true), fc.constant(false)),
     offPlanShare: rare(
       fc.double({ min: 0, max: 0.3, noNaN: true }) as fc.Arbitrary<number | null>,
@@ -127,6 +128,7 @@ function contextOf(s: Scenario): AdviceContext {
     declinedOn: s.declinedOn,
     hiddenUntil: s.hiddenUntil,
     checkedKg: s.checkedKg,
+    checkedOn: s.checkedOn,
   };
 }
 
@@ -153,6 +155,16 @@ function check(s: Scenario): 'less' | 'more' | 'quiet' {
   expect(adviceState(all, who, open, s.today)).toBe(state);
   expect(advice?.change ?? null).toEqual(unhidden?.change ?? null);
   for (const n of advice?.notices ?? []) expect(unhidden?.notices).toContain(n);
+  // every notice about loss states since when and how much
+  if (advice) {
+    expect(Object.keys(advice.facts).sort()).toEqual(
+      advice.notices.filter((n) => n !== 'underweight').sort(),
+    );
+    for (const f of Object.values(advice.facts)) {
+      expect(f.since <= s.today).toBe(true);
+      expect(f.pct).toBeGreaterThan(0);
+    }
+  }
   const sunday = sundayOf(s.today);
   const current = goalAt(ctx, s.today);
   const height = s.heightCm !== null && s.heightCm >= 100 && s.heightCm <= 250 ? s.heightCm / 100 : null;
@@ -265,6 +277,7 @@ describe('random input', () => {
               declinedOn: null,
               hiddenUntil: {},
               checkedKg: null,
+              checkedOn: null,
             };
             const advice = targetAdvice(entries([...series, ...crash]), person(), ctx, at(days + 49));
             fc.pre(kg >= 25);

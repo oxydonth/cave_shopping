@@ -7,6 +7,7 @@
 import { addDays, weekday } from '../domain/dates.ts';
 import type { DateStr, Person, WeightEntry } from '../domain/types.ts';
 import {
+  dateOfDay,
   dayNumber,
   fitSlope,
   median,
@@ -55,9 +56,11 @@ export const LIMITS = {
   lossSpanDays: 18,
   sparseEntries: 4, // fewer than lossEntries: for someone who weighs about weekly
   sparseSpanDays: 21,
+  rareDays: 42, // the window if 28 days hold under 4: for someone who weighs about every 10 days
+  rareNewestDays: 14,
   sparseMargin: 1.5, // and how much steeper than the limit their slope must be
   shortLoseDays: 14, // a shorter "lose" neither ends nor restarts the other checks
-  regainDays: 182, // no "less" for "hold" and "gain" while this far
+  regainDays: 365, // no "less" for "hold" and "gain" while this far
   regainPct: 5, // below the highest level of these days
   tooFastPct: 1,
   tooFastKg: 1,
@@ -65,7 +68,10 @@ export const LIMITS = {
   fallingRangePct: 0.2,
   unplannedPct: 5,
   unplannedDays: 180,
+  summedDays: 182, // over which the loss outside "lose" is added up
   checkedAgainPct: 2, // a checked unplanned loss is told again after this much more
+  checkedDays: 180, // or after this long, or once the trend was this much above the checked value
+  maxHiddenDays: 28, // a date further ahead comes from a wrong clock
   unplannedNewestDays: 14,
   underweightBmi: 18.5,
   underweightNewestDays: 14,
@@ -90,10 +96,18 @@ export interface AdviceContext {
   // Hiding is display only: a hidden notice still counts everywhere else.
   hiddenUntil: Partial<Record<Notice, DateStr | null>>; // "Hide for 4 weeks": hidden before that day
   checkedKg: number | null; // "I have had this checked": unplannedTrend() at that time
+  checkedOn: DateStr | null; // and that day
 }
 export type Notice = 'tooFast' | 'falling' | 'unplannedLoss' | 'underweight';
+/** What the text of a notice states. */
+export interface NoticeFact {
+  since: DateStr;
+  pct: number; // lost, positive: in all for `unplannedLoss`, per week for the others
+}
+export type NoticeFacts = Partial<Record<Exclude<Notice, 'underweight'>, NoticeFact>>;
 export interface Advice {
   notices: Notice[];
+  facts: NoticeFacts; // one for each of `notices` but `underweight`
   change: { from: number; to: number; ratePct: number; rangePct: [number, number]; weeks: number } | null;
 }
 export type AdviceState =
@@ -170,23 +184,29 @@ function loseEnded(goals: Data['goals'], day: number): number | null {
 const between = (list: readonly Point[], after: number, upTo: number) =>
   list.filter((p) => p.day > after && p.day <= upTo);
 
-/** The entries of the last 28 days, if the newest is recent and they span `spanDays`. */
+/** The entries of the last `days`, if the newest is recent and they span `spanDays`. */
 function lossWindow(
   list: readonly Point[],
   sunday: number,
   entries: number,
   spanDays: number,
+  days: number = LIMITS.lossDays,
+  newestDays: number = LIMITS.newestDays,
 ): Point[] | null {
-  const w = between(list, sunday - LIMITS.lossDays, sunday);
+  const w = between(list, sunday - days, sunday);
   if (w.length < entries) return null;
   const last = w.at(-1)!.day;
-  return last - w[0]!.day < spanDays || sunday - last > LIMITS.newestDays ? null : w;
+  return last - w[0]!.day < spanDays || sunday - last > newestDays ? null : w;
 }
 
+/** A slope with the day its entries begin. */
+type Loss = Slope & { from: number };
+
 /** The slope of the last 28 days, only if the data suffices for a notice. */
-function lossSlope(list: readonly Point[], sunday: number): Slope | null {
+function lossSlope(list: readonly Point[], sunday: number): Loss | null {
   const w = lossWindow(list, sunday, LIMITS.lossEntries, LIMITS.lossSpanDays);
-  return w && fitSlope(w, sunday);
+  const s = w && fitSlope(w, sunday);
+  return s && { ...s, from: w![0]!.day };
 }
 
 const tooSteep = (pct: number, level: number) =>
@@ -197,27 +217,39 @@ const tooSteep = (pct: number, level: number) =>
  * range says little, so the slope must stay too steep without any one of them:
  * one mistyped value then raises no notice.
  */
-function fastOn(data: Data, sunday: number): boolean {
+function fastOn(data: Data, sunday: number): Loss | null {
   const s = lossSlope(data.list, sunday);
-  if (s) return tooSteep(s.highPct, s.level);
-  const few = lossWindow(data.list, sunday, LIMITS.sparseEntries, LIMITS.sparseSpanDays);
-  if (!few || few.length >= LIMITS.lossEntries) return false;
-  return [-1, ...few.keys()].every((left) => {
+  if (s) return tooSteep(s.highPct, s.level) ? s : null;
+  const { sparseEntries, sparseSpanDays, rareDays, rareNewestDays } = LIMITS;
+  const few =
+    lossWindow(data.list, sunday, sparseEntries, sparseSpanDays) ??
+    lossWindow(data.list, sunday, sparseEntries, sparseSpanDays, rareDays, rareNewestDays);
+  if (!few || few.length >= LIMITS.lossEntries) return null;
+  const all = fitSlope(few, sunday);
+  if (!all || !tooSteep(all.pct / LIMITS.sparseMargin, all.level)) return null;
+  const without = [...few.keys()].every((left) => {
     const fit = fitSlope(
       few.filter((_, i) => i !== left),
       sunday,
     );
-    // with all of them the margin, without any one the limit itself
-    return !!fit && tooSteep(left < 0 ? fit.pct / LIMITS.sparseMargin : fit.pct, fit.level);
+    return !!fit && tooSteep(fit.pct, fit.level);
   });
+  return without ? { ...all, from: few[0]!.day } : null;
 }
 
-const tooFast = (data: Data, sunday: number) => fastOn(data, sunday) && fastOn(data, sunday - 7);
+const fact = (from: number, pct: number): NoticeFact => ({ since: dateOfDay(from), pct });
 
-function fallingOn(data: Data, sunday: number, since: number | null): boolean {
+function tooFast(data: Data, sunday: number): NoticeFact | null {
+  const s = fastOn(data, sunday);
+  return s && fastOn(data, sunday - 7) ? fact(s.from, -s.pct) : null;
+}
+
+function fallingOn(data: Data, sunday: number, since: number | null): NoticeFact | null {
   const list = since === null ? data.list : data.list.filter((p) => p.day >= since);
   const s = lossSlope(list, sunday);
-  return !!s && s.pct <= -LIMITS.fallingPct && s.highPct < -LIMITS.fallingRangePct;
+  return s && s.pct <= -LIMITS.fallingPct && s.highPct < -LIMITS.fallingRangePct
+    ? fact(s.from, -s.pct)
+    : null;
 }
 
 /** The lower of the fitted trend and the robust level, so that one high reading hides nothing. */
@@ -237,18 +269,54 @@ function unplannedCurrent(data: Data, sunday: number): number | null {
  * The trend runs across gaps. The reference is robust, so that one mistyped
  * entry cannot hide a loss.
  */
-function unplannedOn(data: Data, sunday: number, ended: number | null): boolean {
+function sinceReference(data: Data, sunday: number, now: number, ended: number | null): NoticeFact | null {
   const list = data.list;
-  const now = list.findLastIndex((p) => p.day <= sunday);
-  if (now < 0 || sunday - list[now]!.day > LIMITS.unplannedNewestDays) return false;
   const current = unplannedCurrent(data, sunday);
-  if (current === null) return false;
+  if (current === null) return null;
   const ref = Math.max(sunday - LIMITS.unplannedDays, ended ?? -Infinity);
   let at = list.findLastIndex((p) => p.day <= ref);
   if (at < 0 || trendAcrossGaps(list, at) === null)
     at = list.findIndex((p, i) => p.day > ref && i <= now && trendAcrossGaps(list, i) !== null);
   const reference = robustLevel(list, at);
-  return reference !== null && current < reference * (1 - LIMITS.unplannedPct / 100);
+  if (reference === null || !(current < reference * (1 - LIMITS.unplannedPct / 100))) return null;
+  return fact(list[at]!.day, 100 * (1 - current / reference));
+}
+
+/**
+ * The loss of the last half year added up over all phases that are not "lose":
+ * changing the goal to and fro then hides nothing.
+ */
+function outsideLose(data: Data, sunday: number, goals: Data['goals']): NoticeFact | null {
+  const list = data.list;
+  // As above, a comparison starts at the first day with a trend, at the earliest.
+  const earliest = list.findIndex((_, i) => trendAcrossGaps(list, i) !== null);
+  if (earliest < 0) return null;
+  const entryOf = (day: number) =>
+    Math.max(
+      list.findLastIndex((p) => p.day <= day),
+      earliest,
+    );
+  const phases = [{ day: -Infinity, goal: 'none' as Goal }, ...goals];
+  let lost = 0;
+  let first: number | null = null;
+  for (const [i, phase] of phases.entries()) {
+    const start = Math.max(phase.day, sunday - LIMITS.summedDays);
+    const end = Math.min(phases[i + 1]?.day ?? sunday, sunday);
+    if (phase.goal === 'lose' || end <= start) continue;
+    const from = entryOf(start);
+    const to = entryOf(end);
+    if (from >= to) continue;
+    const before = robustLevel(list, from)!;
+    lost += 100 * (1 - robustLevel(list, to)! / before);
+    first ??= list[from]!.day;
+  }
+  return first !== null && lost > LIMITS.unplannedPct ? fact(first, lost) : null;
+}
+
+function unplannedOn(data: Data, sunday: number, goals: Data['goals'], ended: number | null) {
+  const now = data.list.findLastIndex((p) => p.day <= sunday);
+  if (now < 0 || sunday - data.list[now]!.day > LIMITS.unplannedNewestDays) return null;
+  return sinceReference(data, sunday, now, ended) ?? outsideLose(data, sunday, goals);
 }
 
 /** Level in kg, only if recent enough to say something about today. */
@@ -258,28 +326,34 @@ function recentLevel(data: Data, sunday: number): number | null {
   return lower(data, now, trendAt(data.list, now));
 }
 
-/** The notices about loss for one Sunday, with the goals as they stood on `asOf`. */
-function lossNotices(data: Data, sunday: number, asOf: number): Notice[] {
-  const notices: Notice[] = [];
+/** The notices about loss for one Sunday, with the goals as they were known on `asOf`. */
+function lossNotices(data: Data, sunday: number, asOf: number): NoticeFacts {
+  const found: NoticeFacts = {};
   const fast = tooFast(data, sunday);
-  if (fast) notices.push('tooFast');
-  const goals = lasting(data.goals, data.today);
+  if (fast) found.tooFast = fast;
+  const goals = lasting(
+    data.goals.filter((g) => g.day <= asOf),
+    asOf,
+  );
   if (goalOn(goals, asOf) !== 'lose') {
     const ended = loseEnded(goals, asOf);
-    if (!fast && fallingOn(data, sunday, ended) && fallingOn(data, sunday - 7, ended))
-      notices.push('falling');
-    if (unplannedOn(data, sunday, ended) && unplannedOn(data, sunday - 7, ended))
-      notices.push('unplannedLoss');
+    const falling = fast ? null : fallingOn(data, sunday, ended);
+    if (falling && fallingOn(data, sunday - 7, ended)) found.falling = falling;
+    const unplanned = unplannedOn(data, sunday, goals, ended);
+    if (unplanned && unplannedOn(data, sunday - 7, goals, ended)) found.unplannedLoss = unplanned;
   }
-  return notices;
+  return found;
 }
 
-function notices(data: Data, today: number): Notice[] {
-  const found = lossNotices(data, data.sunday, today);
+const hasLoss = (facts: NoticeFacts) => Object.keys(facts).length > 0;
+
+function notices(data: Data, today: number): { notices: Notice[]; facts: NoticeFacts } {
+  const facts = lossNotices(data, data.sunday, today);
+  const found = Object.keys(facts) as Notice[];
   const kg = recentLevel(data, data.sunday);
   if (kg !== null && data.heightM !== null && kg / data.heightM ** 2 < LIMITS.underweightBmi)
     found.push('underweight');
-  return found;
+  return { notices: found, facts };
 }
 
 /** The window of one Sunday, or null while it holds too little to say anything. */
@@ -378,7 +452,7 @@ function mayLower(data: Data, person: Person, ctx: AdviceContext, goal: Goal, to
   // Raw notices: one that the person has hidden counts too.
   for (let k = 0; k < LIMITS.lossFreeWeeks; k++) {
     const sunday = data.sunday - 7 * k;
-    if (lossNotices(data, sunday, sunday).length) return 'recentLoss';
+    if (hasLoss(lossNotices(data, sunday, sunday))) return 'recentLoss';
   }
   if (goal !== 'lose' && regaining(data)) return 'recentLoss';
   // Planned meals aim at the target less the buffer: the floor holds for them.
@@ -426,8 +500,14 @@ function suggestion(
     if (!inside) return no('unclear');
     // "On track" never stands beside a notice.
     const found = notices(data, today);
-    if (found.some((n) => n !== 'underweight')) return no('recentLoss');
-    return no(found.length ? 'limitBmi' : 'onTrack');
+    if (hasLoss(found.facts)) return no('recentLoss');
+    const kg = recentLevel(data, data.sunday);
+    const low =
+      goal === 'lose' &&
+      kg !== null &&
+      data.heightM !== null &&
+      kg / data.heightM ** 2 < LIMITS.minBmiForLess;
+    return no(found.notices.length || low ? 'limitBmi' : 'onTrack');
   }
   // The same answer twice in a row.
   const earlier = windowOf(data, data.sunday - 7, since);
@@ -451,12 +531,26 @@ function suggestion(
   };
 }
 
+/** "I have had this checked" holds, for now. */
+function checked(data: Data, ctx: AdviceContext): boolean {
+  if (ctx.checkedKg === null || ctx.checkedOn === null) return false;
+  const on = dayNumber(ctx.checkedOn);
+  const age = data.today - on;
+  if (!(age >= 0 && age < LIMITS.checkedDays)) return false;
+  const kg = unplannedCurrent(data, data.sunday);
+  if (kg === null || !(kg > ctx.checkedKg * (1 - LIMITS.checkedAgainPct / 100))) return false;
+  // Regained since then: what follows is a new loss.
+  const regained = ctx.checkedKg * (1 + LIMITS.checkedAgainPct / 100);
+  return !data.list.some((p, i) => p.day > on && lower(data, i, trendAcrossGaps(data.list, i))! > regained);
+}
+
 function hidden(notice: Notice, data: Data, ctx: AdviceContext): boolean {
   const until = ctx.hiddenUntil[notice];
-  if (until && data.today < dayNumber(until)) return true;
-  if (notice !== 'unplannedLoss' || ctx.checkedKg === null) return false;
-  const kg = unplannedCurrent(data, data.sunday);
-  return kg !== null && kg > ctx.checkedKg * (1 - LIMITS.checkedAgainPct / 100);
+  if (until) {
+    const ahead = dayNumber(until) - data.today;
+    if (ahead > 0 && ahead <= LIMITS.maxHiddenDays) return true;
+  }
+  return notice === 'unplannedLoss' && checked(data, ctx);
 }
 
 /** What the screen stores as `checkedKg` when "I have had this checked" is tapped. */
@@ -481,9 +575,12 @@ export function targetAdvice(
   today: DateStr,
 ): Advice | null {
   const data = prepare(entries, person, ctx, today);
-  const shown = notices(data, data.today).filter((n) => !hidden(n, data, ctx));
+  const found = notices(data, data.today);
+  const shown = found.notices.filter((n) => !hidden(n, data, ctx));
   const { change } = suggestion(data, person, ctx, today);
-  return shown.length || change ? { notices: shown, change } : null;
+  if (!shown.length && !change) return null;
+  const facts = Object.fromEntries(Object.entries(found.facts).filter(([n]) => shown.includes(n as Notice)));
+  return { notices: shown, facts, change };
 }
 
 /** Why there is or is not a suggestion. Notices are independent of it. */
