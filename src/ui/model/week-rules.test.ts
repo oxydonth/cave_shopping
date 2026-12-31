@@ -64,6 +64,8 @@ describe('what is eaten every day', () => {
 
   it('is one batch a day with fixed amounts, shared', () => {
     const keep = usualKeep(input(1.5, 0.5), FAKE_TODAY, none);
+    // The server takes no other id.
+    for (const { id } of keep.batches) expect(id).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
     expect(keep.batches).toHaveLength(7);
     expect(keep.batches[0]).toMatchObject({ recipeId: 'porridge', scale: 1, cookDate: '2027-01-10' });
     expect(keep.meals.slice(0, 2).map((m) => m.share)).toEqual([0.75, 0.25]);

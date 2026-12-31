@@ -3,6 +3,7 @@
 import type { Batch, DateStr, Id, Meal, Problem, Recipe, Slot, WeekPlan } from '../../domain/types.ts';
 import type { Snapshot } from '../port.ts';
 import { planningStock, rankByStock } from './inventory.ts';
+import { potId } from './potId.ts';
 import {
   createPortioner,
   diffDays,
@@ -113,7 +114,7 @@ export function swapTarget({
           .filter((id) => !there.some((m) => m.personId === id && (m.kind !== 'batch' || hasDish(m))));
   if (!who.length) return null;
   const batch: Batch = {
-    id: `${plan.id}-${date}-${slot}-${who.join('-')}`,
+    id: potId(plan.id, date, slot, ...who),
     recipeId: '',
     scale: who.length / 2,
     cookDate: date,
@@ -192,8 +193,10 @@ export function swapCandidates(input: SwapInput): Swaps {
       .filter((m) => m.date === meal.date && m.personId === personId)
       // An unknown dish stays as it is, so it is no part of the change.
       .filter((m) => !unknown.has(m.batchId ?? ''))
+      // Nor is a meal whose pot is gone.
+      .filter((m) => m.kind !== 'batch' || p.batches.some((b) => b.id === m.batchId))
       .reduce((a, m) => a + mealNutrition(p, mealKey(m), s.recipes, s.ingredients, s.people).kcal, 0);
-  const own = only ? `${batch.id}-${only}` : batch.id;
+  const own = only ? potId(batch.id, only) : batch.id;
   const portioner = createPortioner(s.planningPeople, s.recipes, s.ingredients);
   const known = new Map(portioner.solve(plan, { from: today }).problems.map((p) => [sameMiss(p), p]));
   // A dish that is now in the week once more counts as new.

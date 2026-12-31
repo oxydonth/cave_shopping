@@ -32,9 +32,15 @@ interface Preview {
   run: number;
 }
 
-const stampOf = (plan: WeekPlan | null, input: WeekInput): string =>
-  // Without a plan the input has a new id each time, and so have the dishes named after it.
-  JSON.stringify([plan, input]).replaceAll(input.id, '');
+const stampOf = (plan: WeekPlan | null, input: WeekInput): string => {
+  const known = new Set(plan?.batches.map((batch) => batch.id));
+  // Without a plan the input has a new id each time, and so have the pots named after it.
+  const made = input.keep.batches.map((batch) => batch.id).filter((id) => !known.has(id));
+  return [input.id, ...made].reduce(
+    (text, id, at) => text.replaceAll(id, `#${at}`),
+    JSON.stringify([plan, input]),
+  );
+};
 
 /** Every day of the new week with its dishes and both calorie sums. */
 function PreviewDays({ plan, days }: { plan: WeekPlan; days: DateStr[] }) {

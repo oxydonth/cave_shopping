@@ -2,6 +2,7 @@
 // only adds these choices: past and cooked meals are `weekInput`'s business.
 import type { Batch, DateStr, Id, Keep, Meal, WeekInput, WeekPlan } from '../../domain/types.ts';
 import { addDays, isByPlanner, mealKey } from './logic.ts';
+import { potId } from './potId.ts';
 import { usualDish, USUAL_SLOTS } from './usual.ts';
 
 export interface BuildChoices {
@@ -84,7 +85,7 @@ export function usualKeep(input: WeekInput, today: DateStr, fixed: Keep): Keep {
         const servings = eaters.reduce((sum, w) => sum + w.servings, 0);
         if (!(servings > 0)) continue;
         const batch: Batch = {
-          id: `${input.id}-usual-${date}-${slot}-${recipeId}`,
+          id: potId(input.id, 'usual', date, slot, recipeId),
           recipeId,
           scale: servings / 2,
           cookDate: date,
