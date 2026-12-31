@@ -1,3 +1,10 @@
+/* Long German words at 200% text break instead of scrolling sideways. */
+.screen,
+.sheet {
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
 .screen {
   flex: 1 0 auto;
   display: flex;
@@ -13,7 +20,8 @@
 }
 
 .header h1 {
-  flex: 1;
+  flex: 1 1 8rem;
+  min-inline-size: 0;
   margin-block: 0.5rem;
   font-size: var(--text-heading);
 }
@@ -28,6 +36,9 @@
   gap: var(--gap);
   padding-block: var(--gap);
   background: var(--ground);
+  /* Fixed above the tabs: its text stops growing at 24 px on the smallest phone, or
+     bar and button would leave no room for the page. */
+  font-size: min(1em, 7.5vw);
 }
 
 .footer:not(:has(button, a)) {
@@ -363,15 +374,16 @@ label.rowMain {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--gap);
-  padding: var(--gap);
+  column-gap: var(--gap);
+  padding-inline: var(--gap);
   border: 2px solid var(--action);
   border-radius: var(--radius);
   background: var(--surface);
 }
 
+/* Beside its button also at 200% text, to leave room above the bar. */
 .undo p {
-  flex: 1 1 10rem;
+  flex: 1 1 4rem;
   margin: 0;
 }
 

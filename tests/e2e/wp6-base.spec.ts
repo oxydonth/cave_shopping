@@ -176,3 +176,27 @@ test('Undo stays in reach above an open sheet', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(undo).toBeHidden();
 });
+
+test('long German words and the bar leave room at 200% text', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(page, 'kit', 200);
+  await page.getByRole('button', { name: 'Cook Herb and noodle soup' }).click();
+  const heights = await page.evaluate(() => {
+    const footer = document.querySelector('[role=status]')!.parentElement!;
+    return { main: document.querySelector('main')!.clientHeight, footer: footer.clientHeight };
+  });
+  await shot(page, 'large-text-bar');
+  expect(heights.footer, JSON.stringify(heights)).toBeLessThanOrEqual(heights.main * 0.6);
+  await page.evaluate(() => {
+    const long = 'Zürcher Hähnchengeschnetzeltes mit Kartoffelpüree';
+    document.querySelector('h1')!.textContent = long;
+    const places = document.querySelectorAll('main li [class*=rowTitle], main [role=status] p');
+    for (const place of places) place.textContent = long;
+    const button = [...document.querySelectorAll('main button')].find((b) =>
+      b.textContent?.startsWith('Cook '),
+    )!;
+    button.textContent = long;
+  });
+  await shot(page, 'large-text-german');
+  expect(await sizes(page)).toEqual([]);
+});
