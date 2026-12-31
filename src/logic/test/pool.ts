@@ -160,7 +160,7 @@ function food(line: string): Ingredient {
       ? [{ grams: gramsPerPiece!, label: 'lose' }]
       : packs!.split(',').map((grams) => ({ grams: +grams, label: grams + ' g' })),
     keepsDays: { closed: +closed!, opened: +opened!, ...(frozen !== '-' && { frozen: +frozen! }) },
-    aisle: aisle!,
+    aisle: aisle as Ingredient['aisle'],
     stockUp: false,
     labels: (option('labels')?.split('+') ?? []) as Label[],
     ...(options.includes('rawAnimal') && { rawAnimal: true as const }),

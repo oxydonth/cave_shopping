@@ -22,7 +22,7 @@ type Keeps = [closed: number, opened: number, frozen?: number];
 
 export function food(
   id: Id,
-  aisle: string,
+  aisle: Ingredient['aisle'],
   [kcal, protein, fat = 0, carbs = 0, fibre = 0]: Values,
   [closed, opened, frozen]: Keeps,
   packs: number[],

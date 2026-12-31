@@ -5,7 +5,7 @@ import { FOODS, food } from './test/mini.ts';
 import { poolIngredients } from './test/pool.ts';
 
 const of = (id: string): Ingredient => (FOODS.get(id) ?? poolIngredients.get(id))!;
-const made = (id: string, aisle: string, opened: number, more: Partial<Ingredient> = {}) =>
+const made = (id: string, aisle: Ingredient['aisle'], opened: number, more: Partial<Ingredient> = {}) =>
   food(id, aisle, [100, 1], [400, opened], [500], more);
 
 describe('defaultPlace', () => {
