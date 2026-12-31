@@ -186,7 +186,11 @@ export function createFakePort(
     async signIn(name, password, confirm) {
       if (replies.signIn !== 'ok' && !(confirm && replies.signIn === 'confirmPhone')) return replies.signIn;
       const reply = await sync.signIn(name, password, confirm);
-      if (reply === 'ok') override = { ...override, account: 'in' };
+      // The first full sync has come when `lastSync` is there.
+      if (reply === 'ok') {
+        const lastSync = override.lastSync ?? `${today}T12:00:00Z`;
+        override = { ...override, account: 'in', lastSync };
+      }
       changed();
       return reply;
     },

@@ -92,6 +92,11 @@ const SCENARIOS = {
     Object.assign(s, { me: null, signedIn: false, people: 'named', household: false, plans: [], stock: [] });
     s.sync.lastSync = null;
   },
+  /** The same before anybody has typed the two names. */
+  newHousehold: (s) => {
+    Object.assign(s, { me: null, signedIn: false, people: 'none', household: false, plans: [], stock: [] });
+    s.sync.lastSync = null;
+  },
   /** Signed in, people there, "I am…" still open. */
   secondPhone: (s) => {
     s.me = null;
