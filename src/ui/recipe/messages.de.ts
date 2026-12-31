@@ -36,7 +36,7 @@ export default {
   'ui.recipe.step': 'Schritt {n}',
   'ui.recipe.stepDone': '✓ Schritt {n}, erledigt',
   'ui.recipe.screenOn': 'Der Bildschirm bleibt an, während du kochst.',
-  'ui.recipe.screenMayOff': 'Dein Telefon schaltet den Bildschirm vielleicht aus.',
+  'ui.recipe.screenMayOff': 'Dein Handy schaltet den Bildschirm vielleicht aus.',
   'ui.recipe.changed': 'Mengen geändert',
   'ui.recipe.changedText':
     'Die Portionen wurden geändert, seit du angefangen hast. Unten stehen die neuen Mengen.',
