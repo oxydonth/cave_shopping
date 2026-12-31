@@ -13,6 +13,8 @@ const outside = (value, [low, high]) => !(value >= low - 1e-9 && value <= high +
 // As sets: a label listed twice must not stand in for a missing one.
 const sameSet = (a, b) => new Set(a).size === new Set(b).size && a.every((x) => b.includes(x));
 
+export const excuse = (match, rule) => Boolean(match?.excuses?.[rule]?.trim());
+
 const STATES = ['raw', 'dry', 'drained', 'ready'];
 const COOKING_DE =
   /gekocht|gegart|gebraten|gegrillt|gedünstet|geschmort|gebacken|frittiert|pochiert|gedämpft|gargezogen|gratiniert|getoastet/i;
@@ -173,7 +175,7 @@ function state({ seed, ingredient, sources, food, match }, ctx) {
   if (!STATES.includes(seed.state)) wrong('state');
   // The word and name checks of a row from elsewhere read its sourceName.
   if (seed.other && !seed.other.sourceName?.trim()) wrong('sourceName');
-  if (seed.state === 'raw' || seed.state === 'dry') {
+  if (seed.state === 'raw' || seed.state === 'dry' || tables.FINISHED_AT_HOME.includes(id)) {
     if (COOKING_DE.test(de) || COOKING_EN.test(en)) wrong('cooking word');
   }
   if (!sources.nutrition) return found;
@@ -183,14 +185,14 @@ function state({ seed, ingredient, sources, food, match }, ctx) {
   const fresh = ['meat', 'fish', 'produce', 'frozen'].includes(ctx.aisleOf(id));
   if (seed.state === 'raw' && fresh) {
     if (water !== null && water < 40) wrong('water', water);
-    if (!RAW_WORDS.test(`${de} ${en}`) && !match?.note) wrong('raw');
+    if (!RAW_WORDS.test(`${de} ${en}`) && !excuse(match, 'raw-word')) wrong('raw');
     if (seed.labels.includes('meat') && ingredient.per100g?.protein > 25)
       wrong('protein', ingredient.per100g.protein);
   }
   if (seed.state === 'dry' && water !== null && water > 20) wrong('water', water);
   if (seed.state === 'drained') {
     if (!/abgetropft|drained/i.test(`${de} ${en}`)) wrong('drained');
-    const excused = (id === 'tuna-can' || id === 'olives') && match?.note;
+    const excused = (id === 'tuna-can' || id === 'olives') && excuse(match, 'water');
     if (water !== null && outside(water, [50, 95]) && !excused) wrong('water', water);
   }
   return found;
@@ -205,9 +207,25 @@ function infusion({ seed, match }) {
 
 const QUALITIES = ['published', 'label', 'analogue', 'assumed'];
 
-function matched({ seed, match, food, cooked }) {
-  if (!match) return [];
+// The words of the raw row's name, without "roh".
+const nameWords = (name) => name.match(/[\p{L}\p{N}%]+/gu)?.filter((word) => word !== 'roh') ?? [];
+/** A cooked row of the same food: it says so, and keeps every word of the other. */
+const cooks = (cooked, food) =>
+  COOKING_DE.test(cooked.de) && nameWords(food.de).every((word) => nameWords(cooked.de).includes(word));
+
+function matched({ seed, sources, match, food, cooked }) {
   const found = [];
+  const { nutrition } = sources;
+  if (['analogue', 'assumed'].includes(nutrition?.quality) && !nutrition.note?.trim())
+    found.push(finding(seed.id, 'sources', { field: 'note' }));
+  if (!match) return found;
+  if (seed.other) found.push(finding(seed.id, 'sources', { field: 'other' }));
+  if (!['opus', 'human'].includes(match.checkedBy))
+    found.push(finding(seed.id, 'sources', { field: 'checkedBy' }));
+  if (Object.keys(match.excuses ?? {}).some((rule) => !tables.EXCUSABLE.includes(rule)))
+    found.push(finding(seed.id, 'sources', { field: 'excuses' }));
+  if (cooked && food && !cooks(cooked, food))
+    found.push(finding(seed.id, 'sources', { field: 'cookedCode' }));
   // The name that was reviewed must be the row's, so a mistyped code cannot pass.
   if (food && match.blsName !== food.de) found.push(finding(seed.id, 'sources', { field: 'blsName' }));
   if (match.cookedCode && !cooked) found.push(finding(seed.id, 'sources', { field: 'cookedCode' }));

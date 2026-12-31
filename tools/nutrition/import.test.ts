@@ -242,6 +242,13 @@ describe('energy', () => {
     expect(fromOther({ ...row, carbohydrate: 2 }).per100g.carbs).toBe(0);
   });
 
+  it('counts the acids another source states', () => {
+    const made = fromOther({ ...row, organicAcids: 4 });
+    expect(made.otherKcal).toBe(12);
+    expect(made.per100g.kcal).toBe(182);
+    expect(() => fromOther({ ...row, organicAcids: -1 })).toThrow('organicAcids');
+  });
+
   it('refuses a row without fibre or without carbMethod', () => {
     expect(() => fromOther({ ...row, fibre: undefined })).toThrow('fibre');
     expect(() => fromOther({ ...row, carbMethod: undefined })).toThrow('carbMethod');

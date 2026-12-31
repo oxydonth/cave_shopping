@@ -117,6 +117,12 @@ describe('build', () => {
         code(w, 'tuna-can').values['WATER'] = 40;
         w.matches['tuna-can']!.note = 'checked';
       }),
+    ).toEqual(['state tuna-can water', 'balance tuna-can']);
+    expect(
+      failures((w) => {
+        code(w, 'tuna-can').values['WATER'] = 40;
+        w.matches['tuna-can']!.excuses = { water: 'pressed dry', balance: 'pressed dry' };
+      }),
     ).toEqual([]);
   });
 
@@ -286,7 +292,7 @@ describe('build', () => {
   });
 
   it('wants a note for a warning', () => {
-    expect(failures((w) => delete w.matches['wine-vinegar']!.note)).toEqual(['other-energy wine-vinegar']);
+    expect(failures((w) => delete w.matches['wine-vinegar']!.excuses)).toEqual(['other-energy wine-vinegar']);
     expect(failures((w) => (code(w, 'carrot').values['WATER'] = 75))).toEqual(['balance carrot']);
     expect(failures((w) => (w.extract.foods['C2']!.values['CHO'] = 40))).toEqual(['cooked basmati-rice']);
   });
@@ -475,5 +481,76 @@ describe('build', () => {
     });
     expect(other).toContain('sources basmati-rice infusion');
     expect(other).toContain('sources basmati-rice nutrition');
+  });
+
+  it('stops at boiled or fried bacon', () => {
+    const bacon = (de: string, en: string) =>
+      failures((w) => {
+        w.seeds.push({
+          ...structuredClone(w.seeds[0]!),
+          id: 'bacon',
+          name: { de: 'Speck', en: 'Bacon' },
+          state: 'ready',
+        });
+        w.extract.foods['B1'] = { de, en, values: code(w, 'carrot').values };
+        w.matches['bacon'] = { code: 'B1', blsName: de, checkedBy: 'opus' };
+      }).filter((f) => f.startsWith('state bacon'));
+    expect(bacon('Speck gebraten', 'Bacon fried')).toEqual(['state bacon cooking word']);
+    expect(bacon('Speck gekocht', 'Bacon boiled')).toEqual(['state bacon cooking word']);
+    expect(bacon('Speck geräuchert', 'Bacon smoked')).toEqual([]);
+  });
+
+  it('takes a cooked row of the same food only', () => {
+    const cooked = (de: string) =>
+      failures((w) => {
+        w.extract.foods['C9'] = { ...COOKED_RICE, de };
+        w.matches['basmati-rice']!.cookedCode = 'C9';
+      });
+    expect(cooked('Reis poliert, gekocht')).toEqual([]);
+    for (const de of ['Schwein Schulter roh', 'Schwein Schulter gekocht', 'Reis poliert, roh'])
+      expect(cooked(de)).toEqual(['sources basmati-rice cookedCode']);
+  });
+
+  it('wants a note for an analogue or assumed value, and who checked the match', () => {
+    expect(failures((w) => (w.matches['carrot']!.analogue = true))).toEqual(['sources carrot note']);
+    expect(
+      failures((w) => Object.assign(w.matches['carrot']!, { analogue: true, note: 'a relative' })),
+    ).toEqual([]);
+    const assumed = (note?: string) =>
+      failures((w, seed) => {
+        delete w.matches['carrot'];
+        const row = { kind: 'other', ref: 'x', sourceName: 'Carrot, raw', carbMethod: 'available' };
+        seed('carrot').other = { ...row, protein: 1, fat: 0.2, carbohydrate: 6, fibre: 3 };
+        seed('carrot').sources['nutrition'] = { key: 'estimate', quality: 'assumed', ...{ note } };
+      });
+    expect(assumed()).toEqual(['sources carrot note']);
+    expect(assumed('a typical value')).toEqual([]);
+    for (const who of [undefined, 'haiku'])
+      expect(failures((w) => (w.matches['carrot']!.checkedBy = who))).toEqual(['sources carrot checkedBy']);
+  });
+
+  it('refuses a match that would override another source', () => {
+    expect(failures((_, seed) => (seed('carrot').other = { sourceName: 'Carrot, raw' }))).toEqual([
+      'sources carrot other',
+    ]);
+  });
+
+  it('lets an excuse cover only the rule it names', () => {
+    const both = (excuses: Record<string, string>) =>
+      failures((w) => {
+        code(w, 'carrot').values['WATER'] = 75;
+        code(w, 'carrot').values['OA'] = 3;
+        code(w, 'carrot').values['ENERCC']! += 9;
+        w.ranges['carrot']!['kcal'] = [20, 55];
+        w.lock = structuredClone(w.ranges);
+        w.matches['carrot']!.excuses = excuses;
+        w.matches['carrot']!.note = 'checked';
+      });
+    expect(both({ balance: 'dry sample' })).toEqual(['other-energy carrot']);
+    expect(both({ balance: ' ', 'other-energy': 'acids' })).toEqual(['balance carrot']);
+    expect(both({ balance: 'dry sample', 'other-energy': 'acids' })).toEqual([]);
+    expect(failures((w) => (w.matches['carrot']!.excuses = { energy: 'no' }))).toEqual([
+      'sources carrot excuses',
+    ]);
   });
 });

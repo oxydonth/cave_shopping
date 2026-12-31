@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { format, resolveConfig } from 'prettier';
 import { INGREDIENT_IDS, IDS_BY_AISLE } from '../../src/data/ingredients/ids.ts';
 import { FAMILIES, VINEGAR } from '../../src/data/ingredients/lists.ts';
-import { audit } from './lib/audit.mjs';
+import { audit, excuse } from './lib/audit.mjs';
 import { ARCHIVE_SHA256 } from './lib/bls.mjs';
 import { fromBls, fromOther } from './lib/energy.mjs';
 import { INFUSIONS } from './lib/tables.mjs';
@@ -105,7 +105,7 @@ export function build({
     extract.sha256 !== ARCHIVE_SHA256
   )
     findings.push({ id: 'bls-extract', rule: 'sources', level: 'error', values: { field: 'sha256' } });
-  const failed = findings.filter((f) => f.level === 'error' || !matches[f.id]?.note);
+  const failed = findings.filter((f) => f.level === 'error' || !excuse(matches[f.id], f.rule));
   const unused = entries.flatMap((e) => (e.food ? [[e.seed.id, fromBls(e.food.values)]] : []));
   return {
     ingredients: entries.map((e) => e.ingredient),

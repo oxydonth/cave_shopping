@@ -32,13 +32,14 @@ export function fromBls(values) {
 
 /** per100g from a source that is not the BLS: an EU label (`available`) or USDA (`byDifference`). */
 export function fromOther(row) {
-  const { carbMethod, protein, fat, carbohydrate, fibre, alcohol = 0 } = row;
+  const { carbMethod, protein, fat, carbohydrate, fibre, alcohol = 0, organicAcids = 0 } = row;
   if (carbMethod !== 'available' && carbMethod !== 'byDifference')
     throw new Error('a row without a known carbMethod');
-  const numbers = { protein, fat, carbohydrate, fibre, alcohol };
+  const numbers = { protein, fat, carbohydrate, fibre, alcohol, organicAcids };
   for (const [name, value] of Object.entries(numbers))
     if (typeof value !== 'number' || !(value >= 0)) throw new Error(`a row without ${name}`);
   const carbs = tidy(carbMethod === 'byDifference' ? Math.max(0, carbohydrate - fibre) : carbohydrate);
   const per100g = { protein, fat, carbs, fibre, alcohol };
-  return { per100g: { kcal: tidy(kcalOf(per100g)), ...per100g }, otherKcal: 0 };
+  const other = tidy(otherKcal({ OA: organicAcids }));
+  return { per100g: { kcal: tidy(kcalOf(per100g, other)), ...per100g }, otherKcal: other };
 }

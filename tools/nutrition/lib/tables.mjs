@@ -47,6 +47,12 @@ export const expectedLabels = (id) => LABEL_GROUPS.find(([, ids]) => ids.include
  */
 export const INFUSIONS = ['black-tea'];
 
+/** Sold ready, but still fried or boiled at home: the row must not be the cooked one. */
+export const FINISHED_AT_HOME = ['bacon', 'bratwurst'];
+
+/** The findings a match can excuse, each by its own name and with a reason. */
+export const EXCUSABLE = ['balance', 'other-energy', 'cooked', 'raw-word', 'water'];
+
 /** What each name must say the food is without. */
 export const WITHOUT = Object.fromEntries(
   [

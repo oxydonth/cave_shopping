@@ -29,7 +29,18 @@ interface Entry {
 }
 export interface World extends BuildInput {
   seeds: Seed[];
-  matches: Record<string, { code: string; blsName: string; cookedCode?: string; note?: string }>;
+  matches: Record<
+    string,
+    {
+      code: string;
+      blsName: string;
+      cookedCode?: string;
+      checkedBy?: string;
+      analogue?: boolean;
+      note?: string;
+      excuses?: Record<string, string>;
+    }
+  >;
   extract: { sha256: string; foods: Record<string, Entry> };
   ranges: Record<string, Record<string, [number, number] | string>>;
 }
@@ -186,7 +197,7 @@ export function world(): World {
   const ranges: World['ranges'] = {};
   const aliases: World['aliases'] = {};
   FOODS.forEach(([seed, entry], i) => {
-    matches[seed.id] = { code: `T${i}`, blsName: entry.de };
+    matches[seed.id] = { code: `T${i}`, blsName: entry.de, checkedBy: 'opus' };
     foods[`T${i}`] = entry;
     const kcal = entry.values['ENERCC']!;
     ranges[seed.id] = {
@@ -198,7 +209,7 @@ export function world(): World {
   });
   for (const id of ['milk-1-5', 'milk-3-5']) aliases[id] = ['Milch', 'milk'];
   matches['basmati-rice']!.cookedCode = 'C2';
-  matches['wine-vinegar']!.note = 'the acid is the energy';
+  matches['wine-vinegar']!.excuses = { 'other-energy': 'the acid is the energy' };
   return structuredClone({
     seeds,
     matches,

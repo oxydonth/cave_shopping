@@ -34,7 +34,7 @@ Read: the BLS site, its 4.0 manual (January 2026), its errata (August 2026) and 
 | `tools/nutrition/match.mjs` | `batches`: the candidates of 20 ids per file, without values. `check`: refuses a code that was not offered |
 | `tools/nutrition/build.mjs` | Seeds, matches and extract to the two generated files; `--check` compares without writing |
 | `tools/nutrition/seed/<group>.json` | Hand-written fields: names, state, packs, piece data, keeping times, labels, family, factors, each with a source key |
-| `tools/nutrition/matches.json` | `{ [id]: { code, blsName, cookedCode?, checkedBy: 'opus' \| 'human', note? } }` |
+| `tools/nutrition/matches.json` | `{ [id]: { code, blsName, cookedCode?, checkedBy: 'opus' \| 'human', analogue?, note?, excuses?: { [rule]: reason } } }` |
 | `tools/nutrition/ranges.json`, `ranges.lock.json` | Expected ranges per id, written before any value is looked up; the lock is the state at the gate |
 | `tools/nutrition/shared-aliases.json` | Reviewed list of words that may fit several ids |
 | `tools/nutrition/bls-extract.json` | Only the matched rows and needed columns, so that CI can rebuild without the archive |
@@ -352,13 +352,15 @@ Errors fail the build. Warnings need a `note` in `matches.json`, otherwise they 
 | `limits` | error | `gramsPerMl` outside 0.85–1.45; pack outside 5–5,000 g (saffron from 0.1 g); `cookedFactor` of a `dry` food outside 2.0–3.5, else 0.5–1.25; `closed` outside the aisle's limits: meat 1–30, but `rawAnimal` 1–3 (not in the `frozen` aisle), fish 1–14, bakery 2–14, produce 2–90, dairy 5–90, frozen 90–365, all others 60–730 |
 | `rawAnimal` | error | Set differs from the 18 ids listed; fresh mince and fish not 1 day; fresh poultry not 2 |
 | `labels`, `names` | error | An id in `VINEGAR` does not exist; labels differ from the table; a name says "ohne …" and the label is set; an id in the "ohne" table lacks the words in either language; two vinegars without the family `vinegar` |
-| `state` | error | `raw` or `dry`: the source's name contains a cooking word (`gekocht`, `gegart`, `gebraten`, `gegrillt`, `gedünstet`, `geschmort`, `gebacken`, `frittiert`, `pochiert`, `gedämpft`, `gargezogen`, `gratiniert`, `getoastet`, and the English ones: `boiled`, `cooked`, `fried`, `roasted`, `baked`, `poached`, `steamed`, `toasted`). `raw` meat, fish or vegetable: under 40 g water, or none of `roh`, `raw`, `tiefgefroren` in the name without a note (BLS leaves out "roh" for frozen food). Raw meat over 25 g protein. `dry`: over 20 g water. `drained`: name without `abgetropft`/`drained`, or water outside 50–95 g (tuna and olives: note). A blank `sourceName` fails; a `dry` food with a `cookedFactor` and no `cookedCode` states why in `noCookedRow` |
-| `sources` | error | A filled field without a source, a duplicate id, or a match for an unknown id |
+| `state` | error | `raw` or `dry`: the source's name contains a cooking word (`gekocht`, `gegart`, `gebraten`, `gegrillt`, `gedünstet`, `geschmort`, `gebacken`, `frittiert`, `pochiert`, `gedämpft`, `gargezogen`, `gratiniert`, `getoastet`, and the English ones: `boiled`, `cooked`, `fried`, `roasted`, `baked`, `poached`, `steamed`, `toasted`). `raw` meat, fish or vegetable: under 40 g water, or none of `roh`, `raw`, `tiefgefroren` in the name without the excuse `raw-word` (BLS leaves out "roh" for frozen food). Raw meat over 25 g protein. `dry`: over 20 g water. `drained`: name without `abgetropft`/`drained`, or water outside 50–95 g (tuna and olives: excuse `water`). `bacon` and `bratwurst`, sold ready but cooked at home, take no cooking word either. A blank `sourceName` fails; a `dry` food with a `cookedFactor` and no `cookedCode` states why in `noCookedRow` |
+| `sources` | error | A filled field without a source, a duplicate id, or a match for an unknown id; an `analogue` or `assumed` value without a note; a match without `checkedBy`, or beside an `other` row; a `cookedCode` whose row is not cooked or does not keep every word of the raw name |
 | `sources` | error | `black-tea` is the one infusion: its dry leaves are bought and stay in the pot, so the build counts them as 0 without any source row. The flag on another id, or a match on this one, fails |
 | `aliases` | error | An id without an entry or an entry without an id; a repeated or empty word; Arabic ك or ي; a shared word that is not accepted |
 | `balance` | warning | All of these plus acids, water and ash add up to less than 90 or more than 105 g |
 | `other-energy` | warning | `otherKcal` above 5 |
 | `cooked` | warning | Factor and BLS cooked entry differ by more than 15% |
+
+A warning stops the build unless the match excuses that rule by name (`excuses`), so one reason never covers a second finding. An `other` row may state `organicAcids` in grams, counted at 3 kcal.
 
 `energy` cannot catch a wrong BLS match, because we calculate the energy from the same numbers. `published-energy`, `expected` and `state` do that job. The word rule was tried on the 108 vegetable, meat and fish entries named in the errata: it agreed with the preparation digit in 107; the exception is a pâté baked in pastry. In the app `energy` is the main guard, since the user types both sides. WP12 may let the user override it; the caller decides that, not the rule. Tolerances are starting values; loosening one after the download needs a written reason.
 
