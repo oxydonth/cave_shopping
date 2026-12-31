@@ -24,7 +24,7 @@ export type { EatOutContext, EatOutOption } from '../../logic/eatOut.ts';
 export { allowedFor, recipeLabels } from '../../logic/fit.ts';
 export { REGIONS, shopOpen, shoppingDayFor } from '../../logic/holidays.ts';
 export { BUFFER_MAX, LABELS, plannedKcal, SLOTS } from '../../logic/limits.ts';
-export { batchItems, dishId, guestKey, mealKey, nutrition } from '../../logic/nutrition.ts';
+export { batchItems, dishId, guestKey, isByPlanner, mealKey, nutrition } from '../../logic/nutrition.ts';
 export type { BatchItem, Nutrients } from '../../logic/nutrition.ts';
 export { toPacks, type PacksFor } from '../../logic/packs.ts';
 export { plateGrams } from '../../logic/plate.ts';

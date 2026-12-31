@@ -127,31 +127,41 @@ export function openKitchen(input: WeekInput, homeFirst = false) {
     return { kcal: all.kcal * meal.share, protein: all.protein * meal.share };
   };
   // ---------------------------------------------------------------- the food at home
-  const reserved = {
-    id: input.id,
-    weekStart: input.weekStart,
-    shoppingDay: input.shoppingDay,
-    batches: keep.batches.filter(
-      (batch) => batch.scale > 0 && isKnown({ recipes, ingredients }, batch.recipeId),
-    ),
-    meals: keep.meals,
-    guests: [],
-  };
-  const free = allocate(reserved, input.stock, recipes, ingredients, input.today, { open: input.open }).free;
-  const homeOf = new Map<Id, { grams: number; until: number; isCold: boolean }[]>();
-  for (const item of free) {
-    const home = {
-      grams: item.grams,
-      until: item.useBy === null ? Infinity : daysBetween(input.weekStart, item.useBy),
-      isCold: !!item.thawed || item.place === 'freezer',
+  const freeAfter = (batches: Batch[]) => {
+    const reserved = {
+      id: input.id,
+      weekStart: input.weekStart,
+      shoppingDay: input.shoppingDay,
+      batches: batches.filter(
+        (batch) => batch.scale > 0 && isKnown({ recipes, ingredients }, batch.recipeId),
+      ),
+      meals: keep.meals,
+      guests: [],
     };
-    const others = homeOf.get(item.ingredientId);
-    if (others) others.push(home);
-    else homeOf.set(item.ingredientId, [home]);
-  }
+    const options = { open: input.open };
+    const { free } = allocate(reserved, input.stock, recipes, ingredients, input.today, options);
+    const home = new Map<Id, { grams: number; until: number; isCold: boolean }[]>();
+    for (const item of free) {
+      const found = {
+        grams: item.grams,
+        until: item.useBy === null ? Infinity : daysBetween(input.weekStart, item.useBy),
+        isCold: !!item.thawed || item.place === 'freezer',
+      };
+      const others = home.get(item.ingredientId);
+      if (others) others.push(found);
+      else home.set(item.ingredientId, [found]);
+    }
+    return home;
+  };
+  const homeLater = freeAfter(keep.batches);
+  /** What is cooked once the shops are open again can be bought: it keeps nothing back until then. */
+  const homeWhileClosed =
+    opens > input.today
+      ? freeAfter(keep.batches.filter((batch) => batch.cooked || batch.cookDate < opens))
+      : homeLater;
   /** Bought weight at home that is still good on that day. */
   const atHome = (ingredient: Ingredient, day: number, raw: boolean): number =>
-    (homeOf.get(ingredient.id) ?? []).reduce(
+    ((isClosed(day) ? homeWhileClosed : homeLater).get(ingredient.id) ?? []).reduce(
       (sum, item) =>
         item.until >= day && !(raw && item.isCold && !isFrozenGoods(ingredient)) ? sum + item.grams : sum,
       0,
@@ -162,7 +172,11 @@ export function openKitchen(input: WeekInput, homeFirst = false) {
     Object.fromEntries(
       SLOTS.map((slot) => {
         const usual = slot === 'dinner' ? undefined : person.usual[slot];
-        const recipe = usual && recipes.get(usual.recipeId);
+        // The newest version of an own recipe.
+        const recipe =
+          usual &&
+          ([...recipes.values()].findLast((one) => dishId(one) === usual.recipeId && !one.retired) ??
+            recipes.get(usual.recipeId));
         if (!recipe || !(usual.servings > 0) || !isKnown({ recipes, ingredients }, recipe.id))
           return [slot, null];
         if (!isSound(recipe, ingredients)) return [slot, null];
@@ -176,16 +190,29 @@ export function openKitchen(input: WeekInput, homeFirst = false) {
       }),
     ),
   ) as Record<Slot, Usual | null>[];
-  const usualAt = (person: number, day: number, slot: Slot): Usual | null => {
-    if (!isOpen(person, day, slot) || guestsAt(day, slot).length > 0) return null;
-    const usual = usualOf[person]![slot];
-    // While the shops are closed the dish of every day has to be at home.
-    const isThere = ({ ingredientId, grams, raw }: BatchItem): boolean => {
-      const food = ingredients.get(ingredientId)!;
-      return atHome(food, day, !!raw) >= grams / food.edibleShare;
-    };
-    return usual && (!isClosed(day) || usual.eaten.every(isThere)) ? usual : null;
-  };
+  const wantedAt = (person: number, day: number, slot: Slot): Usual | null =>
+    isOpen(person, day, slot) && guestsAt(day, slot).length === 0 ? usualOf[person]![slot] : null;
+  /** While the shops are closed the dish of every day has to be at home, for all who eat it on all such days. */
+  const covered = new Set<string>();
+  let taken = new Map<Id, number>();
+  dates.forEach((_, day) => {
+    if (!isClosed(day)) return;
+    for (const slot of SLOTS)
+      people.forEach((_, person) => {
+        const next = new Map(taken);
+        const isThere = wantedAt(person, day, slot)?.eaten.every(({ ingredientId, grams, raw }) => {
+          const food = ingredients.get(ingredientId)!;
+          const all = (next.get(ingredientId) ?? 0) + grams / food.edibleShare;
+          next.set(ingredientId, all);
+          return atHome(food, day, !!raw) >= all;
+        });
+        if (!isThere) return;
+        taken = next;
+        covered.add(keyOf(person, day, slot));
+      });
+  });
+  const usualAt = (person: number, day: number, slot: Slot): Usual | null =>
+    isClosed(day) && !covered.has(keyOf(person, day, slot)) ? null : wantedAt(person, day, slot);
 
   /** What a meal should bring, if the rest of the day is as settled as it is now. */
   const targets = people.map((person, at) =>
@@ -254,7 +281,7 @@ export function openKitchen(input: WeekInput, homeFirst = false) {
       const grams = (ingredient.pieceStep ?? 0) * (edibleGramsPerPiece(ingredient) ?? 0);
       slack.kcal += (ingredient.per100g.kcal * grams) / 100;
       slack.protein += (ingredient.per100g.protein * grams) / 100;
-      if (ingredient.stockUp && !homeOf.has(ingredientId)) lacksSpeciality = true;
+      if (ingredient.stockUp && !homeLater.has(ingredientId)) lacksSpeciality = true;
     }
     const servings = people.map((_, person) => servingOf(recipe, person));
     return { recipe, id: dishId(recipe), servings, mains: mainsOf(recipe), slack, lacksSpeciality };

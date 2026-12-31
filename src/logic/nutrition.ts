@@ -142,6 +142,12 @@ export const isAmount = (value: number): boolean => value >= 0 && value <= BOUND
 /** Whether a batch of this size can be calculated with; 0, still to be chosen, is no size. */
 export const isScale = (value: number): boolean => value >= BOUNDS.scale.min && value <= BOUNDS.scale.max;
 
+/** `share` of a meal out that the planner set because the shops were closed, see `week/closed.ts`. */
+export const BY_PLANNER = 0;
+/** A meal out that nobody chose: planned anew next time, and not carried to another week. */
+export const isByPlanner = (meal: Pick<Meal, 'kind' | 'share'>): boolean =>
+  meal.kind === 'eatenOut' && meal.share === BY_PLANNER;
+
 /** Calories of a meal out. Without a usable estimate it counts as an ordinary meal of that slot. */
 export function outKcal(
   meal: Pick<Meal, 'slot' | 'kcalAssumed'>,

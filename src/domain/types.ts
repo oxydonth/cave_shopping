@@ -92,7 +92,8 @@ export interface Meal {
   slot: Slot; // these three are the key: at most one meal each
   kind: 'batch' | 'eatenOut' | 'skipped';
   batchId?: Id;
-  share?: number; // part of the batch, 0..1; the shares of a batch add up to at most 1
+  share?: number; // part of the batch, 0..1; the shares of a batch add up to at most 1. On a meal out, 0 marks
+  // one that the planner set while the shops were closed (`isByPlanner`): nobody's choice, planned anew next time
   without?: Id[]; // `plate` items this person goes without: not counted, not bought, not on this plate
   kcalAssumed?: number;
 } // for eatenOut

@@ -125,7 +125,8 @@ interface Batch { id: Id; recipeId: Id; scale: number; cookDate: DateStr; cooked
                                      // (another meat); lactose-free versions are derived afterwards by deriveSwaps. Fixed once cooked
 interface Meal { personId: Id; date: DateStr; slot: Slot;            // these three are the key: at most one meal each
   kind: 'batch' | 'eatenOut' | 'skipped';
-  batchId?: Id; share?: number;      // part of the batch, 0..1; the shares of a batch add up to at most 1
+  batchId?: Id; share?: number;      // part of the batch, 0..1; the shares of a batch add up to at most 1.
+                                     // `eatenOut` with `share: 0`: set by the planner, not by a person (`isByPlanner`), see buildWeek
   without?: Id[];                    // `plate` items this person goes without: not counted, not bought, not on this plate
   kcalAssumed?: number }             // for eatenOut
 interface GuestMeal { date: DateStr; slot: Slot; batchId: Id; servings: number }   // on top of the household's shares;
@@ -263,8 +264,10 @@ validateWeek(plan, people, recipes, ingredients, opts: { tripDay?: DateStr | nul
                                // keep, from: as for setPortions; what only they cause is a warning. eaten?: as in WeekInput. timeLimits, cookDays: checked only if given
 buildWeek(input: WeekInput): { plan: WeekPlan } | { impossible: Problem[]; proven: boolean; closest: WeekPlan; problems: Problem[] };
                                // closest is always usable; problems are its own, every relaxation included; impossible says why
-                               // nextOpenDay: from today until then only food at home is cooked; a meal that this gives nothing for
-                               // is `eatenOut` (counted like any meal out, so the others keep their size), and the week counts as found
+                               // nextOpenDay: from today until then only food at home is cooked, the usual dishes included; a meal that
+                               // this gives nothing for is `eatenOut` with `share: 0` (counted like any meal out, so the others keep
+                               // their size), and the week counts as found. Nobody chose such a meal: it is not carried to the next
+                               // week, planning again plans it anew, and a person's own "eating out" replaces the mark
 setPortions(plan, people, recipes, ingredients, opts?: { keep?: Keep; from?: DateStr }): { plan: WeekPlan; problems: Problem[] };
 eatOut(plan, who: Id[], date, slots: Slot[], as: 'eatenOut' | 'skipped', kcalAssumed: Record<string, number>, ctx: WeekInput & { bought: boolean }):
   { options: { plan: WeekPlan; move?: 'later' | 'freeze' | 'drop' | 'smaller'; problems: Problem[];

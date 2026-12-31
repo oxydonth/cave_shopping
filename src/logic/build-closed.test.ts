@@ -5,6 +5,7 @@ import { ingredients } from '../data/ingredients/index.ts';
 import { recipes } from '../data/recipes/index.ts';
 import type { DateStr, Problem, Recipe, StockItem, WeekInput, WeekPlan } from '../domain/types.ts';
 import { buildWeek, search as searchWeek } from './build.ts';
+import { isByPlanner } from './nutrition.ts';
 import { person, weekInput } from './test/inputs.ts';
 import { validateWeek } from './validate.ts';
 import { planWhileClosed } from './week/closed.ts';
@@ -77,6 +78,7 @@ describe('a week planned while the shops are closed', () => {
     const plan = found(sunday());
     expect(cooked(plan, '2027-01-10')).toEqual([]);
     expect(on(plan, '2027-01-10').map((m) => m.kind)).toEqual(Array(8).fill('eatenOut'));
+    expect(on(plan, '2027-01-10').every(isByPlanner)).toBe(true);
     for (let day = 11; day <= 16; day++)
       expect(on(plan, `2027-01-${day}`).every((m) => m.kind === 'batch')).toBe(true);
   });
@@ -139,6 +141,101 @@ describe('a week planned while the shops are closed', () => {
     );
     expect(mornings.map((m) => m.kind)).toEqual(['batch', 'batch', 'eatenOut', 'eatenOut']);
     expect(cooked(found(sunday({ people: household() })), '2027-01-10')).toEqual([]);
+  });
+
+  it('knows at once on how many closed days the dish of every day is at home', () => {
+    const breakfast = [...recipes.values()].find(
+      (r) => r.slots.includes('breakfast') && r.items.every((i) => !i.raw),
+    )!;
+    const usual = { breakfast: { recipeId: breakfast.id, servings: 1 } };
+    const household = () => people().map((p) => ({ ...p, usual }));
+    // Both closed days of a holiday before a Sunday; two of the four breakfasts are at home.
+    const input = sunday({
+      people: household(),
+      weekStart: '2027-01-03',
+      shoppingDay: '2027-01-02',
+      today: '2027-01-03',
+      nextOpenDay: '2027-01-05',
+      stock: atHome([breakfast], 1),
+    });
+    const search = vi.fn((given: WeekInput) => searchWeek(given).result);
+    expect(planWhileClosed(input, search)).toHaveProperty('plan');
+    expect(search).toHaveBeenCalledOnce();
+  });
+
+  it('cooks the newest version of an own dish of every day', () => {
+    const breakfast = [...recipes.values()].find((r) => r.slots.includes('breakfast'))!;
+    const mine = { ...breakfast, id: 'mine-2', rootId: breakfast.id };
+    const usual = { breakfast: { recipeId: breakfast.id, servings: 1 } };
+    const plan = found(
+      sunday({
+        people: people().map((p) => ({ ...p, usual })),
+        recipes: new Map([...recipes, [mine.id, mine]]),
+        stock: atHome([breakfast], 4),
+      }),
+    );
+    expect(cooked(plan, '2027-01-10').map((b) => b.recipeId)).toContain(mine.id);
+  });
+
+  it('keeps no food back for what is cooked once the shops are open', () => {
+    // Tuesday's chosen dish would take all that there is; it can be bought on Monday.
+    // Another dish of the same food, or it would be the same dish twice.
+    const twin = { ...dinner, id: 'twin' };
+    const batch = { id: 'later', recipeId: twin.id, scale: 2, cookDate: '2027-01-12' };
+    // Nothing else is to be planned in this week.
+    const meals = people().flatMap(({ id }) =>
+      [11, 12, 13, 14, 15, 16].flatMap((day) =>
+        (['breakfast', 'lunch', 'snack', 'dinner'] as const).map((slot) => ({
+          personId: id,
+          date: `2027-01-${day}`,
+          slot,
+          ...(day === 12 && slot === 'dinner'
+            ? { kind: 'batch' as const, batchId: batch.id, share: 0.5 }
+            : { kind: 'skipped' as const }),
+        })),
+      ),
+    );
+    const input = sunday({
+      recipes: new Map([...recipes, [twin.id, twin]]),
+      stock: atHome([dinner], 2),
+      keep: { batches: [batch], meals },
+    });
+    const plan = found(input);
+    const evening = on(plan, '2027-01-10').filter((m) => m.slot === 'dinner');
+    expect(evening.map((m) => m.kind)).toEqual(['batch', 'batch']);
+  });
+
+  it('gives a dish after all to a meal that the search let go, if one is at home', () => {
+    // One dish for both: it takes one pot.
+    const stock = atHome([dinner], 4).map((lot) => ({ ...lot, useBy: '2027-01-02' }));
+    const input = lastDay({ stock });
+    const slots = ['breakfast', 'lunch', 'snack', 'dinner'] as const;
+    const search = (given: WeekInput) => ({
+      plan: {
+        id: given.id,
+        weekStart: given.weekStart,
+        shoppingDay: given.shoppingDay,
+        batches: [],
+        guests: [],
+        meals: [
+          ...given.keep.meals.filter((m) => m.date < given.today),
+          ...people().flatMap(({ id }) =>
+            slots.map((slot) => ({
+              personId: id,
+              date: given.today,
+              slot,
+              kind: 'eatenOut' as const,
+              share: 0,
+            })),
+          ),
+        ],
+      },
+    });
+    const result = planWhileClosed(input, search);
+    if (!('plan' in result)) throw new Error('no week');
+    const today = on(result.plan, '2026-12-26');
+    expect(today.filter((m) => m.slot === 'dinner').map((m) => m.kind)).toEqual(['batch', 'batch']);
+    expect(errors(check(result.plan, input)).filter((p) => p.code === 'shopsClosed')).toEqual([]);
   });
 
   it('takes another dish from home if the dish of every day is not there', () => {
