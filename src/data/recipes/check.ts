@@ -546,12 +546,14 @@ export const RULES: Record<RecipeRuleName, Rule> = {
   proseFood: warning('proseFood', (r, ctx) => {
     const listed = r.items.flatMap((i) => {
       const name = ctx.ingredients.get(i.ingredientId)?.name;
-      return name ? [name.en.toLowerCase(), name.de.toLowerCase()] : [];
+      const id = i.ingredientId.replaceAll('-', ' ');
+      return name ? [id, name.en.toLowerCase(), name.de.toLowerCase()] : [id];
     });
     const unlisted = new Map<string, Id>();
     for (const food of ctx.ingredients.values()) {
       if (r.items.some((i) => i.ingredientId === food.id)) continue;
-      for (const phrase of [food.name.en, food.name.de].flatMap(phrases))
+      // The id is the everyday word where the name is a longer one (parmesan).
+      for (const phrase of [food.name.en, food.name.de, food.id.replaceAll('-', ' ')].flatMap(phrases))
         if (!listed.some((name) => name.includes(phrase))) unlisted.set(wordsOf(phrase).join(' '), food.id);
     }
     if (unlisted.size === 0) return [];

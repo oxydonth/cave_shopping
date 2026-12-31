@@ -30,7 +30,11 @@ const FOODS = [
   food('yolk', 'Yolk egg', 'Dotterei', 150, { aisle: 'dairy' }),
   food('moss', 'Moss', 'Moos', 10),
   food('pebble', 'Pebble egg', 'Kieselei', 100, { gramsPerPiece: 50, pieceStep: 1, aisle: 'dairy' }),
-  food('cut', 'Shank', 'Haxe', 150, { rawAnimal: true, aisle: 'meat', keepsDays: { closed: 2, opened: 1 } }),
+  food('shank', 'Shank', 'Haxe', 150, {
+    rawAnimal: true,
+    aisle: 'meat',
+    keepsDays: { closed: 2, opened: 1 },
+  }),
 ];
 const ingredients = new Map(FOODS.map((f) => [f.id, f]));
 const set = (...ids: Id[]) => new Set(ids);
@@ -139,16 +143,16 @@ const broken: Record<RecipeRuleName, Recipe[]> = {
   dryBeans: [also({ ingredientId: 'pulse', grams: 100 }, 'Boil {pulse} hard.')],
   riceDays: [change({ leftovers: { days: 2, freezable: true } })],
   doneness: [
-    also({ ingredientId: 'cut', grams: 200 }, 'Fry {cut}.'),
-    also({ ingredientId: 'cut', grams: 200 }, 'Fry {cut}; do not wait until no pink is left.'),
-    also({ ingredientId: 'cut', grams: 200 }, 'Fry {cut}. No need to wait until the juices run clear.'),
+    also({ ingredientId: 'shank', grams: 200 }, 'Fry {shank}.'),
+    also({ ingredientId: 'shank', grams: 200 }, 'Fry {shank}; do not wait until no pink is left.'),
+    also({ ingredientId: 'shank', grams: 200 }, 'Fry {shank}. No need to wait until the juices run clear.'),
   ],
   eggSet: [
     also({ ingredientId: 'yolk', grams: 100 }, 'Boil {yolk} for 5 minutes.'),
     also({ ingredientId: 'yolk', grams: 100 }, 'Fry {yolk} and leave the middle runny.'),
   ],
   proseFood: [step(0, 'Wash the moss.')],
-  cookEarly: [also({ ingredientId: 'cut', grams: 200 })],
+  cookEarly: [also({ ingredientId: 'shank', grams: 200 })],
   plateWeight: [item('root', { grams: 9000 })],
   extraField: [
     { ...good, energy: 1 } as Recipe,
@@ -188,7 +192,10 @@ describe('rules', () => {
     expect(eggs('Boil {yolk} for 10 minutes.')).toEqual([]);
     expect(eggs('Fry {yolk} until no longer runny, never soft-boiled.')).toEqual([]);
     expect(found(step(0, 'Add one cup of water and fill two bowls.'), 'typedAmount')).toEqual([]);
-    const cut = also({ ingredientId: 'cut', grams: 200 }, 'Do not rush. Fry {cut} until no pink is left.');
+    const cut = also(
+      { ingredientId: 'shank', grams: 200 },
+      'Do not rush. Fry {shank} until no pink is left.',
+    );
     expect(found(cut, 'doneness')).toEqual([]);
   });
 

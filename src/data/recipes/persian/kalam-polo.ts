@@ -76,7 +76,7 @@ export default {
   steps: [
     'Rinse {basmati-rice} until the water runs almost clear, then soak it in salted water with {salt:0.25} (more to taste) for 30 minutes. Do the chopping in that time.',
     'Shred {white-cabbage}, chop the herbs and onion. Fry the cabbage in {rapeseed-oil:0.3} over medium heat until soft and lightly browned.',
-    'Knead {beef-mince} with {onion:0.5}, the garlic, {turmeric:0.5}, {black-pepper} and {salt:0.25} and roll walnut-sized balls. Keep a separate board and knife for the raw meat, and wash hands, board and knife afterwards.',
+    'Knead {beef-mince} with {onion:0.5}, the garlic, {turmeric:0.5}, {black-pepper} and {salt:0.25} and roll balls about 3 cm across. Keep a separate board and knife for the raw meat, and wash hands, board and knife afterwards.',
     'Fry the meatballs (they hold {garlic}) with {onion:0.5} and {turmeric:0.5} in {rapeseed-oil:0.3} for about 12 minutes, turning, until the centre has had 70 °C for 2 minutes, no pink is left and the juices run clear.',
     'Bring plenty of water with {salt:0.25} (more to taste) to the boil, add the drained rice and boil for 5 to 7 minutes, until soft outside but firm inside. Drain.',
     'Put {rapeseed-oil:0.4} in a non-stick pot, layer the rice with the cabbage, {dill}, {parsley} and the meatballs, wrap the lid in a cloth and steam on the lowest heat for about 30 minutes.',
