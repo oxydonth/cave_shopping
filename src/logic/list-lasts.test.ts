@@ -7,7 +7,7 @@ import type { DateStr, Id, Ingredient, StockItem, WeekPlan } from '../domain/typ
 import { toPacks } from './packs.ts';
 import { setPortions } from './portions.ts';
 import { allocate, stockAfterCooking, stockAfterShopping } from './stock.ts';
-import { validateWeek } from './validate.ts';
+import { validateWeek, type ValidateOptions } from './validate.ts';
 import { batch, day, dish, food, meal, recipeMap, week } from './test/mini.ts';
 import { poolIngredients, poolRecipes } from './test/pool.ts';
 import { randomWeek, runs, type RandomOptions } from './test/random-week.ts';
@@ -27,17 +27,29 @@ function wanted(plan: WeekPlan, batchId: Id): Map<Id, number> {
   }
   return result;
 }
+/** Ids say nothing about the order of buying: in the app they are derived from other things. */
+const nextId = (() => {
+  const random = rng(77);
+  let n = 0;
+  return () => `${Math.floor(random() * 1e9).toString(36)}-${n++}`;
+})();
+const isLoose = ({ packs }: Ingredient) => packs.length === 0 || packs[0]!.label === 'lose';
+/** Room in the freezer, after the table in the plan. */
+const roomOf = ({ id, aisle, labels }: Ingredient, grams: number) => {
+  if (aisle === 'bakery' || /^(parsley|coriander-leaf|dill|mint|chives|basil)$/.test(id)) return 3 * grams;
+  return aisle === 'frozen' && !labels.includes('fish') && !labels.includes('meat') ? 1.5 * grams : grams;
+};
 const gramsOf = (stock: StockItem[], id: Id) =>
   stock.reduce((sum, item) => sum + (item.ingredientId === id ? item.grams : 0), 0);
 
 function randomStock(random: () => number): StockItem[] {
-  return Array.from({ length: 12 }, (_, n): StockItem => {
+  return Array.from({ length: 12 }, (): StockItem => {
     const { id, keepsDays, aisle, packs } = foods[Math.floor(random() * foods.length)]!;
     const opened = random() < 0.4;
     const inFreezer = aisle === 'frozen' || (keepsDays.frozen !== undefined && random() < 0.3);
     const lasts = inFreezer ? (keepsDays.frozen ?? 90) : opened ? keepsDays.opened : keepsDays.closed;
     return {
-      id: `s${n}`,
+      id: nextId(),
       ingredientId: id,
       grams: Math.ceil((packs[0]?.grams ?? 200) * random()),
       opened,
@@ -48,7 +60,7 @@ function randomStock(random: () => number): StockItem[] {
   });
 }
 
-/** Buys exactly the list and freezes what is marked. */
+/** Buys exactly the list and freezes what is marked, which opens the packs, but never beyond the limit. */
 function shop(
   plan: WeekPlan,
   atHome: StockItem[],
@@ -63,19 +75,37 @@ function shop(
     (id) => poolIngredients.get(id)!.packs,
     { ingredients: poolIngredients, shoppingDay: today },
   );
-  const stock = stockAfterShopping(items, atHome, poolIngredients, today);
-  allocate(plan, stock, poolRecipes, poolIngredients, today, opts).uses.forEach((use, n) => {
+  const bought = stockAfterShopping(items, atHome, poolIngredients, today);
+  const stock = bought.map((item) => ({ ...item, id: nextId() }));
+  let room = freezerGrams;
+  for (const { ingredientId, packs } of items) {
+    const ingredient = poolIngredients.get(ingredientId!)!;
+    if (ingredient.aisle === 'frozen')
+      room -= roomOf(
+        ingredient,
+        packs.reduce((sum, pack) => sum + pack.grams * pack.count, 0),
+      );
+  }
+  const left = { ...opts, freezerGrams: Math.max(0, room) };
+  allocate(plan, stock, poolRecipes, poolIngredients, today, left).uses.forEach((use) => {
     if (!use.freeze) return;
     const from = stock.find((item) => item.id === use.stockId)!;
+    const ingredient = poolIngredients.get(use.ingredientId)!;
     from.grams -= use.grams;
+    if (!from.opened && !isLoose(ingredient)) {
+      const until = addDays(today, ingredient.keepsDays.opened);
+      Object.assign(from, { opened: true, useBy: until < from.useBy! ? until : from.useBy });
+    }
+    room -= roomOf(ingredient, use.grams);
     stock.push({
       ...from,
-      id: `frozen-${today}-${n}`,
+      id: nextId(),
       grams: use.grams,
       place: 'freezer',
-      useBy: addDays(today, poolIngredients.get(use.ingredientId)!.keepsDays.frozen!),
+      useBy: addDays(today, ingredient.keepsDays.frozen!),
     });
   });
+  expect(room, `${plan.id}: room left in the freezer`).toBeGreaterThan(-1e-6);
   return stock.filter((item) => item.grams > 1e-6);
 }
 
@@ -171,7 +201,7 @@ describe('buy the list and cook the week', () => {
     for (const { plan } of accepted) expect(cookThrough(plan, [], room), plan.id).toEqual([]);
   });
 
-  it('hardly ever with food at home either', { timeout: 60_000 }, () => {
+  it('nor with food at home', { timeout: 60_000 }, () => {
     const count = runs(300);
     const failed: string[] = [];
     let accepted = 0;
@@ -183,22 +213,34 @@ describe('buy the list and cook the week', () => {
       if (missing.length > 0) failed.push(`${one.plan.id}: ${missing.join('; ')}`);
     });
     expect(accepted / count).toBeGreaterThan(0.5);
-    // Measured for the plan: 1 week in 900.
-    expect(failed.length, failed.join('\n')).toBeLessThanOrEqual(Math.ceil(count / 100));
+    expect(failed).toEqual([]);
   });
 
-  it(
-    'two weeks in a row: the second trip also brings the last dinner of the first',
+  it.each([
+    [6000, 0.2],
+    [Infinity, 0.9],
+  ])(
+    'two weeks in a row: the second trip also brings the last dinner of the first, %d g of room',
     { timeout: 60_000 },
-    () => {
+    (room, atLeast) => {
       const all = weeks(runs(150), 'withFreezer');
       const failed = new Set<string>();
+      let accepted = 0;
       for (let n = 0; n + 1 < all.length; n++) {
         const first = structuredClone(all[n]!.plan);
         const second = nextWeek(all[n + 1]!.plan);
         const trip = first.shoppingDay;
-        const announced = new Map([[first, allocate(first, [], poolRecipes, poolIngredients, trip).later]]);
-        let stock = shop(first, [], trip, []);
+        const isFine = (plan: WeekPlan, more: ValidateOptions) =>
+          !validateWeek(plan, all[n]!.people, poolRecipes, poolIngredients, {
+            freezerGrams: room,
+            ...more,
+          }).some(({ code }) => ['notFresh', 'freezerFull'].includes(code));
+        if (!isFine(first, {}) || !isFine(second, { open: [first], stock: [] })) continue;
+        accepted++;
+        const announced = new Map([
+          [first, allocate(first, [], poolRecipes, poolIngredients, trip, { freezerGrams: room }).later],
+        ]);
+        let stock = shop(first, [], trip, [], room);
         let hasShopped = false;
         const steps = [first, second].flatMap((plan) => plan.batches.map((one) => ({ plan, one })));
         const lastDay = addDays(first.weekStart, 6);
@@ -212,9 +254,12 @@ describe('buy the list and cook the week', () => {
           if (!hasShopped && (isLastDinner(step) || plan === second)) {
             announced.set(
               second,
-              allocate(second, stock, poolRecipes, poolIngredients, lastDay, { open: [first] }).later,
+              allocate(second, stock, poolRecipes, poolIngredients, lastDay, {
+                open: [first],
+                freezerGrams: room,
+              }).later,
             );
-            stock = shop(second, stock, lastDay, [first]);
+            stock = shop(second, stock, lastDay, [first], room);
             hasShopped = true;
           }
           const open = plan === first ? (hasShopped ? [second] : []) : [first];
@@ -231,8 +276,8 @@ describe('buy the list and cook the week', () => {
           }
         }
       }
-      // Measured for the plan: 1 second week in 300, because a pack opened for the dinner ends sooner.
-      expect(failed.size, [...failed].join('\n')).toBeLessThanOrEqual(Math.ceil(all.length / 100));
+      expect(accepted / all.length).toBeGreaterThan(atLeast);
+      expect([...failed]).toEqual([]);
     },
   );
 
@@ -340,8 +385,8 @@ describe('small cases against every possible distribution', () => {
       expect(short).toBeGreaterThan(least - 1e-6);
       if (short > least + 1e-6) worse++;
     }
-    // The plan counted 19 in 9,000; a little too much is bought then, never too little.
-    expect(worse).toBeLessThanOrEqual(Math.ceil(count * 0.004));
+    // Measured: 2 in 3,000. A little too much is bought then, never too little.
+    expect(worse).toBeLessThanOrEqual(Math.ceil(count / 1000));
   });
 
   it('has enough for every dish after buying the list', { timeout: 60_000 }, () => {

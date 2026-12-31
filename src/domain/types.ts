@@ -123,7 +123,9 @@ export interface WeekInput {
   people: Person[];
   recipes: ReadonlyMap<Id, Recipe>;
   ingredients: ReadonlyMap<Id, Ingredient>;
-  stock: StockItem[];
+  today: DateStr;
+  open: WeekPlan[]; // other plans with uncooked batches; their food is reserved, and this trip brings what they left for it
+  stock: StockItem[]; // the whole stock, food for `open` included
   seed: number;
   freezerGrams: number;
   cookDays: number;
@@ -175,6 +177,7 @@ export interface Need {
   firstUse: DateStr;
   refill?: true;
   usedGrams?: number;
+  takenOverGrams?: number; // the part of usedGrams that an older plan in `open` lists under `later`: do not add it again
 } // bought weight, stock subtracted
 export interface ListItem {
   id: Id;
@@ -572,7 +575,6 @@ export interface ReceiptLine {
 // ---------------------------------------------------------------- WP-9
 
 export interface OptimiseInput extends WeekInput {
-  today: DateStr;
   tripDay: DateStr | null;
   current?: WeekPlan;
   chains: string[];

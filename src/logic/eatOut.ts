@@ -1,8 +1,8 @@
 import type { DateStr, Id, Problem, Slot, WeekInput, WeekPlan } from '../domain/types.ts';
 import { notBuilt } from './not-built.ts';
 
-/** `stock` is the whole stock, and `freezerGrams` what is left of this week's limit. */
-export type EatOutContext = WeekInput & { today: DateStr; bought: boolean; open?: WeekPlan[] };
+/** `freezerGrams` is what is left of this week's limit. */
+export type EatOutContext = WeekInput & { bought: boolean };
 export interface EatOutOption {
   plan: WeekPlan;
   move: 'later' | 'freeze' | 'drop' | 'smaller';

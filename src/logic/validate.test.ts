@@ -1,5 +1,6 @@
 // privacy: sample-data
 import { describe, expect, it } from 'vitest';
+import { addDays } from '../domain/dates.ts';
 import type { Id, Ingredient, Person, Problem, Recipe, Slot, WeekPlan } from '../domain/types.ts';
 import { SLOTS } from './limits.ts';
 import {
@@ -582,6 +583,47 @@ describe('dishes in the wrong place', () => {
 });
 
 describe('freshness and freezer', () => {
+  it('knows what the older week leaves for this trip', () => {
+    // 700 g of mince for the sixth day fit into 1,500 g, but not beside a pack of 750 g of peas for
+    // tonight's dinner, which takes 1,125 g of room.
+    const one = valid();
+    addTo(one, 5, ['mince', 1400]); // at half scale
+    const older = valid();
+    addTo(older, 6, ['peas', 400]);
+    const oldPlan: WeekPlan = {
+      ...older.plan,
+      id: 'older',
+      weekStart: day(-7),
+      shoppingDay: day(-8),
+      batches: older.plan.batches.map((each) => ({
+        ...each,
+        id: `old-${each.id}`,
+        recipeId: `old-${each.recipeId}`,
+        cookDate: addDays(each.cookDate, -7),
+      })),
+      meals: older.plan.meals.map((each) => ({
+        ...each,
+        batchId: `old-${each.batchId!}`,
+        date: addDays(each.date, -7),
+      })),
+    };
+    for (const recipe of older.recipes.values())
+      one.recipes.set(`old-${recipe.id}`, { ...recipe, id: `old-${recipe.id}` });
+    const found = (freezerGrams: number, open: WeekPlan[]) => {
+      one.opts = { freezerGrams, open, stock: [], today: one.plan.shoppingDay };
+      return check(one).filter((problem) => ['notFresh', 'freezerFull'].includes(problem.code));
+    };
+    expect(found(1500, [])).toEqual([]);
+    expect(found(1500, [oldPlan])).toMatchObject([
+      { code: 'freezerFull', severity: 'error', batchId: 'dinner5', limit: 1500 },
+    ]);
+    expect(found(3000, [oldPlan])).toEqual([]);
+    // The older week alone is too much: no other dish in this week would help.
+    one.recipes = new Map([...one.recipes, ...valid().recipes]);
+    expect(found(1000, [oldPlan])).toMatchObject([{ code: 'freezerFull', severity: 'warning', limit: 1000 }]);
+    expect(found(1000, [oldPlan])[0]).not.toHaveProperty('batchId');
+  });
+
   const found = (change: (one: Valid) => void, opts: ValidateOptions = {}) => {
     const one = valid();
     change(one);

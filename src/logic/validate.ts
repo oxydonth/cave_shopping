@@ -55,7 +55,15 @@ type Ingredients = ReadonlyMap<Id, Ingredient>;
 export interface ValidateOptions {
   /** The day the food is bought, if not the plan's `shoppingDay`; null = no trip, all must be at home. */
   tripDay?: DateStr | null;
+  /** The whole stock, food for the plans in `open` included. */
   stock?: StockItem[];
+  /**
+   * Other plans with uncooked batches. Without them the check cannot know that this trip also brings
+   * the older week's last dinner, and what of the stock is reserved.
+   */
+  open?: readonly WeekPlan[];
+  /** Needed with `open`. Default: the day of the trip, or `from` if that is later. */
+  today?: DateStr;
   /** Without it there is no limit. */
   freezerGrams?: number;
   /** Fixed amounts, as for `setPortions`: problems that only they cause are warnings. */
@@ -813,11 +821,11 @@ function checkFreshness(
   const start = tripDay !== null && tripDay < plan.shoppingDay ? tripDay : plan.shoppingDay;
   const { byIngredient, shoppingDay, space, wantedSpace } = decide({
     plan: checked,
-    open: [],
+    open: opts.open ?? [],
     stock: opts.stock ?? [],
     recipes,
     ingredients,
-    today: from !== undefined && from > start ? from : start,
+    today: opts.today ?? (from !== undefined && from > start ? from : start),
     freezerGrams,
     tripDay,
   });
@@ -855,8 +863,9 @@ function checkFreshness(
 
   for (const { ingredient, served, unserved, noFreeze } of byIngredient) {
     const frozenGoods = isFrozenGoods(ingredient);
-    for (const { use, freeze } of served.taken) if (freeze) freezing.add(use.batchId);
+    for (const { use, freeze } of served.taken) if (freeze && use.own) freezing.add(use.batchId);
     for (const use of unserved) {
+      if (!use.own) continue;
       if (waitsForNextTrip(use, served.unserved, frozenGoods)) continue;
       const how = keeping(ingredient, use.raw, use.garnish, use.day - shoppingDay);
       const isRefused = how === 'freeze' && (noFreeze || use.noFreeze);
@@ -915,18 +924,19 @@ function checkFreshness(
   }
 
   const isOver = space > freezerGrams + EPSILON;
+  const about = { code: 'freezerFull' as const, actual: wantedSpace, limit: freezerGrams };
+  // Only what is left of an older week: another dish in this one would not change it.
+  if (isOver && freezing.size === 0) problems.push({ ...about, severity: 'warning' });
   if (isOver || refused.size > 0) {
     for (const batchId of new Set([...refused, ...freezing])) {
       if (!isOver && !refused.has(batchId) && isUsualBatch(batchId)) continue;
       const batch = batchOf.get(batchId)!;
       problems.push({
-        code: 'freezerFull',
+        ...about,
         severity: 'error',
         date: batch.cookDate,
         batchId,
         recipeId: batch.recipeId,
-        actual: wantedSpace,
-        limit: freezerGrams,
       });
     }
   }

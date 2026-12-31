@@ -1,9 +1,20 @@
 // privacy: sample-data
 import { describe, expect, it } from 'vitest';
 import type { Id, ListItem, Recipe, Slot, StockItem, WeekPlan } from '../domain/types.ts';
+import { addDays } from '../domain/dates.ts';
+import { rng } from '../domain/random.ts';
 import { choosePacks } from './packs.ts';
 import { allocate, needs, stockAfterCooking, stockAfterShopping } from './stock.ts';
-import { FOODS, batch, day, dish, meal, recipeMap, stockItem, week, type Row } from './test/mini.ts';
+import { FOODS, batch, day, dish, food, meal, recipeMap, stockItem, week, type Row } from './test/mini.ts';
+import { poolIngredients } from './test/pool.ts';
+import { runs } from './test/random-week.ts';
+
+/** With curd that keeps 14 days closed, 4 opened, and chicken that keeps 2 and 1. */
+const KNOWN = new Map([
+  ...FOODS,
+  ['quark', food('quark', 'dairy', [60, 4], [14, 4], [250, 500])] as const,
+  ['chicken', food('chicken', 'meat', [100, 20], [2, 1, 180], [600], { rawAnimal: true })] as const,
+]);
 
 type Cooked = [onDay: number, slot: Slot, rows: Row[]];
 /** A week of one person; each meal is a dish of its own at scale 1, eaten whole. Ids: `b0`, `b1`, ... */
@@ -404,7 +415,7 @@ describe('two plans', () => {
     const next = nextWeek([0, 'lunch', [['mince', 400]]]);
     const recipes = new Map([...old.recipes, ...next.recipes]);
     expect(allocate(next.plan, [], recipes, FOODS, day(6), { open: [old.plan] }).needs).toEqual([
-      { ingredientId: 'mince', grams: 800, firstUse: day(6), usedGrams: 800 },
+      { ingredientId: 'mince', grams: 800, firstUse: day(6), usedGrams: 800, takenOverGrams: 400 },
     ]);
   });
 
@@ -420,6 +431,293 @@ describe('two plans', () => {
   });
 });
 
+describe('frozen portions and equal dates', () => {
+  // Every order of the same items has to give the same answer: ids and positions say nothing.
+  const orders = <T>(all: T[]): T[][] =>
+    all.length < 2
+      ? [all]
+      : all.flatMap((one, n) => orders(all.toSpliced(n, 1)).map((rest) => [one, ...rest]));
+
+  it('thaws for each dish what was frozen for it, whatever the names', () => {
+    // 1,200 g for day 2, 3 and 5, frozen as the packs of 800 and 400 g had to be divided.
+    const { plan, recipes } = weekOf(
+      [2, 'lunch', [['mince', 750]]],
+      [3, 'lunch', [['mince', 150]]],
+      [5, 'lunch', [['mince', 300]]],
+    );
+    for (const sizes of orders([750, 50, 100, 300])) {
+      const stock = sizes.map((grams, n) => stockItem(`f${n}`, 'mince', grams, 60, { place: 'freezer' }));
+      const { needs, uses } = allocate(plan, stock, recipes, FOODS, TRIP);
+      expect(needs, sizes.join()).toEqual([]);
+      const used = (id: Id) => uses.filter((use) => use.batchId === id).map((use) => use.grams);
+      expect(used('b0')).toEqual([750]);
+      expect(used('b1').sort((x, y) => x - y)).toEqual([50, 100]);
+      expect(used('b2')).toEqual([300]);
+    }
+  });
+
+  it('chooses among packs with the same date by what they hold, not by name', () => {
+    // 40 g from the 500 g pack would open it five days before the 282 g are needed.
+    const { plan, recipes } = weekOf([1, 'lunch', [['quark', 40, 'r']]], [6, 'lunch', [['quark', 282, 'r']]]);
+    for (const [small, large] of [
+      ['a', 'z'],
+      ['z', 'a'],
+    ] as const)
+      for (const stock of orders([stockItem(small, 'quark', 250, 13), stockItem(large, 'quark', 500, 13)])) {
+        const { needs, uses } = allocate(plan, stock, recipes, KNOWN, TRIP);
+        expect(needs).toEqual([]);
+        expect(uses.map((use) => [use.batchId, use.stockId])).toEqual([
+          ['b0', small],
+          ['b1', large],
+        ]);
+      }
+  });
+});
+
+describe('food in several portions, at random', () => {
+  const upTo = (random: () => number, n: number) => Math.floor(random() * n);
+
+  it('gives the same answer whatever the ids are', () => {
+    const random = rng(21);
+    for (let n = 0; n < runs(500); n++) {
+      const { plan, recipes } = weekOf(
+        ...Array.from({ length: 2 + upTo(random, 4) }, (): Cooked => {
+          return [upTo(random, 7), 'lunch', [['quark', 20 + upTo(random, 300), random() < 0.5 ? 'r' : '']]];
+        }),
+      );
+      const stock = Array.from({ length: 2 + upTo(random, 4) }, (_, at) =>
+        stockItem(`${at}`, 'quark', 100 * (1 + upTo(random, 3)), 5 + 4 * upTo(random, 2), {
+          opened: random() < 0.3,
+          place: random() < 0.3 ? 'freezer' : 'fridge',
+        }),
+      );
+      // Two packs of the same content are interchangeable, so uses are told apart by content.
+      const contentOf = new Map(stock.map(({ id, ...content }) => [id, JSON.stringify(content)]));
+      const answer = (items: StockItem[], renamed: (id: Id) => Id) => {
+        const all = items.map((item) => ({ ...item, id: renamed(item.id) }));
+        const { uses, needs } = allocate(plan, all, recipes, KNOWN, TRIP);
+        const found = uses.map((use) => ({ ...use, stockId: contentOf.get(renamed(use.stockId)) }));
+        return { needs, uses: found.map((use) => JSON.stringify(use)).sort() };
+      };
+      const reversed = (id: Id) => `${stock.length - 1 - Number(id)}`;
+      expect(answer([...stock].reverse(), reversed), JSON.stringify(stock)).toEqual(
+        answer(stock, (id) => id),
+      );
+    }
+  });
+
+  it('is enough if each dish has its portions', () => {
+    const random = rng(22);
+    for (let n = 0; n < runs(15000); n++) {
+      const dishes = Array.from({ length: 2 + upTo(random, 4) }, () =>
+        Array.from({ length: 1 + upTo(random, 3) }, () => 20 + upTo(random, 400)),
+      );
+      const { plan, recipes } = weekOf(
+        ...dishes.map((portions): Cooked => {
+          return [upTo(random, 7), 'lunch', [['mince', portions.reduce((sum, grams) => sum + grams, 0)]]];
+        }),
+      );
+      const stock = dishes
+        .flat()
+        .map((grams) =>
+          stockItem(`${upTo(random, 1e9)}`, 'mince', grams, 30 + upTo(random, 3), { place: 'freezer' }),
+        );
+      expect(allocate(plan, stock, recipes, FOODS, TRIP).needs, JSON.stringify(dishes)).toEqual([]);
+    }
+  });
+
+  it('tries single packs when no order is enough', () => {
+    // From the simulation: only 90 + 26 + 83 + 5 g, or nearly that, leave 134 g for the last dish.
+    const { plan, recipes } = weekOf([1, 'lunch', [['mince', 199]]], [4, 'lunch', [['mince', 134]]]);
+    const frozen = (id: string, grams: number, until: number) =>
+      stockItem(id, 'mince', grams, until, { place: 'freezer', opened: true });
+    const stock = [
+      stockItem('rest', 'mince', 5, 1, { opened: true, thawed: true }),
+      { ...frozen('a', 83, 56), opened: false },
+      { ...frozen('b', 90, 64), opened: false },
+      frozen('c', 134, 64),
+      frozen('d', 26, 66),
+    ];
+    expect(allocate(plan, stock, recipes, FOODS, day(1)).needs).toEqual([]);
+  });
+
+  it('freezes nothing if the food lasts another way', () => {
+    // Opening the new pack tonight would end it before the second day.
+    const { plan, recipes } = weekOf([0, 'dinner', [['chicken', 78]]], [2, 'lunch', [['chicken', 143]]]);
+    const stock = [
+      stockItem('new', 'chicken', 250, 2),
+      stockItem('old', 'chicken', 78, 50, { place: 'freezer' }),
+    ];
+    const { uses, needs } = allocate(plan, stock, recipes, KNOWN, day(0));
+    expect(needs).toEqual([]);
+    expect(uses.map((use) => [use.batchId, use.stockId, !!use.freeze])).toEqual([
+      ['b0', 'old', false],
+      ['b1', 'new', false],
+    ]);
+  });
+
+  it('does not count on freezing while something is cooked', () => {
+    // Tonight 385 g; in two days 706 g, for which 600 g and a frozen portion of 106 g are there.
+    const { plan, recipes } = weekOf(
+      [0, 'dinner', [['chicken', 385]]],
+      [2, 'lunch', [['chicken', 706]]],
+      [6, 'dinner', [['chicken', 435]]],
+    );
+    const stock = [
+      stockItem('sealed', 'chicken', 600, 2),
+      stockItem('rest', 'chicken', 260, 1, { opened: true }),
+      ...[125, 106, 34].map((grams) =>
+        stockItem(`f${grams}`, 'chicken', grams, 100, { place: 'freezer', opened: true }),
+      ),
+    ];
+    const { uses } = allocate(plan, stock, recipes, KNOWN, day(0), { batchId: 'b0' });
+    expect(uses.map((use) => [use.stockId, use.grams]).sort()).toEqual([
+      ['f125', 125],
+      ['rest', 260],
+    ]);
+  });
+});
+
+describe('a pack divided for the freezer is open', () => {
+  const chicken = (freezerGrams?: number, days = [1, 4]) => {
+    const { plan, recipes } = weekOf(...onDays(days, 'lunch', [['chicken', 300]]));
+    const stock = [stockItem('s', 'chicken', 600, 1)];
+    return allocate(plan, stock, recipes, KNOWN, TRIP, freezerGrams === undefined ? {} : { freezerGrams });
+  };
+  it('so what the rest would not reach is frozen as well', () => {
+    // Opened on the shopping day it keeps for one day, until the day before the first dish.
+    expect(chicken().uses.map((use) => [use.batchId, use.grams, !!use.freeze])).toEqual([
+      ['b0', 300, true],
+      ['b1', 300, true],
+    ]);
+    expect(chicken(undefined, [0, 4]).uses.map((use) => [use.batchId, !!use.freeze])).toEqual([
+      ['b0', false],
+      ['b1', true],
+    ]);
+  });
+  it('and takes the room of both', () => {
+    expect(chicken(600).needs).toEqual([]);
+    const { uses, needs } = chicken(500);
+    expect(uses.map((use) => [use.batchId, !!use.freeze])).toEqual([['b0', false]]);
+    expect(needs).toMatchObject([{ ingredientId: 'chicken', usedGrams: 300, firstUse: day(4) }]);
+  });
+  it('and what is free of it says so', () => {
+    const { plan, recipes } = weekOf([4, 'lunch', [['chicken', 300]]]);
+    const { free } = allocate(plan, [stockItem('s', 'chicken', 600, 1)], recipes, KNOWN, TRIP);
+    expect(free).toMatchObject([{ id: 's', grams: 300, opened: true, useBy: day(0) }]);
+  });
+
+  it('for all raw meat and fish, on any days', () => {
+    const raw = [...poolIngredients.values()].filter(
+      ({ rawAnimal, keepsDays }) => rawAnimal && keepsDays.frozen !== undefined,
+    );
+    expect(raw.length).toBeGreaterThan(3);
+    const upTo = (random: () => number, n: number) => Math.floor(random() * n);
+    let divided = 0;
+    for (const ingredient of raw) {
+      const { id, keepsDays, packs } = ingredient;
+      const known = new Map([[id, ingredient]]);
+      const random = rng(id.length);
+      for (let n = 0; n < runs(300); n++) {
+        const days = Array.from({ length: 2 + upTo(random, 3) }, () => upTo(random, 7));
+        const { plan, recipes } = weekOf(
+          ...days.map((on): Cooked => [on, 'lunch', [[id, 50 + upTo(random, 500)]]]),
+        );
+        const stock = Array.from({ length: 1 + upTo(random, 3) }, (_, at) =>
+          stockItem(
+            `${upTo(random, 1e6)}-${at}`,
+            id,
+            400 + upTo(random, 600),
+            upTo(random, keepsDays.closed + 1) - 1,
+          ),
+        );
+        const { uses } = allocate(plan, stock, recipes, known, TRIP);
+        for (const item of packs[0]?.label === 'lose' ? [] : stock) {
+          const of = uses.filter((use) => use.stockId === item.id);
+          const fresh = of.filter((use) => !use.freeze).map((use) => use.date);
+          for (const date of fresh) expect(date <= item.useBy!).toBe(true);
+          if (!of.some((use) => use.freeze)) continue;
+          divided++;
+          for (const date of fresh)
+            expect(date <= addDays(TRIP, keepsDays.opened), `${id} on ${date}`).toBe(true);
+        }
+      }
+    }
+    expect(divided).toBeGreaterThan(runs(100));
+  });
+});
+
+describe('two plans on one list', () => {
+  const older = {
+    ...weekOf([
+      6,
+      'dinner',
+      [
+        ['mince', 400],
+        ['saffron', 0.2],
+      ],
+    ]).plan,
+    id: 'older',
+  };
+  const first = weekOf([
+    6,
+    'dinner',
+    [
+      ['mince', 400],
+      ['saffron', 0.2],
+    ],
+  ]);
+  const second = weekOf([
+    7,
+    'lunch',
+    [
+      ['mince', 800],
+      ['saffron', 0.2],
+    ],
+  ]);
+  const rename = (id: Id) => `next-${id}`;
+  const newer: WeekPlan = {
+    ...second.plan,
+    id: 'newer',
+    weekStart: day(7),
+    shoppingDay: day(6),
+    batches: second.plan.batches.map((one) => ({
+      ...one,
+      id: rename(one.id),
+      recipeId: rename(one.recipeId),
+    })),
+    meals: second.plan.meals.map((one) => ({ ...one, batchId: rename(one.batchId!) })),
+  };
+  const recipes = new Map([
+    ...first.recipes,
+    ...[...second.recipes.values()].map((one) => [rename(one.id), { ...one, id: rename(one.id) }] as const),
+  ]);
+  const stock = [stockItem('sf', 'saffron', 0.45, 300)];
+  const of = (plan: WeekPlan, other: WeekPlan, today: string) =>
+    allocate(plan, stock, recipes, FOODS, today, { open: [other] });
+
+  it('names what the newer list has taken over', () => {
+    expect(of(older, newer, day(6)).later).toEqual([{ ingredientId: 'mince', grams: 400, firstUse: day(6) }]);
+    const need = of(newer, older, day(6)).needs.find((one) => one.ingredientId === 'mince');
+    expect(need).toMatchObject({ usedGrams: 1200, takenOverGrams: 400, firstUse: day(6) });
+    const alone = allocate(newer, stock, recipes, FOODS, day(6)).needs.find(
+      (one) => one.ingredientId === 'mince',
+    );
+    expect(alone).not.toHaveProperty('takenOverGrams');
+  });
+  it('tops up a speciality item once: on the next trip', () => {
+    const refills = (today: string) =>
+      [of(older, newer, today), of(newer, older, today)].map(
+        ({ needs }) => needs.filter((need) => need.refill).length,
+      );
+    // Before the older plan's trip on its list, afterwards on the newer one's.
+    expect(refills(day(-2))).toEqual([1, 0]);
+    expect(refills(day(-1))).toEqual([1, 0]);
+    expect(refills(day(0))).toEqual([0, 1]);
+    expect(refills(day(6))).toEqual([0, 1]);
+  });
+});
+
 describe('cooking later or earlier than planned', () => {
   const { plan, recipes } = weekOf(...onDays([0, 3], 'lunch', [['rice', 200]]));
   const stock = [stockItem('s', 'rice', 500, 300)];
@@ -428,7 +726,7 @@ describe('cooking later or earlier than planned', () => {
     expect(allocate(plan, stock, recipes, FOODS, day(2), { batchId: 'b0' }).uses).toEqual([
       { stockId: 's', ingredientId: 'rice', batchId: 'b0', date: day(2), grams: 200 },
     ]);
-    expect(stockAfterCooking(plan, 'b0', stock, recipes, FOODS, day(2))).toMatchObject([
+    expect(stockAfterCooking(plan, 'b0', stock, recipes, FOODS, day(2), { open: [] })).toMatchObject([
       { id: 's', grams: 300, opened: true },
     ]);
   });
@@ -460,7 +758,7 @@ describe('the stock after a step', () => {
 
   const cook = (rows: Row[], stock: StockItem[]) => {
     const { plan, recipes } = weekOf([0, 'dinner', rows]);
-    return stockAfterCooking(plan, 'b0', stock, recipes, FOODS, day(0));
+    return stockAfterCooking(plan, 'b0', stock, recipes, FOODS, day(0), { open: [] });
   };
   it('opens a pack, which then ends sooner', () => {
     expect(cook([['milk', 300]], [stockItem('s', 'milk', 1000, 7)])).toEqual([

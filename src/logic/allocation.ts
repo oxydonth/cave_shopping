@@ -148,6 +148,19 @@ interface Pack {
   /** First day it is there. */
   from: number;
 }
+/**
+ * By what they are, never by id or position: ids are given after the list was written, and the
+ * answer must be the same before and after. Packs that are equal here are interchangeable.
+ */
+const inOrder = (packs: readonly Pack[]): Pack[] =>
+  [...packs].sort(
+    (a, b) =>
+      (a.until === b.until ? 0 : a.until - b.until) ||
+      a.grams - b.grams ||
+      Number(a.inFreezer) - Number(b.inFreezer) ||
+      Number(a.thawed) - Number(b.thawed) ||
+      Number(a.opened) - Number(b.opened),
+  );
 interface Served {
   taken: Taken[];
   unserved: Use[];
@@ -156,8 +169,88 @@ interface Served {
   urgent: number;
   frozen: number;
   left: number[];
+  /** Last day of the rest of packs that are divided for the freezer; undefined for all others. */
+  restUntil: (number | undefined)[];
 }
-type Order = 'dates' | 'keepFreezable' | 'frozenFirst' | 'rawFirst' | 'smallPortions';
+/** In which order the uses are served, and with what first. */
+interface Order {
+  /** Uses eaten raw before all others, since frozen food is no use to them. */
+  rawFirst?: true;
+  /** What can still be frozen last, so that it is there for later days. */
+  keepFreezable?: true;
+  /** Frozen and thawed food before fresh food. */
+  frozenFirst?: true;
+  /** Among equal ends: the smallest, or the largest that is used up; else the smallest that is enough. */
+  size?: 'small' | 'large';
+  /** Dates after the last use do not matter; else the older of two frozen portions comes first. */
+  onlyNearDates?: true;
+  /** Frozen portions that make exactly one dish are kept for it, the latest dish first. */
+  keepPortions?: true;
+  /** Packs that single uses begin with, by position. */
+  begin?: ReadonlyMap<Use, number>;
+}
+const ANY_FROZEN: readonly Order[] = [{ onlyNearDates: true }, { onlyNearDates: true, size: 'large' }];
+/** The first one is right unless something is short or has to be frozen. */
+const ORDERS: readonly Order[] = [
+  {},
+  { rawFirst: true },
+  { keepFreezable: true },
+  { keepFreezable: true, frozenFirst: true },
+  { keepFreezable: true, rawFirst: true },
+  { size: 'small' },
+  { size: 'large' },
+  ...ANY_FROZEN,
+  { keepPortions: true },
+  { keepPortions: true, keepFreezable: true },
+];
+
+/** Beyond that many portions, and that many steps, the search for exact sums stops. */
+const MOST_PORTIONS = 14;
+const MOST_STEPS = 4000;
+
+interface Portion {
+  at: number;
+  grams: number;
+  until: number;
+}
+/** All sets of `portions` that make exactly `grams`, as bits, the smallest sets first. */
+function exactSets(portions: readonly Portion[], grams: number, day: number): number[] {
+  const some = portions.slice(0, MOST_PORTIONS);
+  const found: { bits: number; count: number }[] = [];
+  const search = (next: number, missing: number, bits: number, count: number): void => {
+    if (Math.abs(missing) <= EPSILON) found.push({ bits, count });
+    else if (missing > 0)
+      for (let n = next; n < some.length; n++)
+        if (some[n]!.until >= day) search(n + 1, missing - some[n]!.grams, bits | (1 << n), count + 1);
+  };
+  search(0, grams, 0, 0);
+  return found.sort((a, b) => a.count - b.count).map(({ bits }) => bits);
+}
+
+/** Gives as many dishes as possible the frozen portions that make exactly their amount. */
+function portionsFor(uses: readonly Use[], portions: readonly Portion[]): Map<number, Use> {
+  const wanted = uses
+    .map((use) => ({ use, sets: use.raw ? [] : exactSets(portions, use.grams, use.day) }))
+    .filter(({ sets }) => sets.length > 0)
+    .sort((a, b) => a.sets.length - b.sets.length);
+  let best: { use: Use; bits: number }[] = [];
+  let steps = 0;
+  const assign = (next: number, taken: number, chosen: { use: Use; bits: number }[]): void => {
+    if (chosen.length > best.length) best = chosen;
+    if (chosen.length + wanted.length - next <= best.length || ++steps > MOST_STEPS) return;
+    const { use, sets } = wanted[next]!;
+    for (const bits of sets)
+      if ((bits & taken) === 0) assign(next + 1, taken | bits, [...chosen, { use, bits }]);
+    assign(next + 1, taken, chosen);
+  };
+  assign(0, 0, []);
+  const result = new Map<number, Use>();
+  for (const { use, bits } of best)
+    portions.forEach(({ at }, n) => {
+      if (n < MOST_PORTIONS && bits & (1 << n)) result.set(at, use);
+    });
+  return result;
+}
 
 function serve(
   ingredient: Ingredient,
@@ -177,6 +270,7 @@ function serve(
   const span = packs.map((pack) =>
     pack.inFreezer ? Math.min(THAWED_DAYS, ingredient.keepsDays.closed) : ingredient.keepsDays.opened,
   );
+  const horizon = order.onlyNearDates ? Math.max(...uses.map((use) => use.day)) : Infinity;
   const until = (at: number) => {
     const begun = first[at];
     return begins[at] && begun !== undefined
@@ -206,41 +300,102 @@ function serve(
   let short = 0;
   let urgent = 0;
   let frozen = 0;
-  const sequence =
-    order === 'rawFirst'
-      ? [...uses].sort((a, b) => servedLast(a) - servedLast(b) || Number(b.raw) - Number(a.raw))
-      : uses;
+  /** The day a pack is divided for the freezer, which opens it: the rest lasts only `opened` from then. */
+  const freezingDay = (at: number) => Math.max(0, packs[at]!.from);
+  const canBeFrozenFor = (at: number, use: Use) =>
+    freezable[at]! &&
+    !use.raw &&
+    !use.noFreeze &&
+    use.day > freezingDay(at) &&
+    use.day <= freezingDay(at) + ingredient.keepsDays.frozen!;
+  const isOpen = (at: number) =>
+    first[at] !== undefined || (packs[at]!.opened && !(packs[at]!.inFreezer && begins[at]!));
+  const endsTooLate = (at: number, use: Use) => use.day > freezingDay(at) + span[at]!;
+  /** Fresh uses that the opened rest would not reach have to be frozen as well. */
+  const canOpen = (at: number) =>
+    !begins[at] ||
+    last[at]! <= freezingDay(at) + span[at]! ||
+    taken.every(
+      (one) =>
+        one.stockId !== packs[at]!.id ||
+        one.freeze ||
+        !endsTooLate(at, one.use) ||
+        canBeFrozenFor(at, one.use),
+    );
+  const restUntil: (number | undefined)[] = packs.map(() => undefined);
+  const openToFreeze = (at: number) => {
+    const day = freezingDay(at);
+    restUntil[at] = Math.min(packs[at]!.until, day + span[at]!);
+    for (const one of taken) {
+      if (one.stockId !== packs[at]!.id || one.freeze || !endsTooLate(at, one.use)) continue;
+      one.freeze = true;
+      frozen += one.grams;
+    }
+    first[at] = Math.min(first[at] ?? day, day);
+    last[at] = Math.min(Math.max(last[at]!, day), day + span[at]!);
+  };
+  const keptFor =
+    order.keepPortions && !frozenGoods
+      ? portionsFor(
+          uses,
+          packs.flatMap(({ inFreezer, grams, until }, at) => (inFreezer ? [{ at, grams, until }] : [])),
+        )
+      : new Map<number, Use>();
+  const sequence = order.rawFirst
+    ? [...uses].sort((a, b) => servedLast(a) - servedLast(b) || Number(b.raw) - Number(a.raw))
+    : uses;
 
   for (const use of sequence) {
     let missing = use.grams;
+    const chosen = order.begin?.get(use);
+    const isFor = (at: number) => (keptFor.get(at) ?? use) === use;
     // The smallest frozen portion that is enough; if none is, the largest. Food for one dish can also
     // lie there in several portions, then a larger one must not be thawed for it.
-    const waste = (at: number) =>
-      order === 'smallPortions' || left[at]! >= missing - EPSILON ? left[at]! : 1e9 - left[at]!;
+    const waste = (at: number) => {
+      const isEnough = left[at]! >= missing - EPSILON;
+      if (order.size === 'large')
+        return isEnough && left[at]! > missing + EPSILON ? 1e9 + left[at]! : -left[at]!;
+      return order.size === 'small' || isEnough ? left[at]! : 1e9 - left[at]!;
+    };
     const compare = (a: number, b: number): number => {
-      const A = packs[a]!;
-      const B = packs[b]!;
-      const ends = until(a) - until(b);
+      const ends = Math.min(until(a), horizon) - Math.min(until(b), horizon);
       return (
-        (order === 'dates' || order === 'smallPortions' ? 0 : Number(freezable[a]) - Number(freezable[b])) ||
-        (order === 'frozenFirst' && !use.raw ? Number(cold[b]) - Number(cold[a]) : 0) ||
+        Number(b === chosen) - Number(a === chosen) ||
+        Number(keptFor.has(b)) - Number(keptFor.has(a)) ||
+        (order.keepFreezable ? Number(freezable[a]) - Number(freezable[b]) : 0) ||
+        (order.frozenFirst && !use.raw ? Number(cold[b]) - Number(cold[a]) : 0) ||
         (Number.isNaN(ends) ? 0 : ends) ||
-        Number(B.opened || first[b] !== undefined) - Number(A.opened || first[a] !== undefined) ||
-        (A.inFreezer && B.inFreezer ? waste(a) - waste(b) : 0) ||
-        (A.id < B.id ? -1 : 1)
+        // An opened pack in the freezer is no more urgent than a closed one.
+        Number(isOpen(b)) - Number(isOpen(a)) ||
+        // Never by id, see `inOrder`.
+        waste(a) - waste(b) ||
+        a - b
       );
     };
     const takeWhile = (allowed: (at: number) => boolean, freeze: boolean): void => {
       while (missing > EPSILON) {
         let best = -1;
         for (let at = 0; at < packs.length; at++)
-          if (left[at]! > EPSILON && allowed(at) && (best < 0 || compare(at, best) < 0)) best = at;
+          if (left[at]! > EPSILON && isFor(at) && allowed(at) && (best < 0 || compare(at, best) < 0))
+            best = at;
         if (best < 0) return;
+        // Food for one dish may lie in the freezer in several portions: thaw just those.
+        if (best !== chosen && packs[best]!.inFreezer && !frozenGoods && first[best] === undefined) {
+          const portions = packs.flatMap(({ inFreezer, until: ends }, at) =>
+            inFreezer && first[at] === undefined && left[at]! > EPSILON && isFor(at) && allowed(at)
+              ? [{ at, grams: left[at]!, until: ends }]
+              : [],
+          );
+          const [bits] = exactSets(portions, missing, use.day);
+          if (bits) best = portions.find((_, n) => bits & (1 << n))!.at;
+        }
         const grams = Math.min(missing, left[best]!);
         left[best]! -= grams;
         missing -= grams;
-        if (freeze) frozen += grams;
-        else {
+        if (freeze) {
+          frozen += grams;
+          if (begins[best]) openToFreeze(best);
+        } else {
           first[best] = Math.min(first[best] ?? use.day, use.day);
           last[best] = Math.max(last[best]!, use.day);
         }
@@ -248,42 +403,63 @@ function serve(
       }
     };
     takeWhile((at) => isGood(at, use.day) && (frozenGoods || !(use.raw && cold[at])), false);
-    if (!use.raw && !use.noFreeze)
-      takeWhile(
-        (at) =>
-          freezable[at]! &&
-          !isGood(at, use.day) &&
-          use.day > Math.max(0, packs[at]!.from) &&
-          use.day <= Math.max(0, packs[at]!.from) + ingredient.keepsDays.frozen!,
-        true,
-      );
+    takeWhile((at) => canBeFrozenFor(at, use) && !isGood(at, use.day) && canOpen(at), true);
     if (missing > EPSILON) {
       short += missing;
       if (servedLast(use) === 0) urgent += missing;
       unserved.push({ ...use, grams: missing });
     }
   }
-  return { taken, unserved, short, urgent, frozen, left };
+  return { taken, unserved, short, urgent, frozen, left, restUntil };
 }
 
+/** How much better `other` is: less short, first of what cannot wait for the next trip, then less freezing. */
+const gainOf = (best: Served, other: Served): number =>
+  [best.urgent - other.urgent, best.short - other.short, best.frozen - other.frozen].find(
+    (difference) => Math.abs(difference) > EPSILON,
+  ) ?? 0;
+
+/** More than this many uses times packs are not tried one by one. */
+const MOST_PAIRS = 150;
+
 /**
- * If something is short, other orders are tried; the smallest shortage wins, first of what cannot wait
- * for the next trip, then the least freezing. */
+ * If something is short or has to be frozen, other orders are tried; if it is still short, single uses
+ * with each pack (`isThorough`). Trial purchases do without that: what the orders can serve, the full
+ * search serves as well.
+ */
 function serveBest(
   ingredient: Ingredient,
   uses: readonly Use[],
   packs: readonly Pack[],
   noFreeze: boolean,
+  isThorough: boolean,
 ): Served {
-  let best = serve(ingredient, uses, packs, 'dates', noFreeze);
-  if (best.unserved.length === 0 || packs.length === 0) return best;
-  for (const order of ['keepFreezable', 'frozenFirst', 'rawFirst', 'smallPortions'] as const) {
+  let best = serve(ingredient, uses, packs, {}, noFreeze);
+  let bestOrder: Order = {};
+  const isPerfect = () => best.short <= EPSILON && best.frozen <= EPSILON;
+  if (isPerfect() || packs.length === 0) return best;
+  const consider = (order: Order): boolean => {
     const other = serve(ingredient, uses, packs, order, noFreeze);
-    const gain =
-      [best.urgent - other.urgent, best.short - other.short, best.frozen - other.frozen].find(
-        (difference) => Math.abs(difference) > EPSILON,
-      ) ?? 0;
-    if (gain > 0) best = other;
+    if (gainOf(best, other) <= 0) return false;
+    best = other;
+    bestOrder = order;
+    return true;
+  };
+  for (const order of ORDERS.slice(1)) {
+    consider(order);
+    if (isPerfect()) return best;
+  }
+  // Nothing helps if all that is good for any of the uses has been used.
+  const isUseful = (pack: Pack) => uses.some((use) => use.day >= pack.from && pack.until >= 0);
+  const unused = () => packs.reduce((sum, pack, at) => sum + (isUseful(pack) ? best.left[at]! : 0), 0);
+  if (!isThorough || uses.length * packs.length > MOST_PAIRS) return best;
+  const canImprove = () => best.short > EPSILON && unused() > EPSILON;
+  for (let found = true; found && canImprove();) {
+    found = false;
+    for (const use of uses)
+      for (let at = 0; at < packs.length && canImprove(); at++)
+        for (const order of [bestOrder, ...ANY_FROZEN.map((more) => ({ ...bestOrder, ...more }))])
+          if (consider({ ...order, begin: new Map(order.begin).set(use, at) })) found = true;
   }
   return best;
 }
@@ -334,7 +510,7 @@ function buy(
       });
     if (isLoose(ingredient)) add(packsTotal(bought));
     else for (const pack of bought) for (let n = 0; n < pack.count; n++) add(pack.grams);
-    const served = serveBest(ingredient, competing, [...packs, ...fresh], noFreeze);
+    const served = serveBest(ingredient, competing, inOrder([...packs, ...fresh]), noFreeze, false);
     if (!served.unserved.some((use) => wanted.has(useKey(use)))) {
       const frozen = Math.max(0, served.frozen - frozenAlready);
       if (served.short <= EPSILON) return { grams: grams + others, frozen };
@@ -390,6 +566,8 @@ export interface Decisions {
   /** Room in the freezer the plan takes, and what it would take without a limit. */
   space: number;
   wantedSpace: number;
+  /** Whether this plan's trip is the one that tops up a speciality item. */
+  refills: (one: Decision) => boolean;
 }
 
 export function decide(input: AllocationInput): Decisions {
@@ -428,6 +606,8 @@ export function decide(input: AllocationInput): Decisions {
     else packsOf.set(item.ingredientId, [pack]);
   }
 
+  for (const [id, packs] of packsOf) packsOf.set(id, inOrder(packs));
+
   // The trip for this plan also brings what an older plan still lacks: from the trip on everything,
   // before it only what that plan left for it.
   const takesOver = (use: Use, unserved: readonly Use[], frozenGoods: boolean): boolean => {
@@ -437,12 +617,15 @@ export function decide(input: AllocationInput): Decisions {
     return waitsForNextTrip(use, unserved, frozenGoods);
   };
 
-  const decideOne = (id: Id, noFreeze: boolean): Decision => {
+  // While a dish is cooked nobody can count on freezing the rest: the room may be used up.
+  const isCooking = batchId !== undefined;
+  const decideOne = (id: Id, isDenied: boolean): Decision => {
+    const noFreeze = isDenied || isCooking;
     const ingredient = getIngredient(ingredients, id);
     const frozenGoods = isFrozenGoods(ingredient);
     const all = usesOf.get(id) ?? [];
     const packs = packsOf.get(id) ?? [];
-    const served = serveBest(ingredient, all, packs, noFreeze);
+    const served = serveBest(ingredient, all, packs, noFreeze, true);
     const unserved = served.unserved
       .filter((use) => use.own || takesOver(use, served.unserved, frozenGoods))
       .sort((a, b) => a.day - b.day);
@@ -515,7 +698,19 @@ export function decide(input: AllocationInput): Decisions {
     );
     space = total(byIngredient);
   }
-  return { byIngredient, shoppingDay, space, wantedSpace };
+  // Of all plans that use it, the next one to be shopped for; if all have been, the last of them.
+  const refills = (one: Decision): boolean => {
+    const using = [...new Set((usesOf.get(one.ingredient.id) ?? []).map((use) => use.planIndex))];
+    const rank = (index: number): number => {
+      const day = shoppingDays[index]!;
+      return day >= 0 ? day : 1e6 - day;
+    };
+    const own = plans.length - 1;
+    return using.every(
+      (index) => rank(own) < rank(index) || (rank(own) === rank(index) && plans[own]!.id <= plans[index]!.id),
+    );
+  };
+  return { byIngredient, shoppingDay, space, wantedSpace, refills };
 }
 
 /**

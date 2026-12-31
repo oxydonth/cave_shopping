@@ -43,6 +43,9 @@ export function easterSunday(year: number): DateStr {
   return `${year}-${two(Math.floor(n / 31))}-${two((n % 31) + 1)}`;
 }
 
+/** The codes of the federal states. */
+export const REGIONS: readonly string[] = 'BW BY BE BB HB HH HE MV NI NW RP SL SN ST SH TH'.split(' ');
+
 function isHoliday(date: DateStr, region: string | null): boolean {
   const monthDay = date.slice(5);
   if (FIXED.has(monthDay)) return true;
@@ -55,8 +58,12 @@ function isHoliday(date: DateStr, region: string | null): boolean {
   return REPENTANCE_DAY.includes(region) && weekday(date) === 3 && monthDay >= '11-16' && monthDay <= '11-22';
 }
 
-/** `region` is the two-letter code of a federal state, or null for the nationwide holidays only. */
+/**
+ * `region` is one of `REGIONS`, or null for the nationwide holidays only. Any other text is an error:
+ * the household would stand before a closed shop without knowing why.
+ */
 export function shopOpen(date: DateStr, region: string | null): boolean {
+  if (region !== null && !REGIONS.includes(region)) throw new RangeError('unknown holiday region');
   return weekday(date) !== SUNDAY && !isHoliday(date, region);
 }
 

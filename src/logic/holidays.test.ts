@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, diffDays, weekday } from '../domain/dates.ts';
-import { easterSunday, shopOpen, shoppingDayFor, weekStartOf } from './holidays.ts';
-
-const REGIONS = 'BW BY BE BB HB HH HE MV NI NW RP SL SN ST SH TH'.split(' ');
+import { REGIONS, easterSunday, shopOpen, shoppingDayFor, weekStartOf } from './holidays.ts';
 
 describe('shopOpen', () => {
   it.each([
@@ -69,6 +67,14 @@ describe('shoppingDayFor', () => {
   ] as const)('%s', (_name, weekStart, shoppingWeekday, region, expected) => {
     expect(shoppingDayFor(weekStart, shoppingWeekday, region)).toBe(expected);
     expect(weekStartOf(weekStart, shoppingWeekday)).toBe(weekStart);
+  });
+
+  it('refuses a region that does not exist instead of forgetting its holidays', () => {
+    expect(REGIONS).toHaveLength(16);
+    for (const region of ['by', 'Bayern', '', 'XX']) {
+      expect(() => shopOpen('2027-11-01', region)).toThrow(RangeError);
+      expect(() => shoppingDayFor('2027-11-02', 1, region)).toThrow(RangeError);
+    }
   });
 
   it('is an open day at most 3 days early, in every region from 2026 to 2035', () => {

@@ -46,7 +46,7 @@ export interface Allocation {
   free: StockItem[];
   /**
    * One entry per ingredient, enough to cook everything. Includes what an older plan in `open` left
-   * for this plan's trip. `refill` marks a mere top-up of a speciality item.
+   * for this plan's trip (`takenOverGrams`). `refill` marks a mere top-up of a speciality item.
    */
   needs: Need[];
   /** One entry per use that must not be bought yet, with the day it is for. */
@@ -63,7 +63,7 @@ export function allocate(
   opts: AllocateOptions = {},
 ): Allocation {
   const { open = [], batchId, freezerGrams } = opts;
-  const { byIngredient } = decide({
+  const { byIngredient, refills } = decide({
     plan,
     open,
     stock,
@@ -101,17 +101,27 @@ export function allocate(
     uses.push(...merged.values());
     one.packs.forEach((pack, at) => {
       const grams = one.served.left[at]!;
-      if (grams > EPSILON) free.push({ ...itemById.get(pack.id)!, grams });
+      if (grams <= EPSILON) return;
+      const item: StockItem = { ...itemById.get(pack.id)!, grams };
+      // The rest of a pack that is divided for the freezer is open from that day on.
+      const ends = one.served.restUntil[at];
+      if (ends !== undefined) {
+        item.opened = true;
+        item.useBy = addDays(today, ends);
+      }
+      free.push(item);
     });
+    const takenOver = one.now.reduce((sum, use) => sum + (use.own ? 0 : use.grams), 0);
     if (one.bought)
       needs.push({
         ingredientId,
         grams: one.bought.grams,
         firstUse: one.now[0]!.date,
         usedGrams: one.now.reduce((sum, use) => sum + use.grams, 0),
+        ...(takenOver > 0 && { takenOverGrams: takenOver }),
       });
     for (const use of one.later) later.push({ ingredientId, grams: use.grams, firstUse: use.date });
-    if (batchId === undefined) {
+    if (batchId === undefined && refills(one)) {
       const refill = refillOf(one);
       if (refill) needs.push(refill);
     }
@@ -164,7 +174,7 @@ export function stockAfterShopping(
   return result;
 }
 
-/** Takes out what a batch uses. Pass the other plans in `open`, or their reservations are not respected. */
+/** Takes out what a batch uses, never what is reserved for the other plans with uncooked batches (`open`). */
 export function stockAfterCooking(
   plan: WeekPlan,
   batchId: Id,
@@ -172,7 +182,7 @@ export function stockAfterCooking(
   recipes: Recipes,
   ingredients: Ingredients,
   today: DateStr,
-  opts: Pick<AllocateOptions, 'open'> = {},
+  opts: { open: WeekPlan[] },
 ): StockItem[] {
   const used = new Map<Id, number>();
   for (const use of allocate(plan, stock, recipes, ingredients, today, { ...opts, batchId }).uses)

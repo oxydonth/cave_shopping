@@ -135,7 +135,9 @@ interface WeekPlan { id: Id; weekStart: DateStr; shoppingDay: DateStr; batches: 
 interface Keep { batches: Batch[]; meals: Meal[] }                   // `scale: 0` or a missing `share` = still to be chosen; the one name for pinned, cooked, eaten-out and skipped
 interface WeekInput { id: Id; weekStart: DateStr; shoppingDay: DateStr; people: Person[];
   recipes: ReadonlyMap<Id, Recipe>; ingredients: ReadonlyMap<Id, Ingredient>;
-  stock: StockItem[]; seed: number; freezerGrams: number; cookDays: number; keep: Keep; recentRecipes: Id[] /* cooked in the last 3 weeks */;           // cookDays 3..7, default 5
+  today: DateStr; open: WeekPlan[];     // open: other plans with uncooked batches; their food is reserved, and this trip brings what they left for it
+  stock: StockItem[];                   // the whole stock, food for `open` included, as in eatOut
+  seed: number; freezerGrams: number; cookDays: number; keep: Keep; recentRecipes: Id[] /* cooked in the last 3 weeks */;           // cookDays 3..7, default 5
   guests: GuestMeal[];         // `batchId` is ignored here and filled in by buildWeek
   timeLimits: Partial<Record<1 | 2 | 3 | 4 | 5 | 6 | 7, number>>;    // minutes.total for a batch cooked on that weekday
   ratings: Record<Id, number>;                                       // recipe to -1..1, a preference and never a rule
@@ -159,7 +161,8 @@ interface HouseholdItem { id: Id; text: string; place: StockItem['place']; level
   useBy: DateStr | null; grams?: number; thrownOn?: DateStr }        // things no recipe uses; never planned with. grams: kept portions, cooked weight,
                                                                      // count towards the freezer; thrownOn: thrown away, for the trial
 // HouseholdItem also has `madeOf?: { recipeId: Id; swaps: Record<Id, Id> }` for a kept portion, so notFor can tell who must not eat it
-interface Need { ingredientId: Id; grams: number; firstUse: DateStr; refill?: true; usedGrams?: number }     // bought weight, stock subtracted
+interface Need { ingredientId: Id; grams: number; firstUse: DateStr; refill?: true; usedGrams?: number; takenOverGrams?: number }     // bought weight, stock subtracted;
+                                                                     // takenOverGrams: part of usedGrams that an older plan lists under `later`, not to be added again
 interface ListItem { id: Id; ingredientId: Id | null; text: string; packs: { grams: number; count: number }[];
   chain: string | null; list: 'week' | 'stockUp'; checked: boolean;
   checkedPacks: { grams: number; count: number }[] | null;           // what was really taken; merges together with `checked`
@@ -239,7 +242,7 @@ mealNutrition(plan, mealKey, recipes, ingredients, people): { kcal; protein; fat
 potStep(recipe, ingredients): 2 | null;           // 2 = raw animal food with `pieceStep` is under one piece at scale 1 (half a chicken): every batch has scale 2, 4
                                // and so on, and one serving is a quarter of scale 2, never half of scale 1. null = any scale. plans/cook-around.md
 itemsForBatch(plan, batchId, recipes, ingredients):
-  { ingredientId: Id; grams: number; pieces?: number; group?: string; plate?: { mealKey: string; grams: number }[] }[];  // batchItems minus `without`, plus grams per meal for plate items;
+  { ingredientId: Id; grams: number; pieces?: number; group?: string; raw?: true; plate?: { mealKey: string; grams: number }[] }[];  // batchItems minus `without`, plus grams per meal for plate items;
                                // cooking screen, list and stock all use this one
                                // here, in mealNutrition and in the labels `Batch.swaps` is applied first; a replaced row carries `insteadOf: Id`.
                                // `Meal.without` and the marks in steps keep the recipe's id
@@ -250,16 +253,18 @@ deriveSwaps(plan, people, recipes, ingredients, today): { plan: WeekPlan; ask: {
                                // Runs whenever the port calculates its snapshot; buildWeek, eatOut and WP9 call swapsFor for dishes they place
 notFor(recipe, swaps, person, ingredients): Id[];                                 // foods really in this pot that the person must not get; [] = fine
 validateWeek(plan, people, recipes, ingredients, opts?: { tripDay?: DateStr | null; stock?: StockItem[]; freezerGrams?: number;
-  keep?: Keep; from?: DateStr; timeLimits?: WeekInput['timeLimits']; cookDays?: number; meatDinners?: WeekInput['meatDinners'] }): Problem[];
+  open?: WeekPlan[]; today?: DateStr; keep?: Keep; from?: DateStr; timeLimits?: WeekInput['timeLimits']; cookDays?: number; meatDinners?: WeekInput['meatDinners'] }): Problem[];
                                // later trip: fresh from that day; null = no trip, all must be covered; stock = what is at home counts
+                               // open, today: as in WeekInput; needed as soon as another plan has uncooked batches, or the freezer
+                               // limit is checked without that week's last dinner
                                // keep, from: as for setPortions; what only they cause is a warning. timeLimits, cookDays: checked only if given
 buildWeek(input: WeekInput): { plan: WeekPlan } | { impossible: Problem[]; proven: boolean; closest: WeekPlan; problems: Problem[] };
                                // closest is always usable; problems are its own, every relaxation included; impossible says why
 setPortions(plan, people, recipes, ingredients, opts?: { keep?: Keep; from?: DateStr }): { plan: WeekPlan; problems: Problem[] };
-eatOut(plan, who: Id[], date, slots: Slot[], as: 'eatenOut' | 'skipped', kcalAssumed: Record<string, number>, ctx: WeekInput & { today: DateStr; bought: boolean; open?: WeekPlan[] }):
+eatOut(plan, who: Id[], date, slots: Slot[], as: 'eatenOut' | 'skipped', kcalAssumed: Record<string, number>, ctx: WeekInput & { bought: boolean }):
   { options: { plan: WeekPlan; move: 'later' | 'freeze' | 'drop' | 'smaller'; problems: Problem[];
     freeze?: { stockId: Id; grams: number }[] }[] };   // with move `freeze` the dish leaves the week, so nothing is reserved.
-                               // ctx.stock is the whole stock, unlike WeekInput.stock in buildWeek: food of the plans in ctx.open is subtracted
+                               // ctx.stock is the whole stock, as in buildWeek: food of the plans in ctx.open is subtracted
                                // inside. ctx.freezerGrams is what is left of this week's limit;   // best first
 createPortioner(people, recipes, ingredients): { solve(plan, opts?): { plan: WeekPlan; problems: Problem[] } };
 allocate(plan, stock, recipes, ingredients, today, opts?: { open?: WeekPlan[]; batchId?: Id; freezerGrams?: number }):   // which stock serves which meal; freezes no more than freezerGrams
@@ -268,7 +273,8 @@ allocate(plan, stock, recipes, ingredients, today, opts?: { open?: WeekPlan[]; b
   { uses: { stockId; ingredientId; batchId; date; grams; freeze?: true }[]; free: StockItem[]; needs: Need[]; later: Need[] };
                                // later = raw garnishes and other food that neither keeps nor fits the freezer: buy on the last open day before the use, or leave out;
                                // also food for dinner on the next regular shopping day, bought on that trip and shown on the next week's list
-                               // freeze = freeze before it expires, thaw for this use; so it is not bought again; never for items eaten `raw`
+                               // freeze = freeze before it expires, thaw for this use; so it is not bought again; never for items eaten `raw`.
+                               // Dividing a pack for the freezer opens it: the rest lasts only keepsDays.opened. `refill` comes from one plan only, the next to be shopped for
 needs(...same): Need[];                                                           // = allocate(...).needs
 defaultPlace(ingredient, opened): StockItem['place'];   recipeLabels(recipe, ingredients): Label[];
 fitFor(recipe, person, ingredients): { fits: boolean; without: Id[]; because: { ingredientId?: Id; label?: Label }[] };
@@ -280,8 +286,9 @@ allowedFor(recipe, person, ingredients): boolean;                               
 toPacks(needs, packsFor, { ingredients, shoppingDay }): { items: ListItem[]; leftovers: StockItem[] };
 freezerSpace(ingredient, grams): number;   // room a food takes, in grams of compact food; every sum against freezerGrams uses it
 stockAfterShopping(items, stock, ingredients, today): StockItem[];
-stockAfterCooking(plan, batchId, stock, recipes, ingredients, today): StockItem[];
-weekStartOf(date, weekday): DateStr;   shopOpen(date, region): boolean;   shoppingDayFor(weekStart, weekday, region): DateStr;   // Sundays and public holidays
+stockAfterCooking(plan, batchId, stock, recipes, ingredients, today, opts: { open: WeekPlan[] }): StockItem[];   // open is required, [] if there is no other plan
+weekStartOf(date, weekday): DateStr;   shopOpen(date, region): boolean;   shoppingDayFor(weekStart, weekday, region): DateStr;   // Sundays and public holidays;
+                               // region: one of REGIONS or null; anything else throws
 plateGrams(netGrams, shares: { mealKey: string; share: number }[]): Record<string, number>;   // called once per group
 // WP5
 // Repetition limits (WP4, limits.ts; buildWeek, solve, validateWeek and WP9's fast score use the same ones): a dinner recipe has one
