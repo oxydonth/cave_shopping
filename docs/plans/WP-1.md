@@ -165,8 +165,8 @@ Triggers: `pull_request`, `push` to `main`, `workflow_call` with input `full` (r
 | `quick` | `format:check`, `lint`, `typecheck` | 2 | 5 |
 | `unit` | `test`, `test:privacy`; see long tests below | 2–3, full 5–10 | 5 on pull requests, else 15 |
 | `build` | Both builds, server build, `test:build` | 2 | 5 |
-| `e2e` | Builds itself; Chromium projects | 4–6 | 8 |
-| `e2e-webkit` | `main` and release only | 5–7 | 12 |
+| `e2e` | Two halves; each builds itself; Chromium projects | 3–5 | 8 |
+| `e2e-webkit` | Two halves; `main` and release only | 4–5 | 12 |
 | `screens` | Matrix `en`, `de`, `fa` (`SCREEN_LANG`), `test:screens --if-present` (WP14), interface changes only | 3–5 | 8 |
 | `db` | `test:db` with PGlite and PostgreSQL 17 | 2–3 | 8 |
 
