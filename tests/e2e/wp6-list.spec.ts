@@ -191,6 +191,8 @@ test('the stock-up list and "Add to this trip" fit a narrow phone', async ({ pag
   await page.getByRole('radio', { name: 'Stock-up (1)' }).check({ force: true });
   await shot(page, 'stockup-320');
   expect.soft(await sizes(page), 'stock-up').toEqual([]);
+  // The button must not squeeze the name.
+  expect.soft((await page.locator('main li label').first().boundingBox())!.width).toBeGreaterThan(200);
   expect.soft(await accessibility(page), 'stock-up').toEqual([]);
   await page.getByRole('button', { name: 'Add to this trip' }).click();
   await expect(page.getByRole('radio', { name: /Stock-up/ })).toBeHidden();

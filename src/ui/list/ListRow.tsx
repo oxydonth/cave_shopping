@@ -54,7 +54,6 @@ export function ListRow({
       }
       end={
         <>
-          {onTake && <Button onClick={onTake}>{t('ui.list.toTrip')}</Button>}
           <Button
             variant="quiet"
             aria-label={t('ui.list.more', { name: plainName(item, ingredient) })}
@@ -62,6 +61,11 @@ export function ListRow({
           >
             ⋯
           </Button>
+          {onTake && (
+            <div className={styles.take}>
+              <Button onClick={onTake}>{t('ui.list.toTrip')}</Button>
+            </div>
+          )}
         </>
       }
     />

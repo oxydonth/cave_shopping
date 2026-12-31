@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ListItem } from '../../domain/types.ts';
+import { rowId } from '../../sync/ids.ts';
 import { createFakePort, FAKE_TODAY, type FakePort, type Scenario } from '../fake/index.tsx';
 import { hideBar } from '../base/index.ts';
 import { newId, PortProvider } from '../port.ts';
@@ -222,6 +223,21 @@ describe('the list', () => {
     // Undo: back in the trolley, as before "Done shopping".
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     expect(trolleyButton().textContent).toContain('In the trolley (2)');
+  });
+
+  it('asks for no shop while no shop is on', async () => {
+    const { port, user } = open();
+    const puts = port.getSnapshot().shops.map((shop) => ({
+      table: 'chains' as const,
+      id: rowId('chains', { slug: shop.chain }),
+      patch: { enabled: false },
+    }));
+    await act(() => port.dispatch({ opId: 'off', kind: 'rows', puts }));
+    expect(port.getSnapshot().shops.some((s) => s.isOn)).toBe(false);
+    await user.click(box(/Möhren/));
+    await user.click(screen.getByRole('button', { name: 'Done shopping (1)' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(port.changes.at(-1)).toMatchObject({ kind: 'finishShopping', items: [{ chain: null }] });
   });
 
   it('asks nothing when the rows have their shops, and shows one section per shop', async () => {
