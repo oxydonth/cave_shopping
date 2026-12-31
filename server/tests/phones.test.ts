@@ -1,6 +1,7 @@
 // privacy: sample-data
 // Two phones with the real engine and store, against the real service and SQL.
 import 'fake-indexeddb/auto';
+import { openDB } from 'idb';
 import { request } from 'node:http';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
@@ -16,6 +17,7 @@ import { LIMITS } from '../app/server.ts';
 import { SEND_TIMEOUT } from '../app/service.ts';
 import { mergeRow, type StoredRow } from '../../src/sync/merge.ts';
 import { AHEAD_MS, newDevice } from '../../src/sync/stamp.ts';
+import { STORE_VERSION } from '../../src/sync/store-version.ts';
 import { openStore, type Store } from '../../src/sync/store.ts';
 import { groupsOf, type TableName } from '../../src/sync/tables.ts';
 import type { Tx } from '../../src/sync/tx.ts';
@@ -292,6 +294,70 @@ describe('a phone and the live stream', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+// A newer app -------------------------------------------------------------------
+
+describe('a phone whose store a newer app has used', () => {
+  const pot = (name: string) => (tx: Tx) => void tx.put('pots', newId(), { name });
+
+  it('says that the app must be loaded again, and loses nothing', async () => {
+    const s = await serve();
+    let opened = 0;
+    let closed = 0;
+    const listen: Listen = () => {
+      opened++;
+      return () => void closed++;
+    };
+    const a = await device(s, 'person-a', { listen });
+    a.engine.start(new EventTarget() as unknown as Window);
+    await vi.waitFor(() => expect(a.engine.state().server).toBe('ok'));
+    a.online = false;
+    await edit(a, pot('unsent'));
+    const app = await openDB(a.database, STORE_VERSION + 1);
+    expect(a.engine.state().server).toBe('upgrade');
+    expect([a.engine.state().account, opened, closed]).toEqual(['in', 1, 1]);
+    // What was read stays on the screen, and nothing more is taken or sent.
+    expect(a.engine.snapshot().pots.map((p) => p.name)).toContain('unsent');
+    await expect(edit(a, pot('later'))).rejects.toMatchObject({ name: 'VersionError' });
+    a.online = true;
+    a.calls.length = 0;
+    await a.engine.sync();
+    expect(a.calls).toEqual([]);
+    await expect(a.engine.forget()).rejects.toThrow('Not erased');
+    const kept = (await app.getAll('rows')) as { dirty: boolean; row: { name?: string } }[];
+    expect(kept.filter((r) => r.dirty).map((r) => r.row.name)).toEqual(['unsent']);
+    app.close();
+  });
+
+  it('tells the screens at once, also where nothing else happens', async () => {
+    const s = await serve();
+    const a = await device(s);
+    const told: string[] = [];
+    a.engine.onState((state) => told.push(state.server));
+    const app = await openDB(a.database, STORE_VERSION + 1);
+    expect(told).toEqual(['upgrade']);
+    app.close();
+  });
+
+  it('says so from the start where the older app is started after it', async () => {
+    const s = await serve();
+    const a = await device(s);
+    a.engine.close();
+    const app = await openDB(a.database, STORE_VERSION + 1);
+    const before = await app.getAll('rows');
+    const old = await appOn(s, a.database, a.from, 'person-a', { release: 'older' });
+    expect(old.engine.state().server).toBe('upgrade');
+    await old.engine.sync();
+    expect(old.calls).toEqual([]);
+    await expect(edit(old, pot('new'))).rejects.toMatchObject({ name: 'VersionError' });
+    // Nothing holds it open now, so that it could be deleted.
+    app.close();
+    await expect(old.engine.forget()).rejects.toThrow('Not erased');
+    const after = await openDB(a.database);
+    expect(await after.getAll('rows')).toEqual(before);
+    after.close();
   });
 });
 

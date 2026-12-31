@@ -85,6 +85,12 @@ export interface Store {
    * that fails too: then entries may still be in it.
    */
   destroy(): Promise<void>;
+  /**
+   * A newer app has used the database: this one must be loaded again. It touches
+   * nothing of it any more, and every change fails with `VersionError`.
+   */
+  readonly outdated: boolean;
+  onOutdated(cb: () => void): void;
   /** Reads what another tab stored meanwhile; true if it had stored anything. */
   look(): Promise<boolean>;
   /** Tells other tabs that who is signed in, or what may be kept, has changed. */
@@ -107,14 +113,17 @@ export function upgradeStore(db: IDBPDatabase, from: number): void {
   }
 }
 
-/** `gone`: another tab wants it closed, to upgrade or delete it. */
-export function openDatabase(name: string = STORE_NAME, gone?: () => void): Promise<IDBPDatabase> {
+/** `gone`: another tab wants it closed, to delete it or, where `newer`, to upgrade it. */
+export function openDatabase(
+  name: string = STORE_NAME,
+  gone?: (newer: boolean) => void,
+): Promise<IDBPDatabase> {
   return openDB(name, STORE_VERSION, {
     upgrade: (db, from) => upgradeStore(db, from),
     // A newer app in another tab wants to upgrade, or one signs out: make way.
-    blocking(_, __, event) {
+    blocking(_, wanted, event) {
       (event.target as IDBDatabase).close();
-      gone?.();
+      gone?.(wanted !== null);
     },
   });
 }
@@ -135,10 +144,7 @@ const fresh = (device: string): Meta => ({
 /** How long the database may take to open. */
 export const OPEN_LIMIT = 10 * 1000;
 
-/**
- * Fails with `VersionError` if a newer app has used the store: then nothing is
- * changed, and the app asks for a reload.
- */
+/** Where a newer app has used the database, the store is `outdated` and holds nothing. */
 export async function openStore(
   device: () => string,
   name: string = STORE_NAME,
@@ -148,9 +154,17 @@ export async function openStore(
   let db: IDBPDatabase | null = null;
   /** The number of changes the memory has seen; -1: read it all again. */
   let version = -1;
-  function dropped() {
+  let outdated = false;
+  const told = new Set<() => void>();
+  function outdate() {
+    if (outdated) return;
+    outdated = true;
+    for (const cb of told) cb();
+  }
+  function dropped(newer = false) {
     db = null;
     version = -1;
+    if (newer) outdate();
   }
   let opening: Promise<IDBPDatabase> | null = null;
   /** A delete that another connection holds up: it goes through once that one closes. */
@@ -158,9 +172,16 @@ export async function openStore(
 
   /** An opening that waits behind such a delete is given up, so that nothing hangs. */
   async function opened(): Promise<IDBPDatabase> {
+    if (outdated) throw new DOMException('A newer app has used the store', 'VersionError');
     if (held) throw new Error('The database is still in use');
     opening ??= openDatabase(name, dropped)
-      .then((made) => (db = made))
+      .then(
+        (made) => (db = made),
+        (error: unknown) => {
+          if ((error as Error).name === 'VersionError') outdate();
+          throw error;
+        },
+      )
       .finally(() => (opening = null));
     let late: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -174,7 +195,9 @@ export async function openStore(
       clearTimeout(late);
     }
   }
-  await opened();
+  await opened().catch((error: unknown) => {
+    if (!outdated) throw error;
+  });
   const contents: Contents = {
     records: new Map(),
     tables: new Map(),
@@ -331,6 +354,8 @@ export async function openStore(
     const turn = last.then(async () => {
       // Asked for again, it would wait behind the first delete for good.
       if (held) throw new Error('The database is still in use');
+      // What a newer app keeps in it is not this one's to delete.
+      if (outdated) throw new Error('A newer app has used the store');
       db?.close();
       dropped();
       // A tab that stays open would keep it for good: that too is a failure.
@@ -350,12 +375,16 @@ export async function openStore(
     return turn;
   };
 
-  await change(() => {});
+  if (!outdated) await change(() => {});
   const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(name) : null;
   return {
     contents,
     change,
     destroy,
+    get outdated() {
+      return outdated;
+    },
+    onOutdated: (cb) => void told.add(cb),
     look,
     announce: () => channel?.postMessage(null),
     onAnnounced: (cb) => channel?.addEventListener('message', () => cb()),

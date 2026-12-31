@@ -62,11 +62,36 @@ describe('the store', () => {
     first.close();
     const newer = await openDB(name, STORE_VERSION + 1, {});
     newer.close();
-    await expect(openStore(device, name)).rejects.toMatchObject({ name: 'VersionError' });
+    const old = await openStore(device, name);
+    expect(old.outdated).toBe(true);
+    expect(ids(old)).toEqual([]);
+    await expect(add(old, 'two')).rejects.toMatchObject({ name: 'VersionError' });
+    await expect(old.look()).rejects.toMatchObject({ name: 'VersionError' });
+    // Nor deleted: what is in it is the newer app's.
+    await expect(old.destroy()).rejects.toThrow('newer app');
+    old.close();
     const still = await openDB(name);
     expect((await still.getAll('rows')).length).toBe(1);
     expect(still.version).toBe(STORE_VERSION + 1);
     still.close();
+  });
+
+  it('makes way for a newer app in another tab, and says so', async () => {
+    const name = fresh();
+    const store = await openStore(device, name);
+    await add(store, 'one');
+    let told = 0;
+    store.onOutdated(() => told++);
+    const newer = await openDB(name, STORE_VERSION + 1, {
+      upgrade: (db, from) => upgradeStore(db, from),
+    });
+    expect([store.outdated, told]).toEqual([true, 1]);
+    await expect(add(store, 'two')).rejects.toMatchObject({ name: 'VersionError' });
+    // What was read stays to be shown.
+    expect(ids(store)).toEqual(['one']);
+    expect((await newer.getAll('rows')).length).toBe(1);
+    newer.close();
+    store.close();
   });
 
   it('shows one tab what another has changed, with the next change', async () => {

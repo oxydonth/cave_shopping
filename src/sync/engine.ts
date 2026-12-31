@@ -125,7 +125,7 @@ export async function createEngine(options: EngineOptions) {
   }
   seeAll();
 
-  if (release !== undefined && release !== meta().release) {
+  if (release !== undefined && release !== meta().release && !store.outdated) {
     await store.change((draft) => {
       for (const { table, id } of [...contents.rejected.values()]) draft.accept(table, id);
       draft.meta({ release });
@@ -159,7 +159,7 @@ export async function createEngine(options: EngineOptions) {
     options.listen &&
     createLive(
       options.listen,
-      () => stop !== null && seen() && ours() && meta().account === 'in',
+      () => stop !== null && seen() && ours() && meta().account === 'in' && !store.outdated,
       () => later(0),
     );
 
@@ -189,7 +189,8 @@ export async function createEngine(options: EngineOptions) {
       notices: here ? notices : [],
       planConflicts: planConflicts(view()),
       overruled: here ? [...overruled] : [],
-      server: here ? server : 'ok',
+      // Before anything else: the app must be loaded again.
+      server: store.outdated ? 'upgrade' : here ? server : 'ok',
     };
   };
   let state = readState();
@@ -273,6 +274,7 @@ export async function createEngine(options: EngineOptions) {
     return changed;
   }
 
+  store.onOutdated(() => refresh());
   store.onAnnounced(() => {
     // The database may be closing: then there is nothing left to show.
     void store.look().then(
@@ -602,7 +604,7 @@ export async function createEngine(options: EngineOptions) {
   }
 
   async function oneSync(): Promise<void> {
-    if (leaving) return;
+    if (leaving || store.outdated) return;
     // As the store has it now: a tab that was not told may be ours again.
     if (await store.look()) refresh();
     if (!ours() || meta().account !== 'in') return;
@@ -657,7 +659,10 @@ export async function createEngine(options: EngineOptions) {
     const rounds = async () => {
       do {
         again = false;
-        working = oneSync();
+        working = oneSync().catch((error: unknown) => {
+          // Where a newer app took the store over, the state says it.
+          if (!store.outdated) throw error;
+        });
         await working;
       } while (again);
     };
