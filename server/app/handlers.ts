@@ -237,8 +237,8 @@ export const pull: Handler = async (call) => {
 export const push: Handler = async (call) => {
   const body = read(call.body, { epoch: orNull(id), client: count, rows: list((row) => row), wipes });
   // Written out again for the database, which limits their number and takes each
-  // row on its own; what it
-  // cannot store, a NUL or half a character, stays written as it was.
+  // row on its own. What it cannot store, a NUL or half a character, stays written
+  // as it was.
   return {
     body: await asPerson<object>(call, 'select public.push($1, $2, $3, $4) as r', [
       body.epoch,
