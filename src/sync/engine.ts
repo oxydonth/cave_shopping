@@ -17,6 +17,8 @@ const MAX_ROWS = 500;
 const MAX_BYTES = 1_000_000;
 const RETRY_FIRST = 2 * 1000;
 const RETRY_MOST = 60 * 1000;
+/** A request without an answer would hold back every later sync, and a sign-out. */
+export const SEND_LIMIT = 30 * 1000;
 
 /** One request to the service; it rejects when the server is not reached. */
 export type Send = (path: string, body?: object) => Promise<{ status: number; body: unknown }>;
@@ -29,6 +31,8 @@ export interface EngineOptions {
   release?: string;
   /** Replaced by the tests, which break it on purpose. */
   merge?: typeof mergeRow;
+  /** `SEND_LIMIT`, shorter in tests. */
+  sendLimit?: number;
 }
 
 interface Head {
@@ -99,7 +103,7 @@ function overruledBy(record: RowRecord, server: StoredRow): boolean {
 }
 
 export async function createEngine(options: EngineOptions) {
-  const { store, send, now = Date.now, release, merge = mergeRow } = options;
+  const { store, send, now = Date.now, release, merge = mergeRow, sendLimit = SEND_LIMIT } = options;
   const { contents } = store;
   const clock = createClock(contents.meta.device, now);
   const meta = () => contents.meta;
@@ -356,10 +360,18 @@ export async function createEngine(options: EngineOptions) {
     if (await store.look()) refresh();
     if (!ours()) throw new Stop(null);
     let reply;
+    let late: ReturnType<typeof setTimeout> | undefined;
     try {
-      reply = await send(path, body?.());
-    } catch {
-      throw new Stop('offline');
+      reply = await Promise.race([
+        send(path, body?.()),
+        new Promise<never>((_, fail) => {
+          late = setTimeout(() => fail(new Stop('unreachable')), sendLimit);
+        }),
+      ]);
+    } catch (error) {
+      throw error instanceof Stop ? error : new Stop('offline');
+    } finally {
+      clearTimeout(late);
     }
     if (reply.status === 401) {
       await keep((draft) => draft.meta({ account: 'signInAgain' }));
@@ -557,6 +569,7 @@ export async function createEngine(options: EngineOptions) {
   }
 
   async function oneSync(): Promise<void> {
+    if (leaving) return;
     // As the store has it now: a tab that was not told may be ours again.
     if (await store.look()) refresh();
     if (!ours() || meta().account !== 'in') return;
@@ -600,6 +613,9 @@ export async function createEngine(options: EngineOptions) {
   // One round at a time, also across tabs; a call meanwhile asks for one more.
   let running: Promise<void> | null = null;
   let again = false;
+  /** The round of this tab that is under way, not one that waits for another tab's. */
+  let working: Promise<void> = Promise.resolve();
+  let leaving = false;
   function sync(): Promise<void> {
     if (running) {
       again = true;
@@ -608,7 +624,8 @@ export async function createEngine(options: EngineOptions) {
     const rounds = async () => {
       do {
         again = false;
-        await oneSync();
+        working = oneSync();
+        await working;
       } while (again);
     };
     running = alone(rounds).finally(() => {
@@ -656,6 +673,26 @@ export async function createEngine(options: EngineOptions) {
       stop = null;
     };
     soon();
+  }
+
+  /** Not what someone else has signed in meanwhile. */
+  const mayErase = () => meta().identity === null || ours();
+
+  async function eraseAll(): Promise<void> {
+    try {
+      await write((draft) => {
+        if (mayErase()) draft.clear();
+      }, true);
+    } catch {
+      if (!mayErase()) return;
+      // Not even that can be stored, as on a full phone: the whole database goes.
+      try {
+        await store.destroy();
+      } catch (also) {
+        throw new Error('Not erased', { cause: also });
+      }
+      store.announce();
+    }
   }
 
   return {
@@ -726,15 +763,19 @@ export async function createEngine(options: EngineOptions) {
       return !taken;
     },
 
-    /** After signing out or erasing: nothing of the account stays. */
+    /**
+     * After signing out or erasing: nothing of the account stays. Fails if it
+     * could not be erased. Other tabs are not waited for: every change of theirs
+     * asks first who is signed in.
+     */
     async forget(): Promise<void> {
-      await running?.catch(() => {});
-      await alone(() =>
-        write((draft) => {
-          // Not what someone else has signed in meanwhile.
-          if (meta().identity === null || ours()) draft.clear();
-        }, true),
-      );
+      leaving = true;
+      try {
+        await working.catch(() => {});
+        await eraseAll();
+      } finally {
+        leaving = false;
+      }
       server = 'ok';
       notices = [];
       wrongPerson = false;

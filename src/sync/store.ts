@@ -1,7 +1,7 @@
 // The phone's copy in IndexedDB, with the same rows in memory. Every change is one
 // transaction: an edit and the note that it is unsent are stored together or not
 // at all. Whoever changes the layout raises STORE_VERSION; upgrades keep `rows`.
-import { openDB, type IDBPDatabase, type IDBPTransaction } from 'idb';
+import { deleteDB, openDB, type IDBPDatabase, type IDBPTransaction } from 'idb';
 import type { StoredRow } from './merge.ts';
 import { STORE_VERSION } from './store-version.ts';
 import type { Change } from './tx.ts';
@@ -80,6 +80,11 @@ export interface Store {
   /** As of the last change; another tab's changes come with the next one. */
   readonly contents: Contents;
   change<T>(fn: (draft: Draft) => T): Promise<T>;
+  /**
+   * Deletes the whole database, where not even a change can be stored. Fails if
+   * that fails too: then entries may still be in it.
+   */
+  destroy(): Promise<void>;
   /** Reads what another tab stored meanwhile; true if it had stored anything. */
   look(): Promise<boolean>;
   /** Tells other tabs that who is signed in, or what may be kept, has changed. */
@@ -102,12 +107,14 @@ export function upgradeStore(db: IDBPDatabase, from: number): void {
   }
 }
 
-export function openDatabase(name: string = STORE_NAME): Promise<IDBPDatabase> {
+/** `gone`: another tab wants it closed, to upgrade or delete it. */
+export function openDatabase(name: string = STORE_NAME, gone?: () => void): Promise<IDBPDatabase> {
   return openDB(name, STORE_VERSION, {
     upgrade: (db, from) => upgradeStore(db, from),
-    // A newer app in another tab wants to upgrade: make way.
+    // A newer app in another tab wants to upgrade, or one signs out: make way.
     blocking(_, __, event) {
       (event.target as IDBDatabase).close();
+      gone?.();
     },
   });
 }
@@ -130,7 +137,16 @@ const fresh = (device: string): Meta => ({
  * changed, and the app asks for a reload.
  */
 export async function openStore(device: () => string, name: string = STORE_NAME): Promise<Store> {
-  const db = await openDatabase(name);
+  /** Null once closed for another tab: the next use opens it again. */
+  let db: IDBPDatabase | null = null;
+  /** The number of changes the memory has seen; -1: read it all again. */
+  let version = -1;
+  function dropped() {
+    db = null;
+    version = -1;
+  }
+  const opened = async () => (db = await openDatabase(name, dropped));
+  await opened();
   const contents: Contents = {
     records: new Map(),
     tables: new Map(),
@@ -138,8 +154,6 @@ export async function openStore(device: () => string, name: string = STORE_NAME)
     undo: [],
     meta: fresh(device()),
   };
-  /** The number of changes the memory has seen; -1: read it all again. */
-  let version = -1;
 
   function hold(record: RowRecord) {
     contents.records.set(keyOf(record.table, record.id), record);
@@ -160,8 +174,18 @@ export async function openStore(device: () => string, name: string = STORE_NAME)
     records.forEach(hold);
     contents.rejected = new Map(rejected.map((r) => [keyOf(r.table, r.id), r]));
     contents.undo = undo;
-    contents.meta = meta ?? contents.meta;
+    // None where the database was deleted and made anew.
+    contents.meta = meta ?? fresh(contents.meta.device);
     version = found;
+  }
+
+  /** As on a phone that was never signed in; the device keeps its letters. */
+  function empty() {
+    contents.records.clear();
+    contents.tables.clear();
+    contents.rejected.clear();
+    contents.undo = [];
+    contents.meta = fresh(contents.meta.device);
   }
 
   function draftOf(tx: Tx, waiting: Promise<unknown>[]): Draft {
@@ -207,11 +231,7 @@ export async function openStore(device: () => string, name: string = STORE_NAME)
         contents.meta = { ...contents.meta, ...patch };
       },
       clear() {
-        contents.records.clear();
-        contents.tables.clear();
-        contents.rejected.clear();
-        contents.undo = [];
-        contents.meta = fresh(contents.meta.device);
+        empty();
         waiting.push(rows.clear(), rejected.clear(), undo.clear());
       },
     };
@@ -219,7 +239,7 @@ export async function openStore(device: () => string, name: string = STORE_NAME)
   }
 
   async function run<T>(fn: (draft: Draft) => T): Promise<T> {
-    const tx = db.transaction([...STORES], 'readwrite');
+    const tx = (db ?? (await opened())).transaction([...STORES], 'readwrite');
     const done = tx.done;
     // Also if the transaction fails before anyone waits for it.
     done.catch(() => {});
@@ -248,7 +268,7 @@ export async function openStore(device: () => string, name: string = STORE_NAME)
   }
 
   async function reload(): Promise<boolean> {
-    const tx = db.transaction([...STORES]);
+    const tx = (db ?? (await opened())).transaction([...STORES]);
     const done = tx.done;
     done.catch(() => {});
     const found = ((await tx.objectStore('kv').get('version')) as number | undefined) ?? 0;
@@ -279,17 +299,33 @@ export async function openStore(device: () => string, name: string = STORE_NAME)
     return turn;
   };
 
+  const destroy = (): Promise<void> => {
+    const turn = last.then(async () => {
+      db?.close();
+      dropped();
+      // A tab that stays open would keep it for good: that too is a failure.
+      await new Promise<void>((done, failed) => {
+        const blocked = () => failed(new Error('The database is still in use'));
+        deleteDB(name, { blocked }).then(done, failed);
+      });
+      empty();
+    });
+    last = turn.catch(() => {});
+    return turn;
+  };
+
   await change(() => {});
   const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(name) : null;
   return {
     contents,
     change,
+    destroy,
     look,
     announce: () => channel?.postMessage(null),
     onAnnounced: (cb) => channel?.addEventListener('message', () => cb()),
     close: () => {
       channel?.close();
-      db.close();
+      db?.close();
     },
   };
 }

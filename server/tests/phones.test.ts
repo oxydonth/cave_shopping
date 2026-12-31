@@ -5,6 +5,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   createEngine,
   fromServer,
+  SEND_LIMIT,
   type Engine,
   type EngineOptions,
   type Send,
@@ -726,6 +727,113 @@ describe('what is done while a sync is under way', () => {
       true,
       false,
     ]);
+  });
+});
+
+/** As a phone whose storage takes nothing more. */
+const fullPhone = () =>
+  vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
+    throw new DOMException('no room', 'QuotaExceededError');
+  });
+
+// Signing out ----------------------------------------------------------------------------
+
+describe('signing out', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  /** One after another, as the browser's locks between tabs. */
+  function locks() {
+    let last: Promise<unknown> = Promise.resolve();
+    return {
+      request: (_: string, fn: () => Promise<unknown>) => {
+        const turn = last.then(fn);
+        last = turn.catch(() => {});
+        return turn;
+      },
+    };
+  }
+  /** A reply that does not come until the test lets it. */
+  function hang(d: Device) {
+    let answer = () => {};
+    d.during = () => new Promise<void>((done) => (answer = done));
+    return () => answer();
+  }
+  const twoTabs = async (s: Served) => {
+    const a = await device(s);
+    return [a, await appOn(s, a.database, a.from, 'person-a')] as const;
+  };
+
+  it('does not wait for another tab whose request gets no answer', async () => {
+    vi.stubGlobal('navigator', { locks: locks() });
+    const s = await serve();
+    const [a, tab] = await twoTabs(s);
+    tab.calls.length = 0;
+    const answer = hang(tab);
+    const round = tab.engine.sync();
+    await vi.waitFor(() => expect(tab.calls.length).toBe(1));
+    await a.engine.forget();
+    expect([...a.store.contents.records.keys()]).toEqual([]);
+    answer();
+    await round;
+  }, 10_000);
+
+  it('waits for a request of its own only so long', async () => {
+    expect(SEND_LIMIT).toBe(30_000);
+    const s = await serve();
+    const a = await device(s, 'person-a', { sendLimit: 2 * 1000 });
+    const answer = hang(a);
+    const round = a.engine.sync();
+    await a.engine.forget();
+    await round;
+    expect(a.engine.state().account).toBe('out');
+    expect([...a.store.contents.records.keys()]).toEqual([]);
+    answer();
+  }, 10_000);
+
+  it('says that the server does not answer where a request gets none', async () => {
+    const s = await serve();
+    const a = await device(s, 'person-a', { sendLimit: 2 * 1000 });
+    const answer = hang(a);
+    await a.engine.sync();
+    expect(a.engine.state().server).toBe('unreachable');
+    answer();
+  }, 10_000);
+
+  it('erases everything also where the phone is full', async () => {
+    const s = await serve();
+    const [a, tab] = await twoTabs(s);
+    expect(a.engine.snapshot().weight.length).toBeGreaterThan(0);
+    const put = fullPhone();
+    await a.engine.forget();
+    expect(a.engine.state().account).toBe('out');
+    expect(a.engine.snapshot()).toMatchObject({ me: null, weight: [], pots: [] });
+    put.mockRestore();
+    const again = await openStore(newDevice, a.database);
+    expect([...again.contents.records.keys()]).toEqual([]);
+    expect(again.contents.meta).toMatchObject({ account: 'out', identity: null });
+    again.close();
+    await tab.engine.sync();
+    expect(tab.engine.snapshot().weight).toEqual([]);
+    // And the phone can be signed in again.
+    expect(await a.signIn()).toBe(true);
+    await a.engine.sync();
+    expect(a.engine.snapshot().weight.length).toBeGreaterThan(0);
+  });
+
+  it('says so where the entries can not be erased at all', async () => {
+    const s = await serve();
+    const a = await device(s);
+    // A connection that does not make way keeps the database from being deleted.
+    const stuck = await new Promise<IDBDatabase>((done) => {
+      const asked = indexedDB.open(a.database);
+      asked.onsuccess = () => done(asked.result);
+    });
+    fullPhone();
+    await expect(a.engine.forget()).rejects.toThrow('Not erased');
+    stuck.close();
   });
 });
 
