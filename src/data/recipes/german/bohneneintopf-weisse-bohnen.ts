@@ -59,17 +59,14 @@ export default {
     },
   ],
   steps: [
-    'Peel the potatoes and carrots and cut them into small cubes. Dice the onion and crush the garlic.',
+    'Put a kettle of water on. Dice the onion and crush the garlic; peel the potatoes and carrots and cut them into cubes of 1 cm, so that they cook fast.',
     'Fry {onion} and {carrot} in {rapeseed-oil} for 3 minutes, add {garlic} and {tomato-paste} and fry for 1 minute.',
-    'Add {potato-waxy}, {bay-leaf}, {marjoram}, {salt} and hot water to just cover. Simmer covered for about 15 minutes until soft.',
-    'Add {white-beans-can}, rinsed, and simmer for 5 minutes. Crush a few potatoes to thicken.',
+    'Add {potato-waxy}, {bay-leaf}, {marjoram}, {salt} and boiling water to just cover. Simmer covered for about 12 minutes until soft.',
+    'Add {white-beans-can}, rinsed, for the last 5 minutes. Crush a few potatoes to thicken.',
     'Season with {wine-vinegar} and {black-pepper} and take out the bay leaf.',
     'Leftovers: fill shallow boxes and get them into the fridge within 2 hours, at 7 °C or colder. Until then or at the table, hot food stays at 60 °C or more. Reheat until steaming.',
   ],
-  minutes: {
-    active: 15,
-    total: 30,
-  },
+  minutes: { active: 15, total: 30 },
   leftovers: {
     days: 3,
     freezable: true,

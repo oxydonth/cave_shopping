@@ -93,14 +93,11 @@ export default {
     'Meanwhile fry {parsley}, {coriander-leaf}, {leek} and {spinach-frozen} in {rapeseed-oil:0.4} in a wide non-stick pan over low heat, stirring often, for about 25 minutes until very dark. Add {dried-fenugreek-leaf} for the last minute so that it does not burn.',
     'Add the herbs, the pierced limes and {kidney-beans-can}, rinsed, to the pot. Simmer covered on low heat for about 2 hours, until the meat falls apart; top up with water if needed. Season with {salt:0.5}. Lamb is the classic choice instead of beef.',
     'With less oil than usual, little collects on top: the sign that it is done is meat that falls apart and a thick, dark sauce.',
-    'Rinse {basmati-rice} until the water runs almost clear. About 45 minutes before the stew is ready, boil it in plenty of water with {salt:0.5} until soft outside but firm inside, then drain.',
+    'Rinse {basmati-rice} until the water runs almost clear. About 45 minutes before the stew is ready, boil it in plenty of water with {salt:0.5} (more to taste) until soft outside but firm inside, then drain.',
     'Put {rapeseed-oil:0.2} in the pot, heap the rice in, wrap the lid in a cloth and steam on the lowest heat for about 35 minutes. Divide the crust in the same way as the rice.',
     'Rice leftovers: never leave them in the pot. Spread them flat in a shallow box, into the fridge within 1 hour, eat within 24 hours and reheat only once, until steaming. To freeze, do it within that same hour. Stew: into the fridge within 2 hours; reheat until it simmers.',
   ],
-  minutes: {
-    active: 40,
-    total: 180,
-  },
+  minutes: { active: 40, total: 180 },
   leftovers: {
     days: 1,
     freezable: true,

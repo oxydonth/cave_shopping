@@ -54,15 +54,12 @@ export default {
     'Cut the onion into dice and the peppers into strips.',
     'Brown {beef-stewing} in cubes in {rapeseed-oil} in a heavy pot, in two batches, and take it out.',
     'Fry {onion} in the same pot for 10 minutes until soft, add {sweet-paprika}, {tomato-paste} and {caraway} and stir for a moment on low heat.',
-    'Return the meat, add hot water to just cover, {salt:0.75} and {black-pepper}, cover and simmer gently for 90 minutes.',
+    'Return the meat, add hot water to just cover, {salt:0.75} and {black-pepper}, cover and simmer gently for 110 minutes.',
     'Add {bell-pepper} and simmer for 20 minutes more, until the meat falls apart.',
-    'Boil {short-pasta} in salted water with {salt:0.25} as long as the pack says, drain and serve with the goulash.',
+    'Boil {short-pasta} in salted water with {salt:0.25} (more to taste) as long as the pack says, drain and serve with the goulash.',
     'Leftovers: fill shallow boxes and get them into the fridge within 2 hours, at 7 °C or colder. Until then or at the table, hot food stays at 60 °C or more. Reheat until steaming.',
   ],
-  minutes: {
-    active: 25,
-    total: 130,
-  },
+  minutes: { active: 30, total: 160 },
   leftovers: {
     days: 3,
     freezable: true,

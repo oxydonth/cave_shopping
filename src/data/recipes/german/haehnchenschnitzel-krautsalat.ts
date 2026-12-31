@@ -73,10 +73,7 @@ export default {
     'It is done when the centre has had 70 °C for 2 minutes, with no pink and clear juices. Serve with the potatoes and slaw.',
     'Leftovers: into shallow boxes and the fridge within 2 hours, at 7 °C or colder; hot food stays at 60 °C or more until then. Pack the slaw apart and eat it cold; reheat only the rest, until steaming.',
   ],
-  minutes: {
-    active: 30,
-    total: 45,
-  },
+  minutes: { active: 30, total: 45 },
   leftovers: {
     days: 2,
     freezable: true,

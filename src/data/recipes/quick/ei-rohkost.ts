@@ -45,10 +45,7 @@ export default {
     'Halve the eggs, season with {salt} and {black-pepper}.',
     'Keep unpeeled leftover eggs in the fridge, at 7 °C or colder, and eat by the next day.',
   ],
-  minutes: {
-    active: 12,
-    total: 12,
-  },
+  minutes: { active: 10, total: 20 },
   leftovers: {
     days: 1,
     freezable: false,

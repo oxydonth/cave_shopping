@@ -56,10 +56,7 @@ export default {
     'Put {gherkins} in a small bowl. Serve the potatoes, and at the table everyone takes egg and gherkins as they like.',
     'Leftovers: into shallow boxes and the fridge within 2 hours, at 7 °C or colder; hot food stays at 60 °C or more until then. Pack the gherkins apart and eat it cold; reheat only the rest, until steaming.',
   ],
-  minutes: {
-    active: 25,
-    total: 25,
-  },
+  minutes: { active: 30, total: 35 },
   leftovers: {
     days: 1,
     freezable: false,

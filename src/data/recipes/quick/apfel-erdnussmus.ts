@@ -20,10 +20,7 @@ export default {
     },
   ],
   steps: ['Cut {apple} into wedges and serve with {peanut-butter} for dipping.'],
-  minutes: {
-    active: 3,
-    total: 3,
-  },
+  minutes: { active: 3, total: 3 },
   leftovers: {
     days: 0,
     freezable: false,

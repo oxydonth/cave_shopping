@@ -51,10 +51,7 @@ export default {
     'Put {almonds} in a small bowl at the table; everyone takes what they like.',
     'Rice leftovers: never leave them in the pot. Spread them flat in a shallow box, into the fridge within 1 hour, eat within 24 hours and reheat only once, until steaming.',
   ],
-  minutes: {
-    active: 10,
-    total: 30,
-  },
+  minutes: { active: 10, total: 30 },
   leftovers: {
     days: 1,
     freezable: false,

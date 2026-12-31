@@ -51,10 +51,7 @@ export default {
     hours: 8,
     text: 'The evening before: boil the berries, cool them quickly and stir the oats. Leave both covered in the fridge overnight.',
   },
-  minutes: {
-    active: 10,
-    total: 10,
-  },
+  minutes: { active: 10, total: 10 },
   leftovers: {
     days: 2,
     freezable: false,

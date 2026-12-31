@@ -62,10 +62,7 @@ export default {
     'Lay the eggs on the bread.',
     'Put {tomato}, {gherkins} and {chives} in separate small bowls; everyone takes what they like at the table. Serve at once.',
   ],
-  minutes: {
-    active: 10,
-    total: 10,
-  },
+  minutes: { active: 15, total: 15 },
   leftovers: {
     days: 0,
     freezable: false,

@@ -61,10 +61,7 @@ export default {
     'Put {cucumber}, {tomato}, {radish}, {mint} and {walnuts} in separate small bowls; everyone takes what they like.',
     'Serve with {flatbread}, torn into pieces, to wrap the cheese in.',
   ],
-  minutes: {
-    active: 5,
-    total: 5,
-  },
+  minutes: { active: 5, total: 5 },
   leftovers: {
     days: 0,
     freezable: false,

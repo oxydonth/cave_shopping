@@ -51,10 +51,7 @@ export default {
     'Crack {egg} into the pan, stir gently and cook until the egg is set all the way through.',
     'Put {radish} in a small bowl at the table and serve the omelette from the pan with {flatbread}.',
   ],
-  minutes: {
-    active: 15,
-    total: 15,
-  },
+  minutes: { active: 20, total: 20 },
   leftovers: {
     days: 0,
     freezable: false,

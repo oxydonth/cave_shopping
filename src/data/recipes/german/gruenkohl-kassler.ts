@@ -55,10 +55,7 @@ export default {
     'Season the kale with {black-pepper} and {salt:0.5}. Put {mustard} in a small bowl at the table and serve the meat, sliced, with kale and potatoes.',
     'Leftovers: fill shallow boxes and get them into the fridge within 2 hours, at 7 °C or colder. Until then or at the table, hot food stays at 60 °C or more. Reheat until steaming.',
   ],
-  minutes: {
-    active: 15,
-    total: 60,
-  },
+  minutes: { active: 15, total: 60 },
   leftovers: {
     days: 3,
     freezable: true,

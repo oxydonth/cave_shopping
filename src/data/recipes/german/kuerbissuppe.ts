@@ -63,10 +63,7 @@ export default {
     'Put {sour-cream} in a small bowl and {mixed-rye-bread} on a plate; everyone takes what they like at the table.',
     'Leftovers: into shallow boxes and the fridge within 2 hours, at 7 °C or colder; hot food stays at 60 °C or more until then. Pack the sour cream apart and eat it cold; reheat only the rest, until steaming.',
   ],
-  minutes: {
-    active: 15,
-    total: 40,
-  },
+  minutes: { active: 15, total: 40 },
   leftovers: {
     days: 3,
     freezable: true,

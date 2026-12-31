@@ -35,10 +35,7 @@ export default {
     'Divide {yoghurt-3-5} between two bowls and drizzle with {honey}.',
     'Slice {banana} into its own small bowl and put {almonds} in another; everyone takes what they like.',
   ],
-  minutes: {
-    active: 5,
-    total: 5,
-  },
+  minutes: { active: 5, total: 5 },
   leftovers: {
     days: 0,
     freezable: false,

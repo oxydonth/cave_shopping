@@ -85,10 +85,7 @@ export default {
     'Simmer {kashk} with a little water in its own small pan for 5 minutes, stirring. Serve it in a small bowl at the table.',
     'Leftovers: cool the soup in shallow boxes and get it into the fridge within 2 hours, at 7 °C or colder. Keep hot food at 60 °C or more. Reheat until it bubbles. Heat leftover kashk again for 5 minutes.',
   ],
-  minutes: {
-    active: 35,
-    total: 90,
-  },
+  minutes: { active: 35, total: 90 },
   leftovers: {
     days: 2,
     freezable: false,

@@ -22,10 +22,7 @@ export default {
     },
   ],
   steps: ['Split {dates}, take out any stones and fill them with {walnuts}.'],
-  minutes: {
-    active: 3,
-    total: 3,
-  },
+  minutes: { active: 3, total: 3 },
   leftovers: {
     days: 0,
     freezable: false,

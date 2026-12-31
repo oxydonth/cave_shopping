@@ -67,10 +67,7 @@ export default {
     'Put {tomato} and {chives} in separate small bowls and {gherkins} in another; everyone takes what they like at the table.',
     'Leftovers: into shallow boxes and the fridge within 2 hours, at 7 °C or colder; hot food stays at 60 °C or more until then. Pack the tomato, chives and gherkins apart and eat it cold; reheat only the rest, until steaming.',
   ],
-  minutes: {
-    active: 20,
-    total: 25,
-  },
+  minutes: { active: 25, total: 30 },
   leftovers: {
     days: 1,
     freezable: false,

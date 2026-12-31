@@ -58,18 +58,15 @@ export default {
   ],
   steps: [
     'Slice the mushrooms and dice the onion. Cut the turkey into thin strips, with its own board and knife, and wash them and your hands. Do not wash the meat.',
+    'Put water on for the pasta with {salt:0.25} (more to taste), add {short-pasta} when it boils, cook as long as the pack says and drain.',
     'Fry {turkey-breast} in {rapeseed-oil:0.5} on high heat until browned, about 4 minutes, then take it out.',
     'Fry {onion} and {mushrooms} in {rapeseed-oil:0.5} for 6 minutes.',
     'Stir {cornstarch} into a cup of cold water, add with {mustard} and {sour-cream} and simmer for 2 minutes.',
     'Return the turkey, season with {salt:0.75} and {black-pepper} and simmer for 5 minutes, until the centre has had 70 °C for 2 minutes, with no pink and clear juices.',
-    'Boil {short-pasta} in salted water with {salt:0.25} as long as the pack says and drain.',
     'Put {parsley}, chopped, in a small bowl at the table; everyone takes what they like.',
     'Leftovers: fill shallow boxes and get them into the fridge within 2 hours, at 7 °C or colder. Until then or at the table, hot food stays at 60 °C or more. Reheat until steaming.',
   ],
-  minutes: {
-    active: 20,
-    total: 25,
-  },
+  minutes: { active: 25, total: 25 },
   leftovers: {
     days: 2,
     freezable: true,

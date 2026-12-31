@@ -71,10 +71,7 @@ export default {
     'Put {gherkins} and {chives} in separate small bowls and serve them with the egg at the table; everyone takes what they like.',
     'Keep the salad in a closed box in the fridge, at 7 °C or colder, and put it back within 2 hours after serving.',
   ],
-  minutes: {
-    active: 20,
-    total: 25,
-  },
+  minutes: { active: 20, total: 25 },
   leftovers: {
     days: 2,
     freezable: false,

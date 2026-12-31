@@ -58,10 +58,7 @@ export default {
     'Check that the chicken has had 70 °C in the centre for 2 minutes, with no pink and clear juices.',
     'Rice leftovers: never leave them in the pot. Spread them flat in a shallow box, into the fridge within 1 hour, eat within 24 hours and reheat only once, until steaming. To freeze, do it within that same hour. The chicken goes into the box with the rice.',
   ],
-  minutes: {
-    active: 20,
-    total: 30,
-  },
+  minutes: { active: 20, total: 35 },
   leftovers: {
     days: 1,
     freezable: true,

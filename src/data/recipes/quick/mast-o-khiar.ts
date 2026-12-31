@@ -41,10 +41,7 @@ export default {
     'Chill for a few minutes. Put {raisins} in a small bowl; everyone takes what they like.',
     'Keep covered in the fridge, at 7 °C or colder, and eat by the next day.',
   ],
-  minutes: {
-    active: 5,
-    total: 5,
-  },
+  minutes: { active: 5, total: 5 },
   leftovers: {
     days: 1,
     freezable: false,

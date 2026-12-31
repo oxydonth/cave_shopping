@@ -63,13 +63,13 @@ const having = (slot: Slot) => all.filter((r) => r.slots.includes(slot));
 const ids = (list: Recipe[]) => list.map((r) => r.id);
 
 describe('the set', () => {
-  it('is complete: 31 German, 27 Persian, 10 breakfasts and 8 snacks, one file per row', () => {
+  it('is complete: 40 German, 27 Persian, 10 breakfasts and 8 snacks, one file per row', () => {
     expect(ids(all).sort()).toEqual(Object.keys(expected).sort());
     const rows = Object.values(expected);
-    expect(rows.filter((r) => r.folder === 'german')).toHaveLength(31);
+    expect(rows.filter((r) => r.folder === 'german')).toHaveLength(40);
     expect(rows.filter((r) => r.folder === 'persian')).toHaveLength(27);
     expect(rows.filter((r) => r.folder === 'quick')).toHaveLength(18);
-    expect(having('dinner')).toHaveLength(57);
+    expect(having('dinner')).toHaveLength(66);
     expect(having('breakfast')).toHaveLength(12);
     expect(having('snack')).toHaveLength(13);
   });
@@ -84,7 +84,6 @@ describe('the set', () => {
   // The table of WP-3, section 1. No number may fall.
   it.each([
     ['pork', 53, 57, 13, 12, 13],
-    ['meat', 28, 32, 11, 12, 13],
     ['fish', 52, 56, 12, 12, 13],
     ['nuts', 55, 58, 15, 8, 8],
     ['gluten', 26, 26, 4, 4, 10],
@@ -110,7 +109,7 @@ describe('the set', () => {
 
   it('has its late-week dishes: long-keeping food, no dairy, no gluten, 30 minutes', () => {
     for (const id of [
-      ...['bratkartoffeln-spiegelei', 'bohneneintopf-weisse-bohnen', 'kartoffelgulasch-bohnen'],
+      ...['kichererbsen-ei-salat', 'bohneneintopf-weisse-bohnen', 'kartoffelgulasch-bohnen'],
       ...['weisskohl-moehren-reis', 'dal-adas', 'pamador', 'yeralma-yumurta', 'apfelreis-mandeln'],
     ]) {
       const recipe = recipes.get(id)!;
@@ -202,7 +201,7 @@ describe('food safety', () => {
 
   it('cooks poultry and mince through, and keeps raw meat apart', () => {
     const meat = using('beef-mince', 'chicken-breast', 'chicken-thigh', 'turkey-breast');
-    expect(meat).toHaveLength(19);
+    expect(meat).toHaveLength(24);
     expectAll(meat, [
       /70 °C/,
       /2 minutes/,

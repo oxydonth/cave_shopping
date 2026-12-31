@@ -35,10 +35,7 @@ export default {
     'Put {jam} in a small bowl at the table; everyone takes what they like.',
     'Cut {apple} into wedges and put them in their own bowl beside it.',
   ],
-  minutes: {
-    active: 5,
-    total: 5,
-  },
+  minutes: { active: 5, total: 5 },
   leftovers: {
     days: 0,
     freezable: false,

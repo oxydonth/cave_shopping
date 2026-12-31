@@ -58,10 +58,7 @@ export default {
     'It is done when the centre of the thickest piece has had 70 °C for 2 minutes, with no pink and clear juices.',
     'Leftovers: fill shallow boxes and get them into the fridge within 2 hours, at 7 °C or colder. Until then or at the table, hot food stays at 60 °C or more. Reheat until steaming.',
   ],
-  minutes: {
-    active: 15,
-    total: 60,
-  },
+  minutes: { active: 15, total: 60 },
   leftovers: {
     days: 2,
     freezable: false,

@@ -25,10 +25,7 @@ export default {
     },
   ],
   steps: ['Blend {milk-1-5}, {banana} and {cocoa} until smooth. Drink cold, straight away.'],
-  minutes: {
-    active: 5,
-    total: 5,
-  },
+  minutes: { active: 5, total: 5 },
   leftovers: {
     days: 0,
     freezable: false,

@@ -47,10 +47,7 @@ export default {
     'Slice {banana} into a small bowl and put {pumpkin-seeds} in another; everyone takes what they like.',
     'Serve the cooled berries in their own bowl beside the quark; everyone takes what they like. Eat soon; if it is for tomorrow, keep quark and berries covered in the fridge.',
   ],
-  minutes: {
-    active: 10,
-    total: 10,
-  },
+  minutes: { active: 15, total: 15 },
   leftovers: {
     days: 1,
     freezable: false,

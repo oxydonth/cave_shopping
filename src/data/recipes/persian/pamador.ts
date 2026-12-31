@@ -57,17 +57,14 @@ export default {
     },
   ],
   steps: [
-    'Rinse {basmati-rice}, put it in a pot with {salt:0.25} and water one finger width above it, boil until the water has sunk in, then cover tightly and cook on the lowest heat for 20 to 25 minutes.',
+    'Rinse {basmati-rice}, put it in a pot with {salt:0.25} (more to taste) and water one finger width above it, boil until the water has sunk in, then cover tightly and cook on the lowest heat for 20 to 25 minutes.',
     'Slice {garlic} and fry it gently in {rapeseed-oil} until pale golden. Add {turmeric} and {tomato-paste} and fry for 1 minute.',
     'Add {chopped-tomatoes}, {salt:0.75} and {black-pepper} and simmer for about 12 minutes until thick.',
     'Make hollows, break in {egg}, cover and cook on low heat until the eggs are set all the way through.',
     'Serve the eggs and tomatoes with the rice.',
     'Rice leftovers: never leave them in the pot. Spread them flat in a shallow box, into the fridge within 1 hour, eat within 24 hours and reheat only once, until steaming. Chill the tomato and eggs within 2 hours; reheat until steaming.',
   ],
-  minutes: {
-    active: 15,
-    total: 30,
-  },
+  minutes: { active: 15, total: 30 },
   leftovers: {
     days: 1,
     freezable: false,

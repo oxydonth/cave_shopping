@@ -62,10 +62,7 @@ export default {
     'Drain {tuna-can}, add it to the sauce and simmer for 2 minutes. Serve over the pasta.',
     'Leftovers: fill shallow boxes and get them into the fridge within 2 hours, at 7 °C or colder. Until then or at the table, hot food stays at 60 °C or more. Reheat until steaming.',
   ],
-  minutes: {
-    active: 15,
-    total: 25,
-  },
+  minutes: { active: 15, total: 25 },
   leftovers: {
     days: 2,
     freezable: true,

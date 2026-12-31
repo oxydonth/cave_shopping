@@ -80,10 +80,7 @@ export default {
     'Put {mixed-rye-bread} on a plate at the table; everyone takes what they like.',
     'Leftovers: fill shallow boxes and get them into the fridge within 2 hours, at 7 °C or colder. Until then or at the table, hot food stays at 60 °C or more. Reheat until steaming.',
   ],
-  minutes: {
-    active: 20,
-    total: 50,
-  },
+  minutes: { active: 20, total: 50 },
   leftovers: {
     days: 3,
     freezable: true,

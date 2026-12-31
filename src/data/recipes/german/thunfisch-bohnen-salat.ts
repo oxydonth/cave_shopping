@@ -73,10 +73,7 @@ export default {
     'Serve the salad with {mixed-rye-bread} on a plate beside it.',
     'Keep leftovers, packed apart from the fresh toppings, in closed boxes in the fridge at 7 °C or colder, and put them in within 2 hours.',
   ],
-  minutes: {
-    active: 15,
-    total: 15,
-  },
+  minutes: { active: 15, total: 15 },
   leftovers: {
     days: 1,
     freezable: false,

@@ -51,10 +51,7 @@ export default {
     'Cut {kohlrabi} and {bell-pepper} into sticks and put them in separate small bowls; everyone takes what they like.',
     'Keep the quark and vegetables covered in the fridge, at 7 °C or colder, and eat by the next day.',
   ],
-  minutes: {
-    active: 10,
-    total: 10,
-  },
+  minutes: { active: 10, total: 10 },
   leftovers: {
     days: 1,
     freezable: false,

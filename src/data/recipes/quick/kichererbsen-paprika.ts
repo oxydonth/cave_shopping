@@ -36,10 +36,7 @@ export default {
     'Roast for about 30 minutes, shaking once, until golden and crisp.',
     'Cool on the tray. Keep leftovers in a box in the fridge, put in within 2 hours, and eat by the next day; they soften.',
   ],
-  minutes: {
-    active: 5,
-    total: 35,
-  },
+  minutes: { active: 5, total: 35 },
   leftovers: {
     days: 1,
     freezable: false,

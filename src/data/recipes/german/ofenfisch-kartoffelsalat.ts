@@ -71,10 +71,7 @@ export default {
     'Put {dill} in a small bowl at the table; everyone takes what they like. Serve the fish with the salad.',
     'Leftovers: into shallow boxes and the fridge within 2 hours, at 7 °C or colder; hot food stays at 60 °C or more until then. Pack the cucumber salad and dill apart and eat it cold; reheat only the rest, until steaming.',
   ],
-  minutes: {
-    active: 25,
-    total: 45,
-  },
+  minutes: { active: 25, total: 45 },
   leftovers: {
     days: 1,
     freezable: false,

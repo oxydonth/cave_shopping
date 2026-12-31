@@ -43,10 +43,7 @@ export default {
     'Grate or slice {apple} into its own bowl and put {walnuts} in another; everyone takes what they like.',
     'Pour the porridge into two bowls and drizzle with {honey}.',
   ],
-  minutes: {
-    active: 10,
-    total: 10,
-  },
+  minutes: { active: 10, total: 10 },
   leftovers: {
     days: 0,
     freezable: false,

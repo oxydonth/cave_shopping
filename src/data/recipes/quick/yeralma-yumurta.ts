@@ -42,10 +42,7 @@ export default {
     'Drizzle with {rapeseed-oil} and season with {dried-mint}, {black-pepper} and {salt:0.5}. Butter is the classic choice instead of oil.',
     'Keep leftover potatoes and eggs in a closed box in the fridge, put in within 2 hours, at 7 °C or colder.',
   ],
-  minutes: {
-    active: 10,
-    total: 25,
-  },
+  minutes: { active: 10, total: 30 },
   leftovers: {
     days: 1,
     freezable: false,

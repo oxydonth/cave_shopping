@@ -49,6 +49,10 @@ export default {
       grams: 8,
     },
     {
+      ingredientId: 'wine-vinegar',
+      grams: 10,
+    },
+    {
       ingredientId: 'salt',
       grams: 4,
     },
@@ -62,13 +66,10 @@ export default {
     'Boil {egg} for 10 minutes, until set all the way through. Cool under cold water and peel.',
     'Melt {butter} in a pan. Stir {cornstarch} into a little of the cold milk, then pour it with the rest of the {milk-1-5} onto the butter and simmer for 2 minutes, stirring.',
     'Take the sauce off the stove, whisk in {mustard}, {salt:0.75}, {black-pepper} and the juice of {lemon}, and lay in the halved eggs.',
-    'Put {lettuce} in a bowl at the table, with {rapeseed-oil} beside it in a small jug. Serve the eggs and sauce over the potatoes.',
+    'Put {lettuce} in a bowl at the table, with {rapeseed-oil} and {wine-vinegar} beside it in small jugs. Serve the eggs and sauce over the potatoes.',
     'Leftovers: into shallow boxes and the fridge within 2 hours, at 7 °C or colder; hot food stays at 60 °C or more until then. Pack the lettuce apart and eat it cold; reheat only the rest, until steaming.',
   ],
-  minutes: {
-    active: 20,
-    total: 25,
-  },
+  minutes: { active: 25, total: 30 },
   leftovers: {
     days: 1,
     freezable: false,

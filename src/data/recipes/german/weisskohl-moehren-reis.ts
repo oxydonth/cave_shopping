@@ -52,17 +52,15 @@ export default {
     },
   ],
   steps: [
-    'Cut the cabbage into fine strips, grate the carrots and dice the onion.',
-    'Fry {onion}, {white-cabbage} and {carrot} in {rapeseed-oil:0.75} in a wide lidded pan for 7 minutes, until lightly browned.',
-    'Add {parboiled-rice}, {sweet-paprika}, {caraway}, {salt}, {black-pepper} and water one finger width above. Cover and cook on low heat for about 20 minutes until the rice is soft.',
+    'Put a kettle of water on. Boil {parboiled-rice} with {salt:0.25} (more to taste) as long as the pack says, about 18 minutes, then drain.',
+    'Meanwhile dice the onion, cut the cabbage into fine strips and grate the carrots.',
+    'Fry {onion}, {white-cabbage} and {carrot} in {rapeseed-oil:0.75} in a wide pan for about 10 minutes, until soft and lightly browned.',
+    'Stir in the rice with {sweet-paprika}, {caraway}, {salt:0.75} and {black-pepper}.',
     'In a second pan fry {egg} in {rapeseed-oil:0.25}, covered, until set all the way through, and put them on a plate at the table.',
     'Serve the rice; everyone takes an egg if they like.',
     'Rice leftovers: never leave them in the pot. Spread them flat in a shallow box, into the fridge within 1 hour, eat within 24 hours and reheat only once, until steaming. Chill the eggs too and eat them the next day.',
   ],
-  minutes: {
-    active: 20,
-    total: 30,
-  },
+  minutes: { active: 20, total: 30 },
   leftovers: {
     days: 1,
     freezable: false,

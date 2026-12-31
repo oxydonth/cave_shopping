@@ -55,15 +55,12 @@ export default {
     },
   ],
   steps: [
-    'Rinse {brown-lentils-dry}. Fry {onion} in {rapeseed-oil} until golden, then add {turmeric}, {cumin} and {tomato-paste} for 1 minute.',
+    'Rinse {brown-lentils-dry}. Fry {onion}, chopped, in {rapeseed-oil} until golden, then add {turmeric}, {cumin} and {tomato-paste} for 1 minute.',
     'Add the lentils, {potato-floury} in small cubes, {salt} and hot water to two finger widths above. Simmer covered for about 35 minutes, stirring now and then, until the lentils break and the pot is creamy.',
     'Put {lemon} wedges in a small bowl and {flatbread} on a plate at the table; everyone takes what they like.',
     'Leftovers: fill shallow boxes and get them into the fridge within 2 hours, at 7 °C or colder. Until then or at the table, hot food stays at 60 °C or more. Reheat until steaming.',
   ],
-  minutes: {
-    active: 10,
-    total: 45,
-  },
+  minutes: { active: 10, total: 45 },
   leftovers: {
     days: 3,
     freezable: true,

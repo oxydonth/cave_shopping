@@ -59,17 +59,14 @@ export default {
     },
   ],
   steps: [
-    'Peel the potatoes and cut them into small cubes. Slice the onion and crush the garlic.',
+    'Put a kettle of water on. Slice the onion, crush the garlic, peel the potatoes and cut them into cubes of 1 cm, so that they cook fast.',
     'Fry {onion} in {rapeseed-oil} until golden, add {garlic}, {tomato-paste}, {sweet-paprika} and {caraway} and fry briefly on low heat so the paprika does not burn.',
-    'Add {potato-waxy}, {marjoram}, {salt} and hot water to just cover. Simmer covered for about 15 minutes until soft.',
-    'Add {kidney-beans-can}, rinsed, and simmer for 5 minutes until the sauce is thick.',
+    'Add {potato-waxy}, {marjoram}, {salt} and boiling water to just cover. Simmer covered for about 12 minutes until soft.',
+    'Add {kidney-beans-can}, rinsed, for the last 4 minutes, until the sauce is thick.',
     'Season with {wine-vinegar} and {black-pepper}.',
     'Leftovers: fill shallow boxes and get them into the fridge within 2 hours, at 7 °C or colder. Until then or at the table, hot food stays at 60 °C or more. Reheat until steaming.',
   ],
-  minutes: {
-    active: 15,
-    total: 30,
-  },
+  minutes: { active: 15, total: 30 },
   leftovers: {
     days: 3,
     freezable: true,

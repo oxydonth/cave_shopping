@@ -66,10 +66,7 @@ export default {
     'Drain the potatoes and serve them with the herb quark. Peel them at the table.',
     'Leftovers: into shallow boxes and the fridge within 2 hours, at 7 °C or colder; hot food stays at 60 °C or more until then. Pack the quark and vegetables apart and eat it cold; reheat only the rest, until steaming.',
   ],
-  minutes: {
-    active: 15,
-    total: 35,
-  },
+  minutes: { active: 15, total: 40 },
   leftovers: {
     days: 1,
     freezable: false,

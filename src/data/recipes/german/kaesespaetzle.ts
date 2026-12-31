@@ -62,17 +62,13 @@ export default {
     },
   ],
   steps: [
-    'Cut {onion} into thin rings and fry them in {butter:0.5} and {rapeseed-oil:0.3} over medium heat for about 15 minutes until brown. Put them in a small bowl at the table.',
-    'Heat the oven to 200 °C. Grate {emmental}.',
-    'Fry {spaetzle-fresh} in {butter:0.5} for about 5 minutes until hot, then layer them with the cheese in an oven dish, with {salt} and {black-pepper}.',
-    'Bake for about 10 minutes, until the cheese has melted.',
+    'Cut {onion} into thin rings and fry them in {butter:0.5} and {rapeseed-oil:0.3} over medium heat for about 12 minutes until brown. Put them in a small bowl at the table.',
+    'Meanwhile grate the cheese. Fry {spaetzle-fresh} in {butter:0.5} in a wide non-stick pan for about 5 minutes until hot.',
+    'Season with {salt} and {black-pepper}, scatter {emmental} over them, cover and leave on low heat for about 3 minutes, until the cheese has melted.',
     'Put {lettuce}, {cucumber} and {chives} in separate bowls. Shake {wine-vinegar} and {rapeseed-oil:0.7} with a spoonful of water in a jar and put it beside them; everyone dresses their own at the table.',
     'Leftovers: into shallow boxes and the fridge within 2 hours, at 7 °C or colder; hot food stays at 60 °C or more until then. Pack the salad and dressing apart and eat it cold; reheat only the rest, until steaming.',
   ],
-  minutes: {
-    active: 25,
-    total: 35,
-  },
+  minutes: { active: 25, total: 25 },
   leftovers: {
     days: 2,
     freezable: false,

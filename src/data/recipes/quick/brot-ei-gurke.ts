@@ -48,10 +48,7 @@ export default {
     'Slice the eggs onto {wholemeal-bread} and season with {salt} and {black-pepper}.',
     'Put {cucumber}, sliced, and {chives}, chopped, in separate small bowls, and {mustard} in another; everyone takes what they like at the table.',
   ],
-  minutes: {
-    active: 12,
-    total: 12,
-  },
+  minutes: { active: 10, total: 20 },
   leftovers: {
     days: 0,
     freezable: false,

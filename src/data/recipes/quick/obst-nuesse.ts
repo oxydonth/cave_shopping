@@ -31,10 +31,7 @@ export default {
     'Peel {orange} and put it in its own bowl; everyone takes what they like.',
     'Share {almonds} between the plates.',
   ],
-  minutes: {
-    active: 3,
-    total: 3,
-  },
+  minutes: { active: 3, total: 3 },
   leftovers: {
     days: 0,
     freezable: false,

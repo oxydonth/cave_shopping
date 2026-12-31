@@ -58,10 +58,7 @@ export default {
     'Stir in {sour-cream}, {mustard} and {black-pepper} and simmer for 1 minute.',
     'Leftovers: fill shallow boxes and get them into the fridge within 2 hours, at 7 °C or colder. Until then or at the table, hot food stays at 60 °C or more. Reheat until steaming.',
   ],
-  minutes: {
-    active: 25,
-    total: 45,
-  },
+  minutes: { active: 25, total: 45 },
   leftovers: {
     days: 2,
     freezable: true,

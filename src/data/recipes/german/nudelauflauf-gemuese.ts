@@ -60,16 +60,13 @@ export default {
   ],
   steps: [
     'Heat the oven to 200 °C. Cut the courgette and pepper into small cubes, dice the onion and crush the garlic.',
-    'Boil {short-pasta} in salted water with {salt:0.25} for 2 minutes less than the pack says, then drain.',
+    'Boil {short-pasta} in salted water with {salt:0.25} (more to taste) for 2 minutes less than the pack says, then drain.',
     'Fry {onion}, {courgette} and {bell-pepper} in {rapeseed-oil} for 5 minutes, add {garlic}, {chopped-tomatoes}, {salt:0.75} and {black-pepper} and simmer for 5 minutes.',
     'Mix the pasta with the sauce and put it in an oven dish.',
     'Whisk {egg} with {milk-1-5}, pour over, top with {emmental}, grated, and bake for about 30 minutes, until the top is golden and the egg is set all the way through.',
     'Leftovers: fill shallow boxes and get them into the fridge within 2 hours, at 7 °C or colder. Until then or at the table, hot food stays at 60 °C or more. Reheat until steaming.',
   ],
-  minutes: {
-    active: 20,
-    total: 55,
-  },
+  minutes: { active: 20, total: 55 },
   leftovers: {
     days: 3,
     freezable: true,
