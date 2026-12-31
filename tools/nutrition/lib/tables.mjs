@@ -5,35 +5,40 @@ const list = (text) => text.split(/\s+/).filter(Boolean);
 
 /** Ids by the labels they carry; every other id has none. */
 export const LABEL_GROUPS = [
-  [
-    ['pork', 'meat'],
-    list('mixed-mince pork-shoulder pork-loin pork-neck kassler bacon ham-cooked wiener-sausage'),
-  ],
-  [['pork', 'meat', 'gluten', 'lactose', 'egg'], ['bratwurst']],
+  [['pork', 'meat'], list(`mixed-mince pork-shoulder pork-loin pork-neck wiener-sausage`)],
+  [['pork', 'meat', 'gluten', 'lactose'], list(`kassler bacon ham-cooked`)],
+  [['pork', 'meat', 'gluten', 'lactose', 'egg'], list(`bratwurst`)],
   [
     ['meat'],
-    list(`beef-mince lamb-mince beef-stewing beef-roulade lamb-shoulder lamb-shank chicken-breast
-      chicken-breast-sliced chicken-thigh chicken-whole turkey-breast`),
+    list(
+      `beef-mince lamb-mince beef-stewing beef-roulade lamb-shoulder lamb-shank chicken-breast chicken-thigh chicken-whole turkey-breast`,
+    ),
   ],
-  [['fish'], list('salmon-fillet trout smoked-salmon tuna-can saithe-frozen prawns-frozen')],
+  [['meat', 'gluten', 'lactose'], list(`chicken-breast-sliced`)],
+  [['fish'], list(`salmon-fillet trout smoked-salmon tuna-can saithe-frozen prawns-frozen`)],
+  [['nuts'], list(`peanut-butter walnuts almonds pistachio-slivers almond-slivers`)],
   [
     ['gluten'],
-    list(`mixed-rye-bread wholemeal-bread toast-bread wheat-roll flatbread lavash oat-drink spaghetti
-      short-pasta pearl-barley wheat-flour semolina breadcrumbs rolled-oats reshteh`),
+    list(
+      `wholemeal-bread wheat-roll flatbread oat-drink spaghetti short-pasta pearl-barley wheat-flour semolina breadcrumbs rolled-oats advieh`,
+    ),
   ],
   [
-    ['gluten', 'egg'],
-    ['spaetzle-fresh', 'egg-noodles'],
+    ['gluten', 'lactose'],
+    list(`mixed-rye-bread lavash potato-dumpling-dough vegetable-broth-powder kale-frozen kashk`),
   ],
-  [['gluten', 'alcohol'], ['beer']],
-  [['alcohol'], ['white-wine', 'red-wine']],
-  [['egg'], ['egg', 'mayonnaise']],
+  [['gluten', 'lactose', 'egg'], list(`spaetzle-fresh`)],
+  [['gluten', 'egg'], list(`egg-noodles reshteh`)],
+  [['gluten', 'alcohol'], list(`toast-bread beer`)],
   [
     ['lactose'],
-    list(`milk-1-5 milk-3-5 yoghurt-1-5 yoghurt-3-5 greek-yoghurt quark-low-fat cream sour-cream
-      creme-fraiche butter gouda emmental parmesan feta mozzarella cream-cheese ghee kashk`),
+    list(
+      `milk-1-5 milk-3-5 yoghurt-1-5 yoghurt-3-5 greek-yoghurt quark-low-fat cream sour-cream creme-fraiche butter parmesan feta mozzarella cream-cheese ghee peas-frozen spinach-frozen`,
+    ),
   ],
-  [['nuts'], list('peanut-butter walnuts almonds pistachio-slivers almond-slivers')],
+  [['lactose', 'egg'], list(`gouda emmental`)],
+  [['egg'], list(`egg mayonnaise`)],
+  [['alcohol'], list(`white-wine red-wine verjuice rose-water`)],
 ];
 
 export const expectedLabels = (id) => LABEL_GROUPS.find(([, ids]) => ids.includes(id))?.[0] ?? [];
@@ -41,21 +46,12 @@ export const expectedLabels = (id) => LABEL_GROUPS.find(([, ids]) => ids.include
 /** What each name must say the food is without. */
 export const WITHOUT = Object.fromEntries(
   [
-    [
-      ['milk'],
-      list(`mixed-rye-bread wholemeal-bread toast-bread wheat-roll lavash breadcrumbs spaetzle-fresh
-        spinach-frozen peas-frozen cocoa mayonnaise`),
-    ],
+    [['milk'], list('wholemeal-bread toast-bread wheat-roll breadcrumbs cocoa mayonnaise')],
     [['milk', 'egg'], ['flatbread']],
-    [
-      ['milk', 'gluten'],
-      list(`kale-frozen ham-cooked chicken-breast-sliced kassler bacon wiener-sausage
-        vegetable-broth-powder potato-dumpling-dough`),
-    ],
-    [['egg'], list('spaghetti short-pasta reshteh gouda emmental parmesan')],
-    [['gluten'], list('baking-powder advieh kashk')],
+    [['milk', 'gluten'], ['wiener-sausage']],
+    [['egg'], list('spaghetti short-pasta parmesan')],
+    [['gluten'], ['baking-powder']],
     [['wine'], list('mustard sauerkraut red-cabbage-jar')],
-    [['alcohol'], list('rose-water verjuice')],
   ].flatMap(([what, ids]) => ids.map((id) => [id, what])),
 );
 

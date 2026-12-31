@@ -81,7 +81,7 @@ const FOODS: [Seed, Entry][] = [
   }),
   food('toast-bread', {
     name: ['Toastbrot, Weizen (ohne Milch)', 'Wheat toast bread (without milk)'],
-    labels: ['gluten'],
+    labels: ['gluten', 'alcohol'],
     keepsDays: { closed: 7, opened: 4, frozen: 60 },
     bls: ['Toastbrot Weizen', 'Toast bread wheat', [8, 4, 48, 3, 35]],
   }),

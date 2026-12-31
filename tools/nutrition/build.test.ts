@@ -223,7 +223,7 @@ describe('build', () => {
 
   it('holds labels and "without" names against the tables', () => {
     expect(failures((_, seed) => (seed('toast-bread').labels = []))).toEqual(['labels toast-bread labels']);
-    expect(failures((_, seed) => (seed('toast-bread').labels = ['gluten', 'lactose']))).toEqual([
+    expect(failures((_, seed) => (seed('toast-bread').labels = ['gluten', 'alcohol', 'lactose']))).toEqual([
       'labels toast-bread labels',
       'names toast-bread lactose',
     ]);

@@ -2,8 +2,8 @@
   {
     "id": "mixed-rye-bread",
     "name": {
-      "de": "Roggenmischbrot (ohne Milch)",
-      "en": "Mixed rye bread (without milk)"
+      "de": "Roggenmischbrot",
+      "en": "Mixed rye bread"
     },
     "state": "ready",
     "search": {
@@ -30,7 +30,7 @@
       "opened": 4,
       "frozen": 60
     },
-    "labels": ["gluten"],
+    "labels": ["gluten", "lactose"],
     "sources": {
       "edibleShare": {
         "key": "no-waste",
@@ -114,7 +114,7 @@
       "opened": 5,
       "frozen": 60
     },
-    "labels": ["gluten"],
+    "labels": ["gluten", "alcohol"],
     "sources": {
       "edibleShare": {
         "key": "no-waste",
@@ -225,8 +225,8 @@
   {
     "id": "lavash",
     "name": {
-      "de": "Lavasch, dünnes Fladenbrot (ohne Milch)",
-      "en": "Lavash, thin flatbread (without milk)"
+      "de": "Lavasch, dünnes Fladenbrot",
+      "en": "Lavash, thin flatbread"
     },
     "state": "ready",
     "search": {
@@ -245,7 +245,7 @@
       "opened": 4,
       "frozen": 60
     },
-    "labels": ["gluten"],
+    "labels": ["gluten", "lactose"],
     "family": "flatbread",
     "sources": {
       "edibleShare": {

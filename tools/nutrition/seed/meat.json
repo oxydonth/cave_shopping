@@ -443,8 +443,8 @@
   {
     "id": "kassler",
     "name": {
-      "de": "Kasseler, ohne Knochen (ohne Milch und Gluten)",
-      "en": "Kassler smoked pork, boneless (without milk or gluten)"
+      "de": "Kasseler, ohne Knochen",
+      "en": "Kassler smoked pork, boneless"
     },
     "state": "ready",
     "search": {
@@ -467,7 +467,7 @@
       "opened": 3,
       "frozen": 60
     },
-    "labels": ["pork", "meat"],
+    "labels": ["pork", "meat", "gluten", "lactose"],
     "sources": {
       "edibleShare": {
         "key": "no-waste",
@@ -487,8 +487,8 @@
   {
     "id": "bacon",
     "name": {
-      "de": "Bauchspeck, geräuchert, gewürfelt (ohne Milch und Gluten)",
-      "en": "Smoked bacon, diced (without milk or gluten)"
+      "de": "Bauchspeck, geräuchert, gewürfelt",
+      "en": "Smoked bacon, diced"
     },
     "state": "ready",
     "search": {
@@ -511,7 +511,7 @@
       "opened": 5,
       "frozen": 60
     },
-    "labels": ["pork", "meat"],
+    "labels": ["pork", "meat", "gluten", "lactose"],
     "sources": {
       "edibleShare": {
         "key": "no-waste",
@@ -531,8 +531,8 @@
   {
     "id": "ham-cooked",
     "name": {
-      "de": "Kochschinken (ohne Milch und Gluten)",
-      "en": "Cooked ham (without milk or gluten)"
+      "de": "Kochschinken",
+      "en": "Cooked ham"
     },
     "state": "ready",
     "search": {
@@ -555,7 +555,7 @@
       "opened": 4,
       "frozen": 60
     },
-    "labels": ["pork", "meat"],
+    "labels": ["pork", "meat", "gluten", "lactose"],
     "sources": {
       "edibleShare": {
         "key": "no-waste",
@@ -726,8 +726,8 @@
   {
     "id": "chicken-breast-sliced",
     "name": {
-      "de": "Hähnchenbrust-Aufschnitt, gegart (ohne Milch und Gluten)",
-      "en": "Sliced chicken breast, cooked (without milk or gluten)"
+      "de": "Hähnchenbrust-Aufschnitt, gegart",
+      "en": "Sliced chicken breast, cooked"
     },
     "state": "ready",
     "search": {
@@ -750,7 +750,7 @@
       "opened": 4,
       "frozen": 60
     },
-    "labels": ["meat"],
+    "labels": ["meat", "gluten", "lactose"],
     "family": "chicken",
     "sources": {
       "edibleShare": {

@@ -2,8 +2,8 @@
   {
     "id": "peas-frozen",
     "name": {
-      "de": "Erbsen, tiefgefroren (ohne Milch)",
-      "en": "Peas, frozen (without milk)"
+      "de": "Erbsen, tiefgefroren",
+      "en": "Peas, frozen"
     },
     "state": "raw",
     "search": {
@@ -26,7 +26,7 @@
       "closed": 365,
       "opened": 90
     },
-    "labels": [],
+    "labels": ["lactose"],
     "sources": {
       "edibleShare": {
         "key": "no-waste",
@@ -50,8 +50,8 @@
   {
     "id": "spinach-frozen",
     "name": {
-      "de": "Blattspinat, tiefgefroren (ohne Milch)",
-      "en": "Leaf spinach, frozen (without milk)"
+      "de": "Blattspinat, tiefgefroren",
+      "en": "Leaf spinach, frozen"
     },
     "state": "raw",
     "search": {
@@ -73,7 +73,7 @@
       "closed": 365,
       "opened": 90
     },
-    "labels": [],
+    "labels": ["lactose"],
     "family": "spinach",
     "sources": {
       "edibleShare": {
@@ -138,8 +138,8 @@
   {
     "id": "kale-frozen",
     "name": {
-      "de": "Grünkohl, tiefgefroren (ohne Milch und Gluten)",
-      "en": "Kale, frozen (without milk or gluten)"
+      "de": "Grünkohl, tiefgefroren",
+      "en": "Kale, frozen"
     },
     "state": "raw",
     "search": {
@@ -161,7 +161,7 @@
       "closed": 365,
       "opened": 90
     },
-    "labels": [],
+    "labels": ["gluten", "lactose"],
     "sources": {
       "edibleShare": {
         "key": "no-waste",

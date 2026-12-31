@@ -42,7 +42,7 @@ describe('the tables of the build', () => {
       tables.LABEL_GROUPS.flatMap(([labels, ids]) => ids.map((id) => [id, sorted(labels)])),
     );
     expect(built).toEqual(planned);
-    expect(INGREDIENT_IDS.length - Object.keys(built).length).toBe(128);
+    expect(INGREDIENT_IDS.length - Object.keys(built).length).toBe(120);
   });
 
   it('hold the "without" ids of the plan', () => {

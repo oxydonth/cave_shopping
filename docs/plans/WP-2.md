@@ -168,17 +168,17 @@ If common variants differ in calories, waste or labels, `name.de` and `name.en` 
 | `cream` | Schlagsahne, 30 % Fett | | `lamb-shoulder` | Lammschulter, ohne Knochen |
 | `greek-yoghurt` | Griechischer Joghurt, 10 % Fett | | `lamb-shank` | Lammhaxe, mit Knochen |
 | `quark-low-fat` | Magerquark | | `pork-loin`, `pork-neck` | Schweinelachs / Schweinenacken, ohne Knochen |
-| `gouda` | Gouda, jung, 48 % Fett i. Tr. (ohne Ei) | | `beef-mince` | Rinderhackfleisch, bis 20 % Fett |
-| `emmental` | Emmentaler, 45 % Fett i. Tr. (ohne Ei) | | `mixed-mince` | Hackfleisch, halb Rind, halb Schwein |
-| `parmesan` | Parmigiano Reggiano (ohne Ei) | | `bacon` | Bauchspeck, geräuchert, gewürfelt (ohne Milch und Gluten) |
+| `gouda` | Gouda, jung, 48 % Fett i. Tr. | | `beef-mince` | Rinderhackfleisch, bis 20 % Fett |
+| `emmental` | Emmentaler, 45 % Fett i. Tr. | | `mixed-mince` | Hackfleisch, halb Rind, halb Schwein |
+| `parmesan` | Parmigiano Reggiano (ohne Ei) | | `bacon` | Bauchspeck, geräuchert, gewürfelt |
 | `feta` | Feta, aus Schaf- und Ziegenmilch | | `salmon-fillet` | Lachsfilet, mit Haut |
 | `mozzarella`, `cream-cheese` | full-fat version | | `trout` | Forelle, ganz, ausgenommen |
-| `kashk` | Kaschk, flüssig (ohne Gluten) | | `prawns-frozen` | Garnelen, roh, geschält, tiefgefroren |
-| `spinach-frozen` | Blattspinat, tiefgefroren (ohne Milch) | | `saithe-frozen` | Seelachsfilet, natur, tiefgefroren |
-| `kale-frozen`; `peas-frozen` | Grünkohl, tiefgefroren (ohne Milch und Gluten); Erbsen, tiefgefroren (ohne Milch) | | `oat-drink` | Haferdrink, ungesüßt |
+| `kashk` | Kaschk, flüssig | | `prawns-frozen` | Garnelen, roh, geschält, tiefgefroren |
+| `spinach-frozen` | Blattspinat, tiefgefroren | | `saithe-frozen` | Seelachsfilet, natur, tiefgefroren |
+| `kale-frozen`; `peas-frozen` | Grünkohl, tiefgefroren; Erbsen, tiefgefroren | | `oat-drink` | Haferdrink, ungesüßt |
 | `cocoa` | Backkakao, ungesüßt (ohne Milch) | | `peanut-butter` | Erdnussmus, 100 % Erdnüsse |
 | `apple-sauce` | Apfelmark, ungesüßt | | `dried-lime` | Getrocknete Limette, ganz |
-| `toast-bread` | Toastbrot, Weizen (ohne Milch) | | `chicken-breast-sliced` | Hähnchenbrust-Aufschnitt, gegart (ohne Milch und Gluten) |
+| `toast-bread` | Toastbrot, Weizen (ohne Milch) | | `chicken-breast-sliced` | Hähnchenbrust-Aufschnitt, gegart |
 
 Whoever writes a seed adds further variants here if they find any. Raw meat and fish are always plain, never marinated or breaded.
 
@@ -198,13 +198,16 @@ A label decides what a person with an allergy or a religious rule gets to see, s
 
 | "ohne …" in both names | Ids |
 |---|---|
-| ohne Milch | `mixed-rye-bread`, `wholemeal-bread`, `toast-bread`, `wheat-roll`, `lavash`, `breadcrumbs`, `spaetzle-fresh`, `spinach-frozen`, `peas-frozen`, `cocoa`, `mayonnaise` |
+| ohne Milch | `wholemeal-bread`, `toast-bread`, `wheat-roll`, `breadcrumbs`, `cocoa`, `mayonnaise` |
 | ohne Milch und Ei | `flatbread` |
-| ohne Milch und Gluten | `kale-frozen`, `ham-cooked`, `chicken-breast-sliced`, `kassler`, `bacon`, `wiener-sausage`, `vegetable-broth-powder`, `potato-dumpling-dough` |
-| ohne Ei | `spaghetti`, `short-pasta`, `reshteh`, `gouda`, `emmental`, `parmesan` (some cheese contains lysozyme from egg) |
-| ohne Gluten | `baking-powder`, `advieh`, `kashk` |
+| ohne Milch und Gluten | `wiener-sausage` |
+| ohne Ei | `spaghetti`, `short-pasta`, `parmesan` (some cheese contains lysozyme from egg) |
+| ohne Gluten | `baking-powder` |
 | ohne Wein | `mustard`, `sauerkraut`, `red-cabbage-jar` |
-| ohne Alkohol | `rose-water`, `verjuice` |
+
+**Checked on 30 and 31 December 2026.** "Confirmed" means an ingredient list of that version was read at two chains; a product name alone does not count. Not confirmed, so these carry the labels and no "ohne …": `kassler`, `bacon`, `ham-cooked`, `chicken-breast-sliced`, `kale-frozen`, `potato-dumpling-dough`, `vegetable-broth-powder` (milk and gluten); `mixed-rye-bread`, `lavash`, `spaetzle-fresh`, `spinach-frozen`, `peas-frozen` (milk); `reshteh`, `gouda`, `emmental` (egg); `kashk`, `advieh` (gluten); `rose-water`, `verjuice` (alcohol). The milk-free versions of `toast-bread` that were seen list alcohol or are treated with it, so it carries `alcohol`.
+
+`parmesan` needs no shop check: the product specification of the protected name Parmigiano Reggiano, art. 1, allows no additives ("non è ammesso l'uso di additivi"), and lysozyme is one. It binds everything sold under that name ([specification](https://backend.parmigianoreggiano.com/uploads/Disciplinare_Parmigiano_Reggiano_1a92c5e19a.pdf), read 31 December 2026).
 
 `bratwurst` varies too much for a name, so it carries every label its common versions need.
 
@@ -212,18 +215,23 @@ A label decides what a person with an allergy or a religious rule gets to see, s
 
 | Labels | Ids |
 |---|---|
-| Pork and meat | mixed-mince, pork-shoulder, pork-loin, pork-neck, kassler, bacon, ham-cooked, wiener-sausage |
+| Pork, meat | mixed-mince, pork-shoulder, pork-loin, pork-neck, wiener-sausage |
+| Pork, meat, gluten, lactose | kassler, bacon, ham-cooked |
 | Pork, meat, gluten, lactose, egg | bratwurst |
-| Meat | beef-mince, lamb-mince, beef-stewing, beef-roulade, lamb-shoulder, lamb-shank, chicken-breast, chicken-breast-sliced, chicken-thigh, chicken-whole, turkey-breast |
+| Meat | beef-mince, lamb-mince, beef-stewing, beef-roulade, lamb-shoulder, lamb-shank, chicken-breast, chicken-thigh, chicken-whole, turkey-breast |
+| Meat, gluten, lactose | chicken-breast-sliced |
 | Fish | salmon-fillet, trout, smoked-salmon, tuna-can, saithe-frozen, prawns-frozen |
-| Gluten | mixed-rye-bread, wholemeal-bread, toast-bread, wheat-roll, flatbread, lavash, oat-drink, spaghetti, short-pasta, pearl-barley, wheat-flour, semolina, breadcrumbs, rolled-oats, reshteh |
-| Gluten, egg | spaetzle-fresh, egg-noodles |
-| Gluten, alcohol | beer |
-| Alcohol | white-wine, red-wine |
-| Egg | egg, mayonnaise |
-| Lactose | milk-1-5, milk-3-5, yoghurt-1-5, yoghurt-3-5, greek-yoghurt, quark-low-fat, cream, sour-cream, creme-fraiche, butter, gouda, emmental, parmesan, feta, mozzarella, cream-cheese, ghee, kashk |
 | Nuts | peanut-butter, walnuts, almonds, pistachio-slivers, almond-slivers |
-| None | the other 128 ids |
+| Gluten | wholemeal-bread, wheat-roll, flatbread, oat-drink, spaghetti, short-pasta, pearl-barley, wheat-flour, semolina, breadcrumbs, rolled-oats, advieh |
+| Gluten, lactose | mixed-rye-bread, lavash, potato-dumpling-dough, vegetable-broth-powder, kale-frozen, kashk |
+| Gluten, lactose, egg | spaetzle-fresh |
+| Gluten, egg | egg-noodles, reshteh |
+| Gluten, alcohol | toast-bread, beer |
+| Lactose | milk-1-5, milk-3-5, yoghurt-1-5, yoghurt-3-5, greek-yoghurt, quark-low-fat, cream, sour-cream, creme-fraiche, butter, parmesan, feta, mozzarella, cream-cheese, ghee, peas-frozen, spinach-frozen |
+| Lactose, egg | gouda, emmental |
+| Egg | egg, mayonnaise |
+| Alcohol | white-wine, red-wine, verjuice, rose-water |
+| None | the other 120 ids |
 
 `lactose` means made from milk, so butter, ghee, hard cheese and kashk have it. Seafood counts as `fish`, peanuts as `nuts`, oats as `gluten`. Seeds, sesame and tahini have no label.
 
@@ -375,7 +383,7 @@ Errors fail the build. Warnings need a `note` in `matches.json`, otherwise they 
 - The Persian aliases need a fluent reader's check before the package is accepted.
 - Someone who buys another brand of broth or sausage may get milk or gluten that the label does not show. The "ohne …" on the list and "check the pack" are the only guard.
 - BLS 4.1 will change energy values. Re-import with a new hash; our recalculated energy should barely move.
-- Not verified: that two chains sell each "ohne …" version; the freezing times; the piece weights themselves, and that USDA's portion weights mean the edible part; whether BLS separates all the variants named above (tried for 22 ids); USDA's licence and refuse table layout (its site did not answer the reader), and the FoodKeeper values themselves (its catalogue entry states CC0).
+- Not verified: the freezing times; the piece weights themselves, and that USDA's portion weights mean the edible part; whether BLS separates all the variants named above (tried for 22 ids); USDA's licence and refuse table layout (its site did not answer the reader), and the FoodKeeper values themselves (its catalogue entry states CC0).
 
 ## Contract change requests
 

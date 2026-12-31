@@ -216,8 +216,8 @@
   {
     "id": "verjuice",
     "name": {
-      "de": "Verjus, saurer Traubensaft (ohne Alkohol)",
-      "en": "Verjuice, sour grape juice (without alcohol)"
+      "de": "Verjus, saurer Traubensaft",
+      "en": "Verjuice, sour grape juice"
     },
     "state": "ready",
     "search": {
@@ -236,7 +236,7 @@
       "closed": 365,
       "opened": 60
     },
-    "labels": [],
+    "labels": ["alcohol"],
     "sources": {
       "edibleShare": {
         "key": "no-waste",
@@ -260,8 +260,8 @@
   {
     "id": "rose-water",
     "name": {
-      "de": "Rosenwasser (ohne Alkohol)",
-      "en": "Rose water (without alcohol)"
+      "de": "Rosenwasser",
+      "en": "Rose water"
     },
     "state": "ready",
     "search": {
@@ -280,7 +280,7 @@
       "closed": 730,
       "opened": 180
     },
-    "labels": [],
+    "labels": ["alcohol"],
     "sources": {
       "edibleShare": {
         "key": "no-waste",
@@ -343,8 +343,8 @@
   {
     "id": "advieh",
     "name": {
-      "de": "Advieh, persische Gewürzmischung (ohne Gluten)",
-      "en": "Advieh, Persian spice mix (without gluten)"
+      "de": "Advieh, persische Gewürzmischung",
+      "en": "Advieh, Persian spice mix"
     },
     "state": "dry",
     "search": {
@@ -362,7 +362,7 @@
       "closed": 730,
       "opened": 365
     },
-    "labels": [],
+    "labels": ["gluten"],
     "sources": {
       "edibleShare": {
         "key": "no-waste",
@@ -587,8 +587,8 @@
   {
     "id": "kashk",
     "name": {
-      "de": "Kaschk, flüssig (ohne Gluten)",
-      "en": "Kashk, liquid (without gluten)"
+      "de": "Kaschk, flüssig",
+      "en": "Kashk, liquid"
     },
     "state": "ready",
     "search": {
@@ -607,7 +607,7 @@
       "closed": 365,
       "opened": 14
     },
-    "labels": ["lactose"],
+    "labels": ["gluten", "lactose"],
     "sources": {
       "edibleShare": {
         "key": "no-waste",
@@ -631,8 +631,8 @@
   {
     "id": "reshteh",
     "name": {
-      "de": "Reschteh-Nudeln (ohne Ei)",
-      "en": "Reshteh noodles (without egg)"
+      "de": "Reschteh-Nudeln",
+      "en": "Reshteh noodles"
     },
     "state": "dry",
     "search": {
@@ -654,7 +654,7 @@
       "closed": 365,
       "opened": 180
     },
-    "labels": ["gluten"],
+    "labels": ["gluten", "egg"],
     "sources": {
       "edibleShare": {
         "key": "no-waste",

@@ -355,8 +355,8 @@
   {
     "id": "vegetable-broth-powder",
     "name": {
-      "de": "Gemüsebrühe, Pulver (ohne Milch und Gluten)",
-      "en": "Vegetable stock powder (without milk or gluten)"
+      "de": "Gemüsebrühe, Pulver",
+      "en": "Vegetable stock powder"
     },
     "state": "dry",
     "search": {
@@ -378,7 +378,7 @@
       "closed": 365,
       "opened": 180
     },
-    "labels": [],
+    "labels": ["gluten", "lactose"],
     "sources": {
       "edibleShare": {
         "key": "no-waste",

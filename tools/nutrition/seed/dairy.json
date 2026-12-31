@@ -526,8 +526,8 @@
   {
     "id": "gouda",
     "name": {
-      "de": "Gouda, jung, 48 % Fett i. Tr. (ohne Ei)",
-      "en": "Gouda, young, 48 % fat in dry matter (without egg)"
+      "de": "Gouda, jung, 48 % Fett i. Tr.",
+      "en": "Gouda, young, 48 % fat in dry matter"
     },
     "state": "ready",
     "search": {
@@ -549,7 +549,7 @@
       "closed": 30,
       "opened": 7
     },
-    "labels": ["lactose"],
+    "labels": ["lactose", "egg"],
     "sources": {
       "edibleShare": {
         "key": "no-waste",
@@ -569,8 +569,8 @@
   {
     "id": "emmental",
     "name": {
-      "de": "Emmentaler, 45 % Fett i. Tr. (ohne Ei)",
-      "en": "Emmental, 45 % fat in dry matter (without egg)"
+      "de": "Emmentaler, 45 % Fett i. Tr.",
+      "en": "Emmental, 45 % fat in dry matter"
     },
     "state": "ready",
     "search": {
@@ -592,7 +592,7 @@
       "closed": 30,
       "opened": 7
     },
-    "labels": ["lactose"],
+    "labels": ["lactose", "egg"],
     "sources": {
       "edibleShare": {
         "key": "no-waste",
@@ -780,8 +780,8 @@
   {
     "id": "spaetzle-fresh",
     "name": {
-      "de": "Spätzle, frisch (ohne Milch)",
-      "en": "Fresh spaetzle (without milk)"
+      "de": "Spätzle, frisch",
+      "en": "Fresh spaetzle"
     },
     "state": "ready",
     "search": {
@@ -803,7 +803,7 @@
       "closed": 21,
       "opened": 3
     },
-    "labels": ["gluten", "egg"],
+    "labels": ["gluten", "lactose", "egg"],
     "sources": {
       "edibleShare": {
         "key": "no-waste",
@@ -823,8 +823,8 @@
   {
     "id": "potato-dumpling-dough",
     "name": {
-      "de": "Kartoffelkloßteig (ohne Milch und Gluten)",
-      "en": "Potato dumpling dough (without milk or gluten)"
+      "de": "Kartoffelkloßteig",
+      "en": "Potato dumpling dough"
     },
     "state": "ready",
     "search": {
@@ -842,7 +842,7 @@
       "closed": 21,
       "opened": 2
     },
-    "labels": [],
+    "labels": ["gluten", "lactose"],
     "sources": {
       "edibleShare": {
         "key": "no-waste",
