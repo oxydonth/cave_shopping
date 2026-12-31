@@ -3,12 +3,18 @@
 // `SHOTS=<folder>` also writes screenshots.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 
 const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core'), 'utf8');
 
 type Lang = 'en' | 'de';
+
+/** A click by somebody who has read what is new on the page: see src/ui/base/tapGuard.ts. */
+const click = async (target: Locator) => {
+  await target.page().waitForTimeout(550);
+  await target.click();
+};
 
 async function open(page: Page, route: string, o: { text?: number; scenario?: string; lang?: Lang } = {}) {
   if (o.lang) await page.addInitScript((lang) => localStorage.setItem('cave_shopping:lang', lang), o.lang);
@@ -102,37 +108,44 @@ async function firstStart(page: Page, lang: Lang, look: (name: string) => Promis
   const w = WORDS[lang];
   const button = (name: string | RegExp) =>
     page.getByRole('button', { name, exact: typeof name === 'string' });
+  /** Waits for this page, or `look` would still see the one before. */
+  const at = (n: number) => expect(page.getByText(new RegExp(`^${n} (of|von) 9$`))).toBeVisible();
   await look('1-sign-in');
   await page.getByLabel(w.name).fill('robin');
   await page.getByLabel(w.password, { exact: true }).fill(['any', 'word'].join('-'));
-  await button(w.signIn).click();
-  await page.getByText('Robin', { exact: true }).click();
+  await click(button(w.signIn));
+  await click(page.getByText('Robin', { exact: true }));
   await look('2-i-am');
-  await button(w.iAm).click();
+  await click(button(w.iAm));
   await page.getByLabel(w.kcal).fill('2300');
   await look('3-target');
-  await button(w.next).click();
+  await click(button(w.next));
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Kim');
   await page.getByLabel(w.kcal).fill('1900');
-  await button(w.next).click();
+  await click(button(w.next));
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Robin');
   await page.getByRole('checkbox', { name: w.nuts }).check();
   await look('4-rules');
-  await button(w.next).click();
+  await click(button(w.next));
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Kim');
   await page.getByRole('checkbox', { name: w.none }).check();
-  await button(w.next).click();
+  await click(button(w.next));
+  await at(5);
   await look('5-foods');
-  await button(w.next).click();
+  await click(button(w.next));
+  await at(6);
   await look('6-pots');
-  await button(w.later).click();
+  await click(button(w.later));
+  await at(7);
   await page.getByLabel(w.region).selectOption('BY');
   await look('7-shopping');
-  await button(w.next).click();
+  await click(button(w.next));
+  await at(8);
   await look('8-freezer');
-  await button(w.next).click();
+  await click(button(w.next));
+  await at(9);
   await look('9-home');
-  await button(w.later).click();
+  await click(button(w.later));
   await expect(page.getByRole('link', { name: w.week })).toBeVisible();
   await look('10-ready');
 }
@@ -254,40 +267,40 @@ for (const phone of PHONES) {
       open(page, route, { scenario, text: phone.text, lang: phone.lang });
 
     await at('settings/person/person-b/rules');
-    await page.getByRole('checkbox', { name: say('Alcohol', 'Alkohol') }).click();
+    await click(page.getByRole('checkbox', { name: say('Alcohol', 'Alkohol') }));
     await expect(page.getByRole('dialog')).toBeVisible();
     await look('vinegar');
 
     await at('settings/person/person-a/usual');
-    await page.getByRole('button', { name: say('Breakfast', 'Frühstück') }).click();
+    await click(page.getByRole('button', { name: say('Breakfast', 'Frühstück') }));
     await page.getByRole('dialog').getByLabel(say('Every day', 'Jeden Tag')).selectOption({ index: 1 });
     await look('usual');
 
     await at('settings/household/pots');
-    await button('Add a pot', 'Topf hinzufügen').click();
-    await button('Save', 'Speichern').click();
+    await click(button('Add a pot', 'Topf hinzufügen'));
+    await click(button('Save', 'Speichern'));
     await look('pot');
 
     await at('settings/person/person-a/target');
     await page.getByLabel(say('Calories a day', 'Kalorien am Tag')).fill('1100');
-    await button('Save', 'Speichern').click();
+    await click(button('Save', 'Speichern'));
     await look('low');
-    await button('Save', 'Speichern').click();
+    await click(button('Save', 'Speichern'));
     await expect(
       page.getByRole('button', { name: say('Update this week?', 'Diese Woche anpassen?') }),
     ).toBeVisible();
     await look('saved');
 
     await at('settings/account/delete');
-    await button('Go on to deleting', 'Weiter zum Löschen').click();
-    await button('Delete all data now', 'Jetzt alle Daten löschen').click();
+    await click(button('Go on to deleting', 'Weiter zum Löschen'));
+    await click(button('Delete all data now', 'Jetzt alle Daten löschen'));
     await look('delete');
 
     await at('start', 'newHousehold');
     await page.getByLabel(say('Name for signing in', 'Name zum Anmelden')).fill('robin');
     await page.getByLabel(say('Password', 'Passwort'), { exact: true }).fill(['any', 'word'].join('-'));
-    await button('Sign in', 'Anmelden').click();
-    await button('Next', 'Weiter').click();
+    await click(button('Sign in', 'Anmelden'));
+    await click(button('Next', 'Weiter'));
     await look('names');
 
     await at('start', 'signInAgain');
