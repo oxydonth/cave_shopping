@@ -1,11 +1,14 @@
 // Portions a draft, checks all of it, and exchanges single dishes until nothing is wrong. Knows
 // neither how a week is drafted nor who asks, so it serves every change of a plan.
 import type { Batch, Id, Keep, Meal, Problem, WeekPlan } from '../../domain/types.ts';
+import { fixedParts } from '../fixed.ts';
+import { PORTION, SERVINGS_AT_SCALE_1 } from '../limits.ts';
+import { mealKey } from '../nutrition.ts';
 import type { Portioner } from '../portions.ts';
 import { checkFreshness } from '../validate.ts';
 import { mainSlot, mayReplace, soFarWithout } from './choose.ts';
 import type { Dish, Kitchen } from './kitchen.ts';
-import { scoreDish } from './score.ts';
+import { scoreDish, type Place } from './score.ts';
 
 /** Random replacements are varied enough. */
 const NO_MOODS = new Map<Id, number>();
@@ -25,12 +28,18 @@ const WEIGHT = { missingMeal: 10, hard: 8, overTime: 3, other: 1 } as const;
 const TRIED = 4;
 /** Problems in a row that no free dish concerns, before giving up. */
 const STUCK = 5;
+/** Part of the freezer that a pinned dish made smaller may fill. */
+const JUST_FITS = 0.98;
 
 export interface Checked {
   plan: WeekPlan;
   errors: Problem[];
   /** How bad the errors are together; 0 is a valid week. */
   weight: number;
+}
+/** With what is fixed by now: a pinned dish may have been given an amount. */
+export interface Repaired extends Checked {
+  keep: Keep;
 }
 export type Judge = ReturnType<typeof createJudge>;
 
@@ -49,7 +58,7 @@ export function createJudge(kitchen: Kitchen, portioner: Portioner) {
   /** Everything but freshness and the freezer. */
   const portion = (draft: WeekPlan, keep: Keep): Checked => {
     solves++;
-    const { plan, problems } = portioner.solve(draft, { keep, timeLimits, cookDays });
+    const { plan, problems } = portioner.solve(draft, { keep, from: kitchen.from, timeLimits, cookDays });
     const errors = problems.filter((problem) => problem.severity === 'error');
     return { plan, errors, weight: weigh(errors) };
   };
@@ -64,6 +73,7 @@ export function createJudge(kitchen: Kitchen, portioner: Portioner) {
       today,
       freezerGrams,
       keep,
+      from: kitchen.from,
     });
     const errors = [...portioned.errors, ...freshness.filter((problem) => problem.severity === 'error')];
     return { plan, errors, weight: weigh(errors) };
@@ -85,8 +95,9 @@ interface Repair {
 }
 
 /** Exchanges dishes that are not in `keep`, as long as that makes nothing worse. */
-export function repairWeek(draft: WeekPlan, options: Repair): Checked {
-  const { kitchen, judge, keep, random, swaps, maxSolves } = options;
+export function repairWeek(draft: WeekPlan, options: Repair): Repaired {
+  const { kitchen, judge, random, swaps, maxSolves } = options;
+  let { keep } = options;
   const kept = new Set(keep.batches.map((batch) => batch.id));
   let now = judge.judge(draft, keep);
   let stuck = 0;
@@ -94,7 +105,17 @@ export function repairWeek(draft: WeekPlan, options: Repair): Checked {
     const problem = now.errors[Math.floor(random() * now.errors.length)]!;
     const batch = concerned(now.plan, problem, kept, random);
     if (!batch) {
-      if (++stuck > STUCK) break;
+      const smaller =
+        problem.code === 'freezerFull' ? withSmallerPot(kitchen, now.plan, problem, keep, random) : null;
+      if (!smaller) {
+        if (++stuck > STUCK) break;
+        continue;
+      }
+      const next = judge.judge(smaller.plan, smaller.keep, now.weight);
+      if (next.weight <= now.weight) {
+        now = next;
+        ({ keep } = smaller);
+      }
       continue;
     }
     const dish = replacement(kitchen, now.plan, batch, random);
@@ -105,7 +126,61 @@ export function repairWeek(draft: WeekPlan, options: Repair): Checked {
     const next = judge.judge({ ...now.plan, batches }, keep, now.weight);
     if (next.weight <= now.weight) now = next;
   }
-  return now;
+  return { ...now, keep };
+}
+
+/**
+ * The household chose this dish, but not how much of it: what is eaten of it later gets a dish of its
+ * own, lunches first, since they need no further cooking day. If that is not enough, all eat a little less.
+ */
+function withSmallerPot(
+  kitchen: Kitchen,
+  plan: WeekPlan,
+  { batchId, actual = 0, limit = 0 }: Problem,
+  keep: Keep,
+  random: () => number,
+): { plan: WeekPlan; keep: Keep } | null {
+  const { people } = kitchen.input;
+  const pot = plan.batches.find((batch) => batch.id === batchId);
+  // By the household; an amount chosen here may shrink again.
+  const fixed = fixedParts(kitchen.input.keep, kitchen.from);
+  if (!pot || !kitchen.isKeptBatch(pot) || fixed.batch(pot)) return null;
+  const all = mealsOf(plan, pot.id);
+  const [later] = all
+    .filter((meal) => !fixed.kept(meal) && meal.date > pot.cookDate)
+    .sort(
+      (a, b) => Number(a.slot === 'dinner') - Number(b.slot === 'dinner') || b.date.localeCompare(a.date),
+    );
+  if (later) {
+    const { date, slot } = later;
+    const moved = all.filter((meal) => meal.date === date && meal.slot === slot && !fixed.kept(meal));
+    const day = kitchen.dayOf(date);
+    const eaters = people.flatMap((person, at) =>
+      moved.some((meal) => meal.personId === person.id) ? [at] : [],
+    );
+    const own: Batch = { id: `extra-${plan.batches.length}`, recipeId: '', scale: 0, cookDate: date };
+    const meals = plan.meals.map((meal) => (moved.includes(meal) ? { ...meal, batchId: own.id } : meal));
+    const possible = kitchen
+      .choices(slot, eaters, day)
+      .filter((dish) => mayReplace(kitchen, plan.batches, plan.meals, own, dish, moved));
+    const dish = bestOfFew(kitchen, plan, own, possible, { slot, day, eaters }, random);
+    if (dish) {
+      const batches = [...plan.batches, { ...own, recipeId: dish.recipe.id }];
+      const guests = plan.guests.map((guest) =>
+        guest.date === date && guest.slot === slot && guest.batchId === pot.id
+          ? { ...guest, batchId: own.id }
+          : guest,
+      );
+      return { plan: { ...plan, batches, meals, guests }, keep };
+    }
+  }
+  const scale = pot.scale * Math.min(1, (JUST_FITS * limit) / actual);
+  let least = 0;
+  for (const meal of all) least += PORTION[meal.slot].min;
+  for (const guest of plan.guests) if (guest.batchId === pot.id) least += guest.servings;
+  if (scale * SERVINGS_AT_SCALE_1 < least) return null;
+  const batches = keep.batches.map((batch) => (batch.id === pot.id ? { ...batch, scale } : batch));
+  return { plan, keep: { ...keep, batches } };
 }
 
 /** A free dish that has to do with the problem. */
@@ -140,13 +215,24 @@ function replacement(kitchen: Kitchen, plan: WeekPlan, batch: Batch, random: () 
   const possible = kitchen
     .choices(slot, eaters, day)
     .filter((dish) => dish.id !== now && mayReplace(kitchen, plan.batches, plan.meals, batch, dish, own));
+  return bestOfFew(kitchen, plan, batch, possible, { slot, day, eaters }, random);
+}
+
+function bestOfFew(
+  kitchen: Kitchen,
+  plan: WeekPlan,
+  batch: Batch,
+  possible: readonly Dish[],
+  place: Place,
+  random: () => number,
+): Dish | null {
   if (possible.length === 0) return null;
   const soFar = soFarWithout(kitchen, plan, batch, NO_MOODS);
   let best: Dish | null = null;
   let least = Infinity;
   for (let n = 0; n < TRIED; n++) {
     const dish = possible[Math.floor(random() * possible.length)]!;
-    const score = scoreDish(kitchen, dish, { slot, day, eaters }, soFar, random);
+    const score = scoreDish(kitchen, dish, place, soFar, random);
     if (score < least) {
       least = score;
       best = dish;
@@ -155,18 +241,24 @@ function replacement(kitchen: Kitchen, plan: WeekPlan, batch: Batch, random: () 
   return best;
 }
 
+export interface Opened extends Checked {
+  /** By `mealKey`: meals left open because their dish was too much for the freezer. */
+  forFreezer: ReadonlyMap<string, Problem>;
+}
+
 /** Takes out every dish that breaks a hard rule and leaves its meals open. */
 export function openBroken(
   checked: Checked,
   { judge, keep, maxSolves }: Pick<Repair, 'judge' | 'keep' | 'maxSolves'>,
-): Checked {
+): Opened {
   const kept = new Set(keep.batches.map((batch) => batch.id));
+  const forFreezer = new Map<string, Problem>();
   let now = checked;
   for (;;) {
     const broken = now.errors.filter(
       ({ code, batchId }) => HARD.has(code) && batchId !== undefined && !kept.has(batchId),
     );
-    if (broken.length === 0) return now;
+    if (broken.length === 0) return { ...now, forFreezer };
     let out = new Set(broken.filter(({ code }) => code !== 'freezerFull').map(({ batchId }) => batchId!));
     if (out.size === 0) {
       // Of the dishes that share the freezer first the one that the fewest meals need.
@@ -175,6 +267,9 @@ export function openBroken(
       all.sort((a, b) => mealsOf(plan, a).length - mealsOf(plan, b).length);
       out = new Set(judge.solves() < maxSolves ? all.slice(0, 1) : all);
     }
+    for (const problem of broken)
+      if (problem.code === 'freezerFull' && out.has(problem.batchId!))
+        for (const meal of mealsOf(now.plan, problem.batchId!)) forFreezer.set(mealKey(meal), problem);
     now = judge.judge(withoutBatches(now.plan, out), keep);
   }
 }

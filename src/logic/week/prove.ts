@@ -79,7 +79,12 @@ export function proveImpossible(kitchen: Kitchen): Problem[] {
           .filter((dish) => canEat(dish, at, day, slot))
           .map((dish) => rangeOf(dish, at, slot));
         if (ranges.length === 0 && kept.length === 0) {
-          problems.push({ code: 'noRecipeForSlot', severity: 'error', personId: person.id, date, slot });
+          const where = { severity: 'error' as const, personId: person.id, date, slot };
+          problems.push(
+            kitchen.lacksFreezer(at, day, slot)
+              ? { code: 'freezerFull', ...where, limit: input.freezerGrams }
+              : { code: 'noRecipeForSlot', ...where },
+          );
           isCertain = false;
           continue;
         }

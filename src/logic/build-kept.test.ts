@@ -1,0 +1,232 @@
+// privacy: sample-data
+// Weeks that have begun, pinned dishes and a small freezer, tastes on the plate, and absurd numbers.
+import { describe, expect, it } from 'vitest';
+import { ingredients } from '../data/ingredients/index.ts';
+import { recipes } from '../data/recipes/index.ts';
+import { addDays } from '../domain/dates.ts';
+import type { Id, Person, Problem, Recipe, WeekInput, WeekPlan } from '../domain/types.ts';
+import { buildWeek, search } from './build.ts';
+import { fitFor } from './fit.ts';
+import { choosePacks, packsTotal } from './packs.ts';
+import { WEEK_START, person, weekInput } from './test/inputs.ts';
+import { runs } from './test/random-week.ts';
+import { validateWeek } from './validate.ts';
+
+const real = { recipes, ingredients };
+const day = (n: number) => addDays(WEEK_START, n);
+const two = (more: Partial<Person> = {}, others: Partial<Person> = {}) => [
+  person('person-a', 1750, more),
+  person('person-b', 2650, others),
+];
+const check = (plan: WeekPlan, input: WeekInput) =>
+  validateWeek(plan, input.people, input.recipes, input.ingredients, { ...input, from: input.today });
+const codes = (problems: readonly Problem[]) => [...new Set(problems.map((problem) => problem.code))].sort();
+
+function found(input: WeekInput): WeekPlan {
+  const result = buildWeek(input);
+  if (!('plan' in result)) throw new Error(JSON.stringify([result.impossible, result.problems]));
+  expect(check(result.plan, input).filter((problem) => problem.severity === 'error')).toEqual([]);
+  return result.plan;
+}
+function failed(input: WeekInput) {
+  const result = buildWeek(input);
+  if ('plan' in result) throw new Error('a week was found');
+  return result;
+}
+/** The same week again on its day `n`: all before has been cooked and eaten, the rest is free. */
+function midweek(input: WeekInput, plan: WeekPlan, n: number): WeekInput {
+  const today = day(n);
+  const batches = plan.batches.filter((batch) => batch.cookDate < today);
+  return {
+    ...input,
+    seed: input.seed + 5000,
+    today,
+    shoppingDay: today,
+    keep: {
+      batches: batches.map((batch) => ({ ...batch, cooked: true })),
+      meals: plan.meals.filter((meal) => meal.date < today),
+    },
+  };
+}
+
+describe('a usual breakfast with something on the plate', () => {
+  const pairs = [...recipes.values()]
+    .filter((recipe) => recipe.slots.includes('breakfast'))
+    .flatMap((recipe) =>
+      recipe.items
+        .filter((row) => row.plate)
+        .map((row): [dish: Id, garnish: Id] => [recipe.id, row.ingredientId]),
+    )
+    .filter(([dish, garnish]) => {
+      const avoids: Person['avoids'] = [{ what: { ingredientId: garnish }, when: 'always' }];
+      return fitFor(recipes.get(dish)!, { excludedLabels: [], excludedRecipes: [], avoids }, ingredients)
+        .fits;
+    });
+  it('has such dishes', () => expect(pairs.length).toBeGreaterThan(5));
+  it.each(pairs)('%s is served without %s to whoever avoids it', (recipeId, garnish) => {
+    const one: Partial<Person> = {
+      usual: { breakfast: { recipeId, servings: 0.9 } },
+      avoids: [{ what: { ingredientId: garnish }, when: 'always' }],
+    };
+    const plan = found(weekInput(3, two(one), real));
+    for (let n = 0; n < 7; n++) {
+      const own = plan.meals.find(
+        (meal) => meal.personId === 'person-a' && meal.date === day(n) && meal.slot === 'breakfast',
+      )!;
+      expect(plan.batches.find((batch) => batch.id === own.batchId)!.recipeId).toBe(recipeId);
+      expect(own.without).toEqual([garnish]);
+    }
+  });
+});
+
+describe('a week that has begun', () => {
+  it('is planned to its end after a new dislike of something already eaten', () => {
+    let hits = 0;
+    let count = 0;
+    let tries = 0;
+    for (let seed = 1; seed <= runs(50); seed++) {
+      const input = weekInput(seed, two(), real);
+      const plan = found(input);
+      const later = midweek(input, plan, 1 + (seed % 5));
+      const own = later.keep.meals.filter((meal) => meal.personId === 'person-a');
+      const dish = plan.batches.find((batch) => batch.id === own[seed % own.length]!.batchId)!;
+      const { items } = recipes.get(dish.recipeId)!;
+      const { ingredientId } = items[seed % items.length]!;
+      const people = two({ avoids: [{ what: { ingredientId }, when: 'always' }] });
+      count++;
+      const { result, solves } = search({ ...later, people });
+      tries += solves;
+      if (!('plan' in result)) continue;
+      hits++;
+      for (const meal of later.keep.meals) expect(result.plan.meals).toContainEqual(meal);
+    }
+    // Some foods, such as salt or onion, leave too few dishes.
+    expect(hits / count).toBeGreaterThan(0.7);
+    // The search itself knows that it is over, not only the last check.
+    expect(tries / count).toBeLessThan(12);
+  });
+  it('gives no short days because of leftovers', { timeout: 60_000 }, () => {
+    let short = 0;
+    for (let seed = 1; seed <= runs(150); seed++) {
+      const input = weekInput(seed, two(), real);
+      const later = midweek(input, found(input), 1 + (seed % 6));
+      const problems = check(found(later), later).filter((problem) => (problem.date ?? '') >= later.today);
+      if (problems.some(({ code }) => code === 'dayUnder' || code === 'proteinLow')) short++;
+    }
+    expect(short).toBe(0);
+  });
+});
+
+describe('a pinned dinner and the freezer', () => {
+  const needsRoom = [...recipes.values()].filter(
+    (recipe) =>
+      recipe.slots.includes('dinner') &&
+      recipe.items.some((row) => ingredients.get(row.ingredientId)!.rawAnimal),
+  );
+  const pin = (recipe: Recipe, n: number, freezerGrams: number): WeekInput =>
+    weekInput(n, two(), {
+      ...real,
+      freezerGrams,
+      keep: {
+        batches: [{ id: 'pinned', recipeId: recipe.id, scale: 0, cookDate: day(n) }],
+        meals: ['person-a', 'person-b'].map((personId) => ({
+          personId,
+          date: day(n),
+          slot: 'dinner',
+          kind: 'batch',
+          batchId: 'pinned',
+        })),
+      },
+    });
+  it.each([
+    [1500, 1],
+    [700, 0.85],
+  ])('with %d g at least the part %d is found: the pot gets smaller', { timeout: 60_000 }, (grams, part) => {
+    let hits = 0;
+    for (const [at, recipe] of needsRoom.entries()) {
+      const input = pin(recipe, 2 + (at % 5), grams);
+      const result = buildWeek(input);
+      if (!('plan' in result)) {
+        expect(codes(result.impossible)).toContain('freezerFull');
+        continue;
+      }
+      found(input);
+      hits++;
+      const own = result.plan.meals.filter(
+        (meal) => meal.batchId === 'pinned' && meal.date === input.keep.meals[0]!.date,
+      );
+      expect(own).toHaveLength(2);
+    }
+    expect(hits / needsRoom.length).toBeGreaterThanOrEqual(part);
+  });
+});
+
+describe('the true reason', () => {
+  const isFrozen = (recipe: Recipe) =>
+    recipe.items.some((row) => ingredients.get(row.ingredientId)!.aisle === 'frozen');
+  const dinners = (keep: (recipe: Recipe) => boolean) =>
+    new Map([...recipes].filter(([, recipe]) => !recipe.slots.includes('dinner') || keep(recipe)));
+  it('is the freezer if more room would fill the meal, proven or not', () => {
+    const input = weekInput(1, two(), { ...real, recipes: dinners(isFrozen), freezerGrams: 0 });
+    const { impossible } = failed(input);
+    const about = impossible.filter((problem) => problem.slot === 'dinner');
+    expect(codes(about)).toEqual(['freezerFull']);
+    expect(about[0]).toMatchObject({ severity: 'error', limit: 0 });
+    found({ ...input, freezerGrams: 10_000 });
+  });
+  it('is the freezer in a proof as well', () => {
+    const spoils = (recipe: Recipe) =>
+      recipe.leftovers.days <= 2 &&
+      recipe.items.some((row) => {
+        const { rawAnimal, keepsDays } = ingredients.get(row.ingredientId)!;
+        return rawAnimal && keepsDays.closed <= 2 && keepsDays.frozen !== undefined;
+      });
+    const input = weekInput(1, two(), { ...real, recipes: dinners(spoils), freezerGrams: 0 });
+    const { impossible, proven } = failed(input);
+    expect(proven).toBe(true);
+    expect(codes(impossible)).toEqual(['freezerFull']);
+    expect(impossible[0]).toMatchObject({ personId: 'person-a', slot: 'dinner', limit: 0 });
+  });
+  it('is the choice of dishes if more room would not help', () => {
+    const input = weekInput(1, two(), {
+      ...real,
+      recipes: dinners(({ id }) => id === 'dal-adas'),
+      freezerGrams: 0,
+    });
+    const { impossible } = failed(input);
+    const about = impossible.filter((problem) => problem.slot === 'dinner');
+    expect(about.length).toBeGreaterThan(0);
+    expect(codes(about)).not.toContain('freezerFull');
+  });
+});
+
+describe('absurd numbers', () => {
+  it.each([-1, 0, 101, NaN])('%d guests are named at once', (servings) => {
+    const guests = [{ date: day(2), slot: 'dinner' as const, batchId: '', servings }];
+    const { impossible, proven } = failed(weekInput(1, two(), { ...real, guests }));
+    expect(proven).toBe(true);
+    expect(impossible).toEqual([
+      { code: 'badInput', severity: 'error', date: day(2), slot: 'dinner', actual: servings },
+    ]);
+  });
+  it.each([[[0.05]], [[0.2]], [[1]], [[2, 1, 0.05]]])(
+    'packs of %o g for rice end the search in time',
+    { timeout: 20_000 },
+    (sizes) => {
+      const food = ingredients.get('basmati-rice')!;
+      const packs = sizes.map((grams) => ({ ...food.packs[0]!, grams }));
+      const input = weekInput(3, two(), {
+        ...real,
+        ingredients: new Map(ingredients).set(food.id, { ...food, packs }),
+      });
+      found(input);
+    },
+  );
+  it('many combinations of packs end, and the packs are enough', () => {
+    const packs = choosePacks(
+      9000,
+      [7, 3, 1, 0.5, 0.05].map((grams) => ({ grams })),
+    );
+    expect(packsTotal(packs)).toBeCloseTo(9000);
+  });
+});

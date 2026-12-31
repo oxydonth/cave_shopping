@@ -16,7 +16,13 @@ export interface Draft {
 /** Of the wish that must be left in a pot of fixed size before somebody else joins it. */
 const ENOUGH_LEFT = 0.8;
 
-export function draftWeek(kitchen: Kitchen, random: () => number, attempt: number): Draft {
+/** `enoughLeft`: more of it if leftovers of a fixed amount have made a day short. */
+export function draftWeek(
+  kitchen: Kitchen,
+  random: () => number,
+  attempt: number,
+  enoughLeft: number = ENOUGH_LEFT,
+): Draft {
   const { input, dates } = kitchen;
   const { people, keep } = input;
   const everybody = people.map((_, person) => person);
@@ -76,7 +82,7 @@ export function draftWeek(kitchen: Kitchen, random: () => number, attempt: numbe
     const left = rest * nutrition(dish.recipe, batch.scale, input.ingredients).kcal - promised;
     const wish = eaters.reduce((sum, person) => sum + kitchen.targetOf(person, day, slot), 0);
     const servings = rest * batch.scale * SERVINGS_AT_SCALE_1;
-    return left >= ENOUGH_LEFT * wish && servings >= PORTION[slot].min * eaters.length;
+    return left >= enoughLeft * wish && servings >= PORTION[slot].min * eaters.length;
   };
   /** Guests who will eat from a kept pot, because the household does. */
   const guestsOf = (batch: Batch): GuestMeal[] =>
@@ -314,9 +320,13 @@ export function draftWeek(kitchen: Kitchen, random: () => number, attempt: numbe
         const servings = usuals.reduce((sum, usual) => sum + usual.servings, 0);
         const batch = add(usuals[0]!, day, servings / SERVINGS_AT_SCALE_1);
         isEveryDay.add(batch.id);
-        eaters.forEach((person, at) =>
-          put(batch, person, day, slot, { share: usuals[at]!.servings / servings }),
-        );
+        eaters.forEach((person, at) => {
+          const { servings: own, without } = usuals[at]!;
+          put(batch, person, day, slot, {
+            share: own / servings,
+            ...(without.length > 0 && { without: [...without] }),
+          });
+        });
       }
     }
   }

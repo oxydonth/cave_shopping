@@ -60,10 +60,14 @@ export interface Usual {
   servings: number;
   kcal: number;
   protein: number;
+  /** Garnishes the person goes without. */
+  without: Id[];
 }
 /** Where the food of a dish comes from if it is cooked on a certain day. */
 export interface Supply {
   isFresh: boolean;
+  /** Only the freezer is too small for it. */
+  isTooMuchToFreeze: boolean;
   /** Raw garnishes to buy on the day itself. */
   garnishes: number;
   /** Room in the freezer for what has to be frozen, at the given scale. */
@@ -130,7 +134,7 @@ export function openKitchen(input: WeekInput) {
         const items = batchItems(recipe, servings / SERVINGS_AT_SCALE_1, ingredients);
         const eaten = items.filter((item) => !rowIsLeftOut(items, item, fit.without));
         const { kcal, protein } = sumNutrients(eaten, ingredients);
-        return [slot, { recipe, servings, kcal, protein }];
+        return [slot, { recipe, servings, kcal, protein, without: fit.without }];
       }),
     ),
   ) as Record<Slot, Usual | null>[];
@@ -265,6 +269,7 @@ export function openKitchen(input: WeekInput) {
     const age = daysBetween(buyDate, dates[day]!);
     const supply: Supply = {
       isFresh: true,
+      isTooMuchToFreeze: false,
       garnishes: 0,
       freeze: 0,
       goods: [],
@@ -289,7 +294,9 @@ export function openKitchen(input: WeekInput) {
       if (how === 'fresh' && ingredient.keepsDays.closed <= SHORT_LIVED_DAYS && !row.plate)
         supply.isShortLived = true;
     }
-    if (garnishKcal > BUY_ON_DAY_MAX * kcal || supply.freeze > input.freezerGrams) supply.isFresh = false;
+    if (garnishKcal > BUY_ON_DAY_MAX * kcal) supply.isFresh = false;
+    supply.isTooMuchToFreeze = supply.isFresh && supply.freeze > input.freezerGrams;
+    if (supply.isTooMuchToFreeze) supply.isFresh = false;
     return supply;
   };
   const supplies = new Map<Dish, Supply[]>();
@@ -302,7 +309,14 @@ export function openKitchen(input: WeekInput) {
     if (found) return found;
     const supply = supplyAt(dish, day, 1);
     if (isBoughtThen)
-      Object.assign(supply, { isFresh: true, garnishes: 0, freeze: 0, goods: [], isShortLived: false });
+      Object.assign(supply, {
+        isFresh: true,
+        isTooMuchToFreeze: false,
+        garnishes: 0,
+        freeze: 0,
+        goods: [],
+        isShortLived: false,
+      });
     return (byDay[isBoughtThen ? WEEK_DAYS : day] = supply);
   };
 
@@ -324,8 +338,27 @@ export function openKitchen(input: WeekInput) {
     return found;
   };
 
+  /** Whether a larger freezer would give this person more dishes to choose from. */
+  const lacksFreezer = (person: number, day: number, slot: Slot): boolean =>
+    dishes.some(
+      (dish) =>
+        dish.recipe.slots.includes(slot) &&
+        dish.recipe.minutes.total <= limitOn(day) &&
+        dish.servings[person]!.fits &&
+        supplyOf(dish, day, slot).isTooMuchToFreeze,
+    );
+  // Days before today are over, unless a meal of theirs is still to be planned.
+  const isUnsettled = (day: number) =>
+    people.some((_, person) =>
+      SLOTS.some((slot) => isOpen(person, day, slot) || settled(person, day, slot) === null),
+    );
+  const firstOpen = dates.find((_, day) => isUnsettled(day)) ?? input.today;
+
   return {
     input,
+    /** Everything before this day has been eaten. */
+    from: firstOpen < input.today ? firstOpen : input.today,
+    lacksFreezer,
     dates,
     dishes,
     isOpen,
