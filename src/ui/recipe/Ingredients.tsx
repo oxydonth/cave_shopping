@@ -1,12 +1,13 @@
 // The amounts of one dish, pot by pot, and what goes on the plate.
 import type { Id, Ingredient, Meal, PersonProfile } from '../../domain/types.ts';
+import { formatWeight } from '../../i18n/format.ts';
 import { t } from '../../i18n/index.ts';
 import { getLang } from '../../i18n/lang.ts';
 import { ProductName, Row, Rows } from '../base/index.ts';
 import { mealKey, type CookItem } from '../model/logic.ts';
 import { personName } from '../model/names.ts';
 import { groupOf, potGroups } from '../model/recipeView.ts';
-import { amountText, pieceText } from './Amounts.tsx';
+import { pieceText } from './Amounts.tsx';
 import styles from './recipe.module.css';
 
 export const groupName = (group: string | null): string =>
@@ -26,7 +27,7 @@ function platesText(item: CookItem, meals: readonly Meal[], profiles: readonly P
   for (const plate of item.plate ?? []) {
     const meal = meals.find((m) => mealKey(m) === plate.mealKey);
     const who = meal ? personName(profiles, meal.personId) : t('ui.recipe.guest');
-    const text = `${who} ${amountText(plate.grams)}`;
+    const text = `${who} ${formatWeight(plate.grams)}`;
     counts.set(text, (counts.get(text) ?? 0) + 1);
   }
   return [...counts].map(([text, n]) => (n > 1 ? `${n} × ${text}` : text)).join(' · ');
@@ -82,7 +83,7 @@ export function Ingredients({
                   </>
                 )
               }
-              value={amountText(item.grams)}
+              value={formatWeight(item.grams)}
             />
           );
         })}

@@ -27,7 +27,6 @@ export default {
   'ui.recipe.group.side': 'Side',
   'ui.recipe.onPlate': 'On the plate',
   'ui.recipe.notFor': 'not for {who}',
-  'ui.recipe.grams': '{g}\u00a0g',
   'ui.recipe.pieces.one': '{count} piece',
   'ui.recipe.pieces.other': '{count} pieces',
   'ui.recipe.leftOut': '(left out this time)',

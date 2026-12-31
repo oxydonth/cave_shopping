@@ -3,14 +3,14 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 import { t, tn } from '../../i18n/index.ts';
-import { Button, Card, LinkButton, ProductName, Screen, StateView } from '../base/index.ts';
+import { formatWeight } from '../../i18n/format.ts';
+import { Button, Card, DishName, LinkButton, ProductName, Screen, StateView } from '../base/index.ts';
 import { amountsKey, findBatch } from '../model/recipeView.ts';
 import { recipePath, weighPath } from '../paths.ts';
 import { useSnapshot } from '../port.ts';
-import { amountText, stepsOf } from './Amounts.tsx';
+import { stepsOf } from './Amounts.tsx';
 import { openCooking, writeCooking } from './cookStore.ts';
 import { MarkCooked } from './MarkCooked.tsx';
-import { DishTitle } from './DishTitle.tsx';
 import styles from './recipe.module.css';
 import { SwappedNotice } from './SwappedNotice.tsx';
 import { useDish } from './useDish.ts';
@@ -54,7 +54,7 @@ function Cooking({ batchId }: { batchId: string }) {
 
   return (
     <Screen
-      title={<DishTitle recipe={recipe} />}
+      title={<DishName recipe={recipe} />}
       back={recipePath(recipe.id, batchId)}
       actions={
         <LinkButton variant="main" to={weighPath(batchId)}>
@@ -101,8 +101,8 @@ function Cooking({ batchId }: { batchId: string }) {
               <ProductName ingredient={s.ingredients.get(item.ingredientId)} translate />{' '}
               <strong className={styles.amount}>
                 {meals.length > 1
-                  ? t('ui.recipe.inAll', { amount: amountText(item.grams) })
-                  : amountText(item.grams)}
+                  ? t('ui.recipe.inAll', { amount: formatWeight(item.grams) })
+                  : formatWeight(item.grams)}
               </strong>
             </p>
           ))}

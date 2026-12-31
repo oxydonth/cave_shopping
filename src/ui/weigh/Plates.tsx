@@ -6,7 +6,7 @@ import { ProductName, Row, Rows } from '../base/index.ts';
 import { mealKey, type CookItem } from '../model/logic.ts';
 import { personName } from '../model/names.ts';
 import { round5, type GuestPlates } from '../model/recipeView.ts';
-import { amountText, groupName } from '../recipe/index.ts';
+import { groupName } from '../recipe/index.ts';
 import styles from './weigh.module.css';
 
 export interface Weighed {
@@ -99,7 +99,7 @@ export function Plates({
                             <span>
                               + <ProductName ingredient={ingredients.get(item.ingredientId)} />
                             </span>{' '}
-                            <span>{grams === undefined ? t('ui.weigh.without') : amountText(grams)}</span>
+                            <span>{grams === undefined ? t('ui.weigh.without') : formatWeight(grams)}</span>
                           </li>
                         );
                       })}

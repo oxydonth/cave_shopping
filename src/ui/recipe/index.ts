@@ -4,5 +4,4 @@ export { clearCooking, openCooking, writeCooking, type PotDraft } from './cookSt
 export { useWeighing, type PotProblem } from './weighing.ts';
 export { SwappedNotice } from './SwappedNotice.tsx';
 export { useWakeLock, type WakeState } from './useWakeLock.ts';
-export { amountText } from './Amounts.tsx';
 export { groupName } from './Ingredients.tsx';

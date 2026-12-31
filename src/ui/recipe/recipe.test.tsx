@@ -9,10 +9,11 @@ import type { AppSlot } from '../../app/slot-types.ts';
 import { ingredients } from '../../data/ingredients/index.ts';
 import { recipes } from '../../data/recipes/index.ts';
 import { createFakePort, FAKE_TODAY, type FakePort } from '../fake/index.tsx';
+import { formatWeight } from '../../i18n/format.ts';
 import { itemsForBatch } from '../model/logic.ts';
 import { PortProvider, type AppPort, type Snapshot } from '../port.ts';
 import slot from '../slot.tsx';
-import { amountText, stepsOf } from './Amounts.tsx';
+import { stepsOf } from './Amounts.tsx';
 import { MarkCooked } from './MarkCooked.tsx';
 
 afterEach(() => {
@@ -79,7 +80,7 @@ describe('every built-in recipe', () => {
       const rows = screen
         .getAllByText(s.ingredients.get(item.ingredientId)!.name.de)
         .map((name) => name.closest('li')!.textContent);
-      expect(rows.join()).toContain(amountText(item.grams));
+      expect(rows.join()).toContain(formatWeight(item.grams));
     }
   });
 });

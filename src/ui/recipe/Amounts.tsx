@@ -7,12 +7,6 @@ import type { CookItem } from '../model/logic.ts';
 import { stepNames, stepParts } from '../model/recipeView.ts';
 import styles from './recipe.module.css';
 
-/** `formatWeight` rounds to whole grams, which would make a pinch of saffron "0 g". */
-export const amountText = (grams: number): string =>
-  grams >= 4.95
-    ? formatWeight(grams)
-    : t('ui.recipe.grams', { g: Math.max(0.1, Math.round(grams * 10) / 10) });
-
 export const pieceText = (pieces: number): string =>
   tn('ui.recipe.pieces', pieces, { count: Math.round(pieces * 100) / 100 });
 
@@ -51,8 +45,8 @@ export function stepsOf(
             {!same.length
               ? t('ui.recipe.leftOut')
               : pieces
-                ? `(${pieceText(pieces)}, ${amountText(grams)})`
-                : `(${amountText(grams)})`}
+                ? `(${pieceText(pieces)}, ${formatWeight(grams)})`
+                : `(${formatWeight(grams)})`}
           </strong>
         </span>
       );

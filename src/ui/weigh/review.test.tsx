@@ -219,33 +219,61 @@ describe('marking', () => {
     expect(document.activeElement?.textContent).toMatch(/^Cooked on/);
   });
 
-  it('leaves food that another week needs first', async () => {
-    const riceUsed = async (other: boolean) => {
+  // An opened pack of rice keeps three days. Alone, the big one is opened; with rice
+  // needed again next week, the small one, so that the big one stays sealed.
+  it('takes the lot that keeps the food of another week', async () => {
+    const lots = async (other: boolean) => {
       const port = createFakePort();
-      const rice = port.getSnapshot().stock.find((s) => s.ingredientId === 'rice')!.id;
+      const { stock } = port.getSnapshot();
+      const rice = stock.find((s) => s.ingredientId === 'rice')!;
+      const sealed = (id: string, grams: number, useBy: string) =>
+        ({ ...rice, id, grams, opened: false, useBy }) as const;
+      const shelf = [sealed('big', 1000, '2027-03-01'), sealed('small', 300, '2027-06-01')];
       if (other) {
         await port.remote({
           opId: 'other',
           kind: 'savePlan',
           plan: {
             id: 'plan-other',
-            weekStart: '2026-12-27',
-            shoppingDay: '2026-12-26',
-            batches: [{ id: 'other', recipeId: 'adas-polo', scale: 10, cookDate: FAKE_TODAY }],
-            meals: [],
+            weekStart: '2027-01-09',
+            shoppingDay: '2027-01-09',
+            batches: [{ id: 'other', recipeId: 'adas-polo', scale: 2.5, cookDate: '2027-01-11' }],
+            meals: [
+              {
+                personId: 'person-a',
+                date: '2027-01-11',
+                slot: 'dinner',
+                kind: 'batch',
+                batchId: 'other',
+                share: 1,
+              },
+            ],
             guests: [],
           },
           chains: [],
         });
       }
-      show(port, `/cook/${BATCH}`);
+      let from: unknown;
+      let made = port.getSnapshot();
+      const shelved: FakePort = {
+        ...port,
+        getSnapshot: () => {
+          const s = port.getSnapshot();
+          if (s !== from) {
+            from = s;
+            made = { ...s, stock: shelf };
+          }
+          return made;
+        },
+      };
+      show(shelved, `/cook/${BATCH}`);
       await userEvent.click(mark());
       cleanup();
       const sent = port.changes.at(-1) as Extract<Change, { kind: 'cookBatch' }>;
-      return sent.batches[0]!.uses.some((u) => u.lotId === rice);
+      return sent.batches[0]!.uses.map((u) => u.lotId);
     };
-    expect(await riceUsed(false)).toBe(true);
-    expect(await riceUsed(true)).toBe(false);
+    expect(await lots(false)).toEqual(['big']);
+    expect(await lots(true)).toEqual(['small']);
   });
 });
 
