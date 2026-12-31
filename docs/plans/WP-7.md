@@ -151,7 +151,7 @@ WP8 needs words such as "vom Jungbullen" that stand only in the description. Des
 | Several kinds | `assorted` ("versch. Sorten", "verschiedene Sorten") |
 
 - Text is lower-cased and split into words. A beginning fits any word starting with it ("schweine" fits "Schweinelachse"); the longest entry wins, so "vorwiegend festkochend" is not also `waxy`.
-- After "ohne", "nicht" or "un-" the next word gives no hint; "ohne Knochen" is itself the phrase for `boneless`.
+- After "ohne", "nicht", "kein", "nie", "weder", "statt", "frei von" or "un-" the next word gives no hint, also behind words such as "vom", and so do further words of the same group joined to it. "mit und ohne Knochen" gives no `boneless`; "ohne Knochen" is itself the phrase for `boneless`.
 - "natur oder mariniert" gives `marinated`: WP8 then asks. The result is sorted and without repeats. Adding an id needs a change in WP8's rules too.
 
 ### Fat content
@@ -161,12 +161,13 @@ WP8 needs words such as "vom Jungbullen" that stand only in the description. Des
 2. **Fat in dry matter is skipped:** "45 % Fett i. Tr.", "in Tr.", "in der Trockenmasse". It is far above the real fat content. "30 % weniger Fett" is not a value either.
 3. **No single value, no result:** a range or choice ("7 - 31 %", "1,5 oder 3,5 %"), a limit ("max. 1 %", "weniger als 1 %"), two different values, or a list of varieties in which not every line has the same value.
 4. Without any such value, a lone percentage in the **title** counts if the title contains Milch, Joghurt, Kefir or Sahne ("Milch 3,5%"). Not for Quark and cheese, where it usually means dry matter.
-5. Bounds: 0.1 to 100. Otherwise the field is left out. Words such as "Vollmilch" or "fettarm" are never turned into a number; WP8 asks.
+5. **In doubt, none:** only a mark, a size, a bracket or a few harmless words may follow "% Fett" ("30 % Fett reduziert" gives nothing). A title percentage counts only up to 45, with nothing but a mark or size behind it, and not for plant drinks.
+6. Bounds: 0.1 to 100. Otherwise the field is left out. Words such as "Vollmilch" or "fettarm" are never turned into a number; WP8 asks.
 
 On the saved pages 40 offers mention "% Fett", 27 of them only as dry matter. Four get a value, checked by eye: 1.8, 8.5, 1.8 and 5. None is wrong. The other nine, with a range, a limit or several varieties, correctly get none.
 
 ### Pack sizes
-Remove a leading "je" and "z. B.", use the part before "oder", then take the first rule that fits:
+Remove a leading "je" and "z. B.", use the part before "oder", then take the first rule that fits. **The rest must be read completely:** a word or number left over ("4 Becher je 125 g", "6er-Pack à 0,33 l", "1 500 g") gives `null`.
 
 | Text | Pack |
 |---|---|
@@ -176,9 +177,9 @@ Remove a leading "je" and "z. B.", use the part before "oder", then take the fir
 | `z. B. 1.000` without a unit | 1000 g, `loose`, only if price and base price per kg confirm it, otherwise `null` |
 | `je 1-kg-Netz`, `250-g-Schale`, `0,5-l-Fl.` | the amount in g or ml |
 | `4 x 125-g-Packg.`, `4 St. = 500-g-Packg.` | 500 g; weight wins over count |
-| `150 - 180-g-Packg.` | 150 g, the smaller size, so a price per kilogram is never too good |
+| `150 - 180-g-Packg.`, also with a dash of any length, "bis" or "/" | 150 g, the smaller size, so a price per kilogram is never too good. "1/2" is not a range |
 | `6er-Packung`, `10-St.-Packg.`, `2 Paar`, `Stück` | pieces |
-| `Packung`, `Becher` with a base price | price ÷ highest base price ÷ `packCount`, rounded to 5 g |
+| `Packung`, `Becher` with a base price | price ÷ highest base price ÷ `packCount`, rounded to 5 g, under 50 g to 1 g, under 20 g `null`: the printed price is rounded to cents |
 | anything else | `null` |
 
 With g and ml, a point before three digits groups thousands ("1.000 g"); with kg and l it is a decimal point. A drained weight replaces the pack weight, because the printed base price refers to it. Then `priceCents` ÷ `packCount` ÷ pack is compared with the printed base price (3% tolerance). On disagreement the pack becomes `null`; the offer stays.

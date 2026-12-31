@@ -42,6 +42,43 @@ describe('findHints', () => {
     'ganz frisch',
   ])('gives nothing for %j', (text) => expect(hints(text)).toEqual([]));
 
+  it.each(Object.entries(HINTS) as [Hint, readonly string[]][])(
+    'does not find %s where it is denied',
+    (id, list) => {
+      // "ohne Knochen" denies the bone itself
+      for (const entry of list.filter((e) => !e.startsWith('ohne '))) {
+        const word = entry.replace('$', '');
+        for (const no of ['nicht', 'kein', 'keine', 'ohne', 'nicht vom', 'frei von', 'statt', 'nie', 'weder'])
+          if (no !== 'ohne' || word !== 'knochenlos')
+            expect([no, word, hints(`Testware ${no} ${word}`)]).toEqual([no, word, []]);
+      }
+      expect(hints(`nicht ${list[0]!.replace('$', '')}`)).not.toContain(id);
+    },
+  );
+
+  it.each<[string, Hint[]]>([
+    ['nicht vom Schwein', []],
+    ['kein Schweinefleisch', []],
+    ['ohne Schweinefleisch und Rindfleisch', []],
+    ['kein Schweine- oder Rindfleisch', []],
+    ['ohne Schwein, Rind und Huhn', []],
+    ['weder mariniert noch gewürzt', []],
+    ['schweinefleischfrei', []],
+    ['nicht ohne Knochen', []],
+    ['mit und ohne Knochen', []],
+    ['mit oder ohne Knochen', []],
+    ['mit/ohne Knochen', []],
+    ['mit bzw. ohne Knochen', []],
+    ['teils ohne Knochen', []],
+    ['ohne Knochen oder mit Knochen', []],
+    ['mit oder ohne Marinade', ['marinated']],
+    ['nicht vom Schwein, sondern vom Rind', ['beef']],
+    ['nicht nur vom Schwein', ['pork']],
+    ['ohne Haut und gewürzt', ['seasoned']],
+    ['ohne Knochen und mariniert', ['boneless', 'marinated']],
+    ['ohne Haut und ohne Knochen, vom Schwein', ['boneless', 'pork']],
+  ])('reads the denial in %j', (text, expected) => expect(hints(text)).toEqual(expected));
+
   it('reads all texts, without repeats, and no phrase across two of them', () => {
     expect(findHints(['vom Schwein', 'Schweinenacken', 'Nacken'])).toEqual(['neck', 'pork']);
     expect(findHints(['vorwiegend', 'festkochend'])).toEqual(['waxy']);
@@ -87,6 +124,42 @@ describe('readFat', () => {
     '350 % Fett',
     'Vollmilch, fettarm',
   ])('gives nothing for %j', (text) => expect(fat(text)).toBeUndefined());
+
+  it.each([
+    '45 % Fett (i. Tr.)',
+    '45 % Fett, i. Tr.',
+    '45 % Fett i. d. T.',
+    '45 % Fett (in der Trockenmasse)',
+    'in der Trockenmasse: 45 % Fett',
+    '30 % Fett reduziert',
+    '30 % Fett weniger',
+    'um 30 % Fett',
+    '-30 % Fett',
+    '30 % Fett gespart',
+    '30 % Fett im Teig',
+  ])('is not sure about %j', (text) => expect(fat(text)).toBeUndefined());
+
+  it.each<[string, number]>([
+    ['3,5 % Fett (+ 0.25 Pfand)', 3.5],
+    ['3,5 % Fett gekühlt', 3.5],
+    ['1,5 % Fett 1l', 1.5],
+  ])('still reads %j', (text, value) => expect(fat(text)).toBe(value));
+
+  it.each([
+    'Milch 20% billiger',
+    'Milch 20 % extra',
+    'Hafermilch 100% pflanzlich',
+    'Kokosmilch 60 %',
+    'Sojajoghurt 2 %',
+    'Sahne 100%',
+    'Joghurt 30% Fett reduziert',
+    'Milch 45% (i. Tr.)',
+  ])('does not take the title %j', (title) => expect(readFat(title, [])).toBeUndefined());
+
+  it('takes a title with a size or price behind the percentage', () => {
+    expect(readFat('Milch 3,5% 1l 1,09', [])).toBe(3.5);
+    expect(readFat('Milch 1,5 %, länger haltbar', [])).toBe(1.5);
+  });
 
   it('gives nothing for two different values in two texts', () => {
     expect(fat('1,5 % Fett', '3,5 % Fett')).toBeUndefined();

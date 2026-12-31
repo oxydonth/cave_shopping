@@ -135,7 +135,64 @@ export const HINTS: Readonly<Record<Hint, readonly string[]>> = {
 // Words that start like a hint and are something else. They give nothing.
 const OTHER = ['hühnerei', 'hirschhorn', 'wild gefangen'];
 
-const NEGATIONS = new Set(['ohne', 'nicht', 'un-']);
+// The word after these says what the product is not.
+const NEGATIONS = new Set([
+  'ohne',
+  'nicht',
+  'nie',
+  'un-',
+  'kein',
+  'keine',
+  'keinem',
+  'keinen',
+  'keiner',
+  'keines',
+  'weder',
+  'statt',
+  'anstatt',
+  'anstelle',
+]);
+// words between the negation and the word that it is about: "nicht vom Schwein"
+const FILLERS = new Set([
+  'vom',
+  'von',
+  'aus',
+  'mit',
+  'zum',
+  'zur',
+  'der',
+  'die',
+  'das',
+  'dem',
+  'den',
+  'ein',
+  'eine',
+  'einem',
+  'einen',
+  'zusatz',
+  'an',
+  'fleisch',
+  'anteile',
+  'zugesetzt',
+  'zugesetzte',
+  'zugesetztem',
+  'zugesetzten',
+  'zusätzlich',
+]);
+// "ohne Schwein und Rind": the negation goes on to words of the same group
+const JOINS = new Set(['und', 'oder', 'noch', 'sowie', ',']);
+// "mit und ohne Knochen", "auch ohne": both are sold, so neither holds
+const BOTH_BEFORE = new Set(['auch', 'teils', 'teilweise']);
+
+const GROUPS: readonly (readonly Hint[])[] = [
+  ['beef', 'veal', 'pork', 'lamb', 'chicken', 'turkey', 'duck', 'goose', 'game'],
+  ['shoulder', 'leg', 'neck', 'loin', 'fillet', 'belly', 'breast', 'boneless'],
+  ['frozen', 'raw', 'cooked', 'ownJuice', 'sugared'],
+  ['seasoned', 'refined', 'marinated', 'breaded', 'smoked', 'cured', 'sliced', 'grated', 'peeled', 'vegan'],
+  ['waxy', 'mainlyWaxy', 'floury'],
+  ['spaghetti', 'penne', 'fusilli', 'farfalle', 'tagliatelle', 'macaroni', 'lasagne', 'soupPasta'],
+];
+const groupOf = (id: Hint) => GROUPS.findIndex((group) => group.includes(id));
 
 interface Entry {
   words: string[];
@@ -155,19 +212,24 @@ function entry(text: string, ids: Hint[]): Entry {
   return { words: (exact ? text.slice(0, -1) : text).split(' '), exact, ids };
 }
 
+// words in lower case, and "," for every mark that ends a part of a sentence
 function wordsOf(text: string): string[] {
   const found =
     text
       .normalize('NFKC')
       .toLowerCase()
-      .match(/[\p{L}\p{N}]+-?/gu) ?? [];
-  return found.map((word) => (word === 'un-' ? word : word.replace(/-$/, '')));
+      .match(/[\p{L}\p{N}]+-?|[,;!?()\n]/gu) ?? [];
+  return found.map((word) => {
+    if (/^[,;!?()\n]$/.test(word)) return ',';
+    return word === 'un-' ? word : word.replace(/-$/, '');
+  });
 }
 
 function fits({ words, exact }: Entry, text: string[], at: number): boolean {
   return words.every((word, i) => {
     const there = text[at + i];
-    if (there === undefined) return false;
+    // "schweinefleischfrei" is the opposite of what it starts with
+    if (there === undefined || /.{3}frei(?:e[mnrs]?)?$/.test(there)) return false;
     return exact && i === words.length - 1 ? there === word : there.startsWith(word);
   });
 }
@@ -175,22 +237,61 @@ function fits({ words, exact }: Entry, text: string[], at: number): boolean {
 // The longer entry wins: more words first, then more letters.
 const size = (e: Entry) => e.words.length * 1000 + e.words.join('').length;
 
+function entryAt(words: string[], at: number): Entry | undefined {
+  let best: Entry | undefined;
+  for (const e of ENTRIES) if ((!best || size(e) > size(best)) && fits(e, words, at)) best = e;
+  return best;
+}
+
+function isBothWays(words: string[], at: number): boolean {
+  if (words[at] !== 'ohne') return false;
+  const before = words[at - 1] ?? '';
+  if (before === 'mit' || BOTH_BEFORE.has(before)) return true;
+  return ['und', 'oder', 'bzw'].includes(before) && words[at - 2] === 'mit';
+}
+
+// how many words the negation at `at` takes, 0 if there is none
+function negated(words: string[], at: number): number {
+  const word = words[at]!;
+  const freeFrom = word === 'frei' && (words[at + 1] === 'von' || words[at + 1] === 'vom');
+  if (!freeFrom && (!NEGATIONS.has(word) || words[at + 1] === 'nur')) return 0;
+  let next = at + 1;
+  while (FILLERS.has(words[next] ?? '')) next++;
+  const first = entryAt(words, next);
+  let end = next + (first?.words.length ?? 1);
+  const groups = new Set(first?.ids.map(groupOf));
+  while (JOINS.has(words[end] ?? '')) {
+    let other = end + 1;
+    while (JOINS.has(words[other] ?? '') || FILLERS.has(words[other] ?? '')) other++;
+    const e = entryAt(words, other);
+    if (!e || e.words[0] === 'ohne' || !(word === 'weder' || e.ids.some((id) => groups.has(groupOf(id)))))
+      break;
+    end = other + e.words.length;
+  }
+  return end - at;
+}
+
 export function findHints(texts: string[]): Hint[] {
   const found = new Set<Hint>();
+  let withBones = false;
   for (const text of texts) {
     const words = wordsOf(text);
+    withBones ||= words.some((word, i) => word === 'mit' && words[i + 1] === 'knochen');
     for (let at = 0; at < words.length;) {
-      let best: Entry | undefined;
-      for (const e of ENTRIES) if ((!best || size(e) > size(best)) && fits(e, words, at)) best = e;
+      if (isBothWays(words, at)) {
+        at += 1;
+        continue;
+      }
+      const best = entryAt(words, at);
       if (best) {
         for (const id of best.ids) found.add(id);
         at += best.words.length;
       } else {
-        // the word after "ohne" or "nicht" says what the product is not
-        at += NEGATIONS.has(words[at]!) ? 2 : 1;
+        at += negated(words, at) || 1;
       }
     }
   }
+  if (withBones) found.delete('boneless');
   return [...found].sort();
 }
 
@@ -198,15 +299,23 @@ const NUMBER = String.raw`\d+(?:[.,]\d+)?`;
 const FAT = new RegExp(String.raw`(${NUMBER})\s*%\s*fett(?:gehalt)?(?![\p{L}])`, 'giu');
 const PERCENT = new RegExp(String.raw`(${NUMBER})\s*%`, 'gu');
 const DRY_MATTER =
-  /^\.?\s*(?:i\.?\s*(?:d\.?\s*)?tr(?![\p{L}])|i(?:n|\.)?\s*(?:der\s*|d\.\s*)?(?:tr\.|trockenmasse))/iu;
+  /^[\s.,;:*([]*(?:i\.?\s*(?:d\.?\s*)?t(?:r(?![\p{L}])|\.)|i(?:n|m|\.)?\s*(?:der\s*|d\.\s*)?(?:tr\.|trockenmasse))/iu;
+// The only things that may follow "% Fett". Anything else may change what the number
+// means ("30 % Fett reduziert"), so it is not read.
+const AFTER_FAT =
+  /^\s*(?:$|[,;.!)*+|/•·]|\d|\((?!\s*(?:i\b|in\b|tr))|[\r\n\u2028]|(?:im milchanteil|gekühlt|ultrahocherhitzt|pasteurisiert|homogenisiert|länger haltbar|laktosefrei)(?![\p{L}]))/iu;
 // what stands before a number that is only one end of a range, one choice or a limit
 const NOT_ONE_VALUE =
-  /(?:\d\s*(?:-|–|—|\/|bis|oder|od\.|und)|%\s*(?:,|oder|od\.|und|\+)|(?<![\p{L}])(?:max\.?|maximal|höchstens|weniger als|unter|bis(?: zu)?)|<|≤)\s*$/iu;
+  /(?:\d\s*(?:-|–|—|\/|bis|oder|od\.|und)|%\s*(?:,|oder|od\.|und|\+)|(?<![\p{L}])(?:max\.?|maximal|höchstens|weniger als|unter|um|reduziert|weniger|bis(?: zu)?|trockenmasse:?|tr\.:?)|<|≤|[-−])\s*$/iu;
 // a percentage that ends here is not followed by what it is a share of
 const STANDS_ALONE = /^\s*(?:$|[,;.)(+/]|oder(?![\p{L}])|od\.)/iu;
 const DAIRY = /(?:milch|joghurt|jogurt|kefir|sahne)(?![\p{L}])/iu;
 // there a percentage usually means something else than fat
-const NOT_FAT_TITLE = /quark|käse|kakao|schoko|protein|eiweiß|weniger|mehr|gratis|rabatt/iu;
+const NOT_FAT_TITLE =
+  /quark|käse|kakao|schoko|protein|eiweiß|weniger|mehr|gratis|rabatt|kokos|hafer|soja|mandel|dinkel|cashew|pflanz|vegan/iu;
+// what may follow the percentage of a title: nothing, a mark, a size or a price
+const AFTER_TITLE_FAT = /^\s*(?:$|[,;.!)*|/(]|\d|(?:fett|gekühlt|länger haltbar|laktosefrei)(?![\p{L}]))/iu;
+const MOST_DAIRY_FAT = 45;
 
 const toNumber = (text: string) => Number(text.replace(',', '.'));
 const inBounds = (value: number) => (value >= 0.1 && value <= 100 ? value : undefined);
@@ -221,6 +330,7 @@ export function readFat(title: string, texts: string[]): number | undefined {
       stated = true;
       if (DRY_MATTER.test(text.slice(match.index + match[0].length))) continue;
       if (NOT_ONE_VALUE.test(text.slice(0, match.index))) return undefined;
+      if (!AFTER_FAT.test(text.slice(match.index + match[0].length))) return undefined;
       values.add(toNumber(match[1]!));
     }
   }
@@ -249,7 +359,8 @@ function fromTitle(title: string): number | undefined {
   if (!match || second) return undefined;
   const before = title.slice(0, match.index);
   const rest = title.slice(match.index + match[0].length);
-  if (NOT_ONE_VALUE.test(before) || /[-–]\s*$/.test(before)) return undefined;
-  if (DRY_MATTER.test(rest) || /^\s*(?:i\.|in\s|frucht)/iu.test(rest)) return undefined;
-  return inBounds(toNumber(match[1]!));
+  if (NOT_ONE_VALUE.test(before) || /–\s*$/.test(before)) return undefined;
+  if (DRY_MATTER.test(rest) || !AFTER_TITLE_FAT.test(rest)) return undefined;
+  const value = toNumber(match[1]!);
+  return value <= MOST_DAIRY_FAT ? inBounds(value) : undefined;
 }
