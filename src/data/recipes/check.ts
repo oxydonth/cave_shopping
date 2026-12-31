@@ -145,7 +145,7 @@ export const WORDS_EN: Words = {
   boil: ['boil', 'boils', 'boiled', 'boiling'],
   done: [
     ...['no pink', 'no longer pink', 'not pink', 'juice runs clear', 'juices run clear'],
-    ...['flakes', 'flake apart', 'falls apart', 'fall apart'],
+    ...['flakes', 'flake apart', 'falls apart', 'fall apart', 'as hot inside as outside'],
   ],
   units: [
     ...['g', 'kg', 'gram', 'grams', 'ml', 'l', 'litre', 'litres', 'liter', 'liters'],

@@ -147,7 +147,7 @@ WP12 picks rules with `only`, changes levels with `levels`, passes its own word 
 | `fatTooHigh` | error | More than 16 g |
 | `dryBeans` | error | Dry beans without `soak` and `boil` words and `prepAhead` of at least 5 hours |
 | `riceDays` | error | Cooked rice with `leftovers.days` over 1 |
-| `doneness`, `cookEarly` | error | A `rawAnimal` item and no `done` word (no pink, juice runs clear, flakes, falls apart), or a sign that is taken back ("no need to wait until …"); `cookEarly` false although a `rawAnimal` item outside the aisle `frozen` keeps 2 days or less |
+| `doneness`, `cookEarly` | error | A `rawAnimal` item and no `done` word (no pink, juice runs clear, flakes, falls apart, as hot inside as outside), or a sign that is taken back ("no need to wait until …"); `cookEarly` false although a `rawAnimal` item outside the aisle `frozen` keeps 2 days or less |
 | `eggSet` | warning | An egg is called runny or soft-boiled, or a sentence boils it for under 8 minutes. A built-in recipe fails its test; an own recipe (WP12) only warns |
 | `proseFood` | warning | A step speaks of a food of the list that is not among the items |
 | `plateWeight` | warning | Cooked weight per serving above 760 g (lunch, dinner), 440 g (breakfast) or 320 g (snack), since WP4 caps plates at 850, 600 and 400 g |

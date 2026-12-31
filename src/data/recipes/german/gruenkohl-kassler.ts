@@ -48,7 +48,7 @@ export default {
     },
   ],
   steps: [
-    'Peel the potatoes, cut them into pieces and dice the onion.',
+    'Peel the potatoes, cut them into pieces and dice the onion. The smoked pork is raw: wash hands and whatever it touches.',
     'Fry {onion} in {rapeseed-oil} until soft, add {kale-frozen} and a cup of water and simmer covered for 25 minutes.',
     'Lay {kassler} on the kale, sprinkle {rolled-oats} around it, cover and simmer for 20 minutes more, until its middle has had 70 °C for 2 minutes. No thermometer: cut the thickest piece; it must steam and be as hot inside as outside. It stays pink, being cured.',
     'Meanwhile boil {potato-waxy} with {salt:0.5} for about 20 minutes until soft.',
