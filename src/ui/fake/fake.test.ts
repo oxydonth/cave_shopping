@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { mealKey } from '../model/logic.ts';
+import { itemsForBatch, mealKey } from '../model/logic.ts';
 import { UndoRefused } from '../port.ts';
 import { createFakePort, FAKE_TODAY, SCENARIO_NAMES } from './index.tsx';
 
@@ -21,10 +21,10 @@ const problemsOf = (port: ReturnType<typeof createFakePort>) => {
 };
 
 describe('the invented data', () => {
-  it('has 8 dishes and 25 foods, two with groups and one with a plate item at least', () => {
+  it('has 8 dishes and 26 foods, two with groups and one with a plate item at least', () => {
     const s = createFakePort().getSnapshot();
     expect(s.recipes.size).toBe(8);
-    expect(s.ingredients.size).toBe(25);
+    expect(s.ingredients.size).toBe(26);
     const dishes = [...s.recipes.values()];
     expect(dishes.filter((r) => r.items.some((i) => i.group)).length).toBeGreaterThanOrEqual(2);
     expect(dishes.some((r) => r.items.some((i) => i.plate))).toBe(true);
@@ -130,4 +130,55 @@ describe('the fake port', () => {
     expect(await port.build(input, signal)).toHaveProperty('closest');
     await expect(port.build(input, AbortSignal.abort())).rejects.toThrow();
   });
+});
+
+describe('lactose-free', () => {
+  it('has a swapped pot with `insteadOf`, one to ask about and a kept portion', () => {
+    const s = createFakePort('lactoseFree').getSnapshot();
+    const plan = s.plans[0]!;
+    const swapped = plan.batches.filter((b) => b.swaps);
+    expect(swapped.length + s.ask!.length).toBeGreaterThan(0);
+    expect(s.people[1]!.lactoseFree).toEqual({ fine: ['ripened'] });
+    expect(s.householdItems.find((i) => i.madeOf)?.madeOf?.swaps).toEqual({
+      yoghurt: 'yoghurt-lactose-free',
+    });
+    for (const batch of swapped) {
+      const rows = itemsForBatch(plan, batch.id, s.recipes, s.ingredients);
+      expect(rows).toContainEqual(
+        expect.objectContaining({ ingredientId: 'yoghurt-lactose-free', insteadOf: 'yoghurt' }),
+      );
+    }
+  });
+
+  it('stores swaps with "cooked", and Undo takes both back', async () => {
+    const port = createFakePort('lactoseFree');
+    const batch = () => port.getSnapshot().plans[0]!.batches.find((b) => b.id === id)!;
+    const id = port.getSnapshot().plans[0]!.batches.find((b) => !b.cooked)!.id;
+    const before = batch().swaps;
+    const swaps = { yoghurt: 'yoghurt-lactose-free' };
+    const log = { batchId: id, group: null, cookedOn: FAKE_TODAY, netGrams: null, potId: null };
+    const batches = [{ batchId: id, uses: [] }];
+    await port.dispatch({ opId: 'c', kind: 'cookBatch', batches, logs: [log], swaps: { [id]: swaps } });
+    expect(batch()).toMatchObject({ cooked: true, swaps });
+    await port.dispatch({ opId: 'u', kind: 'undo', of: 'c' });
+    expect(batch().swaps).toEqual(before);
+    expect(batch().cooked).toBeFalsy();
+  });
+});
+
+it('answers password, sign-out, delete and wipe as told', async () => {
+  const port = createFakePort();
+  Object.assign(port.replies, {
+    changePassword: 'wrong',
+    signOut: 'unsent',
+    deleteAll: { waitSeconds: 30 },
+    settleWipe: 'offline',
+  });
+  expect(await port.changePassword('a', 'b')).toBe('wrong');
+  expect(await port.signOut({ discardUnsent: false })).toBe('unsent');
+  expect(await port.deleteAll('a')).toEqual({ waitSeconds: 30 });
+  expect(await port.settleWipe('a', 'old')).toBe('offline');
+  expect(port.getSnapshot().plans).toHaveLength(1);
+  expect(await port.signOut({ discardUnsent: true })).toBe('ok');
+  expect(port.getSnapshot().plans).toHaveLength(0);
 });

@@ -8,7 +8,8 @@ import { allocate } from '../model/logic.ts';
 import { planAt } from '../model/plans.ts';
 import { newId, type AppPort, type Change, type Snapshot, type SyncState } from '../port.ts';
 import { ingredients, recipes } from './data.ts';
-import { closestProblems, rowsOf, setupOf, type FakeReplies, type Scenario } from './scenarios.ts';
+import type { FakeSetup } from './scenarios.ts';
+import { closestProblems, rowsOf, setupOf, withSwaps, type FakeReplies, type Scenario } from './scenarios.ts';
 import { makeWeek } from './week.ts';
 
 export interface FakePort extends AppPort {
@@ -68,7 +69,27 @@ export function createFakePort(
   const listeners = new Set<() => void>();
   const synced = new Set<(tables: ReadonlySet<string>) => void>();
   const changes: Change[] = [];
-  const replies: FakeReplies = { signIn: 'ok', claimPerson: true, closest: false };
+  const replies: FakeReplies = {
+    signIn: 'ok',
+    claimPerson: true,
+    closest: false,
+    changePassword: 'ok',
+    signOut: 'ok',
+    deleteAll: 'ok',
+    settleWipe: 'ok',
+  };
+  // What the store has no columns for yet, one layer per change, so that undo takes it back.
+  type Layer = { opId: Id; swaps?: FakeSetup['swaps']; lactoseFree?: FakeSetup['lactoseFree'] };
+  let layers: Layer[] = [{ opId: '', swaps: setup.swaps, lactoseFree: setup.lactoseFree }];
+  const remember = (change: Change) => {
+    if (change.kind === 'undo') layers = layers.filter((l) => l.opId !== change.of);
+    else if (change.kind === 'cookBatch' && change.swaps)
+      layers.push({ opId: change.opId, swaps: change.swaps });
+    else if (change.kind === 'savePerson' && change.patch.lactoseFree)
+      layers.push({ opId: change.opId, lactoseFree: { [change.id]: change.patch.lactoseFree } });
+    else return;
+    changed();
+  };
 
   const changed = () => {
     snapshot = null;
@@ -78,11 +99,24 @@ export function createFakePort(
   sync.onState(changed);
 
   const derive = (): Snapshot => {
-    const data = sync.snapshot();
+    const stored = sync.snapshot();
+    const swaps = Object.assign({}, ...layers.map((l) => l.swaps)) as FakeSetup['swaps'];
+    const free = Object.assign({}, ...layers.map((l) => l.lactoseFree)) as FakeSetup['lactoseFree'];
+    const data = {
+      ...stored,
+      people: stored.people.map((p) => (free[p.id] ? { ...p, lactoseFree: free[p.id]! } : p)),
+      plans: stored.plans.map((p) => withSwaps(p, swaps)),
+      householdItems: stored.householdItems.map((i) =>
+        setup.madeOf[i.id] ? { ...i, madeOf: setup.madeOf[i.id]! } : i,
+      ),
+    };
     const stock = stockItems(data.lots, data.moves, ingredients, today);
     const plan = planAt(data, today) ?? data.plans[0];
     return {
       ...data,
+      ask: setup.ask.filter(
+        (a) => !data.plans.some((p) => p.batches.some((b) => b.id === a.batchId && b.cooked)),
+      ),
       planningPeople: data.people.map((p) => ({ ...p, planningOnly: true })),
       recipes,
       ingredients,
@@ -110,10 +144,12 @@ export function createFakePort(
     async dispatch(change) {
       changes.push(change);
       await applyChange(sync, change, today);
+      remember(change);
     },
     async remote(change) {
       const tables = new Set<TableName>();
       await applyChange(watch(sync, tables), change, today);
+      remember(change);
       for (const listener of synced) listener(tables);
     },
     set(patch) {
@@ -138,8 +174,12 @@ export function createFakePort(
     async claimPerson(id: Id) {
       return replies.claimPerson && sync.claimPerson(id);
     },
-    changePassword: (current, next) => sync.changePassword(current, next),
+    async changePassword(current, next) {
+      return replies.changePassword === 'ok' ? sync.changePassword(current, next) : replies.changePassword;
+    },
     async signOut(o) {
+      const discarded = replies.signOut === 'unsent' && o.discardUnsent;
+      if (replies.signOut !== 'ok' && !discarded) return replies.signOut;
       const reply = await sync.signOut(o);
       delete override.account;
       changed();
@@ -149,8 +189,12 @@ export function createFakePort(
     keepWeightHere: (on) => sync.keepWeightHere(on),
     exportAll: () => sync.exportAll(),
     exportOwn: () => sync.exportOwn(),
-    deleteAll: (password) => sync.deleteAll(password),
-    settleWipe: (password, keep) => sync.settleWipe(password, keep),
+    async deleteAll(password) {
+      return replies.deleteAll === 'ok' ? sync.deleteAll(password) : replies.deleteAll;
+    },
+    async settleWipe(password, keep) {
+      return replies.settleWipe === 'ok' ? sync.settleWipe(password, keep) : replies.settleWipe;
+    },
     lookupBarcode: (code) => sync.lookupBarcode(code),
   };
 }

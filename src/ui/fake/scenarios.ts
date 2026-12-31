@@ -1,8 +1,18 @@
 // One state per scenario; `?scenario=<name>` picks one in the e2e build.
-import type { DateStr, Id, Problem, StockItem, WeekPlan } from '../../domain/types.ts';
+import type {
+  Batch,
+  DateStr,
+  HouseholdItem,
+  Id,
+  Person,
+  Problem,
+  StockItem,
+  WeekPlan,
+} from '../../domain/types.ts';
 import type { SampleRow } from '../../sync/index.ts';
-import type { SyncState } from '../contract.ts';
+import type { Ask, Reply, Swaps, SyncState } from '../contract.ts';
 import { addDays, weekStartOf } from '../model/logic.ts';
+import { recipes } from './data.ts';
 import { householdRows, listRows, lotRows, peopleRows, planRows } from './rows.ts';
 import { cookBefore, makeList, makeStock, makeWeek } from './week.ts';
 
@@ -17,6 +27,11 @@ export interface FakeSetup {
   /** What the connection adds to the state of the memory store. */
   sync: Partial<SyncState>;
   problems: Record<Id, Problem[]>;
+  // What the store has no columns for yet (docs/plans/lactose-free.md).
+  lactoseFree: Record<Id, NonNullable<Person['lactoseFree']>>;
+  swaps: Record<Id, Swaps>;
+  madeOf: Record<Id, NonNullable<HouseholdItem['madeOf']>>;
+  ask: Ask[];
 }
 
 export const NOTICE_CODES = [
@@ -43,6 +58,10 @@ function week(today: DateStr): FakeSetup {
     stock: makeStock(today),
     sync: { lastSync: `${today}T12:10:00Z` },
     problems: {},
+    lactoseFree: {},
+    swaps: {},
+    madeOf: {},
+    ask: [],
   };
 }
 
@@ -110,6 +129,20 @@ const SCENARIOS = {
   wrongPerson: sync(() => ({ wrongPerson: true })),
   rejected: sync(() => ({ rejected: 1 })),
   overruled: sync((_, s) => ({ overruled: [s.plans[0]!.batches[0]!.id] })),
+  /** One person takes lactose-free: swapped pots, one to ask about, a kept portion. */
+  lactoseFree: (s, today) => {
+    const swaps: Swaps = { yoghurt: 'yoghurt-lactose-free' };
+    const plan = s.plans[0]!;
+    const uses = (batch: Batch) =>
+      recipes.get(batch.recipeId)!.items.some((i) => i.ingredientId === 'yoghurt');
+    const withYoghurt = plan.batches.filter(uses);
+    s.lactoseFree = { 'person-b': { fine: ['ripened'] } };
+    s.swaps = Object.fromEntries(withYoghurt.filter((b) => b.cookDate > today).map((b) => [b.id, swaps]));
+    // A pot due by today keeps what it had: the app asks.
+    const due = withYoghurt.find((b) => b.cookDate <= today);
+    if (due) s.ask = [{ batchId: due.id, foods: ['yoghurt-lactose-free'] }];
+    s.madeOf = { 'kept-1': { recipeId: withYoghurt[0]!.recipeId, swaps } };
+  },
   notices: sync((today) => ({
     notices: NOTICE_CODES.map((code) => ({ code, since: `${addDays(today, -4)}T03:00:00Z` })),
   })),
@@ -125,13 +158,23 @@ export function setupOf(scenario: Scenario, today: DateStr): FakeSetup {
   return setup;
 }
 
+export const withSwaps = (plan: WeekPlan, swaps: Record<Id, Swaps>): WeekPlan => ({
+  ...plan,
+  batches: plan.batches.map((b) => (swaps[b.id] ? { ...b, swaps: swaps[b.id]! } : b)),
+});
+
 export function rowsOf(s: FakeSetup, today: DateStr): SampleRow[] {
   const [first] = s.plans;
   return [
     ...(s.people === 'none' ? [] : peopleRows(s.people === 'set')),
     ...(s.household ? householdRows() : []),
     ...s.plans.flatMap((plan) => planRows(plan)),
-    ...(first ? listRows(makeList(first, s.stock, today, s.chains)) : []),
+    ...(first ? listRows(makeList(withSwaps(first, s.swaps), s.stock, today, s.chains)) : []),
+    ...Object.keys(s.madeOf).map((id): SampleRow => ({
+      table: 'household_items',
+      id,
+      patch: { text: 'Kept portion', place: 'fridge', level: 'exact', grams: 350 },
+    })),
     ...lotRows(s.stock, today),
   ];
 }
@@ -153,6 +196,12 @@ export const closestProblems = (weekStart: DateStr): Problem[] => [
 export type FakeReplies = {
   signIn: 'ok' | 'wrong' | 'confirmPhone' | 'otherPhone' | { waitSeconds: number } | 'offline';
   claimPerson: boolean;
+  /** Other than 'ok': that answer, and nothing happens. */
+  changePassword: Reply;
+  /** 'unsent' is overruled by `discardUnsent`. */
+  signOut: Reply;
+  deleteAll: Reply;
+  settleWipe: Reply;
   /** `build` answers with the closest week and its problems. */
   closest: boolean;
 };

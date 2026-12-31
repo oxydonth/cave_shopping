@@ -44,6 +44,8 @@ export interface BatchItem {
   group?: string;
   raw?: true;
   plate?: true;
+  /** The recipe's food that the pot's `swaps` replaced. */
+  insteadOf?: Id;
 }
 export interface CookItem {
   ingredientId: Id;
@@ -52,6 +54,7 @@ export interface CookItem {
   group?: string;
   raw?: true;
   plate?: { mealKey: string; grams: number }[];
+  insteadOf?: Id;
 }
 
 /** The order of a day. */
@@ -91,6 +94,15 @@ export function batchItems(recipe: Recipe, scale: number, ingredients: Ingredien
     return item;
   });
 }
+
+/** The recipe with the pot's `swaps` applied, as the pot is cooked. */
+const swapped = (recipe: Recipe, swaps: Batch['swaps']): Recipe =>
+  swaps
+    ? {
+        ...recipe,
+        items: recipe.items.map((r) => ({ ...r, ingredientId: swaps[r.ingredientId] ?? r.ingredientId })),
+      }
+    : recipe;
 
 function sum(
   items: readonly { ingredientId: Id; grams: number }[],
@@ -145,7 +157,7 @@ export function mealNutrition(
     return { ...none, kcal: all > 0 ? (planned * person.slotShares[meal.slot]) / all : 0 };
   }
   const batch = batchOf(plan, meal.batchId);
-  const items = batchItems(dish(recipes, batch.recipeId), batch.scale, ingredients);
+  const items = batchItems(swapped(dish(recipes, batch.recipeId), batch.swaps), batch.scale, ingredients);
   return sum(
     items.filter((item) => !leftOut(items, item, meal.without)),
     ingredients,
@@ -164,7 +176,12 @@ export function itemsForBatch(
   const batch: Batch = batchOf(plan, batchId);
   const meals = plan.meals.filter((m) => m.kind === 'batch' && m.batchId === batchId);
   const guests = plan.guests.filter((g) => g.batchId === batchId);
-  const rows = batchItems(dish(recipes, batch.recipeId), batch.scale, ingredients);
+  const recipe = dish(recipes, batch.recipeId);
+  const rows = batchItems(swapped(recipe, batch.swaps), batch.scale, ingredients);
+  rows.forEach((row, n) => {
+    const own = recipe.items[n]!.ingredientId;
+    if (own !== row.ingredientId) row.insteadOf = own;
+  });
   return rows.flatMap((row) => {
     const { plate, ...item }: BatchItem = row;
     const out: CookItem = { ...item };
@@ -200,11 +217,13 @@ export interface Fit {
   fits: boolean;
   without: Id[];
   because: { ingredientId?: Id; label?: Label }[];
+  /** Little lactose that the person has not ticked: "Check the pack". */
+  checkPack?: Id[];
 }
 
 export function fitFor(
   recipe: Recipe,
-  person: Pick<Person, 'excludedLabels' | 'excludedRecipes' | 'avoids'>,
+  person: Pick<Person, 'excludedLabels' | 'excludedRecipes' | 'avoids' | 'lactoseFree'>,
   ingredients: Ingredients,
 ): Fit {
   const excluded =
@@ -231,8 +250,16 @@ export function fitFor(
   }
   // More than half of the calories left out: the dish does not fit.
   const tooMuch = kcalWithout > 0.5 * kcal;
-  if (!excluded && !labels.length && !cookedIn.size && !tooMuch)
-    return { fits: true, without: [...without], because: [] };
+  if (!excluded && !labels.length && !cookedIn.size && !tooMuch) {
+    const checkPack = recipe.items
+      .map((row) => row.ingredientId)
+      .filter((id) => {
+        const group = food(ingredients, id).lactose;
+        return group !== undefined && group !== 'free' && !person.lactoseFree?.fine.includes(group);
+      });
+    const fit: Fit = { fits: true, without: [...without], because: [] };
+    return person.lactoseFree && checkPack.length ? { ...fit, checkPack } : fit;
+  }
   const foods = tooMuch ? new Set([...cookedIn, ...without]) : cookedIn;
   return {
     fits: false,

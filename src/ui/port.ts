@@ -23,6 +23,8 @@ import type {
   Write,
 } from '../domain/types.ts';
 import type {
+  Ask,
+  Swaps,
   Allocation,
   BuildResult,
   CookUses,
@@ -37,6 +39,8 @@ export type * from './contract.ts';
 export type PlanningPerson = Person & { readonly planningOnly: true };
 
 export interface Snapshot extends SyncData {
+  /** docs/plans/lactose-free.md: pots due today or earlier whose version is not known. */
+  ask?: Ask[];
   planningPeople: PlanningPerson[];
   recipes: ReadonlyMap<Id, Recipe>;
   ingredients: ReadonlyMap<Id, Ingredient>;
@@ -64,7 +68,8 @@ export type Change = { opId: Id } & (
       on: DateStr;
       actions: StockAction[];
     }
-  | { kind: 'cookBatch'; batches: CookUses; logs: CookLog[]; skip?: string[] } // skip = meal keys
+  // skip = meal keys; swaps = by batch, what the pot really used, stored with "cooked".
+  | { kind: 'cookBatch'; batches: CookUses; logs: CookLog[]; skip?: string[]; swaps?: Record<Id, Swaps> }
   | { kind: 'rows'; puts: Write[]; plan?: WeekPlan; silent?: true }
   | { kind: 'undo'; of: Id }
 );

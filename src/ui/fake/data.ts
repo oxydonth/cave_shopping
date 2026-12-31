@@ -41,6 +41,16 @@ const FOODS: Food[] = [
   ['egg', 'Eier', 'Eggs', 'dairy', 140, 13, 360, { labels: ['egg'], closed: 21 }],
   ['yoghurt', 'Joghurt', 'Yoghurt', 'dairy', 65, 4, 500, { labels: ['lactose'], family: 'yoghurt' }],
   ['hard-cheese', 'Bergkäse', 'Mountain cheese', 'dairy', 390, 27, 200, { labels: ['lactose'], closed: 30 }],
+  [
+    'yoghurt-lactose-free',
+    'Laktosefreier Joghurt',
+    'Lactose-free yoghurt',
+    'dairy',
+    65,
+    4,
+    500,
+    { labels: ['lactose'], family: 'yoghurt' },
+  ],
   ['rice', 'Basmatireis', 'Basmati rice', 'grains', 350, 8, 1000, { family: 'rice', closed: 365 }],
   ['barley', 'Perlgraupen', 'Pearl barley', 'grains', 340, 10, 500, { labels: ['gluten'], closed: 365 }],
   ['lentils', 'Linsen', 'Lentils', 'grains', 310, 24, 500, { family: 'lentils', closed: 365 }],
@@ -71,6 +81,12 @@ const FOODS: Food[] = [
   ['barberry', 'Berberitzen', 'Barberries', 'speciality', 280, 4, 100, { stockUp: true, closed: 365 }],
 ];
 
+/** What lactose-free.md says about them. */
+const DAIRY: Record<Id, Pick<Ingredient, 'lactose' | 'versionOf'>> = {
+  'hard-cheese': { lactose: 'ripened' },
+  'yoghurt-lactose-free': { lactose: 'free', versionOf: 'yoghurt' },
+};
+
 export const ingredients: ReadonlyMap<Id, Ingredient> = new Map(
   FOODS.map(([id, de, en, aisle, kcal, protein, pack, more]) => [
     id,
@@ -86,6 +102,7 @@ export const ingredients: ReadonlyMap<Id, Ingredient> = new Map(
       stockUp: more?.stockUp ?? false,
       labels: more?.labels ?? [],
       ...(more?.family && { family: more.family }),
+      ...DAIRY[id],
     },
   ]),
 );
