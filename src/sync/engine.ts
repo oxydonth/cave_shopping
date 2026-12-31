@@ -411,6 +411,10 @@ export async function createEngine(options: EngineOptions) {
     } while (head.more);
 
     const changed = await keep((draft) => {
+      // Moved meanwhile: set back for weight that is kept here again, or by a
+      // newer round, where tabs cannot wait for each other. These rows are old
+      // then, and could overwrite newer ones for good.
+      if (meta().cursor !== start) return;
       for (const { table, row } of found) {
         const incoming = fromServer(row);
         clock.see(incoming.stamps);
@@ -431,8 +435,7 @@ export async function createEngine(options: EngineOptions) {
         draft.put({ table, row: merged, dirty, unsent: dirty ? local.unsent : [] }, false);
       }
       erase(draft);
-      // Set back meanwhile, for weight that is kept here again: that stays.
-      if (meta().cursor === start) draft.meta({ cursor: since });
+      draft.meta({ cursor: since });
     });
     arrived(changed);
     return head;

@@ -782,6 +782,29 @@ describe('signing out', () => {
     await round;
   }, 10_000);
 
+  it('stores no reply that a newer round has overtaken', async () => {
+    const s = await serve();
+    const [a, b] = await pair(s);
+    const tab = await appOn(s, a.database, a.from, 'person-a');
+    const id = newId();
+    await edit(b, (tx) => void tx.put('pots', id, { name: 'first' }));
+    await b.engine.sync();
+    tab.calls.length = 0;
+    const answer = hang(tab);
+    const round = tab.engine.sync();
+    await vi.waitFor(() => expect(tab.calls.length).toBe(1));
+    await edit(b, (tx) => void tx.put('pots', id, { name: 'second' }));
+    await b.engine.sync();
+    await a.engine.forget();
+    expect(await a.signIn()).toBe(true);
+    await a.engine.sync();
+    tab.during = null;
+    answer();
+    await round;
+    await a.engine.sync();
+    expect(row(a, 'pots', id)?.name).toBe('second');
+  });
+
   it('gives a request as long as the server gives it', () => {
     expect(SEND_LIMIT).toBeGreaterThanOrEqual(LIMITS.requestTimeout + SEND_TIMEOUT);
   });
