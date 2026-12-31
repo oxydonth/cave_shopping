@@ -739,6 +739,29 @@ export const expected: Expected = {
     labels: ['fish', 'gluten'],
     cookEarly: false,
   },
+  'haehnchen-paprika-reis': {
+    folder: 'german',
+    cuisine: 'german',
+    title: { en: 'Chicken and pepper rice pan', de: 'Reispfanne mit Hähnchen und Paprika' },
+    slots: ['lunch', 'dinner'],
+    items: [
+      ['chicken-breast', 300],
+      ['bell-pepper', 300],
+      ['chopped-tomatoes', 200],
+      ['parboiled-rice', 140],
+      ['onion', 100],
+      ['rapeseed-oil', 20],
+      ['garlic', 8],
+      ['salt', 4],
+      ['sweet-paprika', 4],
+      ['black-pepper', 0.5],
+    ],
+    band: [540, 640],
+    minutes: { active: 20, total: 30 },
+    leftovers: { days: 1, freezable: true },
+    labels: ['meat'],
+    cookEarly: true,
+  },
   'ghormeh-sabzi': {
     folder: 'persian',
     cuisine: 'persian',
@@ -1863,6 +1886,9 @@ export const expected: Expected = {
 
 /** Every warning and every exception to `rawMissing`, each with its reason. No other error can be allowed. */
 export const allowed: Record<Id, { rule: RecipeRuleName; reason: string }[]> = {
+  'haehnchenschnitzel-krautsalat': [
+    { rule: 'fatHigh', reason: 'Oil for the oven crumbs, the potato wedges and the slaw' },
+  ],
   'ofenfisch-kartoffelsalat': [
     { rule: 'fatHigh', reason: 'Oil for the crumbed fish and the salad dressing' },
   ],
