@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { createClock, makeStamp, newer, parseStamp, rankOf, STAMP, zeroStamp } from './stamp.ts';
+import {
+  AHEAD_MS,
+  createClock,
+  makeStamp,
+  moveBack,
+  newer,
+  parseStamp,
+  rankOf,
+  STAMP,
+  zeroStamp,
+} from './stamp.ts';
 
 describe('stamps', () => {
   it('are fixed-width text that sorts by rank, then time, then counter', () => {
@@ -33,5 +43,43 @@ describe('clock', () => {
     expect(clock.tick()).toBe(9000);
     now = 1500;
     expect(clock.tick()).toBe(9500);
+  });
+
+  it('forgets a time far ahead once the server has said what time it is', () => {
+    const server = Date.parse('2027-01-05T10:00:00Z');
+    let now = server + 3 * 86_400_000;
+    const clock = createClock('aaaaaaaa', () => now);
+    clock.tick();
+    clock.correct(server);
+    now += 3_600_000;
+    expect(clock.tick()).toBe(server + 3_600_000);
+  });
+});
+
+describe('unsent stamps that are too far ahead', () => {
+  const server = Date.parse('2027-01-05T10:00:00Z');
+  const days = 3 * 86_400_000;
+
+  it('are moved back together, the latest to the server’s time, and nothing else', () => {
+    const rows: { id: string; stamps: Record<string, string> }[] = [
+      {
+        id: 'a',
+        stamps: {
+          name: makeStamp(1, server + days, 'aaaaaaaa'),
+          weight: makeStamp(1, server - 5000, 'aaaaaaaa'),
+        },
+      },
+      { id: 'b', stamps: { life: makeStamp(2, server + days - 60_000, 'aaaaaaaa', 7) } },
+      // As far ahead as the server leaves alone: it stays, or a later edit would lose.
+      { id: 'c', stamps: { life: makeStamp(1, server + AHEAD_MS, 'bbbbbbbb') } },
+    ];
+    const moved = moveBack(rows, server);
+    expect(moved[0]!.stamps).toEqual({
+      name: makeStamp(1, server, 'aaaaaaaa'),
+      weight: rows[0]!.stamps.weight,
+    });
+    expect(moved[1]!.stamps.life).toBe(makeStamp(2, server - 60_000, 'aaaaaaaa', 7));
+    expect(moved[2]).toBe(rows[2]);
+    expect(moveBack(moved, server + 1000)).toEqual(moved);
   });
 });

@@ -3,7 +3,7 @@
 import type { CookLog, DateStr, Id, WeekPlan, Write } from '../domain/types.ts';
 import { idColumns, randomId, rowId } from './ids.ts';
 import type { StoredRow } from './merge.ts';
-import { makeStamp, rankOf, zeroStamp, type Clock, type Rank } from './stamp.ts';
+import { makeStamp, parseStamp, rankOf, zeroStamp, type Clock, type Rank } from './stamp.ts';
 import { columnsOf, defOf, groupsOf, isTableName, type Rows, type TableName } from './tables.ts';
 
 export interface Tx {
@@ -31,8 +31,8 @@ export interface Change {
   after: StoredRow;
   /** The groups that got a new stamp. */
   groups: string[];
-  /** Written by `auto` only. */
-  auto: boolean;
+  /** Those of them that only `auto` wrote. */
+  auto: string[];
 }
 
 export interface RowReader {
@@ -82,13 +82,17 @@ export function runEdit(store: RowReader, clock: Clock, fn: (tx: Tx) => void): C
 
   function record(table: TableName, id: Id, after: StoredRow, groups: string[]) {
     const old = changes.get(key(table, id));
+    const auto = old?.auto ?? [];
     changes.set(key(table, id), {
       table,
       id,
       before: old ? old.before : store.read(table, id),
       after,
       groups: [...new Set([...(old?.groups ?? []), ...groups])],
-      auto: (old?.auto ?? true) && automatic,
+      // What a person wrote in this step stays a person's.
+      auto: automatic
+        ? [...auto, ...groups.filter((group) => !old?.groups.includes(group))]
+        : auto.filter((group) => !groups.includes(group)),
     });
   }
 
@@ -110,9 +114,14 @@ export function runEdit(store: RowReader, clock: Clock, fn: (tx: Tx) => void): C
     for (const group of groups) {
       const before = row.stamps[group];
       const own = automatic ? 0 : (Math.max(rank, rankOf(before)) as Rank);
-      const stamp = lowest ? zeroStamp(clock.device) : makeStamp(own, now(), clock.device);
-      // Equal: written twice in this edit. Lower: an automatic write over a person's.
-      if (before !== undefined && stamp < before) continue;
+      let stamp = lowest ? zeroStamp(clock.device) : makeStamp(own, now(), clock.device);
+      if (before !== undefined && stamp <= before) {
+        // An automatic write over a person's.
+        if (own < rankOf(before)) continue;
+        // Written earlier in this edit, or the stored time is ahead of this
+        // phone's: a change must not vanish for that.
+        stamp = changes.get(key(table, id))?.groups.includes(group) ? before : after(before, own);
+      }
       row.stamps[group] = stamp;
       stamped.push(group);
       for (const column of groupsOf(table)[group]!) {
@@ -121,6 +130,13 @@ export function runEdit(store: RowReader, clock: Clock, fn: (tx: Tx) => void): C
       }
     }
     if (stamped.length > 0) record(table, id, row, stamped);
+  }
+
+  /** A stamp that beats `before`. */
+  function after(before: string, rank: Rank): string {
+    const stamp = makeStamp(rank, parseStamp(before)!.ms + 1, clock.device);
+    clock.see({ stamp });
+    return stamp;
   }
 
   function write(
@@ -311,23 +327,57 @@ export function undoChanges(edit: Change[], store: RowReader, clock: Clock): Cha
     if (!before && def.keepOnUndo) continue;
     const now = store.read(table, id);
     if (!now) return null;
+    // A calculated list row is not removed: the next calculation could not bring
+    // it back. It is dropped, as the app itself does it.
+    const drop = !before && table === 'list_items' && after.source === 'plan';
     const touched = groups.filter((group) => group !== 'life');
-    if (touched.some((group) => now.stamps[group] !== after.stamps[group])) return null;
+    // Taking a new row away takes all of it, also what was filled in since. The
+    // app's own later figures on a calculated row are no reason to keep it.
+    const changed = before
+      ? touched.filter((group) => now.stamps[group] !== after.stamps[group])
+      : Object.keys(now.stamps).filter(
+          (group) => now.stamps[group] !== after.stamps[group] && (!drop || rankOf(now.stamps[group]) > 0),
+        );
+    if (changed.length > 0) return null;
     // A later edit of another group also restamps `life`: only its value counts.
     if (groups.includes('life') && now.deleted !== after.deleted) return null;
 
-    const restore = before ? touched : def.erase ? Object.keys(def.groups) : [];
     const row: StoredRow = { ...now, stamps: { ...now.stamps } };
-    row.deleted = before ? before.deleted : true;
-    const stamped = [...restore, 'life'];
+    let stamped: string[];
+    let automatic = auto;
+    if (drop) {
+      row.dropped = true;
+      // Ticked in the same step: that is taken back too.
+      const ticked = touched.filter((group) => !auto.includes(group));
+      for (const group of ticked) {
+        for (const column of groupsOf(table)[group]!) row[column] = null;
+      }
+      stamped = [...new Set([...ticked, 'what'])];
+      automatic = auto.includes('what') ? auto : [...auto, 'what'];
+    } else {
+      const restore = before ? touched : def.erase ? Object.keys(def.groups) : [];
+      row.deleted = before ? before.deleted : true;
+      for (const group of restore) {
+        for (const column of groupsOf(table)[group]!) row[column] = before?.[column] ?? null;
+      }
+      stamped = [...restore, 'life'];
+      // `life` is the app's only if all of the step was.
+      if (groups.every((group) => auto.includes(group))) automatic = [...auto, 'life'];
+    }
     time ??= clock.tick();
     for (const group of stamped) {
-      const rank = auto ? 0 : (Math.max(1, rankOf(now.stamps[group])) as Rank);
-      row.stamps[group] = makeStamp(rank, time, clock.device);
-      if (group === 'life') continue;
-      for (const column of groupsOf(table)[group]!) row[column] = before?.[column] ?? null;
+      const current = now.stamps[group];
+      const rank = automatic.includes(group) ? 0 : (Math.max(1, rankOf(current)) as Rank);
+      let stamp = makeStamp(rank, time, clock.device);
+      // The app's own values go back below what a person wrote, so the rank may
+      // fall; the time still has to be later.
+      if (current !== undefined && rankOf(current) === rank && stamp <= current) {
+        stamp = makeStamp(rank, parseStamp(current)!.ms + 1, clock.device);
+        clock.see({ stamp });
+      }
+      row.stamps[group] = stamp;
     }
-    out.push({ table, id, before: now, after: row, groups: stamped, auto });
+    out.push({ table, id, before: now, after: row, groups: stamped, auto: automatic });
   }
   return out;
 }

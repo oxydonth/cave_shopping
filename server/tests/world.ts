@@ -2,7 +2,7 @@
 // Two invented households in one prepared database: A (person-a, person-b) with a
 // row in every table of the catalogue, and B (person-c).
 import { randomUUID } from 'node:crypto';
-import { rowId } from '../../src/sync/ids.ts';
+import { idColumns, rowId } from '../../src/sync/ids.ts';
 import { sampleRows, SAMPLE_IDS } from '../../src/sync/sample.ts';
 import { makeStamp, type Rank } from '../../src/sync/stamp.ts';
 import { groupsOf, isTableName, snake } from '../../src/sync/tables.ts';
@@ -63,7 +63,8 @@ export function sampleServerRows(tables: Registered[]): Sent[] {
       const columns = Object.fromEntries(Object.entries(patch).map(([k, v]) => [snake(k), v]));
       return sent(
         table,
-        id ?? rowId(table, patch),
+        // Rows the server makes have an id of their own.
+        id ?? (idColumns(table, patch) ? rowId(table, patch) : randomUUID()),
         columns,
         Object.keys(groupsOf(table)).filter((g) => g !== 'life'),
         stamp(SAMPLE_MS),
@@ -78,6 +79,7 @@ export interface Head {
   revoked?: string | null;
   epoch?: string;
   wipes?: string[];
+  server_now?: number;
 }
 export interface Pushed extends Head {
   rows: { table: string; row: Columns & { seq: number; stamps: Record<string, string> } }[];

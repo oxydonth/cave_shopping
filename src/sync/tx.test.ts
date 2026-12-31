@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { StoredRow } from './merge.ts';
-import { createClock, parseStamp } from './stamp.ts';
+import { createClock, makeStamp, parseStamp } from './stamp.ts';
 import type { TableName } from './tables.ts';
 import { runEdit, type Change, type Tx } from './tx.ts';
 
@@ -75,6 +75,34 @@ describe('stamps of an edit', () => {
     expect(p.rows.get('batches/b')!.cookedOn).toBeNull();
     expect(rank(p.rows.get('batches/b')!, 'what')).toBe(2);
     expect(rank(p.rows.get('batches/b')!, 'when')).toBe(1);
+  });
+
+  it('go just after a stored time that is ahead of this phone’s', () => {
+    const p = phone();
+    p.edit((tx) => tx.put('pots', 'one', { name: 'One' }));
+    const ahead = (rankOfName: 0 | 1, time: number) => {
+      const row = p.rows.get('pots/one')!;
+      const name = makeStamp(rankOfName, time, 'bbbbbbbb', 3);
+      p.rows.set('pots/one', { ...row, stamps: { ...row.stamps, name } });
+    };
+    const ms = () => parseStamp(p.rows.get('pots/one')!.stamps.name)!.ms;
+    ahead(1, 9_000_000);
+    p.edit((tx) => tx.put('pots', 'one', { name: 'Two' }));
+    expect(ms()).toBe(9_000_001);
+    // Written twice in one edit: one time, the last value.
+    p.edit((tx) => {
+      tx.put('pots', 'one', { name: 'Three' });
+      tx.put('pots', 'one', { name: 'Four' });
+    });
+    expect(p.rows.get('pots/one')!.name).toBe('Four');
+    expect(ms()).toBeGreaterThan(9_000_001);
+    // The app's own change goes over its own kind, never over a person's.
+    ahead(1, 9_400_000);
+    expect(p.edit((tx) => tx.auto((a) => a.put('pots', 'one', { name: 'App' })))).toEqual([]);
+    ahead(0, 9_500_000);
+    p.edit((tx) => tx.auto((a) => a.put('pots', 'one', { name: 'App' })));
+    expect(p.rows.get('pots/one')!.name).toBe('App');
+    expect(ms()).toBe(9_500_001);
   });
 
   it('give a new lot’s fields the lowest time', () => {

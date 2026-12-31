@@ -40,6 +40,12 @@ describe('tables', () => {
     for (const table of TABLE_NAMES) expect(SYNC_FIELDS[FIELDS[table]].from, table).toContain(table);
   });
 
+  it('give no derived id to rows the server makes: it has ids of its own', () => {
+    for (const table of TABLE_NAMES) {
+      if (TABLES[table].writer === 'server') expect(TABLES[table].id, table).toBeNull();
+    }
+  });
+
   it('have a sample row with every column', () => {
     for (const { table, patch } of sampleRows()) {
       expect(Object.keys(patch).sort(), table).toEqual([...columnsOf(table)].sort());

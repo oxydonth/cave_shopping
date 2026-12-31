@@ -56,7 +56,10 @@ export interface Clock {
   /** The time for the next change. */
   tick(): number;
   see(stamps: Readonly<Record<string, string>>): void;
-  /** From `server_now` of a reply. */
+  /**
+   * From `server_now` of a reply. A time seen that is ahead of it is forgotten:
+   * after a wrong clock was set right, stamps must not stay ahead.
+   */
   correct(serverNow: number): void;
 }
 
@@ -74,6 +77,43 @@ export function createClock(device: string, now: () => number = Date.now): Clock
     },
     correct(serverNow) {
       correction = serverNow - now();
+      seen = Math.min(seen, serverNow);
     },
   };
+}
+
+/** The server changes a stamp that is further ahead of its time than this. */
+export const AHEAD_MS = 120_000;
+
+/**
+ * For the unsent rows, before a push: if stamps are so far ahead that the server
+ * would change them, they are moved back by the same amount, the latest to
+ * `serverNow`. Store the result before sending it. The server gives such a stamp
+ * the time it arrives, so a second try of a lost reply would otherwise beat what
+ * the other phone wrote in between. Rows without such a stamp are returned as
+ * they are.
+ */
+export function moveBack<R extends { stamps: Readonly<Record<string, string>> }>(
+  rows: readonly R[],
+  serverNow: number,
+): R[] {
+  const tooFar = (stamp: string) => (parseStamp(stamp)?.ms ?? 0) > serverNow + AHEAD_MS;
+  let latest = serverNow;
+  for (const row of rows) {
+    for (const stamp of Object.values(row.stamps)) {
+      if (tooFar(stamp)) latest = Math.max(latest, parseStamp(stamp)!.ms);
+    }
+  }
+  const by = latest - serverNow;
+  return rows.map((row) => {
+    if (!Object.values(row.stamps).some(tooFar)) return row;
+    const stamps = Object.fromEntries(
+      Object.entries(row.stamps).map(([group, stamp]) => {
+        if (!tooFar(stamp)) return [group, stamp];
+        const { rank, ms, counter, device } = parseStamp(stamp)!;
+        return [group, makeStamp(rank, ms - by, device, counter)];
+      }),
+    );
+    return { ...row, stamps };
+  });
 }

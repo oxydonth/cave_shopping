@@ -54,8 +54,9 @@ declare
   item json;
   parsed jsonb;
   good jsonb[] := '{}';
-  done jsonb := '[]';
-  rejected jsonb := '[]';
+  -- Arrays: appending to a jsonb value copies all of it, for every row.
+  done jsonb[] := '{}';
+  rejected jsonb[] := '{}';
   entry record;
   data jsonb;
   merged jsonb;
@@ -145,7 +146,7 @@ begin
   elsif to_person then
     perform pg_catalog.pg_notify('caveshop', 'person:' || h || ':' || (head ->> 'person_id'));
   end if;
-  return head || jsonb_build_object('rows', done, 'rejected', rejected);
+  return head || jsonb_build_object('rows', to_jsonb(done), 'rejected', to_jsonb(rejected));
 end $$;
 
 -- Once per account, and only for an existing, free person.

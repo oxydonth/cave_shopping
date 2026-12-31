@@ -361,13 +361,8 @@ export const TABLES: { [T in TableName]: TableDef<T> } = {
     },
     ['position'],
   ),
-  person_shares: table(
-    11,
-    ['personId', 'tableName'],
-    { share: ['shared'] },
-    ['personId', 'tableName'],
-    server,
-  ),
+  // Rows the server makes carry ids of its own, so no derived id is given here.
+  person_shares: table(11, ['personId', 'tableName'], { share: ['shared'] }, null, server),
   exclusions: table(20, ['personId', 'kind', 'ref'], {}, ['personId', 'kind', 'ref']),
   avoids: table(21, ['personId', 'kind', 'ref'], { when: ['when'] }, ['personId', 'kind', 'ref']),
   usual_meals: table(22, ['personId', 'slot'], { usual: ['recipeId', 'servings'] }, ['personId', 'slot']),
@@ -499,18 +494,12 @@ export const TABLES: { [T in TableName]: TableDef<T> } = {
     'validOn',
   ]),
   offers: table(90, ['chain'], { offer: [...offerColumns, 'withdrawn'] }, null, server),
-  offer_coverage: table(
-    91,
-    ['chain', 'validOn'],
-    { coverage: ['status', 'checkedAt'] },
-    ['chain', 'validOn'],
-    server,
-  ),
+  offer_coverage: table(91, ['chain', 'validOn'], { coverage: ['status', 'checkedAt'] }, null, server),
   offer_sources: table(
     92,
     ['chain'],
     { source: ['state', 'reason', 'lastTry', 'lastGood', 'foodCount', 'failures', 'robotsAt'] },
-    ['chain'],
+    null,
     server,
   ),
 

@@ -1,5 +1,6 @@
 // push and pull: the merge rule, one bad row, the status of a reply, and new columns.
 import { beforeAll, describe, expect, it } from 'vitest';
+import { moveBack } from '../../src/sync/stamp.ts';
 import { asUser, heardBy, rows } from './harness.ts';
 import {
   breakFunction,
@@ -350,6 +351,27 @@ async function registerRefuses(w: World): Promise<void> {
 
 // -----------------------------------------------------------------------------
 
+/**
+ * A phone three days ahead whose first reply is lost. The other phone writes in
+ * between, and then the first one tries again with what it has stored.
+ */
+async function secondTry(w: World, beforeSending: typeof moveBack): Promise<string> {
+  const id = newId();
+  await push(w.db, w.a, [sent('pots', id, { name: 'Old' }, ['name'], stamp(soon()))]);
+  const serverNow = (await pull(w.db, w.a)).server_now!;
+  const typed = sent('pots', id, { name: 'Written first' }, ['name'], stamp(serverNow + 3 * 86_400_000));
+  const [row] = beforeSending([typed.row as Columns & { stamps: Record<string, string> }], serverNow);
+  const kept = { table: 'pots', row: row! };
+  await push(w.db, w.a, [kept]);
+  const later = (await pull(w.db, w.b)).server_now!;
+  await push(w.db, w.b, [
+    sent('pots', id, { name: 'Written second' }, ['name'], stamp(later + 1, 1, 'bbbbbbbb')),
+  ]);
+  await new Promise((done) => setTimeout(done, 20));
+  await push(w.db, w.a, [kept]);
+  return (await stored(w, 'pots', id))!.name as string;
+}
+
 const CASES = {
   ranks,
   'wrong clocks': wrongClocks,
@@ -372,6 +394,27 @@ describe('push and pull', () => {
     },
     30_000,
   );
+
+  it('keeps the later entry when a phone that is ahead tries again', async () => {
+    await withWorld(async (w) => expect(await secondTry(w, moveBack)).toBe('Written second'));
+  });
+
+  // Why the phone has to move its stamps: the server gives a stamp from the
+  // future the time it arrives, a new one with every try.
+  it('loses it when the phone does not move its stamps before sending', async () => {
+    await withWorld(async (w) => expect(await secondTry(w, (all) => [...all])).toBe('Written first'));
+  });
+
+  it('takes a call of 500 rows, the most a phone sends', async () => {
+    await withWorld(async (w) => {
+      const items = Array.from({ length: 500 }, () => sent('pots', newId(), { name: 'x' }, ['name']));
+      const start = performance.now();
+      const reply = await push(w.db, w.a, items);
+      console.log(`500 rows pushed in ${Math.round(performance.now() - start)} ms`);
+      expect(reply.rejected).toEqual([]);
+      expect(reply.rows).toHaveLength(500);
+    });
+  }, 60_000);
 
   it('notifies the household once, and only if something changed', async () => {
     await withWorld(async (w) => {

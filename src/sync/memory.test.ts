@@ -344,6 +344,95 @@ describe('undo', () => {
   });
 });
 
+describe('edits next to the other phone', () => {
+  const rice = { planId: 'p', source: 'plan', list: 'week', part: 1, ingredientId: 'rice' } as const;
+  let riceId = '';
+  const need = (neededG: number) => (tx: Parameters<Parameters<MemorySync['edit']>[1]>[0]) =>
+    tx.auto((a) => {
+      riceId = a.put('list_items', rice, { text: 'Rice', packs: [], neededG, dropped: false });
+    });
+  const addMilk = async (sync: MemorySync) => {
+    let id = '';
+    await sync.edit('add', (tx) => {
+      id = tx.put(
+        'list_items',
+        { source: 'manual', list: 'week', part: 1, planId: null },
+        { text: 'Milk', packs: [] },
+      );
+    });
+    return id;
+  };
+  const tick = (id: string): SampleRow => ({
+    table: 'list_items',
+    id,
+    patch: { checked: true, checkedPacks: [{ grams: 1000, count: 1 }] },
+  });
+
+  it('keeps a person’s edit over a time that is ahead of this phone’s', async () => {
+    const sync = open({ now: () => Date.parse('2027-01-05T10:00:00Z') });
+    sync.receive([{ table: 'pots', id: ids.pot, patch: { name: 'Green pot' } }]);
+    sync.receive([{ table: 'pots', id: ids.pot, patch: { name: 'Red pot' } }]);
+    await sync.edit('op', (tx) => tx.put('pots', ids.pot, { name: 'Mine' }));
+    expect(sync.snapshot().pots).toMatchObject([{ name: 'Mine' }]);
+    expect(await sync.undo('op')).toEqual({ ok: true });
+    expect(sync.snapshot().pots).toMatchObject([{ name: 'Red pot' }]);
+  });
+
+  it('drops a calculated row on undo, so that the next calculation brings it back', async () => {
+    const sync = open({ rows: [], now: ticking() });
+    await sync.edit('save', need(300));
+    expect(await sync.undo('save')).toEqual({ ok: true });
+    expect(sync.snapshot().list).toEqual([]);
+    await sync.edit('again', need(300), { silent: true });
+    expect(sync.snapshot().list).toMatchObject([{ neededGrams: 300 }]);
+  });
+
+  it('keeps calculated fields automatic when a mixed step is taken back', async () => {
+    const sync = open({ rows: [], now: ticking() });
+    await sync.edit('first', need(100), { silent: true });
+    await sync.edit('mixed', (tx) => {
+      tx.put('list_items', riceId, { checked: true });
+      need(200)(tx);
+    });
+    expect(await sync.undo('mixed')).toEqual({ ok: true });
+    expect(sync.snapshot().list).toMatchObject([{ neededGrams: 100, checked: false }]);
+    await sync.edit('later', need(900), { silent: true });
+    expect(sync.snapshot().list).toMatchObject([{ neededGrams: 900 }]);
+  });
+
+  it('does not take back a row the other phone has ticked since', async () => {
+    const sync = open({ rows: [], now: ticking() });
+    sync.receive([tick(await addMilk(sync))]);
+    expect(await sync.undo('add')).toEqual({ ok: false, reason: 'changedSince' });
+    expect(sync.snapshot().list).toMatchObject([{ text: 'Milk', checked: true }]);
+  });
+
+  it('takes back a calculated row the app has changed since, not one a person ticked', async () => {
+    const sync = open({ rows: [], now: ticking() });
+    await sync.edit('save', need(300));
+    await sync.edit('again', need(400), { silent: true });
+    expect(await sync.undo('save')).toEqual({ ok: true });
+    expect(sync.snapshot().list).toEqual([]);
+    const other = open({ rows: [], now: ticking() });
+    await other.edit('save', need(300));
+    other.receive([tick(riceId)]);
+    expect(await other.undo('save')).toEqual({ ok: false, reason: 'changedSince' });
+  });
+
+  it('has one share for a person and a table, also when the server made it', async () => {
+    const sync = open({ rows: sampleRows().filter((r) => r.table !== 'person_shares') });
+    sync.receive([
+      {
+        table: 'person_shares',
+        id: '00000000-0000-4000-8000-000000000901',
+        patch: { personId: ids.personA, tableName: 'weight_entries', shared: true },
+      },
+    ]);
+    await sync.setShare(false);
+    expect(sync.snapshot().shares).toEqual([{ personId: ids.personA, shared: false }]);
+  });
+});
+
 describe('exports', () => {
   const read = async (file: File) => ({ name: file.name, text: await file.text() });
 

@@ -38,6 +38,13 @@ export interface MemorySync extends Sync {
 
 const UNDO_STEPS = 20;
 
+/** What names a row that the server makes. Its id is the server's own. */
+const SERVER_KEYS: Partial<Record<TableName, readonly string[]>> = {
+  person_shares: ['personId', 'tableName'],
+  offer_coverage: ['chain', 'validOn'],
+  offer_sources: ['chain'],
+};
+
 export function openMemorySync(sample: Sample = {}): MemorySync {
   const now = sample.now ?? Date.now;
   const clock = createClock(newDevice(), now);
@@ -58,7 +65,9 @@ export function openMemorySync(sample: Sample = {}): MemorySync {
   /** A row as the server holds it: written directly, whoever may write the table. */
   function place({ table, id, patch }: SampleRow, stamp: string): void {
     const values = clean(patch) as Record<string, unknown>;
-    const rowKey = id ?? (idColumns(table, values) ? rowId(table, values) : randomId());
+    const named = SERVER_KEYS[table];
+    const found = named && [...reader.rows(table)].find((r) => named.every((c) => r[c] === values[c]));
+    const rowKey = id ?? found?.id ?? (idColumns(table, values) ? rowId(table, values) : randomId());
     const old = reader.read(table, rowKey);
     const row: StoredRow = old
       ? { ...old, stamps: { ...old.stamps } }
