@@ -36,6 +36,8 @@ afterEach(closeServed);
 // A phone -------------------------------------------------------------------------
 
 interface Device {
+  /** The name of the phone's store: a second tab has the same. */
+  database: string;
   engine: Engine;
   store: Store;
   from: Phone;
@@ -61,13 +63,22 @@ interface Device {
 
 let devices = 0;
 
-async function device(s: Served, name = 'person-a', over: Partial<EngineOptions> = {}): Promise<Device> {
-  const database = `phone-${++devices}`;
+/** A phone with the app just started, its store and cookie as `like` has them. */
+async function appOn(
+  s: Served,
+  database: string,
+  from: Phone,
+  name: string,
+  over: Partial<EngineOptions> = {},
+): Promise<Device> {
   const send: Send = async (path, body) => {
     d.calls.push({ path, body });
     if (!d.online) throw new Error('offline');
     const status = d.refuse?.(path, body);
-    if (status) return { status, body: {} };
+    if (status) {
+      await d.during?.(path);
+      return { status, body: {} };
+    }
     const lost = d.lose?.(path);
     if (lost) d.lose = null;
     if (lost === 'request') throw new Error('lost');
@@ -87,7 +98,8 @@ async function device(s: Served, name = 'person-a', over: Partial<EngineOptions>
     d.engine = await createEngine({ store: d.store, send, now, release: d.release, ...over });
   };
   const d = {
-    from: networkPhone(`login of ${name}`),
+    database,
+    from,
     skew: 0,
     online: true,
     lose: null,
@@ -107,6 +119,11 @@ async function device(s: Served, name = 'person-a', over: Partial<EngineOptions>
   } as unknown as Device;
   await begin();
   open.push(async () => d.engine.close());
+  return d;
+}
+
+async function device(s: Served, name = 'person-a', over: Partial<EngineOptions> = {}): Promise<Device> {
+  const d = await appOn(s, `phone-${++devices}`, networkPhone(`login of ${name}`), name, over);
   expect(await d.signIn()).toBe(true);
   await d.engine.sync();
   expect(d.engine.state().server).toBe('ok');
@@ -505,6 +522,116 @@ describe('what is done while a sync is under way', () => {
       true,
       false,
     ]);
+  });
+});
+
+// A second tab ---------------------------------------------------------------------------
+
+describe.each([
+  ['told by the tab that changed it', true],
+  ['that hears nothing', false],
+])('a second tab %s', (_, told) => {
+  afterEach(() => void vi.unstubAllGlobals());
+
+  async function opened() {
+    if (!told) vi.stubGlobal('BroadcastChannel', undefined);
+    const s = await serve();
+    const a = await device(s, 'person-a');
+    const tab = await appOn(s, a.database, a.from, 'person-a');
+    expect(tab.engine.snapshot().weight.length).toBeGreaterThan(0);
+    const signOut = async () => {
+      expect((await call(s, a.from, '/api/signout', { body: {} })).status).toBe(200);
+      await a.engine.forget();
+    };
+    const otherSignsIn = async () => {
+      // The phone's network account changes with them: one belongs to one account.
+      a.from.login = 'login of person-b';
+      const body = { name: 'person-b', password: passwordOf('person-b'), confirm: true };
+      expect((await call(s, a.from, '/api/signin', { body })).body).toEqual({ result: 'ok' });
+      expect(await a.engine.signedIn('person-b')).toBe(true);
+      await a.engine.sync();
+    };
+    return { s, a, tab, signOut, otherSignsIn };
+  }
+  const weigh = (d: Device) =>
+    edit(d, (tx) => void tx.put('weight_entries', { personId: personA, date: '2027-03-01' }, { kg: 60 }));
+  /** What the phone holds is the other person's, and nothing of the former one. */
+  async function onlyTheOther(a: Device) {
+    await a.store.look();
+    expect(a.store.contents.meta.identity).toMatchObject({ name: 'person-b', personId: personB });
+    expect(held(a, 'weight_entries').filter((w) => w.personId === personA)).toEqual([]);
+    expect(a.engine.state().unsent).toBe(0);
+  }
+  const hidden = (tab: Device) => {
+    expect(tab.engine.snapshot()).toMatchObject({ me: null, weight: [], pots: [] });
+    expect(tab.engine.state()).toMatchObject({ account: 'out', unsent: 0, rejected: 0, notices: [] });
+  };
+
+  it('stores and shows nothing after a sign-out', async () => {
+    const { a, tab, signOut } = await opened();
+    await signOut();
+    if (told) await vi.waitFor(() => hidden(tab));
+    await expect(weigh(tab)).rejects.toThrow('Not signed in');
+    hidden(tab);
+    expect(await tab.engine.undo('any')).toEqual({ ok: false, reason: 'unknown' });
+    await tab.engine.keepWeightHere(false);
+    await a.store.look();
+    expect([...a.store.contents.records.keys()]).toEqual([]);
+    expect(a.store.contents.meta).toMatchObject({ account: 'out', identity: null, keepsWeight: true });
+  });
+
+  it('stores, sends and shows nothing once another person has signed in', async () => {
+    const { a, tab, signOut, otherSignsIn } = await opened();
+    await signOut();
+    await otherSignsIn();
+    if (told) await vi.waitFor(() => hidden(tab));
+    tab.calls.length = 0;
+    await tab.engine.sync();
+    expect(tab.calls).toEqual([]);
+    hidden(tab);
+    await expect(weigh(tab)).rejects.toThrow('Not signed in');
+    await tab.engine.forget();
+    await onlyTheOther(a);
+    // Signing in there as the person the phone now has shows that one.
+    expect(await tab.engine.signedIn('person-a')).toBe(false);
+    hidden(tab);
+    expect(await tab.engine.signedIn('person-b')).toBe(true);
+    expect(tab.engine.snapshot().me).toBe(personB);
+  });
+
+  it.each(['/api/pull', '/api/push', '/api/me'])(
+    'leaves the other person alone when they change while %s is answered',
+    async (at) => {
+      const { a, tab, signOut, otherSignsIn } = await opened();
+      await edit(tab, (tx) => void tx.put('pots', newId(), { name: 'unsent' }));
+      await weigh(tab);
+      tab.during = async (path) => {
+        if (path !== at) return;
+        tab.during = null;
+        await signOut();
+        await otherSignsIn();
+        tab.calls.length = 0;
+      };
+      tab.calls.length = 0;
+      await tab.engine.sync();
+      expect(tab.during).toBeNull();
+      expect(tab.calls).toEqual([]);
+      hidden(tab);
+      await onlyTheOther(a);
+    },
+  );
+
+  it('does not ask the other person to sign in again because of its own old session', async () => {
+    const { a, tab, signOut, otherSignsIn } = await opened();
+    tab.refuse = () => 401;
+    tab.during = async () => {
+      tab.during = null;
+      await signOut();
+      await otherSignsIn();
+    };
+    await tab.engine.sync();
+    await onlyTheOther(a);
+    expect(a.store.contents.meta.account).toBe('in');
   });
 });
 

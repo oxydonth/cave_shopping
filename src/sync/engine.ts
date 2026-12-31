@@ -119,6 +119,20 @@ export async function createEngine(options: EngineOptions) {
     rows: (table: TableName) => contents.tables.get(table)?.values() ?? [],
   };
 
+  // Who this tab is for --------------------------------------------------------
+
+  // Another tab may have signed out, or signed in someone else: a tab of the
+  // former person then shows nothing and stores nothing.
+  let mine = meta().identity?.name ?? null;
+  function ours(): boolean {
+    const { account, identity } = meta();
+    if (account === 'out' || identity === null) return false;
+    mine ??= identity.name;
+    return identity.name === mine;
+  }
+  /** What the other tabs are told of when it changes. */
+  const whose = () => JSON.stringify([meta().account, meta().identity, meta().keepsWeight]);
+
   // What the screens read -------------------------------------------------------
 
   let server: SyncState['server'] = 'ok';
@@ -127,23 +141,27 @@ export async function createEngine(options: EngineOptions) {
   const overruled = new Set<Id>();
 
   const none = new Map<string, Map<Id, StoredRow>>();
-  const view = () => (meta().account === 'out' ? none : contents.tables);
+  const view = () => (ours() ? contents.tables : none);
   const context = () => ({
-    me: meta().account === 'out' ? null : (meta().identity?.personId ?? null),
+    me: ours() ? meta().identity!.personId : null,
     keepsWeight: meta().keepsWeight,
   });
+  let shown = ours();
   let data: SyncData = toSyncData(view(), context());
-  const readState = (): SyncState => ({
-    account: meta().account,
-    wrongPerson,
-    unsent: [...contents.records.values()].filter((r) => r.dirty).length,
-    rejected: contents.rejected.size,
-    lastSync: meta().lastSync,
-    notices,
-    planConflicts: planConflicts(view()),
-    overruled: [...overruled],
-    server,
-  });
+  const readState = (): SyncState => {
+    const here = ours();
+    return {
+      account: here ? meta().account : 'out',
+      wrongPerson: here && wrongPerson,
+      unsent: here ? [...contents.records.values()].filter((r) => r.dirty).length : 0,
+      rejected: here ? contents.rejected.size : 0,
+      lastSync: here ? meta().lastSync : null,
+      notices: here ? notices : [],
+      planConflicts: planConflicts(view()),
+      overruled: here ? [...overruled] : [],
+      server: here ? server : 'ok',
+    };
+  };
   let state = readState();
 
   const dataListeners = new Set<() => void>();
@@ -156,6 +174,9 @@ export async function createEngine(options: EngineOptions) {
 
   /** `changed` left out: everything may have. */
   function refresh(changed?: ReadonlySet<string>) {
+    // Hidden, or shown again: every table looks different.
+    if (ours() !== shown) changed = undefined;
+    shown = ours();
     const before = data;
     data = toSyncData(view(), context(), data, changed);
     const next = readState();
@@ -166,10 +187,23 @@ export async function createEngine(options: EngineOptions) {
     if (differs) for (const cb of stateListeners) cb(state);
   }
 
-  /** Stores, then shows. Returns the tables that changed. */
-  async function write(fn: (draft: Draft, changed: Set<string>) => void): Promise<Set<string>> {
+  /**
+   * Stores, then shows. Returns the tables that changed, or null where nothing
+   * was stored because the phone is no longer signed in as this tab is.
+   * `always`: the change decides that itself.
+   */
+  async function write(
+    fn: (draft: Draft, changed: Set<string>) => void,
+    always = false,
+  ): Promise<Set<string> | null> {
     const changed = new Set<string>();
-    await store.change((draft) =>
+    let stored = false;
+    let told = false;
+    await store.change((draft) => {
+      // Asked here, where what other tabs stored is read.
+      if (!always && !ours()) return;
+      stored = true;
+      const was = whose();
       fn(
         {
           ...draft,
@@ -187,11 +221,28 @@ export async function createEngine(options: EngineOptions) {
           },
         },
         changed,
-      ),
-    );
+      );
+      told = whose() !== was;
+    });
     refresh(changed);
+    if (told) store.announce();
+    return stored ? changed : null;
+  }
+
+  /** As `write`, for a round of syncing, which ends if it is not this tab's any more. */
+  async function keep(fn: (draft: Draft) => void): Promise<Set<string>> {
+    const changed = await write(fn);
+    if (!changed) throw new Stop(null);
     return changed;
   }
+
+  store.onAnnounced(() => {
+    // The database may be closing: then there is nothing left to show.
+    void store.look().then(
+      () => refresh(),
+      () => {},
+    );
+  });
 
   /** Tells of what arrived, once it is stored. */
   function arrived(tables: Set<string>) {
@@ -233,9 +284,9 @@ export async function createEngine(options: EngineOptions) {
   async function heed(head: Head): Promise<void> {
     // Signed out while the reply was on its way.
     const identity = meta().identity;
-    if (!identity) throw new Stop(null);
+    if (!identity || !ours()) throw new Stop(null);
     if (head.status === 'no_household') {
-      await write((draft) => draft.meta({ account: 'signInAgain' }));
+      await keep((draft) => draft.meta({ account: 'signInAgain' }));
       throw new Stop('noHousehold');
     }
     if (head.status === 'upgrade' || head.status === 'reset' || head.status === 'wipeUnknown') {
@@ -246,11 +297,12 @@ export async function createEngine(options: EngineOptions) {
     const known = { epoch: head.epoch!, wipes: head.wipes! };
     if (head.status === 'restored') {
       // The server went back in time: all that this phone may write is sent again.
-      await write((draft) => {
+      await keep((draft) => {
+        const person = head.person_id ?? meta().identity!.personId;
         for (const record of [...contents.records.values()]) {
           // Sharing is off after a restore, also where the copy never knew of it.
           if (record.table === 'person_shares') draft.remove(record.table, record.id);
-          else if (mayWrite(record, head.person_id ?? identity.personId)) {
+          else if (mayWrite(record, person)) {
             draft.put({ ...record, dirty: true }, true);
           }
         }
@@ -258,7 +310,8 @@ export async function createEngine(options: EngineOptions) {
       });
       throw new Again();
     }
-    await write((draft) => {
+    await keep((draft) => {
+      const identity = meta().identity!;
       let { personId } = identity;
       // A wrong "I am …" was taken back: those rows are gone, also unsent ones.
       if (personId !== null && head.revoked === personId) {
@@ -288,15 +341,19 @@ export async function createEngine(options: EngineOptions) {
     return !def.owner || (person !== null && record.row.personId === person);
   }
 
-  async function call(path: string, body?: object): Promise<{ status: number; body: unknown }> {
+  /** `body` is made after the look at the store, from what is there then. */
+  async function call(path: string, body?: () => object): Promise<{ status: number; body: unknown }> {
+    // Before every send, also without a word from the tab that changed it.
+    if (await store.look()) refresh();
+    if (!ours()) throw new Stop(null);
     let reply;
     try {
-      reply = await send(path, body);
+      reply = await send(path, body?.());
     } catch {
       throw new Stop('offline');
     }
     if (reply.status === 401) {
-      await write((draft) => draft.meta({ account: 'signInAgain' }));
+      await keep((draft) => draft.meta({ account: 'signInAgain' }));
       throw new Stop(null);
     }
     if (reply.status === 507) throw new Stop('full');
@@ -314,7 +371,7 @@ export async function createEngine(options: EngineOptions) {
     let since = start;
     let head: Pulled;
     do {
-      const reply = await call('/api/pull', { since, ...known() });
+      const reply = await call('/api/pull', () => ({ since, ...known() }));
       if (reply.status !== 200) throw new Stop('unreachable');
       head = reply.body as Pulled;
       await heed(head);
@@ -322,7 +379,7 @@ export async function createEngine(options: EngineOptions) {
       since = head.next;
     } while (head.more);
 
-    const changed = await write((draft) => {
+    const changed = await keep((draft) => {
       for (const { table, row } of found) {
         const incoming = fromServer(row);
         clock.see(incoming.stamps);
@@ -354,7 +411,7 @@ export async function createEngine(options: EngineOptions) {
 
   /** Stamps the server would change are moved first, with the undo steps' own. */
   async function settleTime(serverNow: number) {
-    await write((draft) => {
+    await keep((draft) => {
       // Read here, not before: an edit made meanwhile must not be written over.
       const dirty = [...contents.records.values()].filter((r) => r.dirty);
       const moved = moveBack(
@@ -386,7 +443,8 @@ export async function createEngine(options: EngineOptions) {
 
   /** Unsent rows this phone may send now, parents first. */
   function toSend(person: string | null): RowRecord[] {
-    const identity = meta().identity!;
+    const identity = meta().identity;
+    if (!identity) return [];
     // Own rows go only while the server sees the same person as this phone does.
     const own = person !== null && person === identity.personId ? person : null;
     return [...contents.records.values()]
@@ -400,29 +458,37 @@ export async function createEngine(options: EngineOptions) {
   }
 
   async function pushBatch(batch: RowRecord[]): Promise<void> {
-    const rows = batch.map((r) => ({ table: r.table, row: toServer(r.row) }));
-    const reply = await call('/api/push', { rows, ...known() });
+    let going: RowRecord[] = [];
+    const reply = await call('/api/push', () => {
+      // As they are now: another tab may have removed or changed some.
+      going = batch.flatMap((r) => {
+        const now = contents.records.get(keyOf(r.table, r.id));
+        return now?.dirty ? [now] : [];
+      });
+      return { rows: going.map((r) => ({ table: r.table, row: toServer(r.row) })), ...known() };
+    });
     if (reply.status !== 200) {
       // The call as a whole was refused: halve it until the bad row is alone.
-      if (batch.length > 1) {
-        const half = Math.ceil(batch.length / 2);
-        await pushBatch(batch.slice(0, half));
-        await pushBatch(batch.slice(half));
+      if (going.length > 1) {
+        const half = Math.ceil(going.length / 2);
+        await pushBatch(going.slice(0, half));
+        await pushBatch(going.slice(half));
         return;
       }
-      const [record] = batch as [RowRecord];
-      await write((draft) =>
+      const [record] = going;
+      if (!record) return;
+      await keep((draft) =>
         draft.reject({ table: record.table, id: record.id, code: 'request', rev: record.rev }),
       );
       return;
     }
     const head = reply.body as Pushed;
     await heed(head);
-    const changed = await write((draft) => {
+    const changed = await keep((draft) => {
       for (const { table, row } of head.rows) {
         const incoming = fromServer(row);
         clock.see(incoming.stamps);
-        const sent = batch.find((r) => r.table === table && r.id === incoming.id);
+        const sent = going.find((r) => r.table === table && r.id === incoming.id);
         const local = contents.records.get(keyOf(table, incoming.id));
         if (!sent || !local) continue;
         draft.accept(table, incoming.id);
@@ -434,7 +500,7 @@ export async function createEngine(options: EngineOptions) {
         draft.put({ table, row: merged, dirty, unsent: dirty ? local.unsent : [] }, false);
       }
       for (const { index, code } of head.rejected) {
-        const sent = batch[index]!;
+        const sent = going[index]!;
         draft.reject({ table: sent.table, id: sent.id, code, rev: sent.rev });
       }
       erase(draft);
@@ -469,19 +535,20 @@ export async function createEngine(options: EngineOptions) {
     const head = await pull();
     await settleTime(head.server_now!);
     let person = head.person_id ?? null;
-    const identity = meta().identity!;
+    const chosen = meta().identity?.personId ?? null;
     // A copy from before "I am …" was chosen: the choice is made again.
-    if (person === null && identity.personId !== null) {
+    if (person === null && chosen !== null) {
       await push(toSend(null).filter((r) => r.table === 'people'));
-      const reply = await call('/api/claim', { personId: identity.personId });
-      if ((reply.body as { claimed?: boolean }).claimed) person = identity.personId;
+      const reply = await call('/api/claim', () => ({ personId: chosen }));
+      if ((reply.body as { claimed?: boolean }).claimed) person = chosen;
     }
-    wrongPerson = meta().identity!.personId !== null && person !== meta().identity!.personId;
+    const held = meta().identity?.personId ?? null;
+    wrongPerson = held !== null && person !== held;
     await push(toSend(person));
   }
 
   async function oneSync(): Promise<void> {
-    if (meta().account !== 'in' || meta().identity === null) return;
+    if (!ours() || meta().account !== 'in') return;
     const before = server;
     server = 'syncing';
     refresh(new Set());
@@ -497,7 +564,7 @@ export async function createEngine(options: EngineOptions) {
         }
       }
       await readNotices();
-      await write((draft) => draft.meta({ lastSync: isoTime(now() + meta().correction) }));
+      await keep((draft) => draft.meta({ lastSync: isoTime(now() + meta().correction) }));
       server = restored ? 'restored' : 'ok';
     } catch (error) {
       if (error instanceof Stop) {
@@ -590,8 +657,7 @@ export async function createEngine(options: EngineOptions) {
     start,
 
     async edit(opId: Id, fn: (tx: Tx) => void, o?: { silent?: true }): Promise<void> {
-      if (meta().account === 'out') throw new Error('Not signed in');
-      await write((draft) => {
+      const stored = await write((draft) => {
         const changes = runEdit(reader, clock, fn);
         for (const change of changes) {
           const old = contents.records.get(keyOf(change.table, change.id));
@@ -602,6 +668,7 @@ export async function createEngine(options: EngineOptions) {
         }
         if (!o?.silent && changes.length > 0) draft.addUndo(opId, changes, UNDO_STEPS);
       });
+      if (!stored) throw new Error('Not signed in');
       later(500);
     },
 
@@ -635,8 +702,15 @@ export async function createEngine(options: EngineOptions) {
         const identity = meta().identity;
         taken = identity !== null && identity.name !== name;
         if (taken) return;
+        // What the tab still holds of the person it was for before.
+        if (mine !== name) {
+          notices = [];
+          wrongPerson = false;
+          overruled.clear();
+        }
+        mine = name;
         draft.meta({ account: 'in', identity: identity ?? { name, householdId: null, personId: null } });
-      });
+      }, true);
       refresh();
       return !taken;
     },
@@ -644,7 +718,12 @@ export async function createEngine(options: EngineOptions) {
     /** After signing out or erasing: nothing of the account stays. */
     async forget(): Promise<void> {
       await running?.catch(() => {});
-      await alone(() => write((draft) => draft.clear()));
+      await alone(() =>
+        write((draft) => {
+          // Not what someone else has signed in meanwhile.
+          if (meta().identity === null || ours()) draft.clear();
+        }, true),
+      );
       server = 'ok';
       notices = [];
       wrongPerson = false;

@@ -80,11 +80,17 @@ export interface Store {
   /** As of the last change; another tab's changes come with the next one. */
   readonly contents: Contents;
   change<T>(fn: (draft: Draft) => T): Promise<T>;
+  /** Reads what another tab stored meanwhile; true if it had stored anything. */
+  look(): Promise<boolean>;
+  /** Tells other tabs that who is signed in, or what may be kept, has changed. */
+  announce(): void;
+  onAnnounced(cb: () => void): void;
   close(): void;
 }
 
 const STORES = ['rows', 'rejected', 'undo', 'kv'] as const;
 type Tx = IDBPTransaction<unknown, (typeof STORES)[number][], 'readwrite'>;
+type Reading = IDBPTransaction<unknown, (typeof STORES)[number][], 'readonly'>;
 
 /** What each version adds. `rows` is never cleared: it may hold the only copy. */
 export function upgradeStore(db: IDBPDatabase, from: number): void {
@@ -142,7 +148,7 @@ export async function openStore(device: () => string, name: string = STORE_NAME)
     table.set(record.id, record.row);
   }
 
-  async function load(tx: Tx, found: number) {
+  async function load(tx: Tx | Reading, found: number) {
     const [records, rejected, undo, meta] = await Promise.all([
       tx.objectStore('rows').getAll() as Promise<RowRecord[]>,
       tx.objectStore('rejected').getAll() as Promise<Rejected[]>,
@@ -241,6 +247,17 @@ export async function openStore(device: () => string, name: string = STORE_NAME)
     }
   }
 
+  async function reload(): Promise<boolean> {
+    const tx = db.transaction([...STORES]);
+    const done = tx.done;
+    done.catch(() => {});
+    const found = ((await tx.objectStore('kv').get('version')) as number | undefined) ?? 0;
+    const stored = found !== version;
+    if (stored) await load(tx, found);
+    await done;
+    return stored;
+  }
+
   let last: Promise<unknown> = Promise.resolve();
   const change = <T>(fn: (draft: Draft) => T): Promise<T> => {
     const turn = last.then(async () => {
@@ -256,6 +273,23 @@ export async function openStore(device: () => string, name: string = STORE_NAME)
     return turn;
   };
 
+  const look = (): Promise<boolean> => {
+    const turn = last.then(reload);
+    last = turn.catch(() => {});
+    return turn;
+  };
+
   await change(() => {});
-  return { contents, change, close: () => db.close() };
+  const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(name) : null;
+  return {
+    contents,
+    change,
+    look,
+    announce: () => channel?.postMessage(null),
+    onAnnounced: (cb) => channel?.addEventListener('message', () => cb()),
+    close: () => {
+      channel?.close();
+      db.close();
+    },
+  };
 }
