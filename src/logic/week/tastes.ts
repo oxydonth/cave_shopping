@@ -1,25 +1,44 @@
-// Tastes can change while a week runs. Kept meals that are still to come follow them.
-import type { Meal, WeekInput } from '../../domain/types.ts';
-import { fitFor } from '../fit.ts';
+// What people eat can change while a week runs. Kept meals that are still to come follow them.
+import type { Batch, Meal, WeekInput } from '../../domain/types.ts';
+import { fitFor, isExcluded, leftOffPlate } from '../fit.ts';
 import { fixedParts, isKnown } from '../fixed.ts';
 
-/** The input with `without` as the people want it now, on kept meals that nobody has eaten yet. */
-export function withTastes(input: WeekInput): WeekInput {
+/**
+ * The input with kept meals as the people can have them now, unless they are known to be eaten: without
+ * what they leave off the plate. `refused` are the meals of an excluded dish; they are no longer kept, so
+ * that another dish is found, also when the pot is ready.
+ */
+export function withTastes(input: WeekInput): { input: WeekInput; refused: Meal[] } {
   const { people, recipes, ingredients, keep, today } = input;
-  const fixed = fixedParts(keep, today);
+  const fixed = fixedParts(keep, today, input.eaten);
   const batches = new Map(keep.batches.map((batch) => [batch.id, batch]));
   const personById = new Map(people.map((person) => [person.id, person]));
-  const meals = keep.meals.map((meal): Meal => {
-    const batch = batches.get(meal.batchId ?? '');
+  const refused: Meal[] = [];
+  const meals: Meal[] = [];
+  for (const meal of keep.meals) {
+    const batch: Batch | undefined = batches.get(meal.batchId ?? '');
     const person = personById.get(meal.personId);
-    if (meal.kind !== 'batch' || !batch || !person || fixed.eaten(meal, batch)) return meal;
-    if (!isKnown({ recipes, ingredients }, batch.recipeId)) return meal;
-    const { fits, without } = fitFor(recipes.get(batch.recipeId)!, person, ingredients);
-    // What is cooked into the dish cannot be left out; the check names it.
-    if (!fits) return meal;
-    const next = { ...meal, without };
-    if (without.length === 0) delete (next as Meal).without;
-    return next;
-  });
-  return { ...input, keep: { ...keep, meals } };
+    if (
+      meal.kind !== 'batch' ||
+      !batch ||
+      !person ||
+      fixed.eaten(meal) ||
+      !isKnown({ recipes, ingredients }, batch.recipeId)
+    ) {
+      meals.push(meal);
+      continue;
+    }
+    const recipe = recipes.get(batch.recipeId)!;
+    if (isExcluded(recipe, person, ingredients)) {
+      refused.push(meal);
+      continue;
+    }
+    const fit = fitFor(recipe, person, ingredients);
+    // Avoided food in the pot cannot be left out; the check names it.
+    const without = fit.fits ? fit.without : leftOffPlate(recipe, person, ingredients);
+    const next: Meal = { ...meal, without };
+    if (without.length === 0) delete next.without;
+    meals.push(next);
+  }
+  return { input: { ...input, keep: { ...keep, meals } }, refused };
 }

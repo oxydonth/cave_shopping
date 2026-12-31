@@ -2,18 +2,19 @@
 import type { Batch, GuestMeal, Id, Meal } from '../../domain/types.ts';
 import { daysBetween } from '../days.ts';
 import { fitFor } from '../fit.ts';
-import { cookedGrams, dishId, mealKey } from '../nutrition.ts';
+import { dishId, mealKey } from '../nutrition.ts';
 import type { Situation } from './situation.ts';
 
 export type Move = 'later' | 'freeze' | 'drop' | 'smaller';
 
 export interface Variant {
-  move: Move;
+  /** Missing if no dish lost a meal, as with a new estimate for a meal out. */
+  move?: Move;
   batches: Batch[];
   /** A missing `share` is still to be chosen. */
   meals: Meal[];
   /** Meals that lost their dish and need another one. */
-  gaps: Meal[];
+  gaps: readonly Meal[];
   guests: GuestMeal[];
   /** A dish that has left the week and does not come back as another one's replacement. */
   gone: Id | null;
@@ -21,10 +22,10 @@ export interface Variant {
 
 export function movesFor(situation: Situation, bought: boolean): Variant[] {
   const { main, input, lost } = situation;
-  const { recipes, freezerGrams } = input;
+  const { recipes } = input;
   const base = { batches: situation.batches, meals: situation.meals, guests: [...situation.guests] };
-  const start = { ...base, gaps: [], gone: null };
-  if (!main) return [tidy(situation, { ...start, move: 'drop' })];
+  const start = { ...base, gaps: situation.refused, gone: null };
+  if (!main) return [tidy(situation, { ...start, ...(lost.length > 0 && { move: 'drop' as const }) })];
 
   const recipe = recipes.get(main.recipeId)!;
   const left = base.meals.filter((meal) => meal.batchId === main.id);
@@ -32,10 +33,8 @@ export function movesFor(situation: Situation, bought: boolean): Variant[] {
 
   if (situation.isSettled(main)) {
     const variants = spareLater(situation, main).map((one) => tidy(situation, one));
-    const portion = portionGrams(situation, main);
-    const lasts = daysBetween(main.cookDate, input.today) <= recipe.leftovers.days;
-    if (recipe.leftovers.freezable && lasts && portion <= freezerGrams)
-      variants.push(tidy(situation, { ...start, move: 'freeze' }));
+    // Whether there is room for it is seen when the rest of the week is known.
+    if (canFreeze(situation, main)) variants.push(tidy(situation, { ...start, move: 'freeze' }));
     return [...variants, tidy(situation, { ...start, move: 'drop' })];
   }
   // Somebody still eats it on its day, so it is cooked, only less of it.
@@ -56,7 +55,7 @@ export function movesFor(situation: Situation, bought: boolean): Variant[] {
     ...start,
     batches: base.batches.filter((batch) => batch !== main),
     meals: base.meals.filter((meal) => meal.batchId !== main.id),
-    gaps: left,
+    gaps: [...situation.refused, ...left],
     gone: dishId(recipe),
   };
   if (bought) variants.push(tidy(situation, { ...without, move: 'freeze' }));
@@ -64,11 +63,10 @@ export function movesFor(situation: Situation, bought: boolean): Variant[] {
   return variants;
 }
 
-/** Cooked weight of what the meals out leave in the pot. */
-export function portionGrams({ plan, input, lost }: Situation, batch: Batch): number {
-  const share = lost.reduce((sum, meal) => sum + (meal.batchId === batch.id ? (meal.share ?? 0) : 0), 0);
-  const whole = cookedGrams(plan, batch.id, input.recipes, input.ingredients);
-  return share * whole.reduce((sum, { grams }) => sum + grams, 0);
+/** Whether what is left of a ready dish may go into the freezer today. */
+export function canFreeze({ input }: Situation, { recipeId, cookDate }: Batch): boolean {
+  const { freezable, days } = input.recipes.get(recipeId)!.leftovers;
+  return freezable && daysBetween(cookDate, input.today) <= days;
 }
 
 /** A dish that nobody eats on its day is cooked on the first day it is eaten, if it is one for that meal. */
@@ -150,7 +148,7 @@ function dishLater(situation: Situation, main: Batch, lost: readonly Meal[]): Va
       meals: situation.meals
         .filter((meal) => !old.includes(meal) && (takes.includes(meal) || !own.includes(meal)))
         .map((meal) => (takes.includes(meal) ? fromPot(meal, main, situation) : meal)),
-      gaps: [...old, ...own.filter((meal) => !takes.includes(meal))],
+      gaps: [...situation.refused, ...old, ...own.filter((meal) => !takes.includes(meal))],
       guests: situation.guests.map((guest) =>
         guest.batchId === other.id ? { ...guest, batchId: main.id } : guest,
       ),
@@ -167,12 +165,18 @@ function spareLater(situation: Situation, main: Batch): Variant[] {
   const losers = new Set(
     situation.lost.filter((meal) => meal.batchId === main.id).map((meal) => meal.personId),
   );
+  const canEat = (personId: Id) =>
+    fitFor(
+      recipe,
+      input.people.find((person) => person.id === personId)!,
+      input.ingredients,
+    ).fits;
   const others = new Map(situation.batches.map((batch) => [batch.id, batch]));
   const byPlace = new Map<string, Meal[]>();
   for (const meal of situation.meals) {
     const { slot, date, personId, batchId = '' } = meal;
     const other = others.get(batchId);
-    if (!losers.has(personId) || !other || other === main || !isAfter(meal)) continue;
+    if (!losers.has(personId) || !canEat(personId) || !other || other === main || !isAfter(meal)) continue;
     if (slot !== 'lunch' && slot !== 'dinner') continue;
     if (situation.isSettled(other) || situation.isChosen(other)) continue;
     const days = daysBetween(main.cookDate, date);
@@ -191,7 +195,7 @@ function spareLater(situation: Situation, main: Batch): Variant[] {
     move: 'later',
     batches: situation.batches,
     meals: situation.meals.map((meal) => (places.includes(meal) ? fromPot(meal, main, situation) : meal)),
-    gaps: [],
+    gaps: situation.refused,
     guests: [...situation.guests],
     gone: null,
   }));

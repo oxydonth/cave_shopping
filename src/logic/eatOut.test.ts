@@ -7,7 +7,11 @@ import type { Id, Problem, Slot, StockItem, WeekPlan } from '../domain/types.ts'
 import { buildWeek } from './build.ts';
 import { eatOut, type EatOutContext, type EatOutOption } from './eatOut.ts';
 import { DAY_TOLERANCE, PORTION, SLOTS } from './limits.ts';
+import { recipeLabels } from './fit.ts';
 import { mealKey, nutrition, itemsForBatch } from './nutrition.ts';
+import { freezerSpace } from './place.ts';
+import { movesFor } from './eat-out/moves.ts';
+import { look } from './eat-out/situation.ts';
 import { allocate } from './stock.ts';
 import { couple, dayAt, runningWeek, type Running } from './test/outings.ts';
 import { weekInput } from './test/inputs.ts';
@@ -24,6 +28,11 @@ const share = (plan: WeekPlan, batchId: Id) =>
     (sum, meal) => sum + (meal.share ?? 0),
     0,
   );
+const sumBy = <T extends { grams: number }>(rows: readonly T[], keyOf: (row: T) => string) => {
+  const sums = new Map<string, number>();
+  for (const row of rows) sums.set(keyOf(row), (sums.get(keyOf(row)) ?? 0) + row.grams);
+  return sums;
+};
 const allocation = (plan: WeekPlan, { stock, today, open, freezerGrams }: EatOutContext) =>
   allocate(plan, stock, recipes, ingredients, today, { open, freezerGrams });
 /** Calories from the dishes at home, counted without the solver. */
@@ -82,6 +91,9 @@ function anyCase(seed: number): Case {
   return { ...running, seed, n, who, slots, as, kcal, options, ms: performance.now() - start };
 }
 
+/** A week whose dinner of the fourth day is eaten again later. */
+const OPEN_SEED = 1;
+
 describe('any meal out', () => {
   const cases = Array.from({ length: runs(500) }, (_, at) => anyCase(at + 1));
   const each = (check: (one: Case, option: EatOutOption, name: string) => void) => {
@@ -118,7 +130,8 @@ describe('any meal out', () => {
     each(({ plan, ctx, n, slots }, option, name) => {
       const first = Math.min(...slots.map((slot) => SLOTS.indexOf(slot)));
       for (const meal of plan.meals) {
-        const isEarlier = dayAt(n) === ctx.today && SLOTS.indexOf(meal.slot) < first;
+        // Whoever changes a later day has not said how far today has come, so today stays.
+        const isEarlier = dayAt(n) !== ctx.today || SLOTS.indexOf(meal.slot) < first;
         if (!(meal.date < ctx.today || (meal.date === ctx.today && isEarlier))) continue;
         expect(mealIn(option.plan, mealKey(meal)), name).toEqual(meal);
         const batch = plan.batches.find(({ id }) => id === meal.batchId)!;
@@ -181,32 +194,119 @@ describe('any meal out', () => {
     });
   });
 
-  it('forgets no food: used, to be frozen, or named as not needed', () => {
+  it('forgets no food, and counts by food, not by pack', () => {
     let named = 0;
     let frozen = 0;
-    each(({ plan, ctx, ...one }, option, name) => {
-      const before = allocation(plan, ctx);
-      const after = allocation(option.plan, ctx);
-      const sum = (uses: { stockId: Id; grams: number }[], id: Id) =>
-        uses.filter((use) => use.stockId === id).reduce((all, use) => all + use.grams, 0);
-      for (const { id, grams } of ctx.stock) {
-        const had = sum(before.uses, id);
-        const has = sum(after.uses, id);
-        const told = sum(option.freeze ?? [], id) + sum(option.unused ?? [], id);
-        expect(Math.abs(Math.max(0, had - has) - told), `${name} ${id}`).toBeLessThan(1.01);
-        expect(told, name).toBeLessThanOrEqual(grams + 1e-6);
+    each(({ plan, ctx }, option, name) => {
+      const freeOf = (week: WeekPlan) =>
+        sumBy(allocation(week, ctx).free, ({ ingredientId }) => ingredientId);
+      const before = freeOf(plan);
+      const after = freeOf(option.plan);
+      const told = [...(option.unused ?? []), ...(option.freeze ?? [])];
+      const lots = new Map(ctx.stock.map((item) => [item.id, item]));
+      const byFood = sumBy(told, ({ stockId }) => lots.get(stockId)!.ingredientId);
+      for (const id of new Set([...before.keys(), ...after.keys(), ...byFood.keys()])) {
+        const more = Math.max(0, (after.get(id) ?? 0) - (before.get(id) ?? 0));
+        // Up to 1 g per pack is not worth a word.
+        const packs = ctx.stock.filter((item) => item.ingredientId === id).length;
+        expect(byFood.get(id) ?? 0, `${name} ${id}`).toBeLessThanOrEqual(more + 1e-6);
+        expect(byFood.get(id) ?? 0, `${name} ${id}`).toBeGreaterThanOrEqual(more - packs);
       }
+      for (const [id, grams] of sumBy(told, ({ stockId }) => stockId))
+        expect(grams, name).toBeLessThanOrEqual(lots.get(id)!.grams + 1e-6);
       named += option.unused?.length ?? 0;
       frozen += option.freeze?.length ?? 0;
       if (option.move !== 'freeze') expect(option.freeze, name).toBeUndefined();
       for (const { stockId } of option.freeze ?? [])
-        expect(
-          ingredients.get(ctx.stock.find(({ id }) => id === stockId)!.ingredientId)!.keepsDays.frozen,
-        ).toBeGreaterThan(0);
-      expect(one.options.length).toBeGreaterThan(0);
+        expect(ingredients.get(lots.get(stockId)!.ingredientId)!.keepsDays.frozen).toBeGreaterThan(0);
     });
-    expect(named).toBeGreaterThan(10);
-    expect(frozen).toBeGreaterThan(3);
+    expect(named).toBeGreaterThan(cases.length / 5);
+    expect(frozen).toBeGreaterThan(cases.length / 100);
+  });
+
+  it('names every cooked portion that nobody eats any more', () => {
+    let spare = 0;
+    each(({ plan }, option, name) => {
+      const left = (week: WeekPlan, id: Id, scale: number) =>
+        share(week, id) +
+        week.guests
+          .filter((one) => one.batchId === id)
+          .reduce((sum, one) => sum + one.servings / 2 / scale, 0);
+      for (const { id, scale, cooked } of plan.batches) {
+        const lost = left(plan, id, scale) - left(option.plan, id, scale);
+        const portion = option.portions?.find(({ batchId }) => batchId === id);
+        if (!cooked || lost < 0.02) continue;
+        spare++;
+        expect(portion?.grams, `${name} ${id}`).toBeGreaterThan(0);
+      }
+    });
+    expect(spare).toBeGreaterThan(cases.length / 10);
+  });
+
+  it('never fills the freezer beyond its room', () => {
+    let frozen = 0;
+    for (const { plan, ctx, who, n, slots, as, kcal, seed } of cases.slice(0, runs(100)))
+      for (const freezerGrams of [300, 700]) {
+        const small = { ...ctx, freezerGrams };
+        for (const option of eatOut(plan, who, dayAt(n), slots, as, kcal, small).options) {
+          const lots = new Map(ctx.stock.map((item) => [item.id, item]));
+          const rows = [
+            ...(option.freeze ?? []).map((one) => ({
+              ...one,
+              ingredientId: lots.get(one.stockId)!.ingredientId,
+            })),
+            ...allocation(option.plan, small).uses.filter((use) => use.freeze),
+          ];
+          const portions = (option.portions ?? []).filter((one) => one.freeze);
+          if (!option.freeze && portions.length === 0) continue;
+          frozen++;
+          const room = rows.reduce(
+            (sum, one) => sum + freezerSpace(ingredients.get(one.ingredientId)!, one.grams),
+            0,
+          );
+          const space = portions.reduce((sum, one) => sum + one.grams, room);
+          expect(space, `case ${seed} ${option.move}`).toBeLessThanOrEqual(freezerGrams + 1e-6);
+        }
+      }
+    expect(frozen).toBeGreaterThan(runs(100) / 10);
+  });
+
+  it('changes four meals more only to save at least 100 g', () => {
+    // In these another option wastes up to 63 g more and leaves 6 to 8 more meals as they were.
+    const close = [142, 171, 229, 269].map(anyCase);
+    for (const { options } of close) expect(options[0]!.move).toBe('smaller');
+    for (const { plan, ctx, who, n, slots, options, seed } of [...close, ...cases]) {
+      const measure = ({ plan: next, unused = [], portions = [], problems }: EatOutOption) => {
+        const dish = (week: WeekPlan, key: string) => {
+          const id = mealIn(week, key)?.batchId;
+          return week.batches.find((batch) => batch.id === id)?.recipeId;
+        };
+        const outs = new Set(who.flatMap((id) => slots.map((slot) => at(id, n, slot))));
+        const keys = plan.meals.map(mealKey).filter((key) => !outs.has(key));
+        let grams = 0;
+        for (const one of unused) if (one.useBy && one.useBy < dayAt(8)) grams += one.grams;
+        for (const one of portions) if (!one.freeze) grams += one.grams;
+        const had = sumBy(
+          allocation(plan, ctx).needs.filter((need) => !need.refill),
+          (need) => need.ingredientId!,
+        );
+        if (ctx.bought)
+          for (const need of allocation(next, ctx).needs)
+            if (!need.refill) grams += Math.max(0, need.grams - (had.get(need.ingredientId!) ?? 0));
+        return {
+          grams,
+          changed: keys.filter((key) => dish(plan, key) !== dish(next, key)).length,
+          off: codes(problems).filter((code) => code.startsWith('week')).length,
+          errors: errors(problems).length,
+        };
+      };
+      const [first, ...others] = options.map(measure);
+      for (const other of others) {
+        if (other.errors !== first!.errors || other.off !== first!.off) continue;
+        if (first!.changed - other.changed < 4) continue;
+        expect(other.grams - first!.grams, `case ${seed}`).toBeGreaterThanOrEqual(100);
+      }
+    }
   });
 
   it('gives the same answer again and changes nothing it was given', () => {
@@ -289,7 +389,7 @@ describe('a dish that is already cooked', () => {
       const { options } = eatOut(plan, [B], dayAt(n), ['dinner'], 'eatenOut', {}, ctx);
       expect(options.map(({ move }) => move)).toContain('drop');
       for (const option of options) {
-        seen.add(option.move);
+        seen.add(option.move!);
         expect(option.move).not.toBe('smaller');
         expect(option.plan.batches).toContainEqual(pot);
         const later = option.plan.meals.filter((meal) => meal.batchId === pot.id && meal.personId === B);
@@ -299,6 +399,61 @@ describe('a dish that is already cooked', () => {
       }
     }
     expect([...seen].sort()).toEqual(['drop', 'freeze', 'later']);
+  });
+
+  it('is not eaten twice on one day', () => {
+    let seen = 0;
+    for (let seed = 1; seed <= runs(40); seed++) {
+      const n = seed % 5;
+      const { plan, ctx } = cookedTonight(seed, n);
+      // The pot is planned for tomorrow's lunch; then it must not become tomorrow's dinner as well.
+      const pot = dinnerOf(plan, B, n);
+      const lunch = at(B, n + 1, 'lunch');
+      if (dinnerOf(plan, B, n + 1).id === pot.id) continue;
+      const meals = plan.meals.map((meal) =>
+        mealKey(meal) === lunch ? { ...meal, batchId: pot.id, share: 0.1, without: undefined } : meal,
+      );
+      const out = {
+        who: [B],
+        date: dayAt(n),
+        slots: ['dinner' as const],
+        as: 'eatenOut' as const,
+        kcalAssumed: {},
+      };
+      for (const variant of movesFor(look({ ...plan, meals }, out, ctx), true)) {
+        const days = variant.meals
+          .filter((meal) => meal.batchId === pot.id && meal.personId === B)
+          .map(({ date }) => date);
+        expect(new Set(days).size, `seed ${seed} ${variant.move}`).toBe(days.length);
+        if (days.includes(dayAt(n + 1))) seen++;
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+
+  it('is replaced for the one whose food it no longer is, and only for that one', () => {
+    let count = 0;
+    for (let seed = 1; seed <= runs(40); seed++) {
+      const n = seed % 5;
+      const { plan, ctx } = cookedTonight(seed, n);
+      const pot = dinnerOf(plan, B, n);
+      const [label] = recipeLabels(recipes.get(pot.recipeId)!, ingredients);
+      if (!label || !mealIn(plan, at(A, n, 'dinner'))!.batchId || dinnerOf(plan, A, n).id !== pot.id)
+        continue;
+      count++;
+      const people = couple({}, { excludedLabels: [label] });
+      for (const option of eatOut(plan, [A], dayAt(n + 1), ['lunch'], 'eatenOut', {}, { ...ctx, people })
+        .options) {
+        const toCome = option.problems.filter(({ date }) => date! >= ctx.today);
+        expect(codes(toCome), `seed ${seed}`).not.toContain('excluded');
+        const instead = mealIn(option.plan, at(B, n, 'dinner'));
+        expect(instead?.batchId).toBeDefined();
+        expect(instead!.batchId).not.toBe(pot.id);
+        expect(mealIn(option.plan, at(A, n, 'dinner'))).toEqual(mealIn(plan, at(A, n, 'dinner')));
+        expect(option.portions?.map(({ batchId }) => batchId)).toContain(pot.id);
+      }
+    }
+    expect(count).toBeGreaterThan(0);
   });
 
   it('is not frozen when the freezer is full', () => {
@@ -407,32 +562,26 @@ describe('food at home', () => {
           expect(need?.grams ?? 0, `seed ${seed} ${ingredientId}`).toBeLessThanOrEqual((had?.grams ?? 0) + 1);
       }
     }
-    expect(moved).toBeGreaterThan(5);
+    expect(moved).toBeGreaterThan(runs(60) / 10);
   });
 });
 
 describe('when nothing fits', () => {
   it('leaves a meal open and says so', () => {
-    let open = 0;
-    for (let seed = 1; seed <= runs(30); seed++) {
-      const { plan, ctx } = runningWeek(seed, dayAt(1), false);
-      const dish = dinnerOf(plan, A, 3).recipeId;
-      // The dish that leaves the week is the only one for the lunches after it.
-      const few = new Map(
-        [...recipes].filter(([id]) => id === dish || plan.batches.some((b) => b.recipeId === id)),
-      );
-      const { options } = eatOut(plan, [A, B], dayAt(3), ['dinner'], 'skipped', {}, { ...ctx, recipes: few });
-      expect(options.length).toBeGreaterThan(0);
-      for (const { plan: next, problems } of options) {
-        const missing = plan.meals.map(mealKey).filter((key) => !mealIn(next, key));
-        const told = errors(problems).filter(({ code }) => code === 'missingMeal');
-        expect(
-          told.map((one) => at(one.personId!, Number(one.date!.slice(8)) - 10, one.slot!)).sort(),
-        ).toEqual(missing.sort());
-        open += missing.length;
-      }
-    }
-    expect(open).toBeGreaterThan(0);
+    const { plan, ctx } = runningWeek(OPEN_SEED, dayAt(1), false);
+    const pot = dinnerOf(plan, A, 3);
+    const lunches = plan.meals.filter((meal) => meal.batchId === pot.id && meal.date > dayAt(3)).map(mealKey);
+    expect(lunches.length).toBeGreaterThan(0);
+    // Every dish of the plan stays, but there is no other one to choose.
+    const none = new Map([...recipes].map(([id, recipe]) => [id, { ...recipe, retired: true as const }]));
+    const { options } = eatOut(plan, [A, B], dayAt(3), ['dinner'], 'skipped', {}, { ...ctx, recipes: none });
+    const drop = options.find(({ move }) => move === 'drop')!;
+    const open = plan.meals.map(mealKey).filter((key) => !mealIn(drop.plan, key));
+    expect(open.sort()).toEqual(lunches.sort());
+    const told = errors(drop.problems).filter(({ code }) => code === 'missingMeal');
+    expect(told.map(({ personId, date, slot }) => `${personId}|${date}|${slot}`).sort()).toEqual(open);
+    // Whatever keeps all meals is better.
+    expect(errors(options[0]!.problems).length).toBeLessThanOrEqual(errors(drop.problems).length);
   });
 
   it('a day without any meal is no part of the week', () => {
@@ -440,6 +589,20 @@ describe('when nothing fits', () => {
     const [best] = eatOut(plan, [A], dayAt(3), [...SLOTS], 'skipped', {}, ctx).options;
     expect(best!.problems.filter((one) => one.date === dayAt(3) && one.personId === A)).toEqual([]);
     expect(errors(best!.problems)).toEqual([]);
+  });
+
+  it('names no move when only the estimate of a meal out is new', () => {
+    for (let seed = 1; seed <= runs(20); seed++) {
+      const { plan, ctx } = runningWeek(seed, dayAt(1), true);
+      const go = (week: WeekPlan, kcal: number) =>
+        eatOut(week, [A], dayAt(3), ['dinner'], 'eatenOut', { [at(A, 3, 'dinner')]: kcal }, ctx).options;
+      const first = go(plan, 600)[0]!;
+      expect(first.move).toBeDefined();
+      const again = go(first.plan, 1100);
+      expect(again).toHaveLength(1);
+      expect(again[0]).not.toHaveProperty('move');
+      expect(mealIn(again[0]!.plan, at(A, 3, 'dinner'))!.kcalAssumed).toBe(1100);
+    }
   });
 
   it('nobody, or nobody known: the plan as it was', () => {

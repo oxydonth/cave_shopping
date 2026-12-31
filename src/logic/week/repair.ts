@@ -58,7 +58,13 @@ export function createJudge(kitchen: Kitchen, portioner: Portioner) {
   /** Everything but freshness and the freezer. */
   const portion = (draft: WeekPlan, keep: Keep): Checked => {
     solves++;
-    const { plan, problems } = portioner.solve(draft, { keep, from: kitchen.from, timeLimits, cookDays });
+    const { plan, problems } = portioner.solve(draft, {
+      keep,
+      from: kitchen.from,
+      eaten: kitchen.input.eaten,
+      timeLimits,
+      cookDays,
+    });
     const errors = problems.filter((problem) => problem.severity === 'error');
     return { plan, errors, weight: weigh(errors) };
   };

@@ -4,9 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { ingredients } from '../data/ingredients/index.ts';
 import { recipes } from '../data/recipes/index.ts';
 import { addDays } from '../domain/dates.ts';
-import type { Id, Person, Problem, Recipe, WeekInput, WeekPlan } from '../domain/types.ts';
+import type { Id, Meal, Person, Problem, Recipe, WeekInput, WeekPlan } from '../domain/types.ts';
 import { buildWeek, search } from './build.ts';
-import { fitFor } from './fit.ts';
+import { fitFor, recipeLabels } from './fit.ts';
+import { mealKey } from './nutrition.ts';
 import { choosePacks, packsTotal } from './packs.ts';
 import { WEEK_START, person, weekInput } from './test/inputs.ts';
 import { runs } from './test/random-week.ts';
@@ -148,8 +149,112 @@ describe('a week that has begun', () => {
         expect.objectContaining({ code: 'avoided', severity: 'error', date: day(n), slot: 'breakfast' }),
       );
     }
-    expect(count).toBeGreaterThan(5);
+    expect(count).toBeGreaterThan(runs(50) / 2);
     expect(hits / count).toBeGreaterThan(0.7);
+  });
+  describe('cooked is not eaten', () => {
+    /** Everything of today is cooked, and nobody has said that it has been eaten. */
+    const allCooked = (seed: number) => {
+      const input = weekInput(seed, two(), real);
+      const plan = found(input);
+      const n = 1 + (seed % 5);
+      const batches = plan.batches
+        .filter((batch) => batch.cookDate <= day(n))
+        .map((batch) => ({ ...batch, cooked: true }));
+      const ids = new Set(batches.map((batch) => batch.id));
+      const meals = plan.meals.filter((meal) => meal.date < day(n) || ids.has(meal.batchId!));
+      const later: WeekInput = {
+        ...input,
+        id: plan.id,
+        today: day(n),
+        shoppingDay: day(n),
+        keep: { batches, meals },
+      };
+      const tonight = plan.meals.find(
+        (meal) => meal.personId === 'person-a' && meal.date === day(n) && meal.slot === 'dinner',
+      )!;
+      const recipe = recipes.get(plan.batches.find((batch) => batch.id === tonight.batchId)!.recipeId)!;
+      return { later, tonight, recipe };
+    };
+    const built = (input: WeekInput) => {
+      const result = buildWeek(input);
+      const plan = 'plan' in result ? result.plan : result.closest;
+      return { isFound: 'plan' in result, plan, problems: check(plan, input) };
+    };
+    const at = (plan: WeekPlan, one: Meal) => plan.meals.find((meal) => mealKey(meal) === mealKey(one));
+
+    it("leaves a new dislike off tonight's plate", () => {
+      let count = 0;
+      for (let seed = 1; seed <= runs(50); seed++) {
+        const { later, tonight, recipe } = allCooked(seed);
+        const garnish = recipe.items.find(
+          (row) =>
+            row.plate && !recipe.items.some((one) => one.ingredientId === row.ingredientId && !one.plate),
+        )?.ingredientId;
+        if (!garnish) continue;
+        count++;
+        const people = two({ avoids: [{ what: { ingredientId: garnish }, when: 'always' }] });
+        const { plan, problems } = built({ ...later, people });
+        expect(at(plan, tonight), `seed ${seed}`).toEqual({ ...tonight, without: [garnish] });
+        expect(problems.filter((one) => one.code === 'avoided' && one.severity === 'error')).toEqual([]);
+        // Known to be eaten: a fact.
+        expect(at(built({ ...later, people, eaten: [mealKey(tonight)] }).plan, tonight)).toEqual(tonight);
+      }
+      expect(count).toBeGreaterThan(0);
+    });
+
+    it('warns of a dislike in a pot that is ready, and finds the week', () => {
+      let hits = 0;
+      let count = 0;
+      for (let seed = 1; seed <= runs(50); seed++) {
+        const { later, tonight, recipe } = allCooked(seed);
+        const { ingredientId } = recipe.items.find((row) => !row.plate)!;
+        const people = two({ avoids: [{ what: { ingredientId }, when: 'always' }] });
+        const { plan, problems, isFound } = built({ ...later, people });
+        count++;
+        if (isFound) hits++;
+        expect(at(plan, tonight)!.batchId).toBe(tonight.batchId);
+        expect(problems).toContainEqual(
+          expect.objectContaining({
+            code: 'avoided',
+            severity: 'warning',
+            date: tonight.date,
+            slot: 'dinner',
+          }),
+        );
+      }
+      expect(hits / count).toBeGreaterThan(0.7);
+    });
+
+    it('never serves an excluded label, ready or not, unless it is known to be eaten', () => {
+      let count = 0;
+      for (let seed = 1; seed <= runs(50); seed++) {
+        const { later, tonight, recipe } = allCooked(seed);
+        const [label] = recipeLabels(recipe, ingredients);
+        if (!label) continue;
+        count++;
+        const people = two({ excludedLabels: [label] });
+        const { plan, problems } = built({ ...later, people });
+        const bad = problems.filter((one) => one.code === 'excluded' && one.date! >= later.today);
+        expect(bad, `seed ${seed}`).toEqual([]);
+        expect(at(plan, tonight)?.batchId).not.toBe(tonight.batchId);
+        // The other person keeps the pot.
+        const other = later.keep.meals.filter((meal) => meal.personId === 'person-b');
+        for (const meal of other) expect(at(plan, meal)).toEqual(meal);
+        // Marked as eaten it is history.
+        const known = built({ ...later, people, eaten: [mealKey(tonight)] });
+        expect(at(known.plan, tonight)).toEqual(tonight);
+        expect(known.problems).toContainEqual(
+          expect.objectContaining({
+            code: 'excluded',
+            severity: 'warning',
+            date: tonight.date,
+            slot: 'dinner',
+          }),
+        );
+      }
+      expect(count).toBeGreaterThan(runs(50) / 4);
+    });
   });
   it('leaves a new dislike off the plate of kept leftovers', () => {
     let count = 0;
@@ -182,7 +287,7 @@ describe('a week that has begun', () => {
         expect(next.meals).toContainEqual({ ...own, without: [garnish] });
       }
     }
-    expect(count).toBeGreaterThan(3);
+    expect(count).toBeGreaterThan(runs(150) / 15);
   });
   it('gives no short days because of leftovers', { timeout: 60_000 }, () => {
     let short = 0;

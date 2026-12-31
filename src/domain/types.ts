@@ -134,6 +134,8 @@ export interface WeekInput {
   guests: GuestMeal[]; // `batchId` is ignored here and filled in by buildWeek
   timeLimits: Partial<Record<1 | 2 | 3 | 4 | 5 | 6 | 7, number>>; // minutes.total for a batch cooked on that weekday
   ratings: Record<Id, number>; // recipe to -1..1, a preference and never a rule
+  eaten?: string[]; // meal keys (person|date|slot) of today that are known to be eaten; what is missing counts as still to come,
+  // cooked or not. Days before `today` are over
   prefer?: Record<Id, number>;
 } // recipe to 0..1, how well it uses what is at home
 export interface Problem {

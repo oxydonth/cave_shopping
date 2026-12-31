@@ -16,8 +16,11 @@ export interface MealOut {
 }
 export type Situation = ReturnType<typeof look>;
 
-/** `input.keep` tells what has been cooked and which dishes the household has chosen. */
-export function look(plan: WeekPlan, out: MealOut, input: WeekInput) {
+/**
+ * `input.keep` tells what has been cooked and which dishes the household has chosen; `excluded` are
+ * meals of the plan that must not be served any more.
+ */
+export function look(plan: WeekPlan, out: MealOut, input: WeekInput, excluded: readonly Meal[] = []) {
   const { people, recipes, ingredients, today, keep } = input;
   const { date, as, kcalAssumed } = out;
   const personById = new Map(people.map((person) => [person.id, person]));
@@ -37,7 +40,11 @@ export function look(plan: WeekPlan, out: MealOut, input: WeekInput) {
       outside.set(key, { ...at, kind: as, ...(isGiven && { kcalAssumed: kcal }) });
     }
   const lost = plan.meals.filter((meal) => meal.kind === 'batch' && outside.has(mealKey(meal)));
-  const meals = plan.meals.map((meal) => outside.get(mealKey(meal)) ?? meal);
+  const refusedKeys = new Set(excluded.map(mealKey).filter((key) => !outside.has(key)));
+  const refused = plan.meals.filter((meal) => refusedKeys.has(mealKey(meal)));
+  const meals = plan.meals.flatMap((meal) =>
+    refusedKeys.has(mealKey(meal)) ? [] : [outside.get(mealKey(meal)) ?? meal],
+  );
   for (const [key, meal] of outside) if (!mealByKey.has(key)) meals.push(meal);
   /** Guests come to a dish of the household; if nobody eats it at home, they are not there either. */
   const guests = plan.guests.filter(
@@ -105,6 +112,8 @@ export function look(plan: WeekPlan, out: MealOut, input: WeekInput) {
     meals,
     guests: guests as readonly GuestMeal[],
     lost,
+    /** They need another dish, whatever becomes of the meals out. */
+    refused,
     main,
     isOver,
     isSettled: (batch: Batch) => settled.has(batch.id),

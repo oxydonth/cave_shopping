@@ -48,7 +48,7 @@ export function buildWeek(input: WeekInput): BuildResult {
 
 /** With the number of solves, for tests. */
 export function search(given: WeekInput): { result: BuildResult; solves: number } {
-  const input = withTastes(given);
+  const { input } = withTastes(given);
   const guests = input.guests
     .filter((guest) => !isGuests(guest.servings))
     .map(({ date, slot, servings }): Problem => ({

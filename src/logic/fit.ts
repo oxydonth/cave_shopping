@@ -63,6 +63,27 @@ export function fitFor(
   };
 }
 
+/** Whether a label or the dish itself is excluded: never served, not even from a pot that is ready. */
+export function isExcluded(
+  recipe: Recipe,
+  person: Pick<Person, 'excludedLabels' | 'excludedRecipes'>,
+  ingredients: Ingredients,
+): boolean {
+  return !fitFor(recipe, { ...person, avoids: [] }, ingredients).fits;
+}
+
+/** What stays off the plate of somebody who eats from a pot that is ready, even if it holds avoided food. */
+export function leftOffPlate(
+  recipe: Recipe,
+  { avoids }: Pick<Person, 'avoids'>,
+  ingredients: Ingredients,
+): Id[] {
+  const rows = recipe.items.filter(
+    (row) => row.plate && isAvoided(row, getIngredient(ingredients, row.ingredientId), avoids),
+  );
+  return [...new Set(rows.map((row) => row.ingredientId))];
+}
+
 export function allowedFor(
   recipe: Recipe,
   person: Pick<Person, 'excludedLabels' | 'excludedRecipes' | 'avoids'>,

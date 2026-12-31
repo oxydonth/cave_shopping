@@ -14,7 +14,7 @@ import type {
   WeekPlan,
 } from '../domain/types.ts';
 import { daysBetween } from './days.ts';
-import { fitFor, type Fit } from './fit.ts';
+import { fitFor, leftOffPlate, type Fit } from './fit.ts';
 import { fixedParts, isKnown, withKept } from './fixed.ts';
 import {
   DAY_TOLERANCE,
@@ -42,6 +42,8 @@ export interface PortionOptions {
   keep?: Keep;
   /** Everything before this day is fixed. */
   from?: DateStr;
+  /** Meals of today that are known to be eaten, see `WeekInput`. */
+  eaten?: readonly string[];
   /** Only checked, see `ValidateOptions`. */
   timeLimits?: WeekInput['timeLimits'];
   cookDays?: number;
@@ -516,7 +518,7 @@ export function createPortioner(
 
   /** Changes `plan`, which is a copy. */
   function portion(plan: WeekPlan, opts: PortionOptions): void {
-    const fixed = fixedParts(opts.keep, opts.from);
+    const fixed = fixedParts(opts.keep, opts.from, opts.eaten);
     const days = new Map<Id, Day[]>(
       people.map((person) => [
         person.id,
@@ -565,7 +567,10 @@ export function createPortioner(
       if (!pot) continue;
       // Step 1.
       if (!fixed.kept(meal)) {
-        const { without } = fitOf(recipes.get(pot.batch.recipeId)!, person);
+        const recipe = recipes.get(pot.batch.recipeId)!;
+        const fit = fitOf(recipe, person);
+        const without =
+          fit.fits || !fixed.ready(pot.batch) ? fit.without : leftOffPlate(recipe, person, ingredients);
         if (without.length > 0) meal.without = [...without];
         else delete meal.without;
       }

@@ -141,6 +141,7 @@ interface WeekInput { id: Id; weekStart: DateStr; shoppingDay: DateStr; people: 
   guests: GuestMeal[];         // `batchId` is ignored here and filled in by buildWeek
   timeLimits: Partial<Record<1 | 2 | 3 | 4 | 5 | 6 | 7, number>>;    // minutes.total for a batch cooked on that weekday
   ratings: Record<Id, number>;                                       // recipe to -1..1, a preference and never a rule
+  eaten?: string[];                                                  // meal keys of today known to be eaten; what is missing is still to come, cooked or not
   prefer?: Record<Id, number>;                                       // recipe to 0..1, how well it uses what is at home
   atLeast?: { dishes: { recipeId: Id; swaps?: Record<Id, Id> }[];    // "build around this" (plans/cook-around.md): `count` of these are cooked as
     count: number; until?: DateStr }[];                              // dinner or lunch, the first by `until`, kept ones count; missed only in `closest`:
@@ -257,14 +258,16 @@ validateWeek(plan, people, recipes, ingredients, opts: { tripDay?: DateStr | nul
                                // later trip: fresh from that day; null = no trip, all must be covered; stock = what is at home counts
                                // open, today: as in WeekInput, always given; open is [] if there is no other plan. Without them the
                                // freezer limit would be checked without that week's last dinner
-                               // keep, from: as for setPortions; what only they cause is a warning. timeLimits, cookDays: checked only if given
+                               // keep, from: as for setPortions; what only they cause is a warning. eaten?: as in WeekInput. timeLimits, cookDays: checked only if given
 buildWeek(input: WeekInput): { plan: WeekPlan } | { impossible: Problem[]; proven: boolean; closest: WeekPlan; problems: Problem[] };
                                // closest is always usable; problems are its own, every relaxation included; impossible says why
 setPortions(plan, people, recipes, ingredients, opts?: { keep?: Keep; from?: DateStr }): { plan: WeekPlan; problems: Problem[] };
 eatOut(plan, who: Id[], date, slots: Slot[], as: 'eatenOut' | 'skipped', kcalAssumed: Record<string, number>, ctx: WeekInput & { bought: boolean }):
-  { options: { plan: WeekPlan; move: 'later' | 'freeze' | 'drop' | 'smaller'; problems: Problem[];
+  { options: { plan: WeekPlan; move?: 'later' | 'freeze' | 'drop' | 'smaller'; problems: Problem[];
     freeze?: { stockId: Id; grams: number }[];
-    unused?: { stockId: Id; grams: number; useBy: DateStr | null }[] }[] };   // unused: food at home that no meal needs any more. With move `freeze` the dish leaves the week, so nothing is reserved.
+    unused?: { stockId: Id; grams: number; useBy: DateStr | null }[];
+    portions?: { batchId: Id; grams: number; useBy: DateStr; freeze?: true }[] }[] };   // unused: food at home that no meal needs any more;
+                               // portions: the same of cooked dishes. No `move`: only the estimate of a meal out is new. With move `freeze` the dish leaves the week, so nothing is reserved.
                                // ctx.stock is the whole stock, as in buildWeek: food of the plans in ctx.open is subtracted
                                // inside. ctx.freezerGrams is what is left of this week's limit;   // best first
 createPortioner(people, recipes, ingredients): { solve(plan, opts?): { plan: WeekPlan; problems: Problem[] } };
@@ -295,7 +298,7 @@ plateGrams(netGrams, shares: { mealKey: string; share: number }[]): Record<strin
 // Repetition limits (WP4, limits.ts; buildWeek, solve, validateWeek and WP9's fast score use the same ones): a dinner recipe has one
 // batch a week; any other recipe is eaten by one person on at most 4 days a week, however many batches that takes; a person's `usual` dish in its slot never counts as repeated. A batch covers a
 // second day only if leftovers.days allows it, otherwise each day has its own batch. People who eat the same on a day share a batch.
-// Meal.without is filled from fitFor by buildWeek, eatOut and solve, except for meals in `keep`; buildWeek and eatOut fill it there too, unless the meal has been eaten. Meal key: person|date|slot
+// Meal.without is filled from fitFor by buildWeek, eatOut and solve, except for meals in `keep`; buildWeek and eatOut fill it there too, unless the meal has been eaten (before today, or named in `eaten`). A kept meal still to come whose dish the person now excludes is replaced, cooked or not. Meal key: person|date|slot
 Sync (WP5, src/sync) and AppPort (WP6, src/ui/port.ts, built on Sync; its deriveList recalculates the list after every plan, stock, people or
 // settings change, own or remote; nobody else merges lists): lookupBarcode(code) (reply types: WP-15), exportOwn() (weight and own private data only), setShare(on), keepWeightHere(on) (this phone only), snapshot (joined maps, lots, moves), changes with an operation id (several rows in one undoable step), status (also `full`: the server takes nothing more, changes stay on the phone), notices from `/api/me` (backup too old, server restored), conflicts, "finish shopping" and "mark cooked" that count once
 // two plans for one week are both kept and shown as a conflict; choosePlan resolves it. Nothing is refused while offline.

@@ -15,8 +15,10 @@ import { dishId, mealKey } from './nutrition.ts';
 export interface Fixed {
   /** Before the day of the change: eaten already. */
   past(date: DateStr): boolean;
-  /** Eaten already: before that day, or on it from a kept dish that was cooked the same day. */
-  eaten(meal: Meal, batch: Batch): boolean;
+  /** Known to be eaten: before that day, or named as eaten. A cooked dish may still be waiting. */
+  eaten(meal: Meal): boolean;
+  /** The dish is ready, so nothing can be left out of the pot. */
+  ready(batch: Batch): boolean;
   /** The amount stays. */
   batch(batch: Batch): boolean;
   /** Dish and day stay, the amount may still be free. */
@@ -28,7 +30,11 @@ export interface Fixed {
 }
 
 /** `keep` wins over the plan: see `Keep` in the contracts. */
-export function fixedParts(keep: Keep | undefined, from: DateStr | undefined): Fixed {
+export function fixedParts(
+  keep: Keep | undefined,
+  from: DateStr | undefined,
+  eaten: readonly string[] = [],
+): Fixed {
   const batches = new Map((keep?.batches ?? []).map((batch) => [batch.id, batch]));
   const meals = new Map((keep?.meals ?? []).map((meal) => [mealKey(meal), meal]));
   // A share is a part of a certain amount, so whoever fixes it fixes the amount too.
@@ -38,12 +44,10 @@ export function fixedParts(keep: Keep | undefined, from: DateStr | undefined): F
   const isPast = (date: DateStr) => from !== undefined && date < from;
   const batch = ({ id, cooked, cookDate }: Batch) =>
     !!cooked || isPast(cookDate) || (batches.get(id)?.scale ?? 0) > 0 || shared.has(id);
-  // Leftovers of an older dish may still be waiting for the evening, so on that day they are not over.
-  const isEatenToday = (meal: Meal, { cooked, cookDate }: Batch) =>
-    meal.date === from && !!cooked && cookDate === from && meals.get(mealKey(meal))?.share !== undefined;
   return {
     past: isPast,
-    eaten: (meal, one) => isPast(meal.date) || isEatenToday(meal, one),
+    eaten: (meal) => isPast(meal.date) || eaten.includes(mealKey(meal)),
+    ready: ({ cooked, cookDate }) => !!cooked || isPast(cookDate),
     batch,
     dish: (one) => batch(one) || batches.has(one.id),
     meal: (one) => {

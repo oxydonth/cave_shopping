@@ -17,7 +17,7 @@ import type {
 } from '../domain/types.ts';
 import { decide, keeping, waitsForNextTrip, type Use } from './allocation.ts';
 import { daysBetween, weekDates } from './days.ts';
-import { fitFor, type Fit } from './fit.ts';
+import { fitFor, isExcluded, leftOffPlate, type Fit } from './fit.ts';
 import { fixedParts, isKnown, isUsual, type Fixed } from './fixed.ts';
 import {
   BUFFER_MAX,
@@ -71,6 +71,8 @@ export interface ValidateOptions {
   /** Fixed amounts, as for `setPortions`: problems that only they cause are warnings. */
   keep?: Keep;
   from?: DateStr;
+  /** Meals of today that are known to be eaten, see `WeekInput`. */
+  eaten?: readonly string[];
   /** Adds the checks `overTime` and `cookDaysOver`. */
   timeLimits?: WeekInput['timeLimits'];
   cookDays?: number;
@@ -195,12 +197,12 @@ export function checkWeek(
   people: readonly Person[],
   recipes: Recipes,
   ingredients: Ingredients,
-  opts: Pick<ValidateOptions, 'keep' | 'from' | 'timeLimits' | 'cookDays'> = {},
+  opts: Pick<ValidateOptions, 'keep' | 'from' | 'eaten' | 'timeLimits' | 'cookDays'> = {},
   fitOf: FitOf = (recipe, person) => fitFor(recipe, person, ingredients),
   isChecked: (recipeId: Id) => boolean = () => false,
 ): Problem[] {
   const problems = checkPeople(people);
-  const fixed = fixedParts(opts.keep, opts.from);
+  const fixed = fixedParts(opts.keep, opts.from, opts.eaten);
   const personById = new Map(people.map((person) => [person.id, person]));
   const dates = weekDates(plan.weekStart);
   const known = new Map<Id, Known>();
@@ -244,7 +246,8 @@ export function checkWeek(
   }
 
   problems.push(...checkGuests(plan, known));
-  for (const one of known.values()) problems.push(...checkBatch(one, plan, personById, fixed, opts, fitOf));
+  for (const one of known.values())
+    problems.push(...checkBatch(one, plan, personById, ingredients, fixed, opts, fitOf));
   problems.push(...checkRepetition([...known.values()], personById, fixed));
   if (opts.cookDays !== undefined) {
     const days = new Set(
@@ -315,6 +318,7 @@ function checkBatch(
   one: Known,
   plan: WeekPlan,
   personById: ReadonlyMap<Id, Person>,
+  ingredients: Ingredients,
   fixed: Fixed,
   { timeLimits }: Pick<ValidateOptions, 'timeLimits'>,
   fitOf: FitOf,
@@ -358,17 +362,24 @@ function checkBatch(
 
     const person = personById.get(meal.personId)!;
     const fit = fitOf(recipe, person);
-    const isPast = fixed.eaten(meal, batch);
+    const isPast = fixed.eaten(meal);
     if (!isPast) problems.push(...checkWithout(meal, recipe, fit, at));
-    // Softened only for what has been eaten: a label may be an allergy, and avoided food must not reach
-    // the plate.
+    // A label may be an allergy: softened only for what is known to be eaten. Avoided food must not reach
+    // the plate, but what is in a pot that is ready can only be told.
     const forTaste = isPast ? 'warning' : 'error';
     if (!fit.fits) {
-      const foods = fit.because.filter((reason) => reason.ingredientId !== undefined);
-      const isExcluded = fit.because.length === 0 || foods.length < fit.because.length;
-      if (isExcluded) problems.push({ code: 'excluded', severity: forTaste, ...at });
-      for (const { ingredientId } of foods)
-        problems.push({ code: 'avoided', severity: forTaste, ...at, ingredientId: ingredientId! });
+      if (isExcluded(recipe, person, ingredients))
+        problems.push({ code: 'excluded', severity: forTaste, ...at });
+      const isReady = fixed.ready(batch);
+      const off = isReady ? leftOffPlate(recipe, person, ingredients) : [];
+      for (const { ingredientId } of fit.because) {
+        const isInPot = recipe.items.some((row) => row.ingredientId === ingredientId && !row.plate);
+        if (ingredientId === undefined || (off.includes(ingredientId) && !isInPot)) continue;
+        problems.push({ code: 'avoided', severity: isReady ? 'warning' : forTaste, ...at, ingredientId });
+      }
+      for (const ingredientId of off)
+        if (!meal.without?.includes(ingredientId))
+          problems.push({ code: 'avoided', severity: forTaste, ...at, ingredientId });
     } else
       for (const ingredientId of fit.without)
         if (!meal.without?.includes(ingredientId))
