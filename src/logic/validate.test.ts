@@ -32,6 +32,13 @@ const rice = (kcal: number): Row => ['rice', (2 * kcal * 100) / 350];
 /** Breakfast, lunch and snack change after the fourth day, dinner every day. */
 const dishOf = (slot: Slot, n: number) => `${slot}-${slot === 'dinner' ? n : n < 4 ? 'a' : 'b'}`;
 
+/** On the day of the trip, or on the day of a later change. */
+const withToday = (plan: WeekPlan, opts: Partial<ValidateOptions>): ValidateOptions => {
+  const { tripDay, from = '' } = opts;
+  const trip = tripDay && tripDay < plan.shoppingDay ? tripDay : plan.shoppingDay;
+  return { open: [], today: from > trip ? from : trip, ...opts };
+};
+
 /** A valid week: one serving of everything, 54.1 g of protein a day (21.1 + 10 + 16 + 7). */
 interface Valid {
   plan: WeekPlan;
@@ -58,7 +65,7 @@ const batchOf = (one: Valid, id: Id) => one.plan.batches.find((batch) => batch.i
 const mealOf = (one: Valid, id: Id) => one.plan.meals.find((meal) => meal.batchId === id)!;
 const eat = (one: Valid, id: Id, servings: number) => (batchOf(one, id).scale = servings / 2);
 const check = ({ plan, people, recipes, opts }: Valid) =>
-  validateWeek(plan, people, recipes, FOODS, { open: [], ...opts });
+  validateWeek(plan, people, recipes, FOODS, withToday(plan, opts));
 const summary = (problems: Problem[]) => [
   ...new Set(problems.map(({ code, severity }) => `${code} ${severity}`)),
 ];
@@ -402,6 +409,22 @@ describe('numbers that are none', () => {
       spare(dish('spare', ['dinner'], [['spread', 1]])),
       foods({ keepsDays: { closed: NaN, opened: 1 } }),
     ],
+    ['far too many calories a day', (one) => (one.people = [eater({ dailyKcal: 1e12 })])],
+    ['hardly any calories a day', (one) => (one.people = [eater({ dailyKcal: 1e-12 })])],
+    ['far too much protein', (one) => (one.people = [eater({ proteinMinG: 1e12 })])],
+    ['far too much in a dish', spare(dish('spare', ['dinner'], [['rice', 1e12]]))],
+    ['a meal out of far too many kcal', badKcal(1e12)],
+    [
+      'a tiny pack',
+      spare(dish('spare', ['dinner'], [['spread', 1]])),
+      foods({ packs: [{ grams: 1e-12, label: '' }] }),
+    ],
+    [
+      'tiny pieces',
+      spare(dish('spare', ['dinner'], [['spread', 1]])),
+      foods({ gramsPerPiece: 1e-12, pieceStep: 1 }),
+    ],
+    ['far too much at home', (one) => (one.opts = { stock: [stockItem('s', 'rice', 1e12, 300)] })],
     ['the freezer', (one) => (one.opts = { freezerGrams: NaN })],
     ['the cooking days', (one) => (one.opts = { cookDays: NaN })],
     ['the time limits', (one) => (one.opts = { timeLimits: { 3: NaN } })],
@@ -410,12 +433,35 @@ describe('numbers that are none', () => {
   it.each(cases)('are named: %s', (_, damage, ingredients = FOODS) => {
     const one = valid();
     damage(one);
-    const problems = validateWeek(one.plan, one.people, one.recipes, ingredients, { open: [], ...one.opts });
+    const problems = validateWeek(
+      one.plan,
+      one.people,
+      one.recipes,
+      ingredients,
+      withToday(one.plan, one.opts),
+    );
     expect(summary(problems)).toEqual(['badInput error']);
   });
+  it.each([Infinity, NaN, -1, 1e12, 1e-12])(
+    'a batch of scale %s ends as an error, whoever gives the amount',
+    (scale) => {
+      const one = valid();
+      batchOf(one, 'dinner3').scale = scale;
+      expect(summary(check(one))).toContain('badInput error');
+      const { batches, meals } = one.plan;
+      one.opts = { keep: { batches, meals }, stock: [stockItem('s', 'rice', 500, 300)] };
+      expect(summary(check(one))).toContain('badInput error');
+      // The same in another plan does not stop the check of this one.
+      const other = valid();
+      other.opts = { open: [{ ...one.plan, id: 'other' }] };
+      expect(check(other)).toEqual([]);
+    },
+  );
   it('are named for guests', () => {
     const one = valid();
     one.plan.guests.push(guests(0, 'dinner', 'dinner0', Infinity));
+    expect(summary(check(one))).toContain('badInput error');
+    one.plan.guests[0]!.servings = 1e12;
     expect(summary(check(one))).toContain('badInput error');
   });
 });
@@ -440,7 +486,7 @@ describe('repetition', () => {
       days.map((n) => batch(`b${n}`, 'porridge', shares.length === 1 ? 0.5 : 1.25, n)),
       days.flatMap((n) => persons.map((one, at) => meal(one.id, n, 'breakfast', `b${n}`, shares[at]!))),
     );
-    return validateWeek(plan, persons, recipes, FOODS, { open: [] }).filter(
+    return validateWeek(plan, persons, recipes, FOODS, { open: [], today: day(-1) }).filter(
       (problem) => problem.code === 'repeated',
     );
   };
@@ -461,10 +507,27 @@ describe('repetition', () => {
       [batch('x', 'porridge', 0.5, 0), batch('y', 'porridge-own', 0.5, 0)],
       [meal('person-a', 0, 'breakfast', 'x', 1), meal('person-b', 0, 'breakfast', 'y', 1)],
     );
-    const found = validateWeek(plan, people, recipes, FOODS, { open: [] }).filter(
+    const found = validateWeek(plan, people, recipes, FOODS, { open: [], today: day(-1) }).filter(
       (problem) => problem.code === 'repeated',
     );
     expect(found).toMatchObject([{ actual: 2, limit: 1, batchId: 'y' }]);
+  });
+  it('two people never eat a dish from two pots on one day, also if one is a day older', () => {
+    const soup = recipeMap(
+      dish('soup', ['lunch'], [rice(500)], { leftovers: { days: 2, freezable: false } }),
+    );
+    const found = (n: number) => {
+      const plan = week(
+        [batch('x', 'soup', 0.5, 0), batch('y', 'soup', 0.5, 1)],
+        [meal('person-a', n, 'lunch', 'x', 1), meal('person-b', 1, 'lunch', 'y', 1)],
+      );
+      const people = [eater(), { ...eater(), id: 'person-b' }];
+      const problems = validateWeek(plan, people, soup, FOODS, { open: [], today: day(-1) });
+      return problems.filter((problem) => problem.code === 'repeated');
+    };
+    expect(found(1)).toMatchObject([{ severity: 'error', date: day(1), batchId: 'y', actual: 2, limit: 1 }]);
+    expect(found(1)[0]).not.toHaveProperty('personId');
+    expect(found(0)).toEqual([]);
   });
   it('one pot serves a person three times at most, and once a day', () => {
     const pot = recipeMap(dish('pot', ['dinner'], [rice(500)], { leftovers: { days: 4, freezable: false } }));
@@ -477,7 +540,7 @@ describe('repetition', () => {
         [eater()],
         pot,
         FOODS,
-        { open: [] },
+        { open: [], today: day(-1) },
       ).filter((problem) => problem.code === 'repeated');
     expect(
       found([
@@ -731,8 +794,8 @@ describe('what was fixed before', () => {
 });
 
 it('has nothing to say about nobody, and only open meals about an empty week', () => {
-  expect(validateWeek(week([], []), [], recipeMap(), FOODS, { open: [] })).toEqual([]);
-  const open = validateWeek(week([], []), [eater()], recipeMap(), FOODS, { open: [] });
+  expect(validateWeek(week([], []), [], recipeMap(), FOODS, { open: [], today: day(-1) })).toEqual([]);
+  const open = validateWeek(week([], []), [eater()], recipeMap(), FOODS, { open: [], today: day(-1) });
   expect(open).toHaveLength(28);
   expect(summary(open)).toEqual(['missingMeal error']);
 });

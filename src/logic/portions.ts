@@ -10,6 +10,7 @@ import type {
   Person,
   Problem,
   Recipe,
+  WeekInput,
   WeekPlan,
 } from '../domain/types.ts';
 import { daysBetween } from './days.ts';
@@ -29,18 +30,21 @@ import {
 import {
   edibleGramsPerPiece,
   getIngredient,
-  isAmount,
+  isScale,
   outKcal,
   rowIsLeftOut,
   wholePieces,
 } from './nutrition.ts';
-import { checkPeople, checkWeek, isSound } from './validate.ts';
+import { checkPeople, checkWeek, isGuests, isSound } from './validate.ts';
 
 export interface PortionOptions {
   /** `scale: 0` or a missing `share` is still to be chosen, everything else in here is fixed. */
   keep?: Keep;
   /** Everything before this day is fixed. */
   from?: DateStr;
+  /** Only checked, see `ValidateOptions`. */
+  timeLimits?: WeekInput['timeLimits'];
+  cookDays?: number;
 }
 export interface Portioned {
   plan: WeekPlan;
@@ -529,9 +533,9 @@ export function createPortioner(
     const pots = new Map<Id, Pot>();
     for (const batch of plan.batches) {
       // What cannot be calculated with is left as it is; the check names it.
-      if (!canUse(batch.recipeId) || batch.scale === Infinity) continue;
+      if (!canUse(batch.recipeId) || (batch.scale !== 0 && !isScale(batch.scale))) continue;
       const guests = plan.guests.reduce(
-        (sum, guest) => sum + (guest.batchId === batch.id && isAmount(guest.servings) ? guest.servings : 0),
+        (sum, guest) => sum + (guest.batchId === batch.id && isGuests(guest.servings) ? guest.servings : 0),
         0,
       );
       pots.set(batch.id, {

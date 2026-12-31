@@ -62,6 +62,27 @@ export const THAWED_DAYS = 2;
 /** Room in the freezer in grams of compact food. Estimates, not measured. */
 export const FREEZER_FACTOR = { breadAndHerbs: 3, frozenVegetables: 1.5, other: 1 } as const;
 
+/**
+ * Numbers beyond these are mistakes and named as `badInput`. They are far from anything real; without
+ * them an absurd one could keep the search for packs or pieces busy for ever.
+ */
+export const BOUNDS = {
+  dailyKcal: { min: 100, max: 20_000 },
+  /** Of one batch: at most 200 servings. */
+  scale: { min: 0.001, max: 100 },
+  guests: 100,
+  /** One ingredient of a dish at scale 1. */
+  rowGrams: 10_000,
+  /** The smallest pack; 0 = none. */
+  packGrams: 1,
+  /** Steps of whole pieces in one ingredient of a dish. */
+  pieces: 1000,
+  /** Days food keeps. */
+  days: 36_500,
+  /** Everything else that is counted or weighed. */
+  amount: 1_000_000,
+} as const;
+
 /** So little beside a limit is a rounding error. The solver stays well within it, the validator accepts it. */
 export const ROUNDING = 1e-5;
 

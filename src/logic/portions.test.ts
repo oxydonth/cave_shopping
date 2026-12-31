@@ -460,7 +460,7 @@ describe('random weeks', () => {
   );
 
   it('ends and complains, whichever number is none', { timeout: 60_000 }, () => {
-    const values = [NaN, Infinity, -1];
+    const values = [NaN, Infinity, -1, 1e12, 1e-12];
     for (let seed = 1; seed <= runs(300); seed++) {
       const random = rng(seed);
       const { people, plan } = randomWeek(seed, { guests: true, mealsOut: true });
@@ -476,6 +476,7 @@ describe('random weeks', () => {
         () => (food.edibleShare = value),
         () => (food.cookedFactor = value),
         () => (food.gramsPerPiece = value),
+        () => (food.packs = [{ grams: value, label: 'pack' }]),
         () => plan.guests.push({ date: used.cookDate, slot: 'dinner', batchId: used.id, servings: value }),
         () =>
           plan.meals.push({
@@ -491,6 +492,8 @@ describe('random weeks', () => {
       const recipesNow = new Map(poolRecipes).set(recipe.id, recipe);
       const foodsNow = new Map(poolIngredients).set(food.id, food);
       const { problems } = setPortions(plan, people, recipesNow, foodsNow);
+      // Next to nothing of a food is unusual, but it can be calculated with.
+      if (value === 1e-12) continue;
       expect(
         errors(problems).map((problem) => problem.code),
         `seed ${seed}`,

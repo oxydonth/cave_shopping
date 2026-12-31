@@ -186,9 +186,12 @@ describe('buy the list and cook the week', () => {
     freezerGrams: number,
     stock: StockItem[],
   ) =>
-    validateWeek(plan, people, poolRecipes, poolIngredients, { open: [], freezerGrams, stock }).some(
-      (problem) => ['notFresh', 'freezerFull'].includes(problem.code),
-    );
+    validateWeek(plan, people, poolRecipes, poolIngredients, {
+      open: [],
+      today: plan.shoppingDay,
+      freezerGrams,
+      stock,
+    }).some((problem) => ['notFresh', 'freezerFull'].includes(problem.code));
 
   it.each([
     [0, 0.5],
@@ -235,7 +238,11 @@ describe('buy the list and cook the week', () => {
             freezerGrams: room,
             ...more,
           }).some(({ code }) => ['notFresh', 'freezerFull'].includes(code));
-        if (!isFine(first, { open: [] }) || !isFine(second, { open: [first], stock: [] })) continue;
+        if (
+          !isFine(first, { open: [], today: trip }) ||
+          !isFine(second, { open: [first], today: second.shoppingDay, stock: [] })
+        )
+          continue;
         accepted++;
         const announced = new Map([
           [first, allocate(first, [], poolRecipes, poolIngredients, trip, { freezerGrams: room }).later],

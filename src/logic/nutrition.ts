@@ -11,7 +11,7 @@ import type {
   Slot,
   WeekPlan,
 } from '../domain/types.ts';
-import { SERVINGS_AT_SCALE_1, SLOTS, plannedKcal } from './limits.ts';
+import { BOUNDS, SERVINGS_AT_SCALE_1, SLOTS, plannedKcal } from './limits.ts';
 
 type Recipes = ReadonlyMap<Id, Recipe>;
 type Ingredients = ReadonlyMap<Id, Ingredient>;
@@ -137,8 +137,10 @@ export function rowIsLeftOut(
   return !!row.plate || !items.some((other) => other.plate && other.ingredientId === row.ingredientId);
 }
 
-/** Whether an estimate for a meal out can be used. */
-export const isAmount = (value: number): boolean => value >= 0 && value < Infinity;
+/** Whether a number of grams, calories, servings or minutes can be calculated with. */
+export const isAmount = (value: number): boolean => value >= 0 && value <= BOUNDS.amount;
+/** Whether a batch of this size can be calculated with; 0, still to be chosen, is no size. */
+export const isScale = (value: number): boolean => value >= BOUNDS.scale.min && value <= BOUNDS.scale.max;
 
 /** Calories of a meal out. Without a usable estimate it counts as an ordinary meal of that slot. */
 export function outKcal(

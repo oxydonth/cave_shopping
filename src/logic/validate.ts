@@ -35,6 +35,7 @@ import {
   UNASSIGNED_MAX,
   WEEK_TOLERANCE,
   plannedKcal,
+  BOUNDS,
 } from './limits.ts';
 import {
   batchItems,
@@ -42,6 +43,7 @@ import {
   edibleGramsPerPiece,
   guestShare,
   isAmount,
+  isScale,
   mealKey,
   outKcal,
   rowIsLeftOut,
@@ -62,8 +64,8 @@ export interface ValidateOptions {
    * the older week's last dinner, and what of the stock is reserved. `[]` if there is no other plan.
    */
   open: readonly WeekPlan[];
-  /** Needed with `open`. Default: the day of the trip, or `from` if that is later. */
-  today?: DateStr;
+  /** Uses before it are over, and the trip is not earlier. */
+  today: DateStr;
   /** Without it there is no limit. */
   freezerGrams?: number;
   /** Fixed amounts, as for `setPortions`: problems that only they cause are warnings. */
@@ -95,13 +97,12 @@ export function checkPeople(people: readonly Person[]): Problem[] {
     const { id: personId, dailyKcal, bufferKcal, proteinMinG } = person;
     const shares = SLOTS.map((slot) => person.slotShares[slot]);
     const isGood =
-      dailyKcal > 0 &&
-      dailyKcal < Infinity &&
+      dailyKcal >= BOUNDS.dailyKcal.min &&
+      dailyKcal <= BOUNDS.dailyKcal.max &&
       bufferKcal >= 0 &&
       bufferKcal < BUFFER_MAX * dailyKcal &&
-      proteinMinG >= 0 &&
-      proteinMinG < Infinity &&
-      shares.every((share) => share >= 0 && share < Infinity) &&
+      isAmount(proteinMinG) &&
+      shares.every(isAmount) &&
       shares.some((share) => share > 0);
     if (!isGood) problems.push({ code: 'badInput', severity: 'error', personId });
     else if (dailyKcal < LOW_TARGET)
@@ -116,25 +117,35 @@ export function checkPeople(people: readonly Person[]): Problem[] {
   return problems;
 }
 
+const keeps = (days: number): boolean => days >= 0 && days <= BOUNDS.days;
+export const isGuests = (servings: number): boolean => servings > 0 && servings <= BOUNDS.guests;
+
 /** Whether every number of a dish and its foods can be calculated with. */
 export function isSound(recipe: Recipe, ingredients: Ingredients): boolean {
-  if (!isAmount(recipe.minutes.total) || !(recipe.leftovers.days >= 0)) return false;
+  if (!isAmount(recipe.minutes.total) || !keeps(recipe.leftovers.days)) return false;
   for (const { ingredientId, grams } of recipe.items) {
     const food = ingredients.get(ingredientId)!;
     const { per100g, edibleShare, keepsDays } = food;
-    if (!isAmount(grams) || !isAmount(per100g.kcal) || !isAmount(per100g.protein)) return false;
+    if (!(grams >= 0 && grams <= BOUNDS.rowGrams)) return false;
+    if (!isAmount(per100g.kcal) || !isAmount(per100g.protein)) return false;
     if (!(edibleShare > 0 && edibleShare <= 1)) return false;
     if (food.cookedFactor !== undefined && !isAmount(food.cookedFactor)) return false;
     if (food.gramsPerPiece !== undefined && !isAmount(food.gramsPerPiece)) return false;
     if (food.pieceStep !== undefined && !isAmount(food.pieceStep)) return false;
-    if (!(keepsDays.closed >= 0 && keepsDays.opened >= 0)) return false;
-    if (keepsDays.frozen !== undefined && !(keepsDays.frozen >= 0)) return false;
+    const perPiece = edibleGramsPerPiece(food);
+    if (perPiece !== null && !(grams <= BOUNDS.pieces * perPiece * food.pieceStep!)) return false;
+    if (
+      food.packs.some((pack) => pack.grams !== 0 && !(pack.grams >= BOUNDS.packGrams && isAmount(pack.grams)))
+    )
+      return false;
+    if (!keeps(keepsDays.closed) || !keeps(keepsDays.opened)) return false;
+    if (keepsDays.frozen !== undefined && !keeps(keepsDays.frozen)) return false;
   }
   return true;
 }
 
 /** Settings that are no number would switch their check off, so they are named. */
-function checkOptions({ freezerGrams, cookDays, timeLimits, stock }: ValidateOptions): Problem[] {
+export function checkOptions({ freezerGrams, cookDays, timeLimits, stock }: ValidateOptions): Problem[] {
   const problems: Problem[] = [];
   const minutes = Object.values(timeLimits ?? {});
   for (const value of [freezerGrams, cookDays, ...minutes])
@@ -193,7 +204,7 @@ export function checkWeek(
   const known = new Map<Id, Known>();
 
   for (const batch of plan.batches) {
-    if (known.has(batch.id) || !(batch.scale > 0) || batch.scale === Infinity) {
+    if (known.has(batch.id) || !isScale(batch.scale)) {
       problems.push({ code: 'badInput', severity: 'error', batchId: batch.id, actual: batch.scale });
       continue;
     }
@@ -257,8 +268,7 @@ function checkGuests(plan: WeekPlan, known: ReadonlyMap<Id, Known>): Problem[] {
     if (!eats) problems.push({ code: 'guestsAlone', severity: 'warning', date, slot });
     else if (!plan.batches.some((batch) => batch.id === batchId))
       problems.push({ code: 'unknownId', severity: 'error', date, slot, batchId });
-    else if (!(servings > 0 && servings < Infinity))
-      problems.push({ code: 'badInput', severity: 'error', date, slot, batchId });
+    else if (!isGuests(servings)) problems.push({ code: 'badInput', severity: 'error', date, slot, batchId });
     else if (known.has(batchId)) {
       const { batch, recipe, meals } = known.get(batchId)!;
       // They eat with the household, so from a pot that is on the table then.
@@ -364,10 +374,12 @@ function checkBatch(
   }
 
   const limit = timeLimits?.[weekday(batch.cookDate)];
+  const isEveryDay =
+    meals.length > 0 && meals.every((meal) => isUsual(meal, recipe, personById.get(meal.personId)));
   if (limit !== undefined && recipe.minutes.total > limit && !batch.cooked)
     problems.push({
       code: 'overTime',
-      severity: fixed.dish(batch) ? 'warning' : 'error',
+      severity: fixed.dish(batch) || isEveryDay ? 'warning' : 'error',
       date: batch.cookDate,
       ...about,
       actual: recipe.minutes.total,
@@ -440,17 +452,21 @@ function checkRepetition(
           limit: 1,
         });
     }
-    // Nor does anybody eat it twice on a day, from two batches; one batch has been checked above.
-    const eatenOn = new Map<string, Known>();
+    // Nor is it eaten from two batches on a day, by one person or by two; one batch, and two of the
+    // same day, have been checked above.
+    const eatenOn = new Map<DateStr, Meal & { one: Known }>();
     for (const one of batches.length > 1 ? batches : [])
-      for (const { personId, date } of one.meals) {
-        const other = eatenOn.get(`${personId}|${date}`);
-        eatenOn.set(`${personId}|${date}`, one);
-        if (!other || other === one) continue;
+      for (const meal of one.meals) {
+        const { personId, date } = meal;
+        const other = eatenOn.get(date);
+        eatenOn.set(date, { ...meal, one });
+        if (!other || other.one === one) continue;
+        const isSamePerson = other.personId === personId;
+        if (!isSamePerson && other.one.batch.cookDate === one.batch.cookDate) continue;
         problems.push({
           code: 'repeated',
-          severity: severityOf([one, other]),
-          personId,
+          severity: severityOf([one, other.one]),
+          ...(isSamePerson && { personId }),
           date,
           batchId: one.batch.id,
           recipeId: one.recipe.id,
@@ -800,33 +816,32 @@ function mostProtein({ low, meals }: DayReach, max: number): number {
 // ---------------------------------------------------------------- freshness and the freezer
 
 /** Whether all food lasts until it is eaten, counted from the trip, for whatever is not at home. */
-function checkFreshness(
+export function checkFreshness(
   plan: WeekPlan,
   people: readonly Person[],
   recipes: Recipes,
   ingredients: Ingredients,
   opts: ValidateOptions,
 ): Problem[] {
-  const usable = new Set(
-    plan.batches
-      .filter(
-        (batch) =>
-          batch.scale > 0 &&
-          isKnown({ recipes, ingredients }, batch.recipeId) &&
-          isSound(recipes.get(batch.recipeId)!, ingredients),
-      )
-      .map((batch) => batch.id),
-  );
-  const checked: WeekPlan = { ...plan, batches: plan.batches.filter((batch) => usable.has(batch.id)) };
+  const usable = (one: WeekPlan): WeekPlan => ({
+    ...one,
+    batches: one.batches.filter(
+      (batch) =>
+        isScale(batch.scale) &&
+        isKnown({ recipes, ingredients }, batch.recipeId) &&
+        isSound(recipes.get(batch.recipeId)!, ingredients),
+    ),
+    guests: one.guests.filter((guest) => isGuests(guest.servings)),
+  });
+  const checked = usable(plan);
   const { tripDay = plan.shoppingDay, freezerGrams = Infinity, from } = opts;
-  const start = tripDay !== null && tripDay < plan.shoppingDay ? tripDay : plan.shoppingDay;
   const { byIngredient, shoppingDay, space, wantedSpace } = decide({
     plan: checked,
-    open: opts.open,
-    stock: opts.stock ?? [],
+    open: opts.open.map(usable),
+    stock: (opts.stock ?? []).filter((item) => isAmount(item.grams)),
     recipes,
     ingredients,
-    today: opts.today ?? (from !== undefined && from > start ? from : start),
+    today: opts.today,
     freezerGrams,
     tripDay,
   });
