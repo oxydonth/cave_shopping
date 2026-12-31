@@ -99,7 +99,7 @@ export function Gallery() {
       >
         <Button>Recipe</Button>
         <Button>Eat out</Button>
-        <Button>Skip</Button>
+        <Button onClick={() => showBar({ message: 'Skipped.', undo: 'x' })}>Skip</Button>
       </Sheet>
     </Screen>
   );

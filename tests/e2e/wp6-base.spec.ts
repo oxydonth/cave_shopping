@@ -163,6 +163,9 @@ test('Undo stays in reach above an open sheet', async ({ page }) => {
   await page.getByRole('button', { name: /Herb and noodle soup.*560/ }).click();
   const sheet = page.getByRole('dialog');
   const undo = sheet.getByRole('button', { name: 'Undo' });
+  // The bar from before waits: the sheet opens with its title.
+  await expect(undo).toBeHidden();
+  await sheet.getByRole('button', { name: 'Skip' }).click();
   await expect(undo).toBeInViewport({ ratio: 1 });
   await expect(sheet.getByRole('status')).not.toBeEmpty();
   // By keyboard.
