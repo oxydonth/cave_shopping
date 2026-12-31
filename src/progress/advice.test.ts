@@ -558,6 +558,10 @@ describe('second review', () => {
       goals.push({ date: at(day), goal: 'lose' }, { date: at(day + 14), goal: 'hold' });
     }
     expect(judge({ series, ctx: { goals }, today: at(245) }).notices).toContain('unplannedLoss');
+    // the weight fell by more than this since `since`: the times of "lose" are left out
+    const ctx = { ...context('hold'), goals };
+    const found = targetAdvice(entries(series), person(), ctx, at(245))!;
+    expect(found.facts.unplannedLoss).toMatchObject({ summed: true });
   });
 
   it('states since when and how much', () => {
@@ -566,6 +570,7 @@ describe('second review', () => {
     const lost = [...line(0, -100, -30, 85), ...line(0)];
     expect(facts(lost).unplannedLoss!.pct).toBeCloseTo(11.8, 0);
     expect(facts(lost).unplannedLoss!.since < TODAY).toBe(true);
+    expect(facts(lost).unplannedLoss).not.toHaveProperty('summed');
     const falling = facts(line(-0.8, 34)).falling!;
     expect(falling.since).toBe(at(35));
     expect(falling.pct).toBeCloseTo(0.86, 1);

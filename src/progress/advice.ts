@@ -103,6 +103,7 @@ export type Notice = 'tooFast' | 'falling' | 'unplannedLoss' | 'underweight';
 export interface NoticeFact {
   since: DateStr;
   pct: number; // lost, positive: in all for `unplannedLoss`, per week for the others
+  summed?: true; // `pct` counts only the times without "lose": the text must not say "since"
 }
 export type NoticeFacts = Partial<Record<Exclude<Notice, 'underweight'>, NoticeFact>>;
 export interface Advice {
@@ -310,7 +311,7 @@ function outsideLose(data: Data, sunday: number, goals: Data['goals']): NoticeFa
     lost += 100 * (1 - robustLevel(list, to)! / before);
     first ??= list[from]!.day;
   }
-  return first !== null && lost > LIMITS.unplannedPct ? fact(first, lost) : null;
+  return first !== null && lost > LIMITS.unplannedPct ? { ...fact(first, lost), summed: true } : null;
 }
 
 function unplannedOn(data: Data, sunday: number, goals: Data['goals'], ended: number | null) {
