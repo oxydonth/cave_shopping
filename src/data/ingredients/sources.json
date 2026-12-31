@@ -649,11 +649,31 @@
     "otherKcal": 0.243
   },
   "milk-1-5-lactose-free": {
-    "nutrition": { "key": "bls:M111200", "quality": "analogue", "note": "Values of the ordinary food" },
-    "edibleShare": { "key": "no-waste", "quality": "assumed" },
-    "packs": { "key": "estimate", "quality": "assumed" },
-    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
-    "gramsPerMl": { "key": "estimate", "quality": "assumed" },
+    "nutrition": {
+      "key": "bls:M111200",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "edibleShare": {
+      "key": "no-waste",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "packs": {
+      "key": "estimate",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "keepsDays": {
+      "key": "estimate",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack; planning values; the pack date wins"
+    },
+    "gramsPerMl": {
+      "key": "estimate",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
     "otherKcal": 0.243
   },
   "milk-3-5": {
@@ -665,11 +685,31 @@
     "otherKcal": 0.177
   },
   "milk-3-5-lactose-free": {
-    "nutrition": { "key": "bls:M111300", "quality": "analogue", "note": "Values of the ordinary food" },
-    "edibleShare": { "key": "no-waste", "quality": "assumed" },
-    "packs": { "key": "estimate", "quality": "assumed" },
-    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
-    "gramsPerMl": { "key": "estimate", "quality": "assumed" },
+    "nutrition": {
+      "key": "bls:M111300",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "edibleShare": {
+      "key": "no-waste",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "packs": {
+      "key": "estimate",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "keepsDays": {
+      "key": "estimate",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack; planning values; the pack date wins"
+    },
+    "gramsPerMl": {
+      "key": "estimate",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
     "otherKcal": 0.177
   },
   "oat-drink": {
@@ -688,10 +728,26 @@
     "otherKcal": 3.69
   },
   "yoghurt-1-5-lactose-free": {
-    "nutrition": { "key": "bls:M141200", "quality": "analogue", "note": "Values of the ordinary food" },
-    "edibleShare": { "key": "no-waste", "quality": "assumed" },
-    "packs": { "key": "estimate", "quality": "assumed" },
-    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "nutrition": {
+      "key": "bls:M141200",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "edibleShare": {
+      "key": "no-waste",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "packs": {
+      "key": "estimate",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "keepsDays": {
+      "key": "estimate",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack; planning values; the pack date wins"
+    },
     "otherKcal": 3.69
   },
   "yoghurt-3-5": {
@@ -702,10 +758,26 @@
     "otherKcal": 3.213
   },
   "yoghurt-3-5-lactose-free": {
-    "nutrition": { "key": "bls:M141300", "quality": "analogue", "note": "Values of the ordinary food" },
-    "edibleShare": { "key": "no-waste", "quality": "assumed" },
-    "packs": { "key": "estimate", "quality": "assumed" },
-    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "nutrition": {
+      "key": "bls:M141300",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "edibleShare": {
+      "key": "no-waste",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "packs": {
+      "key": "estimate",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "keepsDays": {
+      "key": "estimate",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack; planning values; the pack date wins"
+    },
     "otherKcal": 3.213
   },
   "greek-yoghurt": {
@@ -723,11 +795,23 @@
     "nutrition": {
       "key": "bls:M141500",
       "quality": "analogue",
-      "note": "Values of the ordinary food. Cream yoghurt with 10 % fat; the strained kind has more protein"
+      "note": "as the ordinary food, not checked on a pack; Cream yoghurt with 10 % fat; the strained kind has more protein"
     },
-    "edibleShare": { "key": "no-waste", "quality": "assumed" },
-    "packs": { "key": "estimate", "quality": "assumed" },
-    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "edibleShare": {
+      "key": "no-waste",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "packs": {
+      "key": "estimate",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "keepsDays": {
+      "key": "estimate",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack; planning values; the pack date wins"
+    },
     "otherKcal": 3
   },
   "quark-low-fat": {
@@ -738,10 +822,26 @@
     "otherKcal": 2.667
   },
   "quark-low-fat-lactose-free": {
-    "nutrition": { "key": "bls:M713100", "quality": "analogue", "note": "Values of the ordinary food" },
-    "edibleShare": { "key": "no-waste", "quality": "assumed" },
-    "packs": { "key": "estimate", "quality": "assumed" },
-    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "nutrition": {
+      "key": "bls:M713100",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "edibleShare": {
+      "key": "no-waste",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "packs": {
+      "key": "estimate",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "keepsDays": {
+      "key": "estimate",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack; planning values; the pack date wins"
+    },
     "otherKcal": 2.667
   },
   "cream": {
@@ -753,11 +853,31 @@
     "otherKcal": 0.438
   },
   "cream-lactose-free": {
-    "nutrition": { "key": "bls:M173800", "quality": "analogue", "note": "Values of the ordinary food" },
-    "edibleShare": { "key": "no-waste", "quality": "assumed" },
-    "packs": { "key": "estimate", "quality": "assumed" },
-    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
-    "gramsPerMl": { "key": "estimate", "quality": "assumed" },
+    "nutrition": {
+      "key": "bls:M173800",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "edibleShare": {
+      "key": "no-waste",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "packs": {
+      "key": "estimate",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "keepsDays": {
+      "key": "estimate",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack; planning values; the pack date wins"
+    },
+    "gramsPerMl": {
+      "key": "estimate",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
     "otherKcal": 0.438
   },
   "sour-cream": {
@@ -768,10 +888,26 @@
     "otherKcal": 0.585
   },
   "sour-cream-lactose-free": {
-    "nutrition": { "key": "bls:M172500", "quality": "analogue", "note": "Values of the ordinary food" },
-    "edibleShare": { "key": "no-waste", "quality": "assumed" },
-    "packs": { "key": "estimate", "quality": "assumed" },
-    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "nutrition": {
+      "key": "bls:M172500",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "edibleShare": {
+      "key": "no-waste",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "packs": {
+      "key": "estimate",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "keepsDays": {
+      "key": "estimate",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack; planning values; the pack date wins"
+    },
     "otherKcal": 0.585
   },
   "creme-fraiche": {
@@ -782,10 +918,26 @@
     "otherKcal": 1.89
   },
   "creme-fraiche-lactose-free": {
-    "nutrition": { "key": "bls:M176800", "quality": "analogue", "note": "Values of the ordinary food" },
-    "edibleShare": { "key": "no-waste", "quality": "assumed" },
-    "packs": { "key": "estimate", "quality": "assumed" },
-    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "nutrition": {
+      "key": "bls:M176800",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "edibleShare": {
+      "key": "no-waste",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "packs": {
+      "key": "estimate",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "keepsDays": {
+      "key": "estimate",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack; planning values; the pack date wins"
+    },
     "otherKcal": 1.89
   },
   "butter": {
@@ -796,10 +948,26 @@
     "otherKcal": 0.073
   },
   "butter-lactose-free": {
-    "nutrition": { "key": "bls:Q630000", "quality": "analogue", "note": "Values of the ordinary food" },
-    "edibleShare": { "key": "no-waste", "quality": "assumed" },
-    "packs": { "key": "estimate", "quality": "assumed" },
-    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "nutrition": {
+      "key": "bls:Q630000",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "edibleShare": {
+      "key": "no-waste",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "packs": {
+      "key": "estimate",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "keepsDays": {
+      "key": "estimate",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack; planning values; the pack date wins"
+    },
     "otherKcal": 0.073
   },
   "gouda": {
@@ -838,10 +1006,26 @@
     "otherKcal": 1.17
   },
   "mozzarella-lactose-free": {
-    "nutrition": { "key": "bls:M032100", "quality": "analogue", "note": "Values of the ordinary food" },
-    "edibleShare": { "key": "no-waste", "quality": "assumed" },
-    "packs": { "key": "estimate", "quality": "assumed" },
-    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "nutrition": {
+      "key": "bls:M032100",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "edibleShare": {
+      "key": "no-waste",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "packs": {
+      "key": "estimate",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "keepsDays": {
+      "key": "estimate",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack; planning values; the pack date wins"
+    },
     "otherKcal": 1.17
   },
   "cream-cheese": {
@@ -859,11 +1043,23 @@
     "nutrition": {
       "key": "bls:M710800",
       "quality": "analogue",
-      "note": "Values of the ordinary food. BLS has the double-cream stage only as Frischkäsezubereitung"
+      "note": "as the ordinary food, not checked on a pack; BLS has the double-cream stage only as Frischkäsezubereitung"
     },
-    "edibleShare": { "key": "no-waste", "quality": "assumed" },
-    "packs": { "key": "estimate", "quality": "assumed" },
-    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "edibleShare": {
+      "key": "no-waste",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "packs": {
+      "key": "estimate",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack"
+    },
+    "keepsDays": {
+      "key": "estimate",
+      "quality": "analogue",
+      "note": "as the ordinary food, not checked on a pack; planning values; the pack date wins"
+    },
     "otherKcal": 1.851
   },
   "spaetzle-fresh": {

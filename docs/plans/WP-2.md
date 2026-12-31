@@ -243,6 +243,7 @@ A label decides what a person with an allergy or a religious rule gets to see, s
 | `yoghurt-1-5` | 62 | Near whole milk yoghurt |
 | `creme-fraiche` | 265 | The BLS row holds 27 g fat under a 30 % name |
 | `sour-cherries-jar` | 52 | Below raw fruit (69); shops' jars with more sugar lie higher |
+| the 12 ids `…-lactose-free` | as the ordinary food | Everything is taken over from the ordinary food: values, labels, packs, keeping times. In `sources.json` each such field is an `analogue` with the note "as the ordinary food, not checked on a pack" |
 
 At matching 17 ranges were moved, each with its reason in `ranges.json`, and the lock was renewed with them.
 
@@ -388,7 +389,7 @@ A warning stops the build unless the match excuses that rule by name (`excuses`)
 
 `energy` cannot catch a wrong BLS match, because we calculate the energy from the same numbers. `published-energy`, `expected` and `state` do that job. The word rule was tried on the 108 vegetable, meat and fish entries named in the errata: it agreed with the preparation digit in 107; the exception is a pâté baked in pastry. In the app `energy` is the main guard, since the user types both sides. WP12 may let the user override it; the caller decides that, not the rule. Tolerances are starting values; loosening one after the download needs a written reason.
 
-**A version's seed** holds `id`, `name`, `versionOf` and `lactose`; the build takes everything else from the ordinary food, the nutrition values as an `analogue`.
+**A version's seed** holds `id`, `name`, `versionOf` and `lactose`; the build takes everything else from the ordinary food and marks it, see "Values a pack can settle".
 
 **Changing the list later.** An id is never renamed, reused or deleted. A food that is no longer wanted gets `retired: true`, so old plans and stock still resolve.
 

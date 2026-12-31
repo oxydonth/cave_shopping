@@ -326,10 +326,9 @@ describe('build', () => {
     expect(name).not.toEqual(ordinaryName);
     expect([versionOf, lactose]).toEqual(['milk-1-5', 'free']);
     expect({ ...rest, id: 'milk-1-5', aisle: ordinary.aisle }).toEqual(ordinary);
-    expect(result.sources[id]?.['nutrition']).toMatchObject({
-      quality: 'analogue',
-      note: 'Values of the ordinary food',
-    });
+    const note = 'as the ordinary food, not checked on a pack';
+    for (const field of ['nutrition', 'edibleShare', 'packs', 'keepsDays', 'gramsPerMl'])
+      expect(result.sources[id]?.[field], field).toMatchObject({ quality: 'analogue', note });
 
     expect(failed((_, seed) => (seed.versionOf = 'milk-3-5'))).toContain(`labels ${id} versionOf`);
     expect(failed((_, seed) => (seed.versionOf = 'unicorn'))).toContain(`shape ${id} versionOf`);

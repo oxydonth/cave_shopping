@@ -130,9 +130,12 @@ export async function formatJson(value, path) {
   return format(JSON.stringify(value), { ...options, filepath: path });
 }
 
+/** Marks every inherited value, so that it can be found until somebody has read a pack. */
+const UNCHECKED = 'as the ordinary food, not checked on a pack';
+
 /**
  * The seed and the match of a version: what it does not say itself is the ordinary
- * food's, the nutrition values as an analogue.
+ * food's, marked as an analogue with the note `UNCHECKED`.
  */
 export function withVersions(seeds, matches) {
   const byId = new Map(seeds.map((seed) => [seed.id, seed]));
@@ -146,9 +149,14 @@ export function withVersions(seeds, matches) {
       all[seed.id] = {
         ...match,
         analogue: true,
-        note: ['Values of the ordinary food', match.note].filter(Boolean).join('. '),
+        note: [UNCHECKED, match.note].filter(Boolean).join('; '),
       };
-    return { ...ordinary, lactose: undefined, ...seed };
+    const inherited = Object.entries(ordinary.sources).map(([field, { key, note }]) => [
+      field,
+      { key, quality: 'analogue', note: [UNCHECKED, note].filter(Boolean).join('; ') },
+    ]);
+    const sources = { ...Object.fromEntries(inherited), ...seed.sources };
+    return { ...ordinary, lactose: undefined, ...seed, sources };
   });
   return { seeds: full, matches: all };
 }
