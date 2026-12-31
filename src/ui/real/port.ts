@@ -37,7 +37,7 @@ export interface Port extends AppPort {
 }
 
 /** In the app in the planner's worker; Node, where the component tests run, has none. */
-async function inWorker(input: WeekInput, signal: AbortSignal): Promise<BuildResult> {
+export async function inWorker(input: WeekInput, signal: AbortSignal): Promise<BuildResult> {
   if (typeof Worker !== 'undefined') return planWeek(input, signal);
   return (await import('../../logic/build.ts')).buildWeek(input);
 }
