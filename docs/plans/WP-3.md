@@ -319,7 +319,7 @@ Faults found in WP10's trial come back as invented examples: correct the recipe,
 
 ## 8. Risks and known limits
 
-- The bands rest on rounded values, not BLS. Expect to adjust some grams in step 5.
+- Values that only a pack can settle (list in [WP-2.md](WP-2.md)) can move these dishes by more than 5 %: `haferbrei-apfel-walnuss` (oat drink), `gruenkohl-kassler` (kassler), `khorma-gerdu` (dates), `apfelreis-mandeln`, `joghurt-banane-mandeln` and `obst-nuesse` (almonds), `ash-reshteh` (kashk).
 - Without gluten only 4 breakfasts and 4 dinners of 25 minutes or less are left, because oats count as gluten; gluten-free oats would be a separate ingredient. Combined exclusions shrink the pool fast: meat and dairy leave 12 dinners, meat and gluten 12. The planner says so plainly.
 - Berries need 10 minutes and a pan at breakfast. They can be boiled for two or three days ahead.
 - Fresh spaetzle vary widely in energy between brands; `kaesespaetzle` is the likeliest to need new grams.
@@ -328,7 +328,7 @@ Faults found in WP10's trial come back as invented examples: correct the recipe,
 - The food selector is about taste. Bowls share a table and spoons, so allergies belong in the labels, which exclude the whole dish.
 - The eight labels are not a full allergen list: celery, mustard and sesame have none. "Never" covers them for taste only, since a `plate` item still stands on the same table; such an allergy needs those dishes excluded by hand.
 - No recipe has been cooked. Each gets a "cooked once" check during the WP10 trial; times and seasoning are the likeliest errors.
-- The tightest quick dishes (`senfeier`, `spinat-ei-kartoffeln`, `seelachs-dillsosse`) need potatoes in small cubes to be done in 25 minutes. The same holds for `bratkartoffeln-spiegelei`.
+- The tightest quick dishes (`senfeier`, `spinat-ei-kartoffeln`, `seelachs-dillsosse`) need potatoes in small cubes to be done in 25 minutes.
 - `weisskohl-moehren-reis` is an everyday pan dish without a fixed traditional recipe. The other seven late-week dishes have an established name.
 - The 14 days rest on estimates until WP2 has its keeping times; a cut cabbage or an opened tin keeps for less.
 - Khorak-e loobia is usually made with pinto beans; it uses tinned kidney beans because they are easier to find.
