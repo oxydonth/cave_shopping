@@ -1,0 +1,83 @@
+// The committed alias list against the committed seeds and the accepted words.
+import { describe, expect, it } from 'vitest';
+import { aliases, foldWord, sharedAliases } from '../../src/data/ingredients/aliases.ts';
+import { INGREDIENT_IDS } from '../../src/data/ingredients/ids.ts';
+import type { Ingredient } from '../../src/domain/types.ts';
+import { build, readInput } from './build.mjs';
+
+const input = await readInput(new URL('.', import.meta.url).pathname);
+const seeds = input.seeds as { id: string; name: { de: string; en: string } }[];
+const names = new Map(seeds.map((s) => [s.id, { name: s.name } as Ingredient]));
+
+const lookup = (word: string) =>
+  seeds
+    .filter((s) => [s.name.de, s.name.en, ...(aliases[s.id] ?? [])].map(foldWord).includes(foldWord(word)))
+    .map((s) => s.id)
+    .sort();
+
+describe('the alias list', () => {
+  it('has an entry for every id and no other', () => {
+    expect(Object.keys(aliases).sort()).toEqual([...INGREDIENT_IDS].sort());
+  });
+
+  it('passes the build rules', () => {
+    const result = build({ ...input, matches: {}, extract: { foods: {} }, aliases });
+    expect(result.findings.filter((f) => f.rule === 'aliases')).toEqual([]);
+  });
+
+  it('lists exactly the shared words that are accepted', () => {
+    const found = Object.fromEntries(
+      sharedAliases(aliases, names).map(({ word, ids }) => [word, [...ids].sort()]),
+    );
+    const accepted = Object.fromEntries(
+      Object.entries(input.accepted.shared!).map(([word, ids]) => [word, [...ids].sort()]),
+    );
+    expect(found).toEqual(accepted);
+  });
+
+  it('holds no Persian or Arabic script', () => {
+    expect(
+      Object.values(aliases)
+        .flat()
+        .filter((w) => /\p{Script=Arabic}/u.test(w)),
+    ).toEqual([]);
+  });
+
+  it.each<[string, ...string[]]>([
+    // German
+    ['Möhren', 'carrot'],
+    ['Karotte', 'carrot'],
+    ['Porree', 'leek'],
+    ['Schmand', 'creme-fraiche'],
+    ['Faschiertes', 'beef-mince', 'mixed-mince'],
+    ['Semmel', 'wheat-roll'],
+    ['Topfen', 'quark-low-fat'],
+    ['Zwiebel', 'onion', 'red-onion', 'spring-onion'],
+    ['Weiße Bohnen', 'white-beans-can', 'white-beans-dry'],
+    ['Sellerie', 'celeriac', 'celery'],
+    // British and American English
+    ['courgettes', 'courgette'],
+    ['zucchini', 'courgette'],
+    ['eggplant', 'aubergine'],
+    ['cilantro', 'coriander-leaf'],
+    ['scallion', 'spring-onion'],
+    ['garbanzo beans', 'chickpeas-can', 'chickpeas-dry'],
+    ['ground lamb', 'lamb-mince'],
+    ['heavy cream', 'cream'],
+    ['Rice', 'basmati-rice', 'parboiled-rice', 'round-rice'],
+    ['dill', 'dill', 'dried-dill'],
+    // Persian in Latin letters
+    ['piaz', 'onion', 'red-onion', 'spring-onion'],
+    ['sib zamini', 'potato-floury', 'potato-waxy'],
+    ['limoo amani', 'dried-lime'],
+    ['gojeh farangi', 'chopped-tomatoes', 'tomato'],
+    ['zireh', 'caraway', 'cumin'],
+    ['rob', 'pomegranate-molasses', 'tomato-paste'],
+    ['shambalileh', 'dried-fenugreek-leaf'],
+    ['zereshk', 'barberries'],
+    ['nana', 'dried-mint', 'mint'],
+    ['berenj', 'basmati-rice', 'parboiled-rice', 'round-rice'],
+  ])('finds %s', (word, ...ids) => {
+    expect(lookup(word)).toEqual(ids.sort());
+  });
+});
