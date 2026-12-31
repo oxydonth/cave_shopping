@@ -73,8 +73,8 @@ export const BOUNDS = {
   guests: 100,
   /** One ingredient of a dish at scale 1. */
   rowGrams: 10_000,
-  /** The smallest pack; 0 = none. */
-  packGrams: 1,
+  /** The smallest pack, saffron for example; 0 = none. */
+  packGrams: 0.05,
   /** Steps of whole pieces in one ingredient of a dish. */
   pieces: 1000,
   /** Days food keeps. */
