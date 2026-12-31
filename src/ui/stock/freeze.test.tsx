@@ -3,6 +3,7 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { DateStr } from '../../domain/types.ts';
+import { isLoose } from '../../logic/packs.ts';
 import { freezerSpace } from '../../logic/place.ts';
 import { SlotsContext } from '../../app/slot-context.ts';
 import { SlotPanels } from '../../app/SlotPanels.tsx';
@@ -250,6 +251,45 @@ describe('the freezer card', () => {
     // Not cooked: past its date the next day, thrown away and needed no more.
     under.day = addDays(cooked, 1);
     expect(kinds(under, 'past').map((l) => l.ingredientId)).toContain('beef-mince');
+  });
+
+  it('keeps the rest of a pack that was cooked from only as an opened one, or thawed', async () => {
+    const under = await built(LATE_MINCE);
+    await shop(under);
+    await tap(
+      under,
+      kinds(under, 'freeze').find((l) => l.ingredientId === 'beef-mince')!,
+    );
+    const before = under.port.getSnapshot().stock;
+    under.day = WEEK;
+    await cook(under);
+    const started = under.port
+      .getSnapshot()
+      .stock.filter((i) => i.grams < before.find((was) => was.id === i.id)!.grams);
+    expect(started.length).toBeGreaterThan(0);
+    const { ingredients } = under.port.getSnapshot();
+    // Loose food has no pack to open.
+    const packed = started.filter((i) => !isLoose(ingredients.get(i.ingredientId)!));
+    expect(packed.map((i) => i.ingredientId)).toContain('chicken-breast');
+    for (const item of packed) expect(item.opened, item.ingredientId).toBe(true);
+    // A frozen portion that is cooked from without a tap: the rest is thawed and in the fridge.
+    const [frozen] = lotsOf(under, 'beef-mince').filter((i) => i.place === 'freezer');
+    const uses = [{ lotId: frozen!.id, grams: 10, opens: true }];
+    const s = under.port.getSnapshot();
+    const cooked = [{ do: 'cook' as const, batchId: 'other', uses }];
+    const puts = toWrites(cooked, s.lots, s.moves, s.ingredients, op(), WEEK);
+    if ('refused' in puts) throw new Error(puts.refused);
+    await under.port.dispatch({ opId: op(), kind: 'rows', puts });
+    expect(lot(under, frozen!.id)).toMatchObject({ place: 'fridge', thawed: true });
+  });
+
+  it('refuses to freeze what was thawed, is too old or of unknown age', async () => {
+    const under = await built(LATE_MINCE);
+    const mince = under.port.getSnapshot().ingredients.get('beef-mince')!;
+    expect(canFreeze({ useBy: '2027-01-03' }, mince, '2027-01-03')).toBe(true);
+    expect(canFreeze({ useBy: '2027-01-03' }, mince, '2027-01-04')).toBe('pastDate');
+    expect(canFreeze({ useBy: null }, mince, '2027-01-04')).toBe('dateNeeded');
+    expect(canFreeze({ useBy: '2027-01-09', thawed: true }, mince, '2027-01-04')).toBe('thawed');
   });
 
   it('freezes no more than the freezer takes', async () => {
