@@ -99,6 +99,11 @@ export type Catalogue = {
   recipes: ReadonlyMap<Id, Recipe>;
   ingredients: ReadonlyMap<Id, Ingredient>;
 };
+/** Without dishes that nobody knows, as a plan of another phone may have for a moment. */
+export const knownPart = (plan: WeekPlan, catalogue: Catalogue): WeekPlan => ({
+  ...plan,
+  batches: plan.batches.filter((batch) => isKnown(catalogue, batch.recipeId)),
+});
 /** Whether a batch can be calculated at all. */
 export function isKnown({ recipes, ingredients }: Catalogue, recipeId: Id): boolean {
   const recipe = recipes.get(recipeId);

@@ -3,7 +3,7 @@
 import { rng } from '../../domain/random.ts';
 import type { Batch, GuestMeal, Keep, Meal, Problem, WeekInput, WeekPlan } from '../../domain/types.ts';
 import { SLOTS } from '../limits.ts';
-import { dishId, mealKey } from '../nutrition.ts';
+import { mealKey } from '../nutrition.ts';
 import type { Portioner } from '../portions.ts';
 import { validateWeek } from '../validate.ts';
 import { weekDates } from '../days.ts';
@@ -40,7 +40,7 @@ export function refill(
   reach: 'near' | 'far' | 'dishes',
 ): Refilled {
   const { input, plan, isOver, isSettled, isUsual, isChosen } = situation;
-  const { people, recipes } = input;
+  const { people } = input;
   const gapKeys = keysOf(variant.gaps);
 
   // Meals that were open before stay open: nobody asked for them now.
@@ -52,15 +52,13 @@ export function refill(
         .filter((meal) => !taken.has(mealKey(meal)) && !gapKeys.has(mealKey(meal))),
     ),
   );
-  const { gone } = variant;
   const guests: GuestMeal[] = variant.guests;
   const kitchenInput: WeekInput = {
     ...input,
-    recipes: gone ? new Map([...recipes].filter(([, recipe]) => dishId(recipe) !== gone)) : recipes,
     guests,
     keep: { batches: variant.batches, meals: [...variant.meals, ...open] },
   };
-  const kitchen = openKitchen(kitchenInput, bought);
+  const kitchen = openKitchen(kitchenInput, bought, variant.gone);
   const judge = createJudge(kitchen, portioner);
   const random = rng(input.seed);
   const keep = whatStays();

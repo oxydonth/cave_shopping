@@ -5,7 +5,7 @@ import type { Batch, GuestMeal, Id, Ingredient, Meal, Recipe, Slot, WeekInput } 
 import { keeping } from '../allocation.ts';
 import { daysBetween, weekDates } from '../days.ts';
 import { fitFor } from '../fit.ts';
-import { isKnown } from '../fixed.ts';
+import { isKnown, knownPart } from '../fixed.ts';
 import {
   BUY_ON_DAY_MAX,
   PLATE_GRAMS,
@@ -89,8 +89,11 @@ const EVERYDAY_AISLES: ReadonlySet<string> = new Set(['bakery', 'grains', 'break
 
 export type Kitchen = ReturnType<typeof openKitchen>;
 
-/** `homeFirst`: the food has been bought, so dishes made of what is at home are much better. */
-export function openKitchen(input: WeekInput, homeFirst = false) {
+/**
+ * `homeFirst`: the food has been bought, so dishes made of what is at home are much better. `gone`: a
+ * dish that is not chosen again. It stays in `recipes`, since other plans and pots may still need it.
+ */
+export function openKitchen(input: WeekInput, homeFirst = false, gone: Id | null = null) {
   const { people, recipes, ingredients, keep, guests } = input;
   const dates = weekDates(input.weekStart);
   const opens = input.nextOpenDay ?? input.today;
@@ -127,18 +130,19 @@ export function openKitchen(input: WeekInput, homeFirst = false) {
     return { kcal: all.kcal * meal.share, protein: all.protein * meal.share };
   };
   // ---------------------------------------------------------------- the food at home
-  const freeAfter = (batches: Batch[]) => {
+  const others = input.open.map((plan) => knownPart(plan, { recipes, ingredients }));
+  const freeAfter = (isReserved: (batch: Batch) => boolean) => {
     const reserved = {
       id: input.id,
       weekStart: input.weekStart,
       shoppingDay: input.shoppingDay,
-      batches: batches.filter(
-        (batch) => batch.scale > 0 && isKnown({ recipes, ingredients }, batch.recipeId),
+      batches: keep.batches.filter(
+        (batch) => batch.scale > 0 && isReserved(batch) && isKnown({ recipes, ingredients }, batch.recipeId),
       ),
       meals: keep.meals,
       guests: [],
     };
-    const options = { open: input.open };
+    const options = { open: others.map((plan) => ({ ...plan, batches: plan.batches.filter(isReserved) })) };
     const { free } = allocate(reserved, input.stock, recipes, ingredients, input.today, options);
     const home = new Map<Id, { grams: number; until: number; isCold: boolean }[]>();
     for (const item of free) {
@@ -147,18 +151,16 @@ export function openKitchen(input: WeekInput, homeFirst = false) {
         until: item.useBy === null ? Infinity : daysBetween(input.weekStart, item.useBy),
         isCold: !!item.thawed || item.place === 'freezer',
       };
-      const others = home.get(item.ingredientId);
-      if (others) others.push(found);
+      const lots = home.get(item.ingredientId);
+      if (lots) lots.push(found);
       else home.set(item.ingredientId, [found]);
     }
     return home;
   };
-  const homeLater = freeAfter(keep.batches);
-  /** What is cooked once the shops are open again can be bought: it keeps nothing back until then. */
+  const homeLater = freeAfter(() => true);
+  /** What this or another plan cooks once the shops are open can be bought: it keeps nothing back. */
   const homeWhileClosed =
-    opens > input.today
-      ? freeAfter(keep.batches.filter((batch) => batch.cooked || batch.cookDate < opens))
-      : homeLater;
+    opens > input.today ? freeAfter((batch) => !!batch.cooked || batch.cookDate < opens) : homeLater;
   /** Bought weight at home that is still good on that day. */
   const atHome = (ingredient: Ingredient, day: number, raw: boolean): number =>
     ((isClosed(day) ? homeWhileClosed : homeLater).get(ingredient.id) ?? []).reduce(
@@ -286,16 +288,15 @@ export function openKitchen(input: WeekInput, homeFirst = false) {
     const servings = people.map((_, person) => servingOf(recipe, person));
     return { recipe, id: dishId(recipe), servings, mains: mainsOf(recipe), slack, lacksSpeciality };
   };
+  const mayServe = (recipe: Recipe): boolean =>
+    !recipe.retired &&
+    dishId(recipe) !== gone &&
+    !recipe.items.some((row) => ingredients.get(row.ingredientId)?.retired) &&
+    isKnown({ recipes, ingredients }, recipe.id) &&
+    isSound(recipe, ingredients);
+  const isUsualDish = (recipe: Recipe): boolean => usual.has(dishId(recipe)) || usual.has(recipe.id);
   const dishes = [...recipes.values()]
-    .filter(
-      (recipe) =>
-        !recipe.retired &&
-        !recipe.items.some((row) => ingredients.get(row.ingredientId)?.retired) &&
-        !usual.has(dishId(recipe)) &&
-        !usual.has(recipe.id) &&
-        isKnown({ recipes, ingredients }, recipe.id) &&
-        isSound(recipe, ingredients),
-    )
+    .filter((recipe) => !isUsualDish(recipe) && mayServe(recipe))
     .map(dishOf);
   const dishById = new Map(dishes.map((dish) => [dish.recipe.id, dish]));
   /** Kept batches may hold a dish that is never chosen, such as a retired one. */
@@ -397,7 +398,7 @@ export function openKitchen(input: WeekInput, homeFirst = false) {
   const firstOpen = dates.find((_, day) => isUnsettled(day)) ?? input.today;
 
   return {
-    input,
+    input: { ...input, open: others },
     homeFirst,
     /** Everything before this day has been eaten. */
     from: firstOpen < input.today ? firstOpen : input.today,

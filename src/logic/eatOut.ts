@@ -5,7 +5,7 @@ import type { DateStr, Id, Problem, Slot, WeekInput, WeekPlan } from '../domain/
 import { canFreeze, movesFor, type Move } from './eat-out/moves.ts';
 import { check, countErrors, refill, type Refilled } from './eat-out/refill.ts';
 import { look, type MealOut } from './eat-out/situation.ts';
-import { isKnown } from './fixed.ts';
+import { isKnown, knownPart } from './fixed.ts';
 import { batchItems, guestShare, mealKey, rowIsLeftOut } from './nutrition.ts';
 import { freezerSpace, isFrozenGoods } from './place.ts';
 import { createPortioner } from './portions.ts';
@@ -123,7 +123,8 @@ export function eatOut(
 
   function allocationOf(week: WeekPlan): Allocation {
     const { stock, recipes, ingredients, today, open, freezerGrams } = input;
-    return allocate(week, stock, recipes, ingredients, today, { open, freezerGrams });
+    const others = open.map((other) => knownPart(other, { recipes, ingredients }));
+    return allocate(week, stock, recipes, ingredients, today, { open: others, freezerGrams });
   }
 
   function rate(done: Refilled): Rated {
