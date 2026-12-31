@@ -1,6 +1,6 @@
 // push and pull: the merge rule, one bad row, the status of a reply, and new columns.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { asUser, rows } from './harness.ts';
+import { asUser, heardBy, rows } from './harness.ts';
 import {
   breakFunction,
   contents,
@@ -380,7 +380,7 @@ describe('push and pull', () => {
       const row = sent('pots', newId(), { name: 'One' }, ['name']);
       await push(w.db, w.a, [row, sent('pots', newId(), {}, [])]);
       await push(w.db, w.a, [row]);
-      await new Promise((done) => setTimeout(done, 20));
+      await heardBy();
       expect(heard).toEqual([`household:${w.home}`]);
     });
   });

@@ -1,10 +1,10 @@
 // privacy: sample-data
 // Who may do what. The checks return what they found wrong, so that the same
 // checks can be run against deliberately broken versions, which they must catch.
-import type { PGlite } from '@electric-sql/pglite';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { snake, TABLE_NAMES, TABLES } from '../../src/sync/tables.ts';
-import { asService, asUser, networkOf, newToken, rows } from './harness.ts';
+import type { Db } from './db.ts';
+import { asService, asUser, heardBy, networkOf, newToken, rows } from './harness.ts';
 import {
   breakFunction,
   claim,
@@ -57,7 +57,7 @@ const strangers = (w: World): [string, As][] => [
 ];
 
 /** The number of rows touched, or -1 if the statement was refused. */
-async function touched(as: As, db: PGlite, sql: string, params: unknown[] = []): Promise<number> {
+async function touched(as: As, db: Db, sql: string, params: unknown[] = []): Promise<number> {
   try {
     return await as(async () => {
       const result = await db.query(sql, params);
@@ -68,7 +68,7 @@ async function touched(as: As, db: PGlite, sql: string, params: unknown[] = []):
   }
 }
 
-const claims = (db: PGlite) => rows(db, 'select * from private.members order by user_id');
+const claims = (db: Db) => rows(db, 'select * from private.members order by user_id');
 
 async function strangersReachNothing(w: World): Promise<string[]> {
   const wrong: string[] = [];
@@ -202,7 +202,7 @@ const FUNCTIONS: Record<string, string[]> = {
 const STANDARD = ['household_id', 'id', 'deleted', 'stamps', 'seq', 'updated_at'];
 const sorted = (list: string[]) => JSON.stringify([...list].sort());
 
-async function catalogue(db: PGlite): Promise<string[]> {
+async function catalogue(db: Db): Promise<string[]> {
   const wrong: string[] = [];
   const tables = new Map((await registry(db)).map((t) => [t.name, t]));
   const present = await rows<{ name: string; rls: boolean; columns: string[]; triggers: string[] }>(
@@ -396,7 +396,7 @@ async function weightStaysPrivate(w: World): Promise<string[]> {
     sent('weight_entries', newId(), { person_id: personA, date: '2027-01-05', kg: 61 }, ['kg']),
   ]);
   await push(w.db, w.a, [sent('weight_prefs', newId(), { person_id: personA, height_cm: 172 }, ['height'])]);
-  await new Promise((done) => setTimeout(done, 20));
+  await heardBy();
   expectThat(
     heard.length === 2 && heard.every((p) => p === `person:${personA}`),
     'the signal of a private change reaches the household',
@@ -474,11 +474,13 @@ describe('access', () => {
         w.db,
         "select id from private.accounts where name = 'person-a'",
       );
-      await w.db.exec('set session authorization caveshop_app; begin; set local role authenticated');
+      await w.db.become('caveshop_app');
+      await w.db.exec('begin; set local role authenticated');
       // Naming a user by hand is nobody either.
       await w.db.query("select set_config('caveshop.user', $1, true)", [user!.id]);
       const [seen] = await rows<{ n: number }>(w.db, 'select count(*)::int as n from public.people');
-      await w.db.exec('rollback; set session authorization postgres');
+      await w.db.exec('rollback');
+      await w.db.become(null);
       expect(seen!.n).toBe(0);
     });
   });
@@ -514,10 +516,10 @@ const household = 'household_id = (select private.my_household())';
 interface Broken {
   what: string;
   check: (w: World) => Promise<string[]>;
-  break: (db: PGlite) => Promise<void>;
+  break: (db: Db) => Promise<void>;
 }
 
-const sql = (statement: string) => (db: PGlite) => own(db, statement);
+const sql = (statement: string) => (db: Db) => own(db, statement);
 const inCatalogue = (w: World) => catalogue(w.db);
 
 const BROKEN: Broken[] = [

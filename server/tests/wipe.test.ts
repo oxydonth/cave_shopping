@@ -1,6 +1,7 @@
 // "Delete all data", a wrong "I am …", and restored backups.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { asOwner, asService, keyOf, open, rows, signIn, type Device } from './harness.ts';
+import type { Image } from './db.ts';
+import { asOwner, asService, keyOf, rows, signIn, type Device } from './harness.ts';
 import {
   breakFunction,
   claim,
@@ -72,11 +73,11 @@ const listEpochs = async (w: World) => {
   return JSON.stringify(made!.r);
 };
 
-const image = (w: World) => w.db.dumpDataDir('none');
+const image = (w: World) => w.db.dump();
 
 /** A copy brought back the way `caveshop restore` does it, and both phones signed in again. */
-async function restore(copy: Awaited<ReturnType<typeof image>>, old: string): Promise<World> {
-  const db = await open(copy);
+async function restore(copy: Image, old: string): Promise<World> {
+  const db = await copy.open();
   await asOwner(db, async () => {
     await db.query('select private.after_restore($1)', [old]);
   });
@@ -159,7 +160,7 @@ async function unclaimCorrects(w: World): Promise<void> {
 async function restoreEndsSharesAndSessions(w: World): Promise<void> {
   await setShare(w.db, w.a, 'weight_entries', true);
   const copy = await image(w);
-  const db = await open(copy);
+  const db = await copy.open();
   try {
     await asOwner(db, async () => {
       await db.query('select private.after_restore()');

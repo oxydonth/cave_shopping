@@ -1,7 +1,7 @@
 // The sign-in functions of the database: the count, the pause, one phone per
 // account, and sessions. The service's own tests come with the service.
-import type { PGlite } from '@electric-sql/pglite';
 import { beforeAll, describe, expect, it } from 'vitest';
+import type { Db } from './db.ts';
 import {
   asOwner,
   asService,
@@ -29,7 +29,7 @@ async function withWorld<T>(fn: (w: World) => Promise<T>): Promise<T> {
   }
 }
 
-const start = (db: PGlite, name: string, network = networkOf(name)) =>
+const start = (db: Db, name: string, network = networkOf(name)) =>
   asService(db, null, async () => {
     const [made] = await rows<{ wait_s: number; salt: Uint8Array | null }>(
       db,
@@ -39,7 +39,7 @@ const start = (db: PGlite, name: string, network = networkOf(name)) =>
     return made!;
   });
 
-const finish = (db: PGlite, name: string, key: Buffer, network = networkOf(name)) =>
+const finish = (db: Db, name: string, key: Buffer, network = networkOf(name)) =>
   asService(db, null, async () => {
     const [made] = await rows<{ r: string }>(
       db,
@@ -49,10 +49,10 @@ const finish = (db: PGlite, name: string, key: Buffer, network = networkOf(name)
     return made!.r;
   });
 
-const service = <T>(db: PGlite, device: Device, statement: string, params: unknown[] = []) =>
+const service = <T>(db: Db, device: Device, statement: string, params: unknown[] = []) =>
   asService(db, device, () => rows<T>(db, statement, params));
 
-const status = async (db: PGlite, device: Device) => (await pull(db, device)).status;
+const status = async (db: Db, device: Device) => (await pull(db, device)).status;
 
 // The count and the pause --------------------------------------------------------
 

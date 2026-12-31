@@ -182,8 +182,10 @@ async function failedRunsKeepOffers(w: World): Promise<void> {
     expect(await source(w)).toMatchObject({ state, reason, food_count: 3 });
   }
   expect((await source(w)).failures).toBe(2);
-  expect(JSON.stringify((await contents(w.db, w.home)).offers)).toBe(offers);
-  expect(JSON.stringify((await contents(w.db, w.home)).offer_coverage)).toBe(coverage);
+  expect(JSON.stringify((await contents(w.db, w.home)).offers) === offers, 'offers changed').toBe(true);
+  expect(JSON.stringify((await contents(w.db, w.home)).offer_coverage) === coverage, 'coverage changed').toBe(
+    true,
+  );
 }
 
 async function typedOffersStay(w: World): Promise<void> {
@@ -191,7 +193,9 @@ async function typedOffersStay(w: World): Promise<void> {
   await filled(w);
   await begin(w);
   await replace(w, run([], ['2027-01-04', '2027-01-11']));
-  expect(JSON.stringify((await contents(w.db, w.home)).manual_offers)).toBe(typed);
+  expect(JSON.stringify((await contents(w.db, w.home)).manual_offers) === typed, 'typed offers changed').toBe(
+    true,
+  );
 }
 
 const CASES = {

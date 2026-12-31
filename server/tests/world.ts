@@ -2,22 +2,12 @@
 // Two invented households in one prepared database: A (person-a, person-b) with a
 // row in every table of the catalogue, and B (person-c).
 import { randomUUID } from 'node:crypto';
-import type { PGlite } from '@electric-sql/pglite';
 import { rowId } from '../../src/sync/ids.ts';
 import { sampleRows, SAMPLE_IDS } from '../../src/sync/sample.ts';
 import { makeStamp, type Rank } from '../../src/sync/stamp.ts';
 import { groupsOf, isTableName, snake } from '../../src/sync/tables.ts';
-import {
-  asOwner,
-  asUser,
-  createHousehold,
-  migrate,
-  open,
-  rows,
-  signIn,
-  type Device,
-  type Image,
-} from './harness.ts';
+import { asOwner, asUser, createHousehold, freshDatabase, rows, signIn, type Device } from './harness.ts';
+import type { Db, Image } from './db.ts';
 
 export const personA = SAMPLE_IDS.personA;
 export const personB = SAMPLE_IDS.personB;
@@ -60,7 +50,7 @@ export interface Registered {
   writer: 'people' | 'server';
 }
 
-export const registry = (db: PGlite): Promise<Registered[]> =>
+export const registry = (db: Db): Promise<Registered[]> =>
   rows<Registered>(db, 'select * from private.synced_tables order by position');
 
 /** The invented rows of src/sync/sample.ts, as far as the database has their tables. */
@@ -105,19 +95,21 @@ export interface Known {
   wipes?: string[];
 }
 
-export function push(db: PGlite, device: Device | null, items: unknown, known: Known = {}): Promise<Pushed> {
-  return asUser(db, device, async () => {
-    const [made] = await rows<{ r: Pushed }>(db, 'select public.push($1, $2, $3, $4) as r', [
-      known.epoch ?? null,
-      known.client ?? 1,
-      typeof items === 'string' ? items : JSON.stringify(items),
-      known.wipes ?? [],
-    ]);
-    return made!.r;
-  });
+/** push inside a transaction that is already open. */
+export async function pushNow(db: Db, items: unknown, known: Known = {}): Promise<Pushed> {
+  const [made] = await rows<{ r: Pushed }>(db, 'select public.push($1, $2, $3, $4) as r', [
+    known.epoch ?? null,
+    known.client ?? 1,
+    typeof items === 'string' ? items : JSON.stringify(items),
+    known.wipes ?? [],
+  ]);
+  return made!.r;
 }
 
-export function pull(db: PGlite, device: Device | null, since = 0, known: Known = {}): Promise<Pulled> {
+export const push = (db: Db, device: Device | null, items: unknown, known: Known = {}): Promise<Pushed> =>
+  asUser(db, device, () => pushNow(db, items, known));
+
+export function pull(db: Db, device: Device | null, since = 0, known: Known = {}): Promise<Pulled> {
   return asUser(db, device, async () => {
     const [made] = await rows<{ r: Pulled }>(db, 'select public.pull($1, $2, $3, $4) as r', [
       since,
@@ -129,20 +121,20 @@ export function pull(db: PGlite, device: Device | null, since = 0, known: Known 
   });
 }
 
-export const claim = (db: PGlite, device: Device | null, person: string): Promise<boolean> =>
+export const claim = (db: Db, device: Device | null, person: string): Promise<boolean> =>
   asUser(db, device, async () => {
     const [made] = await rows<{ r: boolean }>(db, 'select private.claim_person($1) as r', [person]);
     return made!.r;
   });
 
-export const setShare = (db: PGlite, device: Device | null, table: string, on: boolean): Promise<boolean> =>
+export const setShare = (db: Db, device: Device | null, table: string, on: boolean): Promise<boolean> =>
   asUser(db, device, async () => {
     const [made] = await rows<{ r: boolean }>(db, 'select private.set_share($1, $2) as r', [table, on]);
     return made!.r;
   });
 
 export interface World {
-  db: PGlite;
+  db: Db;
   /** Household A and B. */
   home: string;
   other: string;
@@ -159,8 +151,7 @@ export interface Prepared extends Omit<World, 'db'> {
 
 /** Once per test file; every test then starts from a copy. */
 export async function prepare(): Promise<Prepared> {
-  const db = await open();
-  await migrate(db);
+  const db = await freshDatabase();
 
   const home = await createHousehold(db, ['person-a', 'person-b']);
   const other = await createHousehold(db, ['person-c']);
@@ -214,20 +205,20 @@ export async function prepare(): Promise<Prepared> {
   await fine(c, [sent('people', rowId('people', { position: 1 }), { position: 1 }, [])]);
   await claim(db, c, rowId('people', { position: 1 }));
 
-  const image = await db.dumpDataDir('none');
+  const image = await db.dump();
   await db.close();
   return { image, home, other, a, b, c, old };
 }
 
 export async function world(prepared: Prepared): Promise<World> {
   const { image, ...rest } = prepared;
-  return { ...rest, db: await open(image) };
+  return { ...rest, db: await image.open() };
 }
 
 export const newId = (): string => randomUUID();
 
 /** Everything that is stored, for "unchanged" comparisons. */
-export async function contents(db: PGlite, household?: string): Promise<Record<string, unknown[]>> {
+export async function contents(db: Db, household?: string): Promise<Record<string, unknown[]>> {
   const all: Record<string, unknown[]> = {};
   for (const { name } of await registry(db)) {
     const found = await rows<{ r: unknown }>(
@@ -241,7 +232,7 @@ export async function contents(db: PGlite, household?: string): Promise<Record<s
 }
 
 /** Changes one function of an open database, for a deliberately broken version. */
-export async function breakFunction(db: PGlite, signature: string, find: string, put: string): Promise<void> {
+export async function breakFunction(db: Db, signature: string, find: string, put: string): Promise<void> {
   const [made] = await rows<{ d: string }>(db, 'select pg_get_functiondef($1::regprocedure) as d', [
     signature,
   ]);
@@ -251,7 +242,7 @@ export async function breakFunction(db: PGlite, signature: string, find: string,
   });
 }
 
-export const own = (db: PGlite, sql: string): Promise<void> =>
+export const own = (db: Db, sql: string): Promise<void> =>
   asOwner(db, async () => {
     await db.exec(sql);
   });

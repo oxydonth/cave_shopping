@@ -1,8 +1,8 @@
-// The database of the tests: PGlite with the real roles and migrations. Kept small
-// (query, exec, copy, close), so that a real PostgreSQL can stand behind it later.
+// How the tests speak to the database: the migrations as the server runs them, and
+// the service's transactions.
 import { createHash, randomBytes } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
-import { PGlite } from '@electric-sql/pglite';
+import { create, oneAtATime, type Db } from './db.ts';
 
 const MIGRATIONS = new URL('../migrations/', import.meta.url);
 
@@ -16,9 +16,10 @@ export const migrationNames = (): string[] =>
 const read = (name: string): string => readFileSync(new URL(name, MIGRATIONS), 'utf8');
 
 /** Roles as superuser, then every migration as the owner, each in its own transaction. */
-export async function migrate(db: PGlite): Promise<void> {
-  await db.exec(read('roles.sql'));
-  await db.exec('set session authorization caveshop_owner');
+export async function migrate(db: Db): Promise<void> {
+  // Roles belong to the whole server, not to one database.
+  await oneAtATime(() => db.exec(read('roles.sql')));
+  await db.become('caveshop_owner');
   for (const name of migrationNames()) {
     const sql = read(name);
     await db.exec(`begin; ${sql}; commit`);
@@ -27,17 +28,17 @@ export async function migrate(db: PGlite): Promise<void> {
       sha256(sql).toString('hex'),
     ]);
   }
-  await db.exec('set session authorization postgres');
+  await db.become(null);
 }
 
-export type Image = Awaited<ReturnType<PGlite['dumpDataDir']>>;
-
-export async function open(image?: Image): Promise<PGlite> {
-  return PGlite.create(image ? { loadDataDir: image } : {});
+export async function freshDatabase(): Promise<Db> {
+  const db = await create();
+  await migrate(db);
+  return db;
 }
 
 export async function rows<R = Record<string, unknown>>(
-  db: PGlite,
+  db: Db,
   sql: string,
   params: unknown[] = [],
 ): Promise<R[]> {
@@ -45,12 +46,12 @@ export async function rows<R = Record<string, unknown>>(
 }
 
 /** As the server's owner: the accounts program, the restore, the test's own look. */
-export async function asOwner<T>(db: PGlite, fn: () => Promise<T>): Promise<T> {
-  await db.exec('set session authorization caveshop_owner');
+export async function asOwner<T>(db: Db, fn: () => Promise<T>): Promise<T> {
+  await db.become('caveshop_owner');
   try {
     return await fn();
   } finally {
-    await db.exec('set session authorization postgres');
+    await db.become(null);
   }
 }
 
@@ -62,12 +63,12 @@ export interface Device {
 
 /** One transaction of the service: connected as caveshop_app, with the two settings. */
 export async function asService<T>(
-  db: PGlite,
+  db: Db,
   device: Device | null,
   fn: () => Promise<T>,
   role: 'caveshop_app' | 'authenticated' | 'caveshop_offers' = 'caveshop_app',
 ): Promise<T> {
-  await db.exec(`set session authorization ${role === 'caveshop_offers' ? role : 'caveshop_app'}`);
+  await db.become(role === 'caveshop_offers' ? role : 'caveshop_app');
   try {
     await db.exec('begin');
     await db.query(
@@ -80,11 +81,11 @@ export async function asService<T>(
     return result;
   } finally {
     await db.exec('rollback');
-    await db.exec('set session authorization postgres');
+    await db.become(null);
   }
 }
 
-export const asUser = <T>(db: PGlite, device: Device | null, fn: () => Promise<T>): Promise<T> =>
+export const asUser = <T>(db: Db, device: Device | null, fn: () => Promise<T>): Promise<T> =>
   asService(db, device, fn, 'authenticated');
 
 /** Stands for the scrypt result of an account's password; assembled, never written down. */
@@ -100,7 +101,7 @@ export interface SignIn {
 
 /** The two calls of the service, each in its own transaction. */
 export async function signIn(
-  db: PGlite,
+  db: Db,
   name: string,
   { key = keyOf(name), network = networkOf(name), old = null as Buffer | null, confirm = true } = {},
 ): Promise<SignIn> {
@@ -123,7 +124,7 @@ export async function signIn(
   return { wait: 0, result: finish!.r, device };
 }
 
-export async function createHousehold(db: PGlite, names: string[]): Promise<string> {
+export async function createHousehold(db: Db, names: string[]): Promise<string> {
   const [made] = await asOwner(db, () =>
     rows<{ h: string }>(db, 'select private.create_household($1, $2::bytea[], $3::bytea[]) as h', [
       names,
@@ -133,3 +134,6 @@ export async function createHousehold(db: PGlite, names: string[]): Promise<stri
   );
   return made!.h;
 }
+
+/** Time for a signal of a committed transaction to arrive. */
+export const heardBy = (): Promise<void> => new Promise((done) => setTimeout(done, 100));
