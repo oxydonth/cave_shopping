@@ -342,6 +342,37 @@ describe('news of single changes', () => {
   });
 });
 
+describe('a state that ends while no page shows it', () => {
+  it('is not shown again by the next round', () => {
+    const { port, router } = open('full', '/week');
+    expect(line()).toBeTruthy();
+    act(() => void router.navigate('/cook/none'));
+    expect(line()).toBeNull();
+    act(() => port.set({ sync: { server: 'ok' } }));
+    act(() => port.set({ sync: { server: 'syncing' } }));
+    act(() => void router.navigate('/week'));
+    expect(title()).toBe('Week');
+    expect(line()).toBeNull();
+  });
+
+  it('is known on the week, also if the app was opened elsewhere', () => {
+    const { port, router } = open('full', '/cook/none');
+    act(() => port.set({ sync: { server: 'syncing' } }));
+    act(() => void router.navigate('/week'));
+    expect(line()).toBeTruthy();
+  });
+
+  it('is forgotten with the entries, whoever signs in next', async () => {
+    const { port, router } = open('reset', '/status');
+    await press('Erase this phone');
+    await press('Erase now');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/start'));
+    act(() => port.set({ sync: { account: 'in', server: 'syncing', lastSync: null } }));
+    expect(title()).toBe('One moment');
+    expect(text()).not.toContain('deleted');
+  });
+});
+
 describe('notices of the server', () => {
   it.each(['/week', '/status'])('%s has one card for each, with its day', (path) => {
     open('notices', path);

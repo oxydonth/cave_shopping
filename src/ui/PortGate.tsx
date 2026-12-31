@@ -1,13 +1,16 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router';
 import { Placeholder } from '../app/Placeholder.tsx';
 import type { MessageKey } from '../i18n/index.ts';
 import { EatOutHost } from './eating-out/index.ts';
 import { START_PATH } from './paths.ts';
-import { useHasPort, useSnapshot } from './port.ts';
+import { useHasPort, usePort, useSnapshot } from './port.ts';
+import { followServer } from './status/held.ts';
 
 /** Signed out, or "I am…" still open: to the first start. A lapsed sign-in stays. */
 function Started({ children }: { children: ReactNode }) {
+  const port = usePort();
+  useEffect(() => followServer(port), [port]);
   const missing = useSnapshot(
     ({ sync, me }) => sync.account !== 'signInAgain' && (sync.account === 'out' || me === null),
   );

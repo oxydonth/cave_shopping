@@ -3,12 +3,27 @@
 // that somebody is answering stays.
 import { useSnapshot, usePort, type AppPort, type SyncState } from '../port.ts';
 
-const before = new WeakMap<AppPort, SyncState['server']>();
+/** The last answer of the server, by port; none after signing out. */
+const answers = new WeakMap<AppPort, SyncState['server'] | undefined>();
+
+/** Follows the server's state for as long as the port lives, also where no page shows it. */
+export function followServer(port: AppPort): void {
+  if (answers.has(port)) return;
+  const note = () => {
+    const { account, server } = port.getSnapshot().sync;
+    // What was so for the one who left says nothing to who signs in next.
+    if (account === 'out') answers.set(port, undefined);
+    else if (server !== 'syncing') answers.set(port, server);
+  };
+  answers.set(port, undefined);
+  note();
+  port.subscribe(note);
+}
 
 /** `sync` with the last server state that was an answer; "syncing" if there was none yet. */
 export function heldSync(port: AppPort, sync: SyncState): SyncState {
-  if (sync.server !== 'syncing') before.set(port, sync.server);
-  return { ...sync, server: before.get(port) ?? sync.server };
+  followServer(port);
+  return sync.server === 'syncing' ? { ...sync, server: answers.get(port) ?? 'syncing' } : sync;
 }
 
 export const useHeldSync = (): SyncState =>
