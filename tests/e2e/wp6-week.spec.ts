@@ -3,7 +3,8 @@
 // `SHOTS=<folder>` also writes screenshots.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+import { TAP_MS } from '../../src/ui/base/tapGuard.ts';
 import { expect, test } from './fixtures.ts';
 
 const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core'), 'utf8');
@@ -66,6 +67,12 @@ async function check(page: Page, name: string) {
   expect.soft(await accessibility(page), name).toEqual([]);
 }
 
+/** A click as a person follows the one before: a quicker one in the same place is not counted. */
+async function tap(target: Locator) {
+  await target.page().waitForTimeout(TAP_MS);
+  await target.click();
+}
+
 const today = (page: Page) => page.locator('section[data-date="2027-01-06"]');
 const dinner = (page: Page) => today(page).getByRole('button', { name: /^Dinner/ });
 
@@ -77,17 +84,17 @@ for (const phone of PHONES) {
       const name = `${phone.name}-${colorScheme}`;
       await open(page, { text: phone.text });
       await check(page, `${name}-1-week`);
-      await dinner(page).click();
+      await tap(dinner(page));
       await check(page, `${name}-2-meal`);
-      await page.getByRole('dialog').getByRole('link', { name: 'Swap' }).click();
+      await tap(page.getByRole('dialog').getByRole('link', { name: 'Swap' }));
       await expect(page.getByRole('heading', { level: 1, name: 'Swap' })).toBeVisible();
       await check(page, `${name}-3-swap`);
-      await page.getByRole('main').getByRole('listitem').first().getByRole('button').click();
+      await tap(page.getByRole('main').getByRole('listitem').first().getByRole('button'));
       await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
       await check(page, `${name}-4-swapped`);
-      await page.getByRole('button', { name: 'Plan this week again' }).click();
+      await tap(page.getByRole('button', { name: 'Plan this week again' }));
       await check(page, `${name}-5-build`);
-      await page.getByRole('button', { name: 'Build', exact: true }).click();
+      await tap(page.getByRole('button', { name: 'Build', exact: true }));
       await expect(page.getByRole('button', { name: 'Use this week' })).toBeVisible();
       await check(page, `${name}-6-preview`);
     });
@@ -98,27 +105,27 @@ test('swapping a dish and taking it back', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await open(page);
   const before = await dinner(page).textContent();
-  await dinner(page).click();
-  await page.getByRole('dialog').getByRole('link', { name: 'Swap' }).click();
-  await page.getByRole('main').getByRole('listitem').first().getByRole('button').click();
+  await tap(dinner(page));
+  await tap(page.getByRole('dialog').getByRole('link', { name: 'Swap' }));
+  await tap(page.getByRole('main').getByRole('listitem').first().getByRole('button'));
   await expect(dinner(page)).not.toHaveText(before!);
-  await page.getByRole('button', { name: 'Undo' }).click();
+  await tap(page.getByRole('button', { name: 'Undo' }));
   await expect(dinner(page)).toHaveText(before!);
 });
 
 test('next week is built with two taps and can be taken back', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await open(page);
-  await page.getByText('Next week', { exact: true }).click();
+  await tap(page.getByText('Next week', { exact: true }));
   await check(page, 'next-week-empty');
   // What is chosen on the page is used at once.
-  await page.getByRole('button', { name: 'Build a week' }).click();
-  await page.getByRole('button', { name: 'Use this week' }).click();
+  await tap(page.getByRole('button', { name: 'Build a week' }));
+  await tap(page.getByRole('button', { name: 'Use this week' }));
   await expect(page.getByRole('button', { name: /Sunday/ })).toBeVisible();
   await check(page, 'next-week');
-  await page.getByRole('button', { name: /Thursday/ }).click();
+  await tap(page.getByRole('button', { name: /Thursday/ }));
   await check(page, 'next-week-day');
-  await page.getByRole('button', { name: 'Undo' }).click();
+  await tap(page.getByRole('button', { name: 'Undo' }));
   await expect(page.getByText('No plan for next week yet.')).toBeVisible();
 });
 

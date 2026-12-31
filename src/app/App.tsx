@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { createHashRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { useLang } from '../i18n/lang.ts';
+import { installTapGuard } from '../ui/base/tapGuard.ts';
 import { buildRoutes } from './routes.tsx';
 import { SlotsContext } from './slot-context.ts';
 import type { AppSlot } from './slot-types.ts';
@@ -19,6 +20,7 @@ function Screens({ slots }: { slots: AppSlot[] }) {
 
 export function App({ slots }: { slots: AppSlot[] }) {
   const lang = useLang();
+  useEffect(() => installTapGuard(), []);
   useEffect(() => {
     const root = document.documentElement;
     root.lang = lang;
