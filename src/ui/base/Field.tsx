@@ -56,12 +56,15 @@ export function NumberField({
   value,
   onChange,
   kind = 'integer',
+  onUnread,
   error,
   ...field
 }: Omit<Parameters<typeof Field>[0], 'value' | 'onChange' | 'children' | 'inputMode'> & {
   value: number | null;
   onChange: (value: number | null) => void;
   kind?: NumberKind;
+  /** Whether something is typed that is no clear number, for which `onChange` got `null` as well. */
+  onUnread?: (unread: boolean) => void;
 }) {
   const [text, setText] = useState(value === null ? '' : formatForInput(value));
   const [seen, setSeen] = useState(value);
@@ -76,6 +79,7 @@ export function NumberField({
     const read = parseNumber(next, kind);
     setSeen(read);
     onChange(read);
+    onUnread?.(next.trim() !== '' && read === null);
   };
   const unread = text.trim() !== '' && !readings && parseNumber(text, kind) === null;
   return (
