@@ -19,7 +19,8 @@ export function partText(part: Part): string {
   }
   const { size } = part;
   if (!size.container) return formatPack(part.count, size.grams);
-  return tn(`ui.list.pack.${size.container}`, part.count, { size: measured(size) });
+  const container = size.weighed ? 'weighedBunch' : size.container;
+  return tn(`ui.list.pack.${container}`, part.count, { size: measured(size) });
 }
 
 /** What to take: "10 eggs", "2 tins, 240 g drained each". */

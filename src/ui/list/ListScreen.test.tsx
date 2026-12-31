@@ -7,9 +7,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ListItem } from '../../domain/types.ts';
 import { rowId } from '../../sync/ids.ts';
 import { createFakePort, FAKE_TODAY, type FakePort, type Scenario } from '../fake/index.tsx';
+import { boughtActions } from '../model/inventory.ts';
 import { hideBar } from '../base/index.ts';
 import { newId, PortProvider } from '../port.ts';
-import { LINGER_MS } from './linger.ts';
 import { ListScreen } from './ListScreen.tsx';
 // The port derives the list after each change, as in the app.
 import './routes.tsx';
@@ -17,21 +17,20 @@ import './routes.tsx';
 afterEach(() => {
   cleanup();
   hideBar();
-  vi.useRealTimers();
 });
 
-function open(scenario: Scenario = 'week') {
-  // Time goes by as usual, and `settled` jumps ahead.
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  const port = createFakePort(scenario);
-  const view = render(
+const page = (port: FakePort) =>
+  render(
     <PortProvider port={port} today={FAKE_TODAY}>
       <MemoryRouter>
         <ListScreen />
       </MemoryRouter>
     </PortProvider>,
   );
-  return { port, user: userEvent.setup({ advanceTimers: vi.advanceTimersByTime }), view };
+
+function open(scenario: Scenario = 'week') {
+  const port = createFakePort(scenario);
+  return { port, user: userEvent.setup(), view: page(port) };
 }
 
 const rowOf = (port: FakePort, ingredientId: string): ListItem =>
@@ -39,9 +38,20 @@ const rowOf = (port: FakePort, ingredientId: string): ListItem =>
 const box = (name: RegExp) => screen.getByRole<HTMLInputElement>('checkbox', { name });
 const boxes = () => screen.queryAllByRole('checkbox').map((b) => b.closest('label')!.textContent);
 const trolley = () => screen.queryByRole('list', { name: /In the trolley/ });
-const ids = (port: FakePort) => port.changes.flatMap((c) => (c.kind === 'checkItem' ? [c.itemId] : []));
-/** The moment after a tick in which the row stays where it is. */
-const settled = () => act(() => vi.advanceTimersByTimeAsync(LINGER_MS));
+const finishedRows = (port: FakePort) => port.getSnapshot().list.filter((r) => r.finished);
+const lotsOf = (port: FakePort, ingredientId: string) =>
+  port.getSnapshot().stock.filter((s) => s.ingredientId === ingredientId);
+/** A store that takes its time: nothing is stored until `release`. */
+function slow(port: FakePort) {
+  let open!: () => void;
+  const gate = new Promise<void>((resolve) => (open = resolve));
+  const real = port.dispatch.bind(port);
+  const spy = vi.spyOn(port, 'dispatch').mockImplementation(async (change) => {
+    await gate;
+    await real(change);
+  });
+  return { spy, release: () => act(async () => open()) };
+}
 const trolleyButton = () => screen.getByRole('button', { name: /In the trolley/ });
 const names = () => boxes().map((text) => text!.split(' ')[0]);
 /** The other phone's change, and the screen's reaction to it. */
@@ -80,36 +90,140 @@ describe('the list', () => {
     expect(first.textContent).toMatch(/^Äpfel Apples/);
   });
 
-  it('ticks the two things that were shown at two neighbouring places, tapped quickly', async () => {
-    const { port, user } = open();
-    const at = (n: number) => screen.getAllByRole('checkbox')[n]!;
-    const shown = [0, 1].map((n) =>
-      at(n).closest('li')!.querySelector('[data-row]')!.getAttribute('data-row'),
-    );
-    await user.click(at(0));
-    await user.click(at(1));
-    expect(ids(port)).toEqual(shown);
-    // Both stay, struck through, and nothing pops up under the finger.
-    expect([at(0), at(1)].map((b) => (b as HTMLInputElement).checked)).toEqual([true, true]);
-    expect(trolley()).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  it('keeps ticked rows where they are, however long it takes', async () => {
+    const { user } = open();
+    const before = names();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await user.click(box(/Möhren/));
+    await user.click(box(/Eier/));
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    vi.useRealTimers();
+    expect(names()).toEqual(before);
+    expect([box(/Möhren/).checked, box(/Eier/).checked]).toEqual([true, true]);
+    expect(screen.queryByRole('button', { name: /In the trolley/ })).toBeNull();
+    // A second tap takes it back, in the same place.
+    await user.click(box(/Möhren/));
+    expect(names()).toEqual(before);
+    expect(box(/Möhren/).checked).toBe(false);
   });
 
-  it('waits a moment after the last tick, then moves them into the closed trolley', async () => {
-    const { port, user } = open();
+  it('has them in the closed trolley once the page was left', async () => {
+    const { port, user, view } = open();
     const rows = boxes().length;
     await user.click(box(/Möhren/));
-    await act(() => vi.advanceTimersByTimeAsync(LINGER_MS * 0.6));
     await user.click(box(/Eier/));
-    await act(() => vi.advanceTimersByTimeAsync(LINGER_MS * 0.6));
-    expect(boxes()).toHaveLength(rows);
-    await settled();
+    view.unmount();
+    page(port);
     expect(boxes()).toHaveLength(rows - 2);
     expect(trolleyButton().textContent).toContain('In the trolley (2)');
     expect(trolleyButton().getAttribute('aria-expanded')).toBe('false');
     await user.click(trolleyButton());
     expect(within(trolley()!).getAllByRole('checkbox')).toHaveLength(2);
-    expect(ids(port)).toHaveLength(2);
+    // Unticked there, it stays there until the page is left again.
+    await user.click(box(/Möhren/));
+    expect(within(trolley()!).getByRole('checkbox', { name: /Möhren/ })).toHaveProperty('checked', false);
+    expect(trolleyButton().textContent).toContain('In the trolley (1)');
+    expect(boxes()).toHaveLength(rows);
+  });
+
+  it('says only what is stored', async () => {
+    const { port, user } = open();
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failing = vi.spyOn(port, 'dispatch').mockRejectedValue(new Error('full'));
+    await user.click(box(/Möhren/));
+    expect(await screen.findByText('Not saved. Please try again.')).toBeTruthy();
+    expect(screen.queryByText(/in the trolley\./)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(box(/Möhren/).checked).toBe(false);
+    // What was typed is not lost.
+    await user.click(screen.getByRole('button', { name: '+ Add' }));
+    await user.type(screen.getByRole('textbox'), 'Kerzen{Enter}');
+    expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('Kerzen');
+    expect(screen.queryByText(/added/)).toBeNull();
+    failing.mockRestore();
+    quiet.mockRestore();
+    await user.type(screen.getByRole('textbox'), '{Enter}');
+    expect(await screen.findByText(/Kerzen.* added\./)).toBeTruthy();
+  });
+
+  it('says it only once it is stored', async () => {
+    const { port, user } = open();
+    const store = slow(port);
+    await user.click(box(/Möhren/));
+    await user.click(box(/Möhren/));
+    expect(screen.queryByText(/in the trolley\./)).toBeNull();
+    // The second tap on a row that is being stored does nothing.
+    expect(store.spy).toHaveBeenCalledTimes(1);
+    await store.release();
+    expect(await screen.findByText(/Möhren.* is in the trolley\./)).toBeTruthy();
+    expect(box(/Möhren/).checked).toBe(true);
+  });
+
+  it('puts away once on a double tap, and one Undo brings it back', async () => {
+    const { port, user } = open('twoShops');
+    await user.click(box(/Möhren/));
+    const eggs = lotsOf(port, 'carrot').length;
+    const store = slow(port);
+    const done = screen.getByRole('button', { name: 'Done shopping (1)' });
+    await user.click(done);
+    await user.click(done);
+    expect(store.spy).toHaveBeenCalledTimes(1);
+    await store.release();
+    await screen.findByText('1 thing put away.');
+    expect(finishedRows(port).map((r) => r.finished!.trip)).toEqual([1]);
+    expect(lotsOf(port, 'carrot').length).toBe(eggs + 1);
+    store.spy.mockRestore();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(finishedRows(port)).toEqual([]);
+    expect(lotsOf(port, 'carrot').length).toBe(eggs);
+  });
+
+  it('puts a row away once, also if the other phone’s “Done shopping” came first', async () => {
+    const { port, user } = open('twoShops');
+    await user.click(box(/Möhren/));
+    const row = rowOf(port, 'carrot');
+    const lots = lotsOf(port, 'carrot').length;
+    const finish = () => ({
+      opId: newId(),
+      kind: 'finishShopping' as const,
+      items: [{ id: row.id, chain: row.chain }],
+      on: FAKE_TODAY,
+      actions: boughtActions([rowOf(port, 'carrot')], port.getSnapshot().ingredients, FAKE_TODAY),
+    });
+    const mine = finish();
+    await other(port, finish());
+    await act(() => port.dispatch(mine));
+    expect(finishedRows(port).map((r) => r.finished!.trip)).toEqual([1]);
+    expect(lotsOf(port, 'carrot').length).toBe(lots + 1);
+  });
+
+  it('numbers the second trip to a shop 2', async () => {
+    const { port, user } = open('twoShops');
+    const chain = rowOf(port, 'carrot').chain;
+    const sameShop = port.getSnapshot().list.find((r) => r.chain === chain && r.ingredientId !== 'carrot')!;
+    const name = port.getSnapshot().ingredients.get(sameShop.ingredientId!)!.name.de;
+    for (const next of [/Möhren/, new RegExp(name)]) {
+      await user.click(screen.getAllByRole('checkbox', { name: next })[0]!);
+      await user.click(screen.getByRole('button', { name: 'Done shopping (1)' }));
+      await screen.findByText('1 thing put away.');
+    }
+    expect(
+      finishedRows(port)
+        .map((r) => [r.chain, r.finished!.trip])
+        .sort(),
+    ).toEqual([
+      [chain, 1],
+      [chain, 2],
+    ]);
+  });
+
+  it('gives the keyboard the button beside “Done shopping” afterwards', async () => {
+    const { user } = open('twoShops');
+    await user.click(box(/Möhren/));
+    screen.getByRole('button', { name: 'Done shopping (1)' }).focus();
+    await user.keyboard('{Enter}');
+    await screen.findByText('1 thing put away.');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: '+ Add' }));
   });
 
   it('names the meals a thing is bought for', async () => {
@@ -123,29 +237,14 @@ describe('the list', () => {
     }
   });
 
-  it('ticks with one tap, moves the row into the trolley, and Undo takes it back', async () => {
+  it('ticks with one tap, and Undo takes it back', async () => {
     const { port, user } = open();
     const row = rowOf(port, 'carrot');
     await user.click(box(/Möhren/));
     expect(port.changes.at(-1)).toMatchObject({ kind: 'checkItem', itemId: row.id, packs: row.packs });
-    await settled();
-    await user.click(trolleyButton());
-    expect(within(trolley()!).getByRole('checkbox', { name: /Möhren/ })).toHaveProperty('checked', true);
-    expect(screen.getByText('In the trolley (1)')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(trolley()).toBeNull();
+    expect(box(/Möhren/).checked).toBe(true);
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
     expect(box(/Möhren/).checked).toBe(false);
-  });
-
-  it('unticks from the trolley', async () => {
-    const { port, user } = open();
-    await user.click(box(/Möhren/));
-    await settled();
-    await user.click(trolleyButton());
-    await user.click(box(/Möhren/));
-    await settled();
-    expect(port.changes.at(-1)).toMatchObject({ kind: 'checkItem', packs: null });
-    expect(trolley()).toBeNull();
   });
 
   it('adds typed things one after the other, on the first open trip', async () => {
@@ -198,9 +297,9 @@ describe('the list', () => {
       part: 11,
       packs: [{ grams: 360, count: 1 }],
     });
-    await settled();
-    await user.click(trolleyButton());
-    expect(within(trolley()!).getByRole('checkbox', { name: /Eier/ })).toBeTruthy();
+    expect(
+      screen.getAllByRole('checkbox', { name: /Eier/ }).map((b) => (b as HTMLInputElement).checked),
+    ).toEqual([true, false]);
   });
 
   it('puts the trolley away after asking for the shop once', async () => {
@@ -220,9 +319,9 @@ describe('the list', () => {
     expect(port.getSnapshot().stock.filter((s) => s.ingredientId === 'egg')).toHaveLength(
       rowOf(port, 'egg').packs[0]!.count,
     );
-    // Undo: back in the trolley, as before "Done shopping".
+    // Undo: back where they were, ticked.
     await user.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(trolleyButton().textContent).toContain('In the trolley (2)');
+    expect(boxes()).toHaveLength(rows);
   });
 
   it('asks for no shop while no shop is on', async () => {
@@ -251,6 +350,22 @@ describe('the list', () => {
 });
 
 describe('both phones shopping at once', () => {
+  it('brings a row the other phone took out of the trolley back only on “Show”', async () => {
+    const { port, user, view } = open();
+    await user.click(box(/Möhren/));
+    await user.click(box(/Eier/));
+    view.unmount();
+    page(port);
+    const before = names();
+    const row = rowOf(port, 'carrot');
+    await other(port, { opId: newId(), kind: 'checkItem', itemId: row.id, packs: null });
+    expect(names()).toEqual(before);
+    expect(trolleyButton().textContent).toContain('(1)');
+    await user.click(screen.getByRole('button', { name: '1 change · Show' }));
+    expect(box(/Möhren/).checked).toBe(false);
+    expect(screen.queryByRole('button', { name: /· Show/ })).toBeNull();
+  });
+
   it('shows the other phone’s tick at once and in its place', async () => {
     const { port } = open();
     const before = names();
@@ -272,10 +387,10 @@ describe('both phones shopping at once', () => {
     expect(box(/Eier/).checked).toBe(true);
     expect(names()).toEqual(before);
     expect(trolley()).toBeNull();
-    // "Show" catches up: the ticked row goes to the trolley, the rest row is there.
+    // "Show" adds the rest row; the ticked one stays where it is.
     await user.click(screen.getByRole('button', { name: '1 change · Show' }));
-    expect(box(/Eier/).checked).toBe(false);
-    expect(trolleyButton().textContent).toContain('(1)');
+    expect(screen.getAllByRole('checkbox', { name: /Eier/ })).toHaveLength(2);
+    expect(trolley()).toBeNull();
   });
 
   it('holds everything else back until "Show"', async () => {
@@ -283,7 +398,7 @@ describe('both phones shopping at once', () => {
     await act(() => port.dispatch({ opId: 'a', kind: 'saveItems', add: [typed('Seife')], remove: [] }));
     const soap = port.getSnapshot().list.find((r) => r.text === 'Seife')!;
     // This phone's own change is over before the other's arrives.
-    await act(() => vi.advanceTimersByTimeAsync(1));
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
     const before = boxes();
     const carrot = rowOf(port, 'carrot');
     await other(port, { opId: newId(), kind: 'saveItems', add: [typed('Kerzen')], remove: [] });
@@ -308,12 +423,10 @@ describe('both phones shopping at once', () => {
     await user.type(screen.getByRole('textbox'), 'Batterien{Enter}');
     await user.click(screen.getByRole('button', { name: 'Close' }));
     await user.click(box(/Möhren/));
-    await settled();
-    await user.click(trolleyButton());
     expect(box(/Batterien/)).toBeTruthy();
     expect(screen.queryByRole('checkbox', { name: /Kerzen/ })).toBeNull();
     expect(screen.getByRole('button', { name: '1 change · Show' })).toBeTruthy();
-    expect(within(trolley()!).getByRole('checkbox', { name: /Möhren/ })).toBeTruthy();
+    expect(box(/Möhren/).checked).toBe(true);
   });
 
   it('keeps one ticked row when both tick the same one', async () => {
@@ -321,11 +434,9 @@ describe('both phones shopping at once', () => {
     const id = rowOf(port, 'carrot').id;
     await user.click(box(/Möhren/));
     await tickRemotely(port, id);
-    await settled();
-    await user.click(trolleyButton());
     expect(screen.getAllByRole('checkbox', { name: /Möhren/ })).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Done shopping (1)' })).toBeTruthy();
-    expect(within(trolley()!).getByRole('checkbox', { name: /Möhren/ })).toBeTruthy();
+    expect(box(/Möhren/).checked).toBe(true);
   });
 });
 

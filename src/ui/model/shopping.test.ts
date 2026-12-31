@@ -1,6 +1,7 @@
 // Amounts as people buy them, on the real food data.
 import { describe, expect, it } from 'vitest';
 import { ingredients } from '../../data/ingredients/index.ts';
+import { amountText } from '../list/amountText.ts';
 import { amountOf, neededOf } from './shopping.ts';
 
 const food = (id: string) => ingredients.get(id)!;
@@ -38,6 +39,15 @@ describe('amounts as people buy them', () => {
     expect(one('broccoli')).toEqual([{ kind: 'pieces', unit: 'piece', count: 1, boxes: [] }]);
     expect(one('salmon-fillet')).toMatchObject([{ kind: 'packs', count: 1 }]);
     expect(neededOf(food('salmon-fillet'), 300)).toEqual({ kind: 'weight', grams: 300 });
+  });
+
+  it('never names two pack sizes of a food with the same words', () => {
+    for (const ingredient of ingredients.values()) {
+      const words = ingredient.packs.map(({ grams }) => amountText(ingredient, [{ grams, count: 1 }]));
+      expect(new Set(words).size, `${ingredient.id}: ${words.join(' | ')}`).toBe(
+        new Set(ingredient.packs.map((p) => p.grams)).size,
+      );
+    }
   });
 
   it('gives every food an amount for every pack it is sold in', () => {

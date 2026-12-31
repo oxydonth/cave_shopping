@@ -67,13 +67,35 @@ const buttonHeights = async (page: Page) => {
   return [...new Set(boxes.map((b) => Math.round(b!.height)))];
 };
 
+/** To another page of the app and back, without loading it again. */
+async function leaveAndReturn(page: Page) {
+  await page.evaluate(() => (location.hash = '#/week'));
+  await expect(page.getByRole('heading', { level: 1, name: 'List' })).toBeHidden();
+  await page.evaluate(() => (location.hash = '#/list'));
+  await expect(page.getByRole('heading', { level: 1, name: 'List' })).toBeVisible();
+}
+
+/** Where every row is, from the top of the list. */
+const places = (page: Page) =>
+  page
+    .locator('main')
+    .evaluate((main) =>
+      [...main.querySelectorAll('li')].map((li) =>
+        Math.round(li.getBoundingClientRect().top + main.scrollTop),
+      ),
+    );
+
 /** Ticks two things, adds one by hand and changes an amount. */
 async function shopALittle(page: Page, name: string) {
+  const before = await places(page);
   await boxOf(page, /Möhren/).click();
   await boxOf(page, /Zwiebeln · Onions|Zwiebeln Onions/)
     .first()
     .click();
+  await expect(page.getByRole('status').filter({ hasText: 'in the trolley' })).toBeVisible();
+  expect.soft(await places(page), 'nothing moves').toEqual(before);
   await shot(page, `${name}-struck`);
+  await leaveAndReturn(page);
   await trolleyButton(page).click();
   await expect(trolley(page).getByRole('listitem')).toHaveCount(2);
   await shot(page, `${name}-ticked`);
@@ -137,10 +159,8 @@ test('one tap ticks, Undo takes it back, "Done shopping" puts away', async ({ pa
   const before = await rows.count();
   await expect(page.getByRole('button', { name: /Done shopping/ })).toBeDisabled();
   await boxOf(page, /Möhren/).click();
-  await trolleyButton(page).click();
-  await expect(trolley(page).getByRole('checkbox', { name: /Möhren/ })).toBeChecked();
+  await expect(boxOf(page, /Möhren/)).toBeChecked();
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(trolley(page)).toBeHidden();
   await expect(boxOf(page, /Möhren/)).not.toBeChecked();
   await boxOf(page, /Möhren/).click();
   await page.getByRole('button', { name: 'Done shopping (1)' }).click();
@@ -148,41 +168,38 @@ test('one tap ticks, Undo takes it back, "Done shopping" puts away', async ({ pa
   await page.getByRole('button', { name: 'Aldi' }).click();
   await expect(rows).toHaveCount(before - 1);
   await expect(page.getByRole('status').filter({ hasText: '1 thing put away.' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '+ Add' })).toBeFocused();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(rows).toHaveCount(before);
+  await expect(boxOf(page, /Möhren/)).toBeChecked();
 });
 
 test('the list works with the keyboard', async ({ page }) => {
   await open(page);
   const first = page.getByRole('checkbox').first();
-  const second = page.getByRole('checkbox').nth(1);
-  const next = await second.evaluate((el) => el.closest('label')!.textContent);
   await first.focus();
   await page.keyboard.press('Space');
-  await expect(trolleyButton(page)).toHaveText(/\(1\)/);
-  // The focus stays where it was, on the row that moved up.
-  await expect
-    .poll(() => page.evaluate(() => document.activeElement?.closest('label')?.textContent))
-    .toBe(next);
+  await expect(first).toBeChecked();
+  await expect(first).toBeFocused();
   await page.keyboard.press('Space');
-  await expect(trolleyButton(page)).toHaveText(/\(2\)/);
+  await expect(first).not.toBeChecked();
 });
 
-test('two quick taps at neighbouring places tick what was shown there', async ({ page }) => {
+test('ticked rows stay under the finger, the last one free of the bar', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await open(page);
-  const places = [];
-  const names = [];
-  for (const n of [0, 1]) {
-    const row = page.locator('main li').nth(n);
-    const box = (await row.locator('label').boundingBox())!;
-    places.push({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
-    names.push((await row.locator('[data-row] bdi').first().textContent())!);
-  }
-  for (const { x, y } of places) await page.mouse.click(x, y);
-  await trolleyButton(page).click();
-  await expect(trolley(page).getByRole('listitem')).toHaveCount(2);
-  for (const name of names) await expect(trolley(page).getByText(name).first()).toBeVisible();
+  await page.locator('main').evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  const last = page.locator('main li').last();
+  const before = await places(page);
+  const at = (await last.locator('label').boundingBox())!;
+  const tap = () => page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+  await tap();
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+  await shot(page, 'last-row-ticked');
+  expect(await places(page)).toEqual(before);
+  // The same place still is the same row.
+  await tap();
+  await expect(last.getByRole('checkbox')).not.toBeChecked();
 });
 
 test('the stock-up list and "Add to this trip" fit a narrow phone', async ({ page }) => {

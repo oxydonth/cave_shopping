@@ -63,6 +63,11 @@
   flex-basis: 100%;
 }
 
+.end {
+  flex-shrink: 0;
+  min-block-size: 5rem;
+}
+
 .note {
   margin: 0;
   text-align: center;

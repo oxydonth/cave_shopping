@@ -9,7 +9,8 @@ export function AddSheet({
   onClose,
 }: {
   open: boolean;
-  onAdd: (text: string) => void;
+  /** `false`: not stored. */
+  onAdd: (text: string) => Promise<boolean>;
   onClose: () => void;
 }) {
   const [text, setText] = useState('');
@@ -18,8 +19,11 @@ export function AddSheet({
     event.preventDefault();
     const typed = text.trim();
     if (!typed) return;
-    onAdd(typed);
     setText('');
+    // Nobody types the same twice because it was not stored.
+    void onAdd(typed).then((stored) => {
+      if (!stored) setText((now) => now || typed);
+    });
   };
   return (
     <Sheet

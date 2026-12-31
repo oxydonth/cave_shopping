@@ -1,6 +1,7 @@
-// The shopping list (docs/plans/WP-6.md, "List"): in walking order, a tap ticks, what
-// is ticked moves down into the trolley. The rows themselves are derived by the port.
-import { useMemo, useRef, useState } from 'react';
+// The shopping list (docs/plans/WP-6.md, "List"): in walking order, a tap ticks. A
+// ticked row stays where it is while the page is open; who comes back finds it in the
+// trolley at the end. The rows themselves are derived by the port.
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { SlotPanels } from '../../app/SlotPanels.tsx';
 import { AISLES } from '../../data/ingredients/lists.ts';
 import { formatDate } from '../../i18n/format.ts';
@@ -22,12 +23,11 @@ import { currentPlans, openPlans, takenAlong, toFreeze } from '../model/deriveLi
 import { boughtActions } from '../model/inventory.ts';
 import { weekStartOf } from '../model/logic.ts';
 import { mealsFor, sectionsOf, type Section } from '../model/shopping.ts';
-import { newId, usePort, useSnapshot, useToday } from '../port.ts';
+import { newId, usePort, useSnapshot, useToday, type Change } from '../port.ts';
 import { StatusArea } from '../status/index.ts';
 import { AddSheet } from './AddSheet.tsx';
 import { useHeldList } from './held.ts';
 import { plainName } from './ItemName.tsx';
-import { useLinger } from './linger.ts';
 import { ListRow } from './ListRow.tsx';
 import { RowSheet } from './RowSheet.tsx';
 import styles from './list.module.css';
@@ -45,14 +45,40 @@ export function ListScreen() {
   const today = useToday();
   const snapshot = useSnapshot((s) => s);
   const { ingredients, settings, plans, planInfo, stock, recipes } = snapshot;
-  const { live, rows, stay, waiting, show, touched } = useHeldList();
+  const { live, rows, waiting, show, touched } = useHeldList();
   const [tab, setTab] = useState<Tab>('week');
   const [more, setMore] = useState<Id | null>(null);
   const [adding, setAdding] = useState(false);
   const [asking, setAsking] = useState(false);
   const [trolleyOpen, setTrolleyOpen] = useState(false);
-  const area = useRef<HTMLDivElement>(null);
-  const { lingering, linger, settle } = useLinger(area);
+  // What was ticked before the page was opened; nothing moves there while it is open.
+  const [away, setAway] = useState(
+    () =>
+      new Set(
+        port
+          .getSnapshot()
+          .list.filter((r) => r.checked && !r.finished)
+          .map((r) => r.id),
+      ),
+  );
+  // Unticked here, in the trolley: it stays where the finger is.
+  const [putBack, setPutBack] = useState<ReadonlySet<Id>>(new Set());
+  // Unticked on the other phone: it waits behind "Show" like its other changes.
+  const returned = live.filter((r) => away.has(r.id) && !r.checked && !r.finished && !putBack.has(r.id));
+  const changes = waiting + returned.length;
+  const showAll = () => {
+    show();
+    setAway((ids) => new Set([...ids].filter((id) => !returned.some((r) => r.id === id))));
+  };
+  // After "Done shopping" its button is off: the keyboard goes to the one beside it.
+  const [finished, setFinished] = useState(0);
+  const buttons = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const at = document.activeElement;
+    if (finished && (at === document.body || buttons.current?.contains(at))) {
+      buttons.current?.querySelector('button')?.focus();
+    }
+  }, [finished]);
   const freeze = useMemo(
     () => toFreeze(snapshot, stock, recipes, ingredients, today),
     [snapshot, stock, recipes, ingredients, today],
@@ -70,10 +96,8 @@ export function ListScreen() {
         takenAlong(live, r.weekPlanId, r.ingredientId!).length > 0
       ),
   );
-  // What was just ticked or unticked is still where it was.
-  const isAway = (r: ListItem) => lingering.get(r.id) ?? (r.checked && !stay.has(r.id));
-  const trolley = visible.filter(isAway);
-  const inPlace = visible.filter((r) => !isAway(r));
+  const trolley = visible.filter((r) => away.has(r.id));
+  const inPlace = visible.filter((r) => !away.has(r.id));
   const stockUps = inPlace.filter((r) => r.list === 'stockUp');
   const current: Tab = tab === 'stockUp' && stockUps.length === 0 ? 'week' : tab;
   const here = inPlace.filter((r) => r.list === current);
@@ -85,22 +109,40 @@ export function ListScreen() {
   const inUse = currentPlans(snapshot);
   const firstPlan = openPlans(snapshot, today)[0];
 
-  const tick = (item: ListItem, packs: ListItem['packs'] | null) => {
-    const opId = newId();
-    const name = plainName(item, ingredientOf(item));
-    const message = t(packs ? 'ui.list.taken' : 'ui.list.putBack', { name });
-    // The bar waits too: popping up at once, it would lie under the next tap.
-    linger(item.id, isAway(item), { message, undo: opId });
-    touched(item.id);
-    void port.dispatch({ opId, kind: 'checkItem', itemId: item.id, packs });
+  /** What is being stored now: a second tap on the same thing does nothing. */
+  const pending = useRef(new Set<string>());
+  /** The bar says what is stored, so it comes afterwards; `false`: not stored. */
+  const store = async (what: string, change: Change, message: string): Promise<boolean> => {
+    if (pending.current.has(what)) return false;
+    pending.current.add(what);
+    try {
+      await port.dispatch(change);
+      showBar({ message, undo: change.opId });
+      return true;
+    } catch (error) {
+      console.error(error);
+      showBar({ message: t('ui.list.notSaved') });
+      return false;
+    } finally {
+      pending.current.delete(what);
+    }
   };
 
-  const save = async (add: ListItem[], remove: Id[], message: string) => {
-    settle(true);
+  const tick = (item: ListItem, packs: ListItem['packs'] | null) => {
+    const name = plainName(item, ingredientOf(item));
+    touched(item.id);
+    if (!packs) setPutBack((ids) => new Set(ids).add(item.id));
+    void store(
+      item.id,
+      { opId: newId(), kind: 'checkItem', itemId: item.id, packs },
+      t(packs ? 'ui.list.taken' : 'ui.list.putBack', { name }),
+    );
+  };
+
+  const save = (add: ListItem[], remove: Id[], message: string) => {
     for (const id of [...add.map((r) => r.id), ...remove]) touched(id);
     const opId = newId();
-    await port.dispatch({ opId, kind: 'saveItems', add, remove });
-    showBar({ message, undo: opId });
+    return store(opId, { opId, kind: 'saveItems', add, remove }, message);
   };
 
   /** A row of one's own, on the first open trip. */
@@ -121,35 +163,35 @@ export function ListScreen() {
     ...patch,
   });
 
-  const takeAlong = async (item: ListItem) => {
-    settle(true);
+  const takeAlong = (item: ListItem) => {
     const opId = newId();
     // The row it adds has this id.
     touched(opId);
-    await port.dispatch({ opId, kind: 'addToTrip', itemId: item.id });
-    showBar({ message: t('ui.list.toTripDone', { name: plainName(item, ingredientOf(item)) }), undo: opId });
+    const message = t('ui.list.toTripDone', { name: plainName(item, ingredientOf(item)) });
+    void store(`take|${item.id}`, { opId, kind: 'addToTrip', itemId: item.id }, message);
   };
 
   /** "Done shopping": what is ticked becomes stock and leaves the list. */
   const finish = async (asked?: string) => {
+    // As stored, not as drawn: the other phone may just have finished.
+    const done = port.getSnapshot().list.filter((r) => r.checked && !r.finished);
     const chainOf = (row: ListItem) =>
       row.chain ?? planInfo.get(row.weekPlanId ?? '')?.chains[0] ?? settings.usualChain ?? asked ?? null;
-    if (!asked && snapshot.shops.some((s) => s.isOn) && ticked.some((r) => chainOf(r) === null)) {
+    if (done.length === 0) return;
+    if (!asked && snapshot.shops.some((s) => s.isOn) && done.some((r) => chainOf(r) === null)) {
       setAsking(true);
       return;
     }
     setAsking(false);
-    settle(true);
-    for (const row of ticked) touched(row.id);
-    const opId = newId();
-    await port.dispatch({
-      opId,
+    for (const row of done) touched(row.id);
+    const change: Change = {
+      opId: newId(),
       kind: 'finishShopping',
-      items: ticked.map((r) => ({ id: r.id, chain: chainOf(r) })),
+      items: done.map((r) => ({ id: r.id, chain: chainOf(r) })),
       on: today,
-      actions: boughtActions(ticked, ingredients, today),
-    });
-    showBar({ message: tn('ui.list.doneBar', ticked.length), undo: opId });
+      actions: boughtActions(done, ingredients, today),
+    };
+    if (await store('finish', change, tn('ui.list.doneBar', done.length))) setFinished((n) => n + 1);
   };
 
   const row = (item: ListItem) => (
@@ -158,15 +200,14 @@ export function ListScreen() {
       item={item}
       ingredient={ingredientOf(item)}
       freeze={freeze.has(item.id)}
-      inTrolley={isAway(item)}
+      inTrolley={away.has(item.id)}
       onTick={(checked) => tick(item, checked ? item.packs : null)}
       onMore={() => {
         // The bar of the step before would take the room of the sheet.
-        settle(true);
         hideBar();
         setMore(item.id);
       }}
-      onTake={item.list === 'stockUp' && item.source === 'plan' ? () => void takeAlong(item) : undefined}
+      onTake={item.list === 'stockUp' && item.source === 'plan' ? () => takeAlong(item) : undefined}
     />
   );
 
@@ -199,12 +240,11 @@ export function ListScreen() {
       actions={
         <>
           <div role="status">
-            {waiting > 0 && <Button onClick={show}>{tn('ui.list.waiting', waiting)}</Button>}
+            {changes > 0 && <Button onClick={showAll}>{tn('ui.list.waiting', changes)}</Button>}
           </div>
-          <div className={styles.actions}>
+          <div ref={buttons} className={styles.actions}>
             <Button
               onClick={() => {
-                settle(true);
                 hideBar();
                 setAdding(true);
               }}
@@ -244,7 +284,7 @@ export function ListScreen() {
             action={<LinkButton to="/week">{t('ui.list.plan')}</LinkButton>}
           />
         ))}
-      <div ref={area} className={styles.group}>
+      <div className={styles.group}>
         {!empty && here.length === 0 && current === 'week' && (
           <p className={styles.note}>{t(trolley.length ? 'ui.list.allTaken' : 'ui.list.empty')}</p>
         )}
@@ -267,19 +307,21 @@ export function ListScreen() {
           <section className={styles.group}>
             <h2 className={styles.trolley}>
               <Button aria-expanded={trolleyOpen} onClick={() => setTrolleyOpen(!trolleyOpen)}>
-                {t('ui.list.trolley', { n: inCart.length })}
+                {t('ui.list.trolley', { n: inCart.filter((r) => r.checked).length })}
                 <span aria-hidden="true">{trolleyOpen ? '▴' : '▾'}</span>
               </Button>
             </h2>
-            {trolleyOpen && <Rows label={t('ui.list.trolley', { n: inCart.length })}>{inCart.map(row)}</Rows>}
+            {trolleyOpen && <Rows label={t('ui.list.inTrolley')}>{inCart.map(row)}</Rows>}
           </section>
         )}
+        {/* Where the bar comes up, so that it covers no row at the end of the list. */}
+        {!empty && <div className={styles.end} />}
       </div>
 
       <AddSheet
         open={adding}
         onClose={() => setAdding(false)}
-        onAdd={(text) => void save([manual({ text })], [], t('ui.list.added', { name: text }))}
+        onAdd={(text) => save([manual({ text })], [], t('ui.list.added', { name: text }))}
       />
       {opened && (
         <RowSheet

@@ -58,6 +58,8 @@ export interface Size {
   /** How many pieces a pack holds, if the label says so. */
   pieces?: number;
   container?: Container;
+  /** Sold as a bunch in two sizes: only the weight tells them apart. */
+  weighed?: true;
   drained?: true;
   /** For what is sold by volume. */
   ml?: number;
@@ -89,6 +91,8 @@ export function sizeOf(ingredient: Ingredient, grams: number): Size {
   else if (ingredient.id === 'egg' && piece) size.pieces = Math.max(1, Math.round(grams / piece));
   const container = (CONTAINERS as Record<string, Container>)[label.split(/[, ]/)[0]!];
   if (container) size.container = container;
+  if (container === 'bunch' && ingredient.packs.filter((p) => p.label === label).length > 1)
+    size.weighed = true;
   if (label.includes('abgetropft')) size.drained = true;
   const volume = /(\d+(?:,\d+)?)\s*(ml|l)\b/.exec(label);
   if (volume) size.ml = Number(volume[1]!.replace(',', '.')) * (volume[2] === 'l' ? 1000 : 1);
