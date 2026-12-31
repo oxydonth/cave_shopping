@@ -26,9 +26,14 @@ import { parseBase, resolvePack } from './pack.ts';
 import { addDays } from '../../src/domain/dates.ts';
 
 const CHAIN = 'kaufland';
+const MOST_PRICE = 20; // characters of a price as text
+// the real pages have some 1000 entries, their lists some 600
+const MOST_ENTRIES = 5_000;
+const MOST_LISTED = 20_000;
 
 interface Entry {
   data: Json;
+  read: string; // the fields that a repeat must not change
   sections: string[];
   differs: boolean; // the page says two things about one offer
 }
@@ -158,19 +163,21 @@ function entries(html: string): { offers: Iterable<Entry>; emptyFood: number } {
 
   const byId = new Map<string, Entry>();
   let emptyFood = 0;
+  let count = 0;
   for (const cycle of list(offerData.cycles)) {
     for (const category of list(object(cycle).categories)) {
       const name = textOf(object(category).name);
       const items = list(object(category).offers);
       if (items.length === 0 && isFoodSection(CHAIN, name)) emptyFood++;
+      if ((count += items.length) > MOST_ENTRIES) throw new ReadError('noData');
       for (const item of items) {
         const offer = isObject(item) ? item : {};
         const key = textOf(offer.offerId) || `${textOf(offer.klNr)}|${textOf(offer.salesFrom)}`;
         const known = byId.get(key);
-        if (!known) byId.set(key, { data: offer, sections: [name], differs: false });
+        if (!known) byId.set(key, { data: offer, read: readFields(offer), sections: [name], differs: false });
         else {
           known.sections.push(name);
-          known.differs ||= READ.some((f) => JSON.stringify(known.data[f]) !== JSON.stringify(offer[f]));
+          known.differs ||= known.read !== readFields(offer);
         }
       }
     }
@@ -194,6 +201,7 @@ const READ = [
   'bbyMessage',
   'bonusbuy',
 ];
+const readFields = (offer: Json) => JSON.stringify(READ.map((field) => offer[field]));
 
 /** Article numbers with their days, or null where the list cannot be read. */
 function readList(text: string | null): Map<string, { from: string; to: string }[]> | null {
@@ -205,6 +213,7 @@ function readList(text: string | null): Map<string, { from: string; to: string }
     return null;
   }
   const found = new Map<string, { from: string; to: string }[]>();
+  if (Array.isArray(data) && data.length > MOST_LISTED) return null;
   for (const item of Array.isArray(data) ? data : []) {
     if (!isObject(item) || !textOf(item.klNr) || !isDate(item.dateFrom) || !isDate(item.dateTo)) continue;
     const days = found.get(textOf(item.klNr)) ?? [];
@@ -225,6 +234,7 @@ interface Price {
 // a crossed-out price of the shop itself is a plain number; "UVP" or anything else is not taken
 function plainCents(value: unknown): number | null {
   const text = textOf(value).trim();
+  if (text.length > MOST_PRICE) return null;
   return /^\d+(?:[.,]\d\d?)?$/.test(text) ? Math.round(Number(text.replace(',', '.')) * 100) : null;
 }
 
@@ -252,7 +262,11 @@ function priced(data: Json): { prices: Price[]; unreadCard: boolean } | 'unread'
   const prices: Price[] = [];
   if (price > 0) prices.push({ priceCents: price, usual, basePrice, condition: 'none', packCount: 1 });
   if (!hasCard) return { prices, unreadCard: false };
-  const read = /^(\d+[.,]\d\d) ?\*?$/.exec(textOf(card).trim());
+  const read = /^(\d+[.,]\d\d) ?\*?$/.exec(
+    textOf(card)
+      .trim()
+      .slice(0, MOST_PRICE + 1),
+  );
   const cardCents = read ? Math.round(Number(read[1]!.replace(',', '.')) * 100) : null;
   if (cardCents === null || (price > 0 && cardCents >= price)) return { prices, unreadCard: true };
   prices.push({
@@ -280,6 +294,7 @@ function dealCount(message: unknown, price: number): number | null {
 
 // undefined: none stated; null: stated in a way that is not read
 function drainedGrams(basePrice: string): number | null | undefined {
+  if (basePrice.length > 200) return null;
   if (!/abtropf/i.test(basePrice)) return undefined;
   const read = /Abtropfgewicht (\d+) ?g(?![\p{L}])/u.exec(basePrice);
   return read ? Number(read[1]) : null;

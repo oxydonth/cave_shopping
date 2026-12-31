@@ -84,9 +84,13 @@ export function parseData(text: string): unknown {
 
 const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 
+// no real field comes near it; more is cut off before a pattern runs over it
+const MOST_CHARS = 100_000;
+
 /** Entities decoded, line breaks as "\n", other control characters removed. */
 export function decodeText(value: unknown): string {
   return textOf(value)
+    .slice(0, MOST_CHARS)
     .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, name: string) => {
       if (name[0] !== '#') return NAMED[name.toLowerCase()] ?? whole;
       const code = Number(name[1]!.toLowerCase() === 'x' ? `0${name.slice(1)}` : name.slice(1));

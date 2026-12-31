@@ -194,6 +194,10 @@ const GROUPS: readonly (readonly Hint[])[] = [
 ];
 const groupOf = (id: Hint) => GROUPS.findIndex((group) => group.includes(id));
 
+// A longer text is not read: the real ones have some thousand characters at most.
+const MOST_TEXT = 10_000;
+const MOST_TITLE = 500;
+
 interface Entry {
   words: string[];
   exact: boolean;
@@ -229,7 +233,7 @@ function fits({ words, exact }: Entry, text: string[], at: number): boolean {
   return words.every((word, i) => {
     const there = text[at + i];
     // "schweinefleischfrei" is the opposite of what it starts with
-    if (there === undefined || /.{3}frei(?:e[mnrs]?)?$/.test(there)) return false;
+    if (there === undefined || (there.includes('frei') && /.{3}frei(?:e[mnrs]?)?$/.test(there))) return false;
     return exact && i === words.length - 1 ? there === word : there.startsWith(word);
   });
 }
@@ -275,6 +279,7 @@ export function findHints(texts: string[]): Hint[] {
   const found = new Set<Hint>();
   let withBones = false;
   for (const text of texts) {
+    if (text.length > MOST_TEXT) continue;
     const words = wordsOf(text);
     withBones ||= words.some((word, i) => word === 'mit' && words[i + 1] === 'knochen');
     for (let at = 0; at < words.length;) {
@@ -296,8 +301,8 @@ export function findHints(texts: string[]): Hint[] {
 }
 
 const NUMBER = String.raw`\d+(?:[.,]\d+)?`;
-const FAT = new RegExp(String.raw`(${NUMBER})\s*%\s*fett(?:gehalt)?(?![\p{L}])`, 'giu');
-const PERCENT = new RegExp(String.raw`(${NUMBER})\s*%`, 'gu');
+const FAT = new RegExp(String.raw`(?<!\d)(${NUMBER})\s*%\s*fett(?:gehalt)?(?![\p{L}])`, 'giu');
+const PERCENT = new RegExp(String.raw`(?<!\d)(${NUMBER})\s*%`, 'gu');
 const DRY_MATTER =
   /^[\s.,;:*([]*(?:i\.?\s*(?:d\.?\s*)?t(?:r(?![\p{L}])|\.)|i(?:n|m|\.)?\s*(?:der\s*|d\.\s*)?(?:tr\.|trockenmasse))/iu;
 // The only things that may follow "% Fett". Anything else may change what the number
@@ -317,19 +322,26 @@ const NOT_FAT_TITLE =
 const AFTER_TITLE_FAT = /^\s*(?:$|[,;.!)*|/(]|\d|(?:fett|gekühlt|länger haltbar|laktosefrei)(?![\p{L}]))/iu;
 const MOST_DAIRY_FAT = 45;
 
+// runs of white space as one, keeping the ends of lines
+const oneSpace = (text: string) => text.replace(/\s+/g, (run) => (/[\r\n\u2028]/.test(run) ? '\n' : ' '));
+// what stands shortly before a number; the patterns for it need no more
+const before = (text: string, at: number) => text.slice(Math.max(0, at - 60), at);
+
 const toNumber = (text: string) => Number(text.replace(',', '.'));
 const inBounds = (value: number) => (value >= 0.1 && value <= 100 ? value : undefined);
 
 /** The fat content in percent, only where the texts state exactly one. */
 export function readFat(title: string, texts: string[]): number | undefined {
-  const all = [title, ...texts].map((text) => text.normalize('NFKC'));
+  // a part of a text could say something else than the whole, so none of it is read
+  if (title.length > MOST_TITLE || texts.some((text) => text.length > MOST_TEXT)) return undefined;
+  const all = [title, ...texts].map((text) => oneSpace(text.normalize('NFKC')));
   const values = new Set<number>();
   let stated = false; // some "% Fett" stands there, usable or not
   for (const text of all) {
     for (const match of text.matchAll(FAT)) {
       stated = true;
       if (DRY_MATTER.test(text.slice(match.index + match[0].length))) continue;
-      if (NOT_ONE_VALUE.test(text.slice(0, match.index))) return undefined;
+      if (NOT_ONE_VALUE.test(before(text, match.index))) return undefined;
       if (!AFTER_FAT.test(text.slice(match.index + match[0].length))) return undefined;
       values.add(toNumber(match[1]!));
     }
@@ -357,9 +369,9 @@ function fromTitle(title: string): number | undefined {
   if (!DAIRY.test(title) || NOT_FAT_TITLE.test(title)) return undefined;
   const [match, second] = title.matchAll(PERCENT);
   if (!match || second) return undefined;
-  const before = title.slice(0, match.index);
+  const start = before(title, match.index);
   const rest = title.slice(match.index + match[0].length);
-  if (NOT_ONE_VALUE.test(before) || /–\s*$/.test(before)) return undefined;
+  if (NOT_ONE_VALUE.test(start) || /–\s*$/.test(start)) return undefined;
   if (DRY_MATTER.test(rest) || !AFTER_TITLE_FAT.test(rest)) return undefined;
   const value = toNumber(match[1]!);
   return value <= MOST_DAIRY_FAT ? inBounds(value) : undefined;

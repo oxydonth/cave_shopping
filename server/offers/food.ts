@@ -27,11 +27,12 @@ const NOT_FOOD = new RegExp(
 
 /** Whether a section of this name holds food by its name alone. */
 export const isFoodSection = (chain: string, name: string): boolean =>
-  (chain === 'kaufland' ? KAUFLAND_FOOD : ALDI_FOOD).test(name);
+  (chain === 'kaufland' ? KAUFLAND_FOOD : ALDI_FOOD).test(name.slice(0, 500));
 
 export function isFood(chain: string, sections: string[], item: FoodItem): boolean {
   const words =
     item.title
+      .slice(0, 500)
       .normalize('NFKC')
       .toLowerCase()
       .match(/\p{L}+/gu) ?? [];
@@ -41,7 +42,12 @@ export function isFood(chain: string, sections: string[], item: FoodItem): boole
     if (sections.some((name) => KAUFLAND_OTHER.test(name))) return false;
     // only in promotion or next-week sections: something weighed, poured or counted
     const unit = parsePack(item.packText)?.unit;
-    return unit === 'g' || unit === 'ml' || item.base !== null || /^je stück$/i.test(item.packText.trim());
+    return (
+      unit === 'g' ||
+      unit === 'ml' ||
+      item.base !== null ||
+      /^je stück$/i.test(item.packText.slice(0, 500).trim())
+    );
   }
   return sections.some((title) => ALDI_FOOD.test(title)) || item.base !== null;
 }

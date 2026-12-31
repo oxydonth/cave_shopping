@@ -24,6 +24,8 @@ import {
 import { resolvePack, type Base } from './pack.ts';
 
 const CHAIN = 'aldi-nord';
+// the real pages place some 300 products
+const MOST_PLACES = 5_000;
 
 interface Place {
   id: string;
@@ -45,9 +47,20 @@ export function readAldi(html: string, week: 'current' | 'next', today: DateStr)
 
   // a product can stand on several days; on one day it has one offer
   const sections = new Map<string, string[]>();
-  for (const { id, section } of places) sections.set(id, [...(sections.get(id) ?? []), section]);
+  for (const { id, section } of places) {
+    const known = sections.get(id);
+    if (known) known.push(section);
+    else sections.set(id, [section]);
+  }
+  // the texts of a product are read once, however often it is placed
+  const words = new Map<string, { hints: string[]; fat: number | undefined }>();
+  const days = new Set<string>();
 
   for (const place of places) {
+    // a second section of the same day gives the same offer
+    const key = JSON.stringify([place.id, place.start, place.end]);
+    if (days.has(key)) continue;
+    days.add(key);
     const data = products[place.id];
     // blocks name products that do not exist
     if (!isObject(data) || data.isRecall === true || data.isAvailable !== true) continue;
@@ -92,11 +105,16 @@ export function readAldi(html: string, week: 'current' | 'next', today: DateStr)
       base,
       ...(drained ? { drainedGrams: drained } : {}),
     });
-    const short = decodeText(data.shortDescription);
-    const long = decodeText(data.longDescription);
-    const hints = new Set(findHints([title, short, long, packText]));
-    if (data.isFreezing === true) hints.add('frozen');
-    const fat = readFat(title, [brand, short, long]);
+    let read = words.get(place.id);
+    if (!read) {
+      const short = decodeText(data.shortDescription);
+      const long = decodeText(data.longDescription);
+      const hints = new Set(findHints([title, short, long, packText]));
+      if (data.isFreezing === true) hints.add('frozen');
+      read = { hints: [...hints].sort(), fat: readFat(title, [brand, short, long]) };
+      words.set(place.id, read);
+    }
+    const { fat } = read;
     const articleNo = place.id;
     const offer = {
       id: offerId(CHAIN, articleNo, dates.from, 'none'),
@@ -110,7 +128,7 @@ export function readAldi(html: string, week: 'current' | 'next', today: DateStr)
       packCount: 1,
       packText,
       articleNo,
-      hints: [...hints].sort(),
+      hints: read.hints,
       ...(fat === undefined ? {} : { fatPercent: fat }),
       validFrom: dates.from,
       validTo: dates.to,
@@ -149,6 +167,7 @@ function entries(
       const { title, productIds } = object(block);
       const ids = (Array.isArray(productIds) ? productIds : []).map(textOf); // banners have none
       blocks.push({ title: textOf(title), ids });
+      if (places.length + ids.length > MOST_PLACES) throw new ReadError('noData');
       for (const id of ids) places.push({ id, section: textOf(title), start: first, end: last });
     }
   }
@@ -178,11 +197,14 @@ function usualCents(promotion: Json): number | null {
 // no such deal was seen; one that appears is not read, so it is not priced as a single pack
 function isDeal(labels: unknown): boolean {
   if (!isObject(labels)) return false;
-  return Object.values(labels).some((text) =>
-    /\d\s*(?:für|\+)\s*\d|gratis|nimm \d|kaufe|\bab \d+ (?:st|stück|packg|fl)|\bapp\b|\bkarte\b/i.test(
-      textOf(text),
-    ),
-  );
+  return Object.values(labels).some((value) => {
+    const text = textOf(value);
+    // too long to be a label as known: not understood
+    if (text.length > 200) return true;
+    return /\d\s*(?:für|\+)\s*\d|gratis|nimm \d|kaufe|\bab \d+ (?:st|stück|packg|fl)|\bapp\b|\bkarte\b/i.test(
+      text,
+    );
+  });
 }
 
 // null: drained, but not one weight in grams, such as "g, 550 g oder 615 g"

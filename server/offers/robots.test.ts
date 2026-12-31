@@ -39,6 +39,23 @@ describe('mayFetch', () => {
     expect(mayFetch('User-agent: *\nDisallow: /a%2Fb', '/a/b')).toBe(true);
   });
 
+  it.each<[string, string, boolean]>([
+    ['/a*c', '/abc', false],
+    ['/a*c', '/abXc/d', false],
+    ['/a*b*c', '/aXbXc', false],
+    ['/a*c*b', '/aXbXc', true],
+    ['/a*c$', '/acXc', false],
+    ['/a*c$', '/acXd', true],
+    ['/ab*ab$', '/ab', true],
+    ['/a**c', '/ac', false],
+    ['/a$', '/a', false],
+    ['/a$', '/ab', true],
+    ['/a*$', '/abc', false],
+    ['*c', '/abc', false],
+  ])('matches %s against %s', (rule, path, allowed) => {
+    expect(mayFetch(`User-agent: *\nDisallow: ${rule}`, path)).toBe(allowed);
+  });
+
   it('reads a dot as a dot', () => {
     expect(mayFetch('User-agent: *\nDisallow: /a.b', '/axb')).toBe(true);
   });

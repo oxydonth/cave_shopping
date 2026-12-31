@@ -74,8 +74,12 @@ function isRange(sign: string, first: number, second: number): boolean {
 const pack = (amount: number, unit: Pack['unit'], loose = false): Pack | null =>
   Number.isFinite(amount) && amount >= 1 ? { amount: Math.round(amount), unit, loose } : null;
 
+// A longer pack text or base price is not read; the real ones have some 50 characters.
+const MOST_TEXT = 200;
+
 /** The pack a text states, or null. Nothing is worked out from a price here. */
 export function parsePack(text: string): Pack | null {
+  if (text.length > MOST_TEXT) return null;
   const { rest, per, example } = split(text);
   if (/^(kg|kg-preis)$/i.test(rest)) return pack(1000, 'g', true);
   if (per && /^100 ?g$/i.test(rest)) return pack(100, 'g', true);
@@ -108,6 +112,7 @@ const BASE = new RegExp(
 
 /** "(1 kg = 5.98)" or "(1 l = 1.20 - 1.60)", in euros. */
 export function parseBase(text: string): Base | null {
+  if (text.length > MOST_TEXT) return null;
   const match = BASE.exec(tidy(text));
   if (!match) return null;
   const [, unit = '', first = '', second = first] = match;
@@ -140,6 +145,7 @@ const JAR_OR_TIN = /(?:glas|gläser|dosen?)(?![\p{L}])/iu;
  * where a base price of the same kind of unit agrees with it.
  */
 export function resolvePack(source: PackSource): PackResult {
+  if (source.text.length > MOST_TEXT) return { pack: null, compared: false, agreed: false };
   const result = anyPack(source);
   return JAR_OR_TIN.test(source.text) && !result.agreed ? { ...result, pack: null } : result;
 }
