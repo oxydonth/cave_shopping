@@ -23,7 +23,11 @@ export function openDatabase(config: pg.PoolConfig): Database {
   pool.on('connect', (client) => client.on('error', () => {}));
   return {
     async transaction(fn) {
-      const client = await pool.connect();
+      // A pool with no room fails without a code: it too is "not reached".
+      const client = await pool.connect().catch((error: Error & { code?: string }) => {
+        error.code ??= '08006';
+        throw error;
+      });
       let broken = false;
       try {
         await client.query('begin');

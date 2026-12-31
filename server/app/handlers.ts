@@ -2,7 +2,7 @@
 // in service.ts. Errors are thrown as they come; service.ts turns them into codes.
 import { createHash, randomBytes } from 'node:crypto';
 import type { Query } from './database.ts';
-import { nameOf, newPasswordOf, SALT_BYTES, type Derive } from './password.ts';
+import { nameOf, newPasswordOf, SALT_BYTES, type Derive, type Place } from './password.ts';
 import type { Notice } from './status.ts';
 
 export interface Session {
@@ -11,7 +11,7 @@ export interface Session {
 }
 
 export interface Call {
-  /** The JSON object that was sent; empty for GET. */
+  /** The JSON object that was sent; empty for GET, and once its fields are taken. */
   body: object;
   /** The network account, hashed with the server's key. */
   network: Buffer;
@@ -20,7 +20,8 @@ export interface Call {
   session: Session | null;
   /** One transaction that carries this request's session and network account. */
   run<T>(fn: (query: Query) => Promise<T>): Promise<T>;
-  derive: Derive;
+  /** A place among those whose password is being hashed; see `hashPlaces`. */
+  place(): Place;
   notices(): Notice[];
 }
 
@@ -91,11 +92,30 @@ function read<S extends Record<string, Check<unknown>>>(
   return Object.fromEntries(found) as { [K in keyof S]: ReturnType<S[K]> };
 }
 
+/** The named fields of the request, after which the rest of it is let go. */
+function take<S extends Record<string, Check<unknown>>>(call: Call, shape: S) {
+  const found = read(call.body, shape);
+  call.body = {};
+  return found;
+}
+
+/** Runs `fn` with a place to hash in, which is taken before anything is counted. */
+async function hashing(call: Call, fn: (derive: Derive) => Promise<Answer>): Promise<Answer> {
+  const place = call.place();
+  try {
+    return await fn(place.derive);
+  } finally {
+    place.release();
+  }
+}
+
 const orNull =
   <T>(check: Check<T>): Check<T | null> =>
   (value) =>
     value === null ? null : check(value);
 
+/** As many as the database takes in one call. */
+const MAX_ROWS = 4 * 500;
 const password = text(1000);
 const wipes = list(id, 1000);
 
@@ -108,36 +128,40 @@ const asPerson = <R>(call: Call, statement: string, params: unknown[]): Promise<
   });
 
 export const signIn: Handler = async (call) => {
-  const body = read(call.body, {
+  const body = take(call, {
     name: text(400),
     password,
     confirm: (value) => value !== undefined && flag(value),
   });
   const name = nameOf(body.name);
   if (name === null) throw new Refused(400, 'request');
-  // The try is counted before anything is compared.
-  const [start] = await call.run((query) =>
-    query<{ wait_s: number; salt: Uint8Array | null }>('select * from private.signin_start($1, $2)', [
-      name,
-      call.network,
-    ]),
-  );
-  if (start!.wait_s) return { body: { result: 'wait', waitSeconds: start!.wait_s } };
-  // An unknown name costs the same.
-  const key = await call.derive(body.password, start!.salt ?? randomBytes(SALT_BYTES));
-  const token = randomBytes(32);
-  const [finish] = await call.run((query) =>
-    query<{ r: string }>('select private.signin_finish($1, $2, $3, $4, $5, $6) as r', [
-      name,
-      call.network,
-      key,
-      sha256(token),
-      call.token,
-      body.confirm,
-    ]),
-  );
-  const result = { ok: 'ok', wrong: 'wrong', confirm: 'confirmPhone', other_phone: 'otherPhone' }[finish!.r];
-  return { body: { result }, ...(result === 'ok' ? { cookie: token } : {}) };
+  return hashing(call, async (derive) => {
+    // The try is counted before anything is compared.
+    const [start] = await call.run((query) =>
+      query<{ wait_s: number; salt: Uint8Array | null }>('select * from private.signin_start($1, $2)', [
+        name,
+        call.network,
+      ]),
+    );
+    if (start!.wait_s) return { body: { result: 'wait', waitSeconds: start!.wait_s } };
+    // An unknown name costs the same.
+    const key = await derive(body.password, start!.salt ?? randomBytes(SALT_BYTES));
+    const token = randomBytes(32);
+    const [finish] = await call.run((query) =>
+      query<{ r: string }>('select private.signin_finish($1, $2, $3, $4, $5, $6) as r', [
+        name,
+        call.network,
+        key,
+        sha256(token),
+        call.token,
+        body.confirm,
+      ]),
+    );
+    const result = { ok: 'ok', wrong: 'wrong', confirm: 'confirmPhone', other_phone: 'otherPhone' }[
+      finish!.r
+    ];
+    return { body: { result }, ...(result === 'ok' ? { cookie: token } : {}) };
+  });
 };
 
 export const signOut: Handler = async (call) => {
@@ -146,56 +170,60 @@ export const signOut: Handler = async (call) => {
 };
 
 /** Counts the try and hashes the password; a pause is the answer instead. */
-async function typed(call: Call, current: string): Promise<Buffer | Answer> {
+async function typed(call: Call, derive: Derive, current: string): Promise<Buffer | Answer> {
   const [start] = await call.run((query) =>
     query<{ wait_s: number; salt: Uint8Array | null }>('select * from private.password_start()'),
   );
   if (!start) throw new Refused(401, 'signed_out');
   if (start.wait_s) return { body: { result: 'wait', waitSeconds: start.wait_s } };
-  return call.derive(current, start.salt!);
+  return derive(current, start.salt!);
 }
 
 export const changePassword: Handler = async (call) => {
-  const body = read(call.body, { current: password, next: password });
+  const body = take(call, { current: password, next: password });
   const next = newPasswordOf(body.next);
   if (next === null) throw new Refused(400, 'request');
-  const key = await typed(call, body.current);
-  if (!Buffer.isBuffer(key)) return key;
-  const salt = randomBytes(SALT_BYTES);
-  const nextKey = await call.derive(next, salt);
-  const token = randomBytes(32);
-  const [made] = await call.run((query) =>
-    query<{ r: boolean }>('select private.password_change($1, $2, $3, $4) as r', [
-      key,
-      salt,
-      sha256(nextKey),
-      sha256(token),
-    ]),
-  );
-  return made!.r ? { body: { result: 'ok' }, cookie: token } : { body: { result: 'wrong' } };
+  return hashing(call, async (derive) => {
+    const key = await typed(call, derive, body.current);
+    if (!Buffer.isBuffer(key)) return key;
+    const salt = randomBytes(SALT_BYTES);
+    const nextKey = await derive(next, salt);
+    const token = randomBytes(32);
+    const [made] = await call.run((query) =>
+      query<{ r: boolean }>('select private.password_change($1, $2, $3, $4) as r', [
+        key,
+        salt,
+        sha256(nextKey),
+        sha256(token),
+      ]),
+    );
+    return made!.r ? { body: { result: 'ok' }, cookie: token } : { body: { result: 'wrong' } };
+  });
 };
 
 /** Confirms the password and does `statement` in the same transaction. */
-async function confirmed(call: Call, current: string, statement: string, params: unknown[]): Promise<Answer> {
-  const key = await typed(call, current);
-  if (!Buffer.isBuffer(key)) return key;
-  const result = await call.run(async (query) => {
-    const [right] = await query<{ r: boolean }>('select private.password_confirm($1) as r', [key]);
-    if (!right!.r) return 'wrong';
-    await query('set local role authenticated');
-    const [made] = await query<{ r: boolean }>(statement, params);
-    return made!.r ? 'ok' : 'nothing';
+function confirmed(call: Call, current: string, statement: string, params: unknown[]): Promise<Answer> {
+  return hashing(call, async (derive) => {
+    const key = await typed(call, derive, current);
+    if (!Buffer.isBuffer(key)) return key;
+    const result = await call.run(async (query) => {
+      const [right] = await query<{ r: boolean }>('select private.password_confirm($1) as r', [key]);
+      if (!right!.r) return 'wrong';
+      await query('set local role authenticated');
+      const [made] = await query<{ r: boolean }>(statement, params);
+      return made!.r ? 'ok' : 'nothing';
+    });
+    return { body: { result } };
   });
-  return { body: { result } };
 }
 
 export const wipe: Handler = async (call) => {
-  const body = read(call.body, { password });
+  const body = take(call, { password });
   return confirmed(call, body.password, 'select private.wipe_household() as r', []);
 };
 
 export const settleWipe: Handler = async (call) => {
-  const body = read(call.body, { password, wipes: list(id, 100), keepDeleted: flag });
+  const body = take(call, { password, wipes: list(id, 100), keepDeleted: flag });
   return confirmed(call, body.password, 'select private.settle_wipe($1, $2) as r', [
     body.wipes,
     body.keepDeleted,
@@ -207,14 +235,14 @@ export const me: Handler = async (call) => ({
 });
 
 export const claim: Handler = async (call) => {
-  const body = read(call.body, { personId: id });
+  const body = take(call, { personId: id });
   return {
     body: { claimed: await asPerson<boolean>(call, 'select private.claim_person($1) as r', [body.personId]) },
   };
 };
 
 export const share: Handler = async (call) => {
-  const body = read(call.body, { table: text(60), on: flag });
+  const body = take(call, { table: text(60), on: flag });
   return {
     body: {
       done: await asPerson<boolean>(call, 'select private.set_share($1, $2) as r', [body.table, body.on]),
@@ -223,7 +251,7 @@ export const share: Handler = async (call) => {
 };
 
 export const pull: Handler = async (call) => {
-  const body = read(call.body, { since: count, epoch: orNull(id), client: count, wipes });
+  const body = take(call, { since: count, epoch: orNull(id), client: count, wipes });
   return {
     body: await asPerson<object>(call, 'select public.pull($1, $2, $3, $4) as r', [
       body.since,
@@ -235,10 +263,9 @@ export const pull: Handler = async (call) => {
 };
 
 export const push: Handler = async (call) => {
-  const body = read(call.body, { epoch: orNull(id), client: count, rows: list((row) => row), wipes });
-  // Written out again for the database, which limits their number and takes each
-  // row on its own. What it cannot store, a NUL or half a character, stays written
-  // as it was.
+  const body = take(call, { epoch: orNull(id), client: count, rows: list((row) => row, MAX_ROWS), wipes });
+  // Written out again for the database, which takes each row on its own. What it
+  // cannot store, a NUL or half a character, stays written as it was.
   return {
     body: await asPerson<object>(call, 'select public.push($1, $2, $3, $4) as r', [
       body.epoch,

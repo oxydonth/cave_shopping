@@ -1,0 +1,269 @@
+// privacy: sample-data
+// What keeps the small server standing: how much of a request is read and held,
+// how long it may take, a pool with no room, and the program's own end.
+import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { connect, createServer, type AddressInfo, type Server, type Socket } from 'node:net';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { openDatabase } from '../app/database.ts';
+import { appServer, LIMITS } from '../app/server.ts';
+import {
+  call,
+  closeServed,
+  open,
+  ORIGIN,
+  passwordOf,
+  phone,
+  prepareServed,
+  serve,
+  type Phone,
+  type Served,
+} from './served.ts';
+
+beforeAll(prepareServed, 60_000);
+afterEach(closeServed);
+
+const signIn = (s: Served, from: Phone, name = 'person-a') =>
+  call(s, from, '/api/signin', { body: { name, password: passwordOf(name), confirm: true } });
+
+async function signedIn(s: Served, name = 'person-a'): Promise<Phone> {
+  const made = phone(`login of ${name}`);
+  expect((await signIn(s, made, name)).body).toEqual({ result: 'ok' });
+  return made;
+}
+
+/** A request written by hand, so that its body can stay unfinished. */
+function unfinished(port: number, target: string, headers: string[], start = '') {
+  const socket = connect(port, '127.0.0.1');
+  const lines = [`POST ${target} HTTP/1.1`, 'host: test', ...headers, '', start];
+  let text = '';
+  socket.on('data', (chunk) => (text += chunk));
+  socket.on('error', () => {});
+  socket.write(lines.join('\r\n'));
+  const began = Date.now();
+  /** The first line of the answer and whether the server ended the connection. */
+  const ended = (within = 3_000) =>
+    new Promise<{ status: string; closed: boolean; after: number }>((resolve) => {
+      const done = (closed: boolean) => {
+        clearTimeout(timer);
+        resolve({ status: text.split('\r\n')[0]!, closed, after: Date.now() - began });
+      };
+      const timer = setTimeout(done, within, false);
+      socket.on('close', () => done(true));
+      if (socket.closed) done(true);
+    });
+  open.push(async () => void socket.destroy());
+  return { socket, ended };
+}
+
+const headersOf = (from: Phone, ...more: string[]) => [
+  `tailscale-user-login: ${from.login}`,
+  `origin: ${ORIGIN}`,
+  'content-type: application/json',
+  ...(from.cookie ? [`cookie: __Host-caveshop=${from.cookie}`] : []),
+  ...more,
+];
+
+const chunk = (text: string) => `${text.length.toString(16)}\r\n${text}\r\n`;
+
+const padded = (bytes: number) => ({
+  since: 0,
+  epoch: null,
+  client: 1,
+  wipes: [],
+  rows: [],
+  a: 'x'.repeat(bytes),
+});
+
+describe('how much is read', () => {
+  it('nothing before it is known who asks', async () => {
+    const s = await serve();
+    const nobody = { login: 'login of person-a', cookie: randomBytes(32).toString('base64url') };
+    for (const from of [phone(nobody.login), nobody]) {
+      const sent = unfinished(s.port, '/api/push', headersOf(from, 'content-length: 2000000'));
+      expect(await sent.ended()).toMatchObject({ status: 'HTTP/1.1 401 Unauthorized', closed: true });
+    }
+  });
+
+  it('little, but for the rows of someone signed in', async () => {
+    const s = await serve();
+    const from = await signedIn(s);
+    const status = async (target: string, body: object) => (await call(s, from, target, { body })).status;
+    expect(await status('/api/push', padded(100_000))).toBe(200);
+    expect(await status('/api/pull', padded(100_000))).toBe(413);
+    expect(await status('/api/signin', padded(17_000))).toBe(413);
+    expect(await status('/api/pull', padded(15_000))).toBe(200);
+  });
+
+  it('no body of so very many values that the heap would not hold it', async () => {
+    const s = await serve();
+    const from = await signedIn(s);
+    const raw = `{"epoch":null,"client":1,"wipes":[],"rows":[${'{},'.repeat(200_000)}{}]}`;
+    const reply = await call(s, from, '/api/push', { raw });
+    expect([reply.status, reply.body]).toEqual([413, { error: 'too_large' }]);
+  });
+
+  it('not on after the answer: the connection ends', async () => {
+    const s = await serve();
+    const from = phone('login of person-a');
+    const chunked = headersOf(from, 'transfer-encoding: chunked');
+    const long = unfinished(s.port, '/api/signin', chunked, chunk('x'.repeat(20_000)));
+    expect(await long.ended()).toMatchObject({ status: 'HTTP/1.1 413 Payload Too Large', closed: true });
+    const unknown = unfinished(s.port, '/api/nothing', chunked, chunk('x'));
+    expect(await unknown.ended()).toMatchObject({ status: 'HTTP/1.1 404 Not Found', closed: true });
+    const file = unfinished(s.port, '/somewhere', chunked, chunk('x'));
+    expect(await file.ended()).toMatchObject({ closed: true });
+  });
+
+  it('for only a few requests at once', async () => {
+    const s = await serve();
+    const from = phone('login of person-a');
+    const stall = () => unfinished(s.port, '/api/signin', headersOf(from, 'content-length: 100'));
+    const stalled = [stall(), stall(), stall(), stall()];
+    await expect.poll(async () => (await signIn(s, { ...from })).status).toBe(503);
+    expect((await signIn(s, phone('login of person-b'), 'person-b')).status).toBe(200);
+    for (const { socket } of stalled) socket.destroy();
+    await expect.poll(async () => (await signIn(s, { ...from })).status).toBe(200);
+  });
+
+  it('and for one large one of each network account', async () => {
+    const s = await serve();
+    const from = await signedIn(s);
+    const first = unfinished(s.port, '/api/push', headersOf(from, 'content-length: 100'));
+    const push = () => call(s, from, '/api/push', { body: padded(0) });
+    await expect.poll(async () => (await push()).body).toEqual({ error: 'busy' });
+    expect((await call(s, from, '/api/me')).status).toBe(200);
+    first.socket.destroy();
+    await expect.poll(async () => (await push()).status).toBe(200);
+  });
+});
+
+describe('how long a request may take', () => {
+  it('half a minute, and the headers less', async () => {
+    expect(LIMITS.requestTimeout).toBe(30_000);
+    expect(LIMITS.headersTimeout).toBeLessThanOrEqual(LIMITS.requestTimeout);
+    // The same at a twentieth of the times.
+    const limits = Object.fromEntries(Object.entries(LIMITS).map(([k, v]) => [k, v / 20])) as typeof LIMITS;
+    const server = appServer((request) => request.resume(), limits);
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    open.push(async () => {
+      server.closeAllConnections();
+      server.close();
+    });
+    const sent = unfinished((server.address() as AddressInfo).port, '/', ['content-length: 100']);
+    const end = await sent.ended(6_000);
+    expect(end.closed).toBe(true);
+    expect(end.after).toBeLessThan(2_500);
+  }, 10_000);
+});
+
+/** A server on a free port of this machine. */
+async function listening(handle: (socket: Socket) => void): Promise<number> {
+  const sockets = new Set<Socket>();
+  const server: Server = createServer((socket) => {
+    sockets.add(socket);
+    socket.on('error', () => {});
+    handle(socket);
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  open.push(async () => {
+    for (const socket of sockets) socket.destroy();
+    server.close();
+  });
+  return (server.address() as AddressInfo).port;
+}
+
+describe('a database with no room', () => {
+  it('is "not reached", also for who waits for a free connection', async () => {
+    // Takes the connection and says nothing.
+    const port = await listening(() => {});
+    const database = openDatabase({ host: '127.0.0.1', port, max: 1, connectionTimeoutMillis: 300 });
+    open.push(() => database.close());
+    const s = await serve({ database });
+    const replies = await Promise.all([signIn(s, phone('one')), signIn(s, phone('two'))]);
+    for (const reply of replies) {
+      expect([reply.status, reply.body]).toEqual([503, { error: 'unavailable' }]);
+    }
+  });
+});
+
+// The program ----------------------------------------------------------------------
+
+/** One message of PostgreSQL's protocol. */
+function message(type: string, ...parts: (Buffer | string)[]): Buffer {
+  const body = Buffer.concat(parts.map((part) => Buffer.from(part)));
+  const head = Buffer.alloc(5);
+  head.write(type);
+  head.writeUInt32BE(body.length + 4, 1);
+  return Buffer.concat([head, body]);
+}
+const number = (bytes: 2 | 4, value: number): Buffer => {
+  const made = Buffer.alloc(bytes);
+  made.writeUIntBE(value, 0, bytes);
+  return made;
+};
+
+/** Enough of a database for the check the service makes when it starts. */
+function pretend(said: (statement: string) => void) {
+  return (socket: Socket) => {
+    let started = false;
+    const ready = message('Z', 'I');
+    socket.on('data', (data) => {
+      if (!started) {
+        started = true;
+        socket.write(Buffer.concat([message('R', number(4, 0)), ready]));
+        return;
+      }
+      if (data[0] !== 'Q'.charCodeAt(0)) return void socket.end();
+      const statement = data.subarray(5, -1).toString();
+      const answer: Buffer[] = [];
+      if (statement.includes('has_database_privilege')) {
+        // One column "open" of type boolean, and the row "f".
+        const column = [number(4, 0), number(2, 0), number(4, 16), number(2, 1), number(4, 0), number(2, 0)];
+        answer.push(message('T', number(2, 1), 'open\0', ...column));
+        answer.push(message('D', number(2, 1), number(4, 1), 'f'));
+      }
+      socket.write(Buffer.concat([...answer, message('C', 'DONE\0'), ready]));
+      said(statement);
+    });
+  };
+}
+
+describe('the program', () => {
+  it('ends at once when told to, also with a connection to the database open', async () => {
+    let checked!: () => void;
+    const committed = new Promise<void>((done) => (checked = done));
+    const port = await listening(pretend((statement) => statement === 'commit' && checked()));
+    const root = mkdtempSync(path.join(tmpdir(), 'app-'));
+    open.push(async () => rmSync(root, { recursive: true, force: true }));
+    mkdirSync(path.join(root, 'app'));
+    writeFileSync(path.join(root, 'app/index.html'), '<!doctype html>');
+    writeFileSync(path.join(root, 'release.json'), JSON.stringify({ version: '0.0.0' }));
+    writeFileSync(path.join(root, 'headers.json'), JSON.stringify({ rules: [] }));
+    writeFileSync(path.join(root, 'key'), randomBytes(32).toString('hex'));
+    const program = spawn(process.execPath, [path.resolve('server/app/main.ts')], {
+      env: {
+        PATH: process.env.PATH,
+        APP_ROOT: root,
+        APP_SOCKET: path.join(root, 's'),
+        APP_ORIGIN: ORIGIN,
+        HEADER_KEY_FILE: path.join(root, 'key'),
+        DB_PASSWORD_FILE: path.join(root, 'none'),
+        PGHOST: '127.0.0.1',
+        PGPORT: String(port),
+        PGDATABASE: 'pretended',
+      },
+      stdio: 'ignore',
+    });
+    const ended = new Promise<number | null>((done) => program.on('exit', done));
+    open.push(async () => void program.kill('SIGKILL'));
+    await committed;
+    const told = Date.now();
+    program.kill('SIGTERM');
+    expect(await ended).toBe(0);
+    expect(Date.now() - told).toBeLessThan(4_000);
+  }, 30_000);
+});

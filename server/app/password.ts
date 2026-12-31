@@ -28,19 +28,31 @@ export const scryptKey: Derive = (password, salt) =>
 
 export class Busy extends Error {}
 
-/** One hash at a time and four waiting; the next one is turned away. */
-export function queued(derive: Derive = scryptKey): Derive {
+export interface Place {
+  derive: Derive;
+  release(): void;
+}
+
+/** Takes a place for `who`, or throws `Busy`. */
+export type Places = (who: string) => Place;
+
+/**
+ * One hash at a time and four waiting. A place is taken before a try is counted,
+ * so that being turned away costs nothing, and nobody holds two.
+ */
+export function hashPlaces(derive: Derive = scryptKey): Places {
   let last: Promise<unknown> = Promise.resolve();
-  let pending = 0;
-  return async (password, salt) => {
-    if (pending >= 5) throw new Busy();
-    pending++;
-    const turn = last.then(() => derive(password, salt));
-    last = turn.catch(() => {});
-    try {
-      return await turn;
-    } finally {
-      pending--;
-    }
+  const held = new Set<string>();
+  return (who) => {
+    if (held.has(who) || held.size >= 5) throw new Busy();
+    held.add(who);
+    return {
+      derive(password, salt) {
+        const turn = last.then(() => derive(password, salt));
+        last = turn.catch(() => {});
+        return turn;
+      },
+      release: () => void held.delete(who),
+    };
   };
 }

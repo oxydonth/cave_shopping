@@ -1,10 +1,10 @@
 // privacy: sample-data
 // The service over HTTP, as a phone reaches it: what every request must bring,
 // the cookie, sign-in, the routes, a full server, and what a failure says.
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createAccounts, resetAccount, unclaim } from '../accounts/accounts.ts';
-import { queued } from '../app/password.ts';
+import { hashPlaces, scryptKey } from '../app/password.ts';
 import { RULES, type Rules } from '../app/rules.ts';
 import type { Options } from '../app/service.ts';
 import { databaseFor } from './app-database.ts';
@@ -12,6 +12,7 @@ import { rows } from './harness.ts';
 import {
   call,
   closeServed,
+  KEY,
   open,
   ORIGIN,
   passwordOf,
@@ -108,10 +109,13 @@ async function strictAnswers(s: Served): Promise<void> {
     expect(found.headers['cache-control']).toBe('no-store');
     expect(Object.keys(found.headers).filter((name) => name.startsWith('access-control'))).toEqual([]);
   }
+  const old = { ...from };
   const out = await call(s, from, '/api/signout', { body: {} });
   expect(out.headers['set-cookie']).toEqual([
     '__Host-caveshop=; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=0',
   ]);
+  // Whoever still has the number gets nothing for it.
+  expect((await call(s, old, '/api/me')).status).toBe(401);
 }
 
 // Sign-in ------------------------------------------------------------------------
@@ -177,10 +181,12 @@ async function twelveAtOnce(s: Served): Promise<void> {
   const replies = await Promise.all(
     Array.from({ length: 12 }, () => signIn(s, phone('login of person-a'), 'person-a', 'a wrong guess')),
   );
-  const results = replies.map((r) => r.body.result);
-  expect(results.filter((r) => r === 'wrong')).toHaveLength(5);
-  expect(results.filter((r) => r === 'wait')).toHaveLength(7);
-  expect(s.hashed).toBe(5);
+  // One network account has one place: the others are turned away, uncounted.
+  const results = replies.map((r) => r.body.result ?? r.body.error);
+  const compared = results.filter((r) => r === 'wrong').length;
+  expect(compared).toBeLessThanOrEqual(5);
+  expect(results.filter((r) => r !== 'wrong' && r !== 'busy' && r !== 'wait')).toEqual([]);
+  expect(s.hashed).toBe(compared);
 }
 
 async function unknownNamesCostTheSame(s: Served): Promise<void> {
@@ -214,6 +220,29 @@ async function renewsTheCookie(s: Served): Promise<void> {
   expect((await call(s, from, '/api/me')).headers['set-cookie']).toEqual([
     expect.stringContaining(`__Host-caveshop=${from.cookie};`),
   ]);
+}
+
+// Who is told apart, and what stays -------------------------------------------------
+
+async function keyedNetworkAccounts(s: Served): Promise<void> {
+  await signedIn(s);
+  const [found] = await rows<{ network_hash: Uint8Array }>(
+    s.w.db,
+    "select network_hash from private.accounts where name = 'person-a'",
+  );
+  const keyed = createHmac('sha256', KEY).update('login of person-a').digest('hex');
+  expect(Buffer.from(found!.network_hash).toString('hex')).toBe(keyed);
+}
+
+async function claimsEndWithTheirCall(s: Served): Promise<void> {
+  const from = await signedIn(s);
+  expect((await call(s, from, '/api/me')).status).toBe(200);
+  const [left] = await s.database.transaction((query) =>
+    query<{ session: string | null; network: string | null }>(
+      "select current_setting('caveshop.session', true) as session, current_setting('caveshop.network', true) as network",
+    ),
+  );
+  expect([left!.session || '', left!.network || '']).toEqual(['', '']);
 }
 
 // The routes ---------------------------------------------------------------------
@@ -408,6 +437,8 @@ const CASES = {
   'a full server takes no entries': takesNothingWhenFull,
   'a failure says only its code, in the answer and in the log': saysOnlyCodes,
   'a database that allows temporary objects is refused': refusesAnOpenDatabase,
+  'network accounts are stored under the server key': keyedNetworkAccounts,
+  'nothing of a request stays on its connection': claimsEndWithTheirCall,
 };
 
 describe('the service', () => {
@@ -436,21 +467,97 @@ describe('the service', () => {
     expect([reply.status, reply.body]).toEqual([503, { error: 'unavailable' }]);
     expect(s.logs).toEqual(['/api/signin 503 ECONNREFUSED']);
   });
+});
 
-  it('turns the sixth waiting hash away', async () => {
-    let release!: () => void;
-    const held = new Promise<void>((done) => (release = done));
-    const derive = queued(async () => {
-      await held;
-      return Buffer.alloc(32);
-    });
-    const salt = Buffer.alloc(16);
-    const five = Array.from({ length: 5 }, () => derive('x', salt));
-    await expect(derive('x', salt)).rejects.toThrow();
-    release();
-    await Promise.all(five);
-    await expect(derive('x', salt)).resolves.toBeDefined();
+// Waiting for a hash --------------------------------------------------------------
+
+/** A service whose hashing waits until it is let go; `unlimited` takes the queue away. */
+async function held(unlimited = false) {
+  let release!: () => void;
+  const gate = new Promise<void>((done) => (release = done));
+  const derive = async (password: string, salt: Uint8Array) => {
+    await gate;
+    return scryptKey(password, salt);
+  };
+  const over: Partial<Options> = unlimited ? { places: () => ({ derive, release: () => {} }) } : { derive };
+  return { s: await serve(over), release };
+}
+
+const soon = <T>(reply: Promise<T>): Promise<T | 'still waiting'> =>
+  Promise.race([reply, new Promise<'still waiting'>((done) => setTimeout(done, 2 * 1000, 'still waiting'))]);
+
+async function counted(s: Served, n: number): Promise<void> {
+  await expect.poll(() => attempts(s), { timeout: 5_000 }).toBe(n);
+}
+
+async function fiveWaitAtMost(unlimited = false): Promise<void> {
+  const { s, release } = await held(unlimited);
+  const waiting = [];
+  for (let i = 0; i < 5; i++) {
+    waiting.push(signIn(s, phone(`login ${i}`), `invented ${i}`, 'a wrong guess'));
+    await counted(s, i + 1);
+  }
+  const sixth = signIn(s, phone('login of person-a'), 'person-a');
+  const reply = await soon(sixth);
+  // It was not counted.
+  expect(await attempts(s)).toBe(5);
+  release();
+  await Promise.all([...waiting, sixth]);
+  expect(reply).toMatchObject({ status: 503, body: { error: 'busy' } });
+  // It gets in as soon as there is room.
+  await signedIn(s);
+}
+
+async function onePlaceForEach(unlimited = false): Promise<void> {
+  const { s, release } = await held(unlimited);
+  const other = 'login of another';
+  const first = signIn(s, phone(other), 'invented', 'a wrong guess');
+  await counted(s, 1);
+  // Names invented by the same network account find no room, and count for nothing.
+  const more = [];
+  for (let i = 0; i < 3; i++)
+    more.push(await soon(signIn(s, phone(other), `invented ${i}`, 'a wrong guess')));
+  const owner = signIn(s, phone('login of person-a'), 'person-a');
+  release();
+  await first;
+  expect((await owner).body).toEqual({ result: 'ok' });
+  for (const reply of more) expect(reply).toMatchObject({ status: 503, body: { error: 'busy' } });
+  expect(await attempts(s)).toBe(1);
+}
+
+async function busyIsNoTry(s: Served, from: Phone, release: () => void): Promise<void> {
+  const holding = signIn(s, phone(from.login), 'person-a', 'a wrong guess');
+  await counted(s, 1);
+  for (let i = 0; i < 6; i++) {
+    expect((await signIn(s, phone(from.login), 'person-a')).body).toEqual({ error: 'busy' });
+  }
+  release();
+  await holding;
+  expect((await signIn(s, from, 'person-a')).body).toEqual({ result: 'ok' });
+}
+
+describe('the places in the hash queue', () => {
+  it('are five', () => fiveWaitAtMost(), 60_000);
+  it('are one for each network account', () => onePlaceForEach(), 60_000);
+
+  it('cost no try when there is none', async () => {
+    const { s, release } = await held();
+    await busyIsNoTry(s, phone('login of person-a'), release);
+  }, 60_000);
+
+  it('are taken and freed', () => {
+    const places = hashPlaces();
+    const taken = ['a', 'b', 'c', 'd', 'e'].map((who) => places(who));
+    expect(() => places('f')).toThrow();
+    taken[0]!.release();
+    expect(() => places('b')).toThrow();
+    places('f').release();
   });
+
+  it('are missed where there is no limit', async () => {
+    await expect(fiveWaitAtMost(true)).rejects.toThrow();
+    await expect(onePlaceForEach(true)).rejects.toThrow();
+  }, 60_000);
 });
 
 const rules = (over: Partial<Rules>): Partial<Options> => ({ rules: over });
@@ -465,6 +572,17 @@ const blind: Wrap = (database) => ({
       ),
     ),
 });
+
+/** A service that runs one statement in place of another. */
+const rewritten =
+  (old: string, made: string): Wrap =>
+  (database) => ({
+    close: () => database.close(),
+    transaction: (fn) =>
+      database.transaction((query) =>
+        fn((statement, params) => query(statement.replaceAll(old, made), params)),
+      ),
+  });
 
 /** what, which check must fail, how the service is broken for it */
 const BROKEN: [string, keyof typeof CASES, Partial<Options>, Wrap?][] = [
@@ -493,6 +611,23 @@ const BROKEN: [string, keyof typeof CASES, Partial<Options>, Wrap?][] = [
     'a CORS header',
     'the cookie is strict, nothing is stored or shared with other pages',
     rules({ headers: { ...RULES.headers, 'Access-Control-Allow-Origin': '*' } }),
+  ],
+  [
+    'a sign-out that keeps the session',
+    'the cookie is strict, nothing is stored or shared with other pages',
+    {},
+    rewritten('select private.signout()', 'select 1'),
+  ],
+  [
+    'network accounts hashed without the key',
+    'network accounts are stored under the server key',
+    rules({ network: (_, login) => createHash('sha256').update(login).digest() }),
+  ],
+  [
+    'claims set for the whole connection',
+    'nothing of a request stays on its connection',
+    {},
+    rewritten(', true)', ', false)'),
   ],
 ];
 

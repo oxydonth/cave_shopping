@@ -1,10 +1,11 @@
 // privacy: sample-data
 // The service on 127.0.0.1 over a test database, and requests as a phone sends them.
 import { createHash, randomBytes } from 'node:crypto';
-import { createServer, request, type IncomingHttpHeaders, type OutgoingHttpHeaders } from 'node:http';
+import { request, type IncomingHttpHeaders, type OutgoingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Database } from '../app/database.ts';
 import { scryptKey } from '../app/password.ts';
+import { appServer } from '../app/server.ts';
 import { createService, type Options } from '../app/service.ts';
 import type { Status } from '../app/status.ts';
 import { databaseFor } from './app-database.ts';
@@ -12,7 +13,7 @@ import { asOwner } from './harness.ts';
 import { prepare, world, type Prepared, type World } from './world.ts';
 
 export const ORIGIN = 'https://app.example.test';
-const KEY = randomBytes(32);
+export const KEY = randomBytes(32);
 
 /** Assembled, never written down. */
 export const passwordOf = (name: string) => ['a', 'password', 'for', name].join(' ');
@@ -44,6 +45,8 @@ export interface Served {
   hashed: number;
   unsafe: number;
   status: Status;
+  /** The service's own way into the database. */
+  database: Database;
   /** As after a restart: nothing kept in memory, the same database. */
   restart(): Promise<void>;
   /** Ends the service and its connections; `restart` begins again. */
@@ -76,9 +79,11 @@ export async function serve(
       await running?.();
       running = null;
     },
+    database: undefined as unknown as Database,
     restart: async () => {
       await served.stop();
       const database = wrap(await databaseFor(served.w.db, 'caveshop_app'));
+      served.database = database;
       const service = createService({
         database,
         origin: ORIGIN,
@@ -93,7 +98,7 @@ export async function serve(
         files: (_, response) => void response.writeHead(404).end('file'),
         ...over,
       });
-      const server = createServer(service.handle);
+      const server = appServer(service.handle);
       await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
       served.port = (server.address() as AddressInfo).port;
       running = async () => {

@@ -23,6 +23,8 @@ export interface ApiRoute {
   open?: true;
   /** Refused while the server is full. */
   stores?: true;
+  /** Takes many rows: read only with a session, and longer than the others. */
+  large?: true;
 }
 
 export const API: ApiRoute[] = [
@@ -33,7 +35,7 @@ export const API: ApiRoute[] = [
   { method: 'POST', path: '/api/claim', handle: claim },
   { method: 'POST', path: '/api/share', handle: share },
   { method: 'POST', path: '/api/pull', handle: pull },
-  { method: 'POST', path: '/api/push', handle: push, stores: true },
+  { method: 'POST', path: '/api/push', handle: push, stores: true, large: true },
   { method: 'POST', path: '/api/wipe', handle: wipe },
   { method: 'POST', path: '/api/settle-wipe', handle: settleWipe },
 ];

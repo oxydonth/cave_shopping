@@ -1,11 +1,11 @@
 // The service: the app's files, /config.json and /api/, on a Unix socket only.
 import { chmodSync, lstatSync, readFileSync, unlinkSync } from 'node:fs';
-import { createServer } from 'node:http';
 import { connect } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createStaticHandler, listFiles, readRules } from '../../tools/build/static.ts';
 import { openDatabase } from './database.ts';
+import { appServer } from './server.ts';
 import { createService } from './service.ts';
 import { statusReader } from './status.ts';
 
@@ -27,8 +27,9 @@ const key = secret(process.env.HEADER_KEY_FILE ?? '/run/secrets/header_key');
 const password = secret(process.env.DB_PASSWORD_FILE ?? '/run/secrets/db_app');
 const rules = readRules(path.join(root, 'headers.json'));
 
+const database = openDatabase({ user: 'caveshop_app', ...(password ? { password } : {}) });
 const service = createService({
-  database: openDatabase({ user: 'caveshop_app', ...(password ? { password } : {}) }),
+  database,
   origin: process.env.APP_ORIGIN ?? '',
   key: key === null ? null : Buffer.from(key),
   status: statusReader(process.env.STATUS_FILE),
@@ -45,8 +46,7 @@ const service = createService({
   }),
 });
 
-const server = createServer(service.handle);
-server.requestTimeout = 30_000;
+const server = appServer(service.handle);
 
 /** Whether a server listens there. Only a refused connection means that none does. */
 function answers(file: string): Promise<boolean> {
@@ -93,4 +93,6 @@ server.listen(socket, () => {
 process.on('SIGTERM', () => {
   server.close();
   server.closeAllConnections();
+  // An open connection to the database would keep the program running.
+  database.close().catch(() => {});
 });

@@ -1,16 +1,16 @@
 // The service in front of the database: the checks every request of /api/ passes,
 // in the order of WP-5 section 6, and the app's files beside them.
-import { createHash, createHmac } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { headersFor, requestPath, send, type HeaderRule } from '../../tools/build/static.ts';
+import { bodyOf, LARGE_BODY, room, SMALL_BODY, tooManyValues } from './body.ts';
 import type { Database, Query } from './database.ts';
 import { Refused, type Call, type Session } from './handlers.ts';
-import { Busy, queued, type Derive } from './password.ts';
+import { Busy, hashPlaces, type Derive, type Places } from './password.ts';
 import { API, OUTSIDE } from './routes.ts';
 import { COOKIE, RULES, type Rules } from './rules.ts';
 import type { Status } from './status.ts';
 
-const MAX_BODY = 2 * 1024 * 1024;
 const SESSION_SECONDS = 180 * 86_400;
 
 export interface Options {
@@ -26,27 +26,11 @@ export interface Options {
   unsafe: () => void;
   headers?: HeaderRule[];
   derive?: Derive;
+  /** Replaced by the tests, which break it on purpose. */
+  places?: Places;
   rules?: Partial<Rules>;
   /** Everything outside /api/. */
   files: (request: IncomingMessage, response: ServerResponse) => void;
-}
-
-/** The body, or null if it is longer than allowed. */
-function bodyOf(request: IncomingMessage): Promise<Buffer | null> {
-  return new Promise((resolve, reject) => {
-    const parts: Buffer[] = [];
-    let size = 0;
-    request.on('data', (part: Buffer) => {
-      size += part.length;
-      if (size <= MAX_BODY) parts.push(part);
-      else {
-        parts.length = 0;
-        resolve(null);
-      }
-    });
-    request.on('end', () => resolve(Buffer.concat(parts)));
-    request.on('error', reject);
-  });
 }
 
 function objectIn(body: Buffer): object {
@@ -78,7 +62,10 @@ function refusalOf(error: unknown): { status: number; code: string; state?: stri
 export function createService(options: Options) {
   const { database, key, log } = options;
   const rules = { ...RULES, ...options.rules };
-  const derive = queued(options.derive);
+  const places = options.places ?? hashPlaces(options.derive);
+  // Small bodies need little room; a phone sends its rows one call at a time.
+  const smallRoom = room(32, 4);
+  const largeRoom = room(2, 1);
   const headers = options.headers ?? [];
   let safe = false;
 
@@ -98,26 +85,30 @@ export function createService(options: Options) {
   const cookie = (value: string, seconds: number) =>
     `${COOKIE}=${value}; ${rules.cookieAttributes}; Max-Age=${seconds}`;
 
-  async function answer(request: IncomingMessage, path: string) {
+  /** The JSON object that was sent, read only as far as this route allows. */
+  async function received(request: IncomingMessage, large: boolean): Promise<object> {
+    const sent = await bodyOf(request, large ? LARGE_BODY : SMALL_BODY);
+    if (sent === null || tooManyValues(sent)) throw new Refused(413, 'too_large');
+    return objectIn(sent);
+  }
+
+  /** Every check that needs no body comes first. `done` frees what was taken. */
+  async function answer(request: IncomingMessage, path: string, done: (() => void)[]) {
     const route = API.find((r) => r.method === request.method && r.path === path);
     if (!route) throw new Refused(404, 'unknown');
     const login = rules.login(request);
     if (login === null) throw new Refused(403, 'network');
-    let body: object = {};
     if (route.method === 'POST') {
       if (!rules.ownPage(request, options.origin)) throw new Refused(403, 'origin');
       const type = request.headers['content-type']?.split(';')[0]!.trim().toLowerCase();
       if (type !== 'application/json') throw new Refused(400, 'request');
-      const sent = await bodyOf(request);
-      if (sent === null) throw new Refused(413, 'too_large');
-      body = objectIn(sent);
     }
     const number = rules.cookie(request);
     if (number === undefined) throw new Refused(400, 'request');
     if (route.stores && options.status().full) throw new Refused(507, 'full');
     if (key === null || !(await check())) throw new Refused(503, 'unavailable');
 
-    const network = createHmac('sha256', key).update(login).digest();
+    const network = rules.network(key, login);
     const token =
       number === null ? null : createHash('sha256').update(Buffer.from(number, 'base64url')).digest();
     const run = <T>(fn: (query: Query) => Promise<T>): Promise<T> =>
@@ -142,13 +133,14 @@ export function createService(options: Options) {
       renewed = found.renewed;
     }
 
+    if (route.method === 'POST') done.push((route.large ? largeRoom : smallRoom)(login));
     const call: Call = {
-      body,
+      body: route.method === 'POST' ? await received(request, route.large === true) : {},
       network,
       token,
       session,
       run,
-      derive,
+      place: () => places(network.toString('hex')),
       notices: () => options.status().notices,
     };
     const made = await route.handle(call);
@@ -166,17 +158,25 @@ export function createService(options: Options) {
 
   async function api(request: IncomingMessage, response: ServerResponse, path: string): Promise<void> {
     const common = { ...headersFor(headers, path), ...rules.headers };
+    const done: (() => void)[] = [];
+    // A body that has not all arrived is not waited for: the connection ends.
+    const close = () => {
+      if (request.complete) request.resume();
+      else response.setHeader('Connection', 'close');
+    };
     try {
-      const made = await answer(request, path);
+      const made = await answer(request, path, done);
       if (made.set !== null) response.setHeader('Set-Cookie', made.set);
+      close();
       send(response, made.status, common, JSON.stringify(made.body));
     } catch (error) {
       const { status, code, state } = refusalOf(error);
       const known = API.some((r) => r.path === path) ? path : 'unknown';
       log(`${known} ${status}${state ? ` ${state}` : ''}`);
-      // Whatever was not read of the body is thrown away.
-      request.resume();
+      close();
       send(response, status, common, JSON.stringify({ error: code }));
+    } finally {
+      for (const free of done) free();
     }
   }
 
@@ -188,6 +188,8 @@ export function createService(options: Options) {
         void api(request, response, path);
         return;
       }
+      // Nothing outside /api/ takes a body.
+      if (request.method !== 'GET' && request.method !== 'HEAD') response.shouldKeepAlive = false;
       const outside = OUTSIDE.find((r) => r.path === path);
       (outside?.handle ?? options.files)(request, response);
     },
