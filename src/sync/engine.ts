@@ -310,7 +310,8 @@ export async function createEngine(options: EngineOptions) {
 
   async function pull(): Promise<Head> {
     const found: WireRow[] = [];
-    let since = meta().cursor;
+    const start = meta().cursor;
+    let since = start;
     let head: Pulled;
     do {
       const reply = await call('/api/pull', { since, ...known() });
@@ -342,7 +343,8 @@ export async function createEngine(options: EngineOptions) {
         draft.put({ table, row: merged, dirty, unsent: dirty ? local.unsent : [] }, false);
       }
       erase(draft);
-      draft.meta({ cursor: since });
+      // Set back meanwhile, for weight that is kept here again: that stays.
+      if (meta().cursor === start) draft.meta({ cursor: since });
     });
     arrived(changed);
     return head;
@@ -352,13 +354,13 @@ export async function createEngine(options: EngineOptions) {
 
   /** Stamps the server would change are moved first, with the undo steps' own. */
   async function settleTime(serverNow: number) {
-    const dirty = [...contents.records.values()].filter((r) => r.dirty);
-    const moved = moveBack(
-      dirty.map((r) => r.row),
-      serverNow,
-    );
-    if (moved.every((row, i) => row === dirty[i]!.row)) return;
     await write((draft) => {
+      // Read here, not before: an edit made meanwhile must not be written over.
+      const dirty = [...contents.records.values()].filter((r) => r.dirty);
+      const moved = moveBack(
+        dirty.map((r) => r.row),
+        serverNow,
+      );
       const steps = contents.undo.map((step) => ({ ...step, changes: [...step.changes] }));
       const touched = new Set<number>();
       moved.forEach((row, i) => {
@@ -628,13 +630,15 @@ export async function createEngine(options: EngineOptions) {
 
     /** After a sign-in. False: the phone holds another account's entries. */
     async signedIn(name: string): Promise<boolean> {
-      const identity = meta().identity;
-      if (identity && identity.name !== name) return false;
-      await write((draft) =>
-        draft.meta({ account: 'in', identity: identity ?? { name, householdId: null, personId: null } }),
-      );
+      let taken = false;
+      await write((draft) => {
+        const identity = meta().identity;
+        taken = identity !== null && identity.name !== name;
+        if (taken) return;
+        draft.meta({ account: 'in', identity: identity ?? { name, householdId: null, personId: null } });
+      });
       refresh();
-      return true;
+      return !taken;
     },
 
     /** After signing out or erasing: nothing of the account stays. */

@@ -48,6 +48,8 @@ interface Device {
   during: ((path: string) => Promise<void>) | null;
   /** Answers a request with this status in the server's place. */
   refuse: ((path: string, body?: object) => number | null) | null;
+  /** Runs just before something is stored, so that what it stores comes first. */
+  changing: (() => void) | null;
   /** Every request made. */
   calls: { path: string; body?: object }[];
   /** The release the app is started as. */
@@ -76,6 +78,11 @@ async function device(s: Served, name = 'person-a', over: Partial<EngineOptions>
   };
   const begin = async () => {
     d.store = await openStore(newDevice, database);
+    const change = d.store.change;
+    d.store.change = (fn) => {
+      d.changing?.();
+      return change(fn);
+    };
     const now = () => Date.now() + d.skew;
     d.engine = await createEngine({ store: d.store, send, now, release: d.release, ...over });
   };
@@ -86,6 +93,7 @@ async function device(s: Served, name = 'person-a', over: Partial<EngineOptions>
     lose: null,
     during: null,
     refuse: null,
+    changing: null,
     calls: [],
     restart: async () => {
       d.engine.close();
@@ -435,6 +443,68 @@ describe('a phone whose clock is wrong', () => {
     await b.engine.sync();
     await settle(a, b);
     expect(row(a, 'pots', id)!.name).toBe('from b, later');
+  });
+});
+
+// Read, wait, write ----------------------------------------------------------------------
+
+describe('what is done while a sync is under way', () => {
+  it('keeps an edit made just before anything is stored, with the clock ahead', async () => {
+    const s = await serve();
+    const [a, b] = await pair(s);
+    let at = 0;
+    // Once for every time the sync stores something.
+    for (; at < 20; at++) {
+      const id = newId();
+      a.online = false;
+      a.skew = (at + 1) * 600_000;
+      await edit(a, (tx) => void tx.put('pots', id, { name: 'first' }));
+      a.online = true;
+      let count = 0;
+      let made: Promise<void> | null = null;
+      a.changing = () => {
+        if (count++ !== at) return;
+        a.changing = null;
+        made = edit(a, (tx) => void tx.put('pots', id, { name: `at ${at}` }));
+      };
+      await a.engine.sync();
+      if (!made) break;
+      await made;
+      await settle(a, b);
+      expect(row(a, 'pots', id)!.name, `before write ${at}`).toBe(`at ${at}`);
+      await same(s, [a, b], 'pots', [id]);
+    }
+    expect(at).toBeGreaterThan(4);
+  });
+
+  it('fetches the weight again that is kept again meanwhile', async () => {
+    const s = await serve();
+    const [a] = await pair(s);
+    await a.engine.keepWeightHere(false);
+    await a.engine.sync();
+    expect(held(a, 'weight_entries')).toEqual([]);
+    a.during = async (path) => {
+      if (path !== '/api/pull') return;
+      a.during = null;
+      await a.engine.keepWeightHere(true);
+    };
+    await a.engine.sync();
+    await a.engine.sync();
+    expect(held(a, 'weight_entries').length).toBeGreaterThan(0);
+  });
+
+  it('lets only one of two accounts take a new phone that signs both in at once', async () => {
+    const send: Send = () => Promise.reject(new Error('offline'));
+    const tab = async () => createEngine({ store: await openStore(newDevice, 'phone-at-once'), send });
+    const [first, second] = [await tab(), await tab()];
+    open.push(async () => {
+      first.close();
+      second.close();
+    });
+    expect(await Promise.all([first.signedIn('person-a'), second.signedIn('person-b')])).toEqual([
+      true,
+      false,
+    ]);
   });
 });
 
