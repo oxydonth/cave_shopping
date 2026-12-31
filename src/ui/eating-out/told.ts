@@ -37,8 +37,10 @@ function happened(s: Snapshot, { before, request }: Done, option: EatOutOption):
   const dish = dishTitle(recipe);
   const after = option.plan.batches.find((b) => b.id === batch.id);
   const portions = lost.filter((m) => m.batchId === batch.id).length;
+  // A dish that the repair had to give up altogether.
+  if (!after && !batch.cooked && option.move !== 'freeze') return t('ui.eatingOut.dropped', { dish });
   if (option.move === 'later') {
-    if (!batch.cooked) return t('ui.eatingOut.moves', { dish, day: weekday(after!.cookDate) });
+    if (after && !batch.cooked) return t('ui.eatingOut.moves', { dish, day: weekday(after.cookDate) });
     // The spare portion takes the place of another meal.
     const then = option.plan.meals.find(
       (m) =>
@@ -47,8 +49,8 @@ function happened(s: Snapshot, { before, request }: Done, option: EatOutOption):
           (o) =>
             o.batchId === batch.id && o.date === m.date && o.slot === m.slot && o.personId === m.personId,
         ),
-    )!;
-    return t('ui.eatingOut.spare', { dish, day: weekday(then.date) });
+    );
+    if (then) return t('ui.eatingOut.spare', { dish, day: weekday(then.date) });
   }
   if (option.move === 'freeze') {
     return t(batch.cooked ? 'ui.eatingOut.freezePortion' : 'ui.eatingOut.freezeFood', { dish });
