@@ -33,7 +33,8 @@ describe('the invented data', () => {
 
   it.each(SCENARIO_NAMES)('%s is consistent', (scenario) => {
     const found = problemsOf(createFakePort(scenario));
-    expect(found.length).toBe(scenario === 'brokenPlan' ? 2 : 0);
+    const wrong: Partial<Record<typeof scenario, number>> = { brokenPlan: 2, unknownDish: 1 };
+    expect(found.length).toBe(wrong[scenario] ?? 0);
   });
 
   it.each(['2027-01-02', '2027-01-03', FAKE_TODAY])('has a plan and a list on %s', (today) => {

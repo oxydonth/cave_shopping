@@ -127,7 +127,13 @@ const SCENARIOS = {
   syncing: server('syncing', 0),
   restored: server('restored'),
   full: server('full'),
+  storageFull: server('storageFull', 0),
   upgrade: server('upgrade'),
+  /** A newer app has used the store: this one shows nothing of it, as if signed out. */
+  upgradeSignedOut: (s) => {
+    Object.assign(s, { me: null, signedIn: false, people: 'none', household: false, plans: [], stock: [] });
+    Object.assign(s.sync, { server: 'upgrade', lastSync: null });
+  },
   reset: server('reset'),
   wipeUnknown: server('wipeUnknown'),
   noHousehold: server('noHousehold'),
@@ -135,6 +141,20 @@ const SCENARIOS = {
   wrongPerson: sync(() => ({ wrongPerson: true })),
   rejected: sync(() => ({ rejected: 1 })),
   overruled: sync((_, s) => ({ overruled: [s.plans[0]!.batches[0]!.id] })),
+  /** Several states at once: the label names one, the page explains all. */
+  manyStates: (s, today) => {
+    SCENARIOS.twoPlans(s);
+    SCENARIOS.overruled(s, today);
+    Object.assign(s.sync, { server: 'unreachable', unsent: 3, rejected: 2, wrongPerson: true });
+    s.sync.notices = [{ code: 'backupStickOld', since: `${addDays(today, -4)}T03:00:00Z` }];
+  },
+  /** The next dinner is a dish this phone does not know. */
+  unknownDish: (s, today) => {
+    const plan = s.plans[0]!;
+    const next = plan.batches.find((b) => b.cookDate > today && b.id.endsWith('dinner'))!;
+    const batches = plan.batches.map((b) => (b === next ? { ...b, recipeId: 'from-a-newer-app' } : b));
+    s.plans = [{ ...plan, batches }];
+  },
   /** The built-in recipes: "Build a week" gives a real one (`real.ts`). */
   real: (s) => {
     s.plans = [];
