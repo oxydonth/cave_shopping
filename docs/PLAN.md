@@ -138,7 +138,7 @@ The owner approves each merge; nothing merges by itself. Merging is done on the 
 
 ### Speed of the GitHub checks
 
-Waiting time adds up over 17 packages, so it is limited from the start:
+Waiting time adds up over 18 packages, so it is limited from the start:
 
 - **Targets:** the quick checks (privacy, format, lint, types, logic tests) finish within 3 minutes, everything for a pull request within 8. Each job has a hard time limit. A run that misses its target twice is treated as a defect.
 - Independent jobs run side by side, packages come from a cache (test browsers too if that measures faster), and a new push cancels the older run of the same pull request, except the privacy check.
@@ -175,8 +175,9 @@ API list prices; under a Claude subscription, usage counts against its limits in
 | 14 | German interface | Sonnet, medium | Opus, low | Sonnet, medium | Opus, medium | formatting part: 1; the rest: 6; repeated at the end |
 | 15 | Barcode scanning | Sonnet, high | Opus, medium | Sonnet, medium | Opus, medium | 5, 8, 11, 12, 16 |
 | 16 | Home server | Opus, high | Opus, high | Sonnet, high | Opus, high | first steps: 1; the rest: 5 |
+| 17 | Security checks | Opus, high | Opus, high | Sonnet, high | Opus, xhigh | first steps: 1; attack tests: 5, 16 |
 
-**Milestone 1, after WP6, WP11, WP12 and WP16:** a usable app with weekly plan, portions, shared list, home inventory and own recipes, but no shop comparison.
+**Milestone 1, after WP6, WP11, WP12, WP16 and step 4 of WP17:** a usable app with weekly plan, portions, shared list, home inventory and own recipes, but no shop comparison.
 **Milestone 2, after WP10:** shop choice and offer-based planning.
 **Milestone 3, after WP13 to WP15:** weight trend, ratings, the budget screen, German interface, barcodes.
 
@@ -187,14 +188,14 @@ API list prices; under a Claude subscription, usage counts against its limits in
 | 0 | 0. Beside it, without committing anything: 16.1 (look at the server), 7.1, 14.2a, download of the nutrition table |
 | 1 | 1 |
 | 2 | 14.0 first; 2.1 to 2.4, 4.1 to 4.3, 5.1 to 5.2, 7.2 (`hints`, `pack`), 9.1, 10.1, 13.1, 14.1, 15.1 to 15.2, 16.2 to 16.3 |
-| 3 | 6.1, 2.5 to 2.7, 3.1 to 3.4, 5.3 to 5.6, 7.2a to c, 8.1, 12.1 to 12.2, 16.4 |
-| 4 | 6.2, 3.5 to 3.6, 7.2d, 8.2, 9.2 to 9.3, 11.1 to 11.2, 12.3 to 12.5, 16.5 to 16.6 |
-| 5 | 4.4, then 6.3 to 6.5 with 11.3 to 11.4 and 12.6; 5.7, 16.7, 6.6, 11.5: **milestone 1** |
+| 3 | 6.1, 2.5 to 2.7, 3.1 to 3.4, 5.3 to 5.6, 7.2a to c, 8.1, 12.1 to 12.2, 16.4, 17.1 to 17.2 |
+| 4 | 6.2, 3.5 to 3.6, 7.2d, 8.2, 9.2 to 9.3, 11.1 to 11.2, 12.3 to 12.5, 16.5 to 16.6, 17.3 |
+| 5 | 4.4, then 6.3 to 6.5 with 11.3 to 11.4 and 12.6; 5.7, 16.7, 6.6, 11.5, 17.4: **milestone 1** |
 | 6 | 7.3 to 7.5, 8.3 to 8.5, 9.4 |
-| 7 | 10.2 to 10.3, then 13.2 (budget), then 10.4 to 10.5: **milestone 2** |
-| 8 | 13.3, 15.3 to 15.6, 14.2b to 14.7: **milestone 3** |
+| 7 | 10.2 to 10.3, then 13.2 (budget), then 10.4 to 10.5, 17.5: **milestone 2** |
+| 8 | 13.3, 15.3 to 15.6, 14.2b to 14.7, 17.5 again: **milestone 3** |
 
-**An early version** can be tried as soon as 6.4 and 16.6 are merged: weekly plan, portions and shared list, before inventory and own recipes are complete.
+**An early version** can be tried as soon as 6.4 and 16.6 are merged: weekly plan, portions and shared list, before inventory and own recipes are complete. **With invented data only, until 17.4 has passed;** a shop's branch code counts as real data. Step 17.4 removes the trial accounts and their data.
 
 Collecting offers for WP8's evaluation starts as soon as 7.2c is merged, because it needs three to five calendar weeks. WP4 merges its typed function signatures before 6.1.
 
@@ -279,6 +280,13 @@ Collecting offers for WP8's evaluation starts as soon as 7.2c is merged, because
 - **Backups:** encrypted on the server before they go anywhere. One copy on a USB stick for quick repairs, one in a cloud bucket against theft, fire and break-ins. The provider can read nothing, and the server's key cannot destroy older copies. The home automation's own backups keep priority on the stick.
 - First steps, right after WP1: the empty app installs on both phones and opens without a connection.
 - Done when: both phones work at home and on mobile data, no other port of the server or home network is reachable from them through the private network, a restart brings everything back by itself, a backup is restored on a clean machine, and existing services on the server run as before. With the app under full load, the home automation responds as fast as without it, and when the app is made to use up its memory, only the app restarts.
+
+**WP17: Security checks**
+- Looks at the whole app from an attacker's side. The packages keep their own protection tests; this one looks for what falls between them.
+- A list of what must be protected, from whom, and which test proves it. Known limits are named, such as what a thief can read if a server's disk is not encrypted.
+- Automatic checks on GitHub within the time targets: known faults in third-party code, risky patterns in our own code, pinned build steps, the container images.
+- Attack tests against our own app only, first on test systems: sign-in, sessions, foreign accounts, the other person's private rows, hostile offer pages, product data, recipes and backups. A test on the home server is read-only or agreed with the owner beforehand.
+- Done when: no serious finding is open **before real data goes in**, every protected item has a test that fails when the protection is removed, and the checks run again before each milestone and every month. Findings that would help an attacker are not written into the public repository before both phones run the repair. A repair is never held up by another open finding.
 
 ## 7. Risks
 
