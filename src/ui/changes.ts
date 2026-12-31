@@ -160,15 +160,20 @@ function edit(tx: Tx, data: SyncData, change: Exclude<Change, { kind: 'undo' }>,
       return;
     }
     case 'finishShopping': {
+      // Once per row: the other phone's "Done shopping" may have come first.
+      const done = new Set(data.list.flatMap((i) => (i.finished ? [i.id] : [])));
       // trip = 1 + the highest finished trip of this plan and chain.
-      const items = change.items.map(({ id, chain }) => {
-        const row = data.list.find((i) => i.id === id);
-        const trips = data.list
-          .filter((i) => i.weekPlanId === row?.weekPlanId && i.chain === (chain ?? row?.chain ?? null))
-          .map((i) => i.finished?.trip ?? 0);
-        return { id, chain, trip: Math.max(0, ...trips) + 1 };
-      });
-      const writes = toWrites(change.actions, data.lots, data.moves, new Map(), change.opId, change.on);
+      const items = change.items
+        .filter(({ id }) => !done.has(id))
+        .map(({ id, chain }) => {
+          const row = data.list.find((i) => i.id === id);
+          const trips = data.list
+            .filter((i) => i.weekPlanId === row?.weekPlanId && i.chain === (chain ?? row?.chain ?? null))
+            .map((i) => i.finished?.trip ?? 0);
+          return { id, chain, trip: Math.max(0, ...trips) + 1 };
+        });
+      const actions = change.actions.filter((a) => !(a.do === 'enter' && a.ref && done.has(a.ref)));
+      const writes = toWrites(actions, data.lots, data.moves, new Map(), change.opId, change.on);
       if ('refused' in writes) throw new Error(writes.refused);
       return tx.finishShopping(items, change.on, writes);
     }
