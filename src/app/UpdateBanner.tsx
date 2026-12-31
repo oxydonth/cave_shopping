@@ -84,6 +84,25 @@ function reload() {
   waiting.postMessage({ type: 'SKIP_WAITING' });
 }
 
+/** Resolves when the worker no longer installs: it waits, works or was given up. */
+const settled = (worker: ServiceWorker) =>
+  new Promise<void>((done) => {
+    const look = () => worker.state !== 'installing' && done();
+    worker.addEventListener('statechange', look);
+    look();
+  });
+
+/** For "Update now", where the newer app may not have been looked for yet. */
+export async function updateNow(): Promise<void> {
+  try {
+    await registration?.update();
+    if (registration?.installing) await settled(registration.installing);
+  } catch {
+    // Not reached: the reload takes what is here.
+  }
+  reload();
+}
+
 export function UpdateBanner() {
   const found = useSyncExternalStore(subscribe, () => seen);
   const [dismissed, setDismissed] = useState(0);
