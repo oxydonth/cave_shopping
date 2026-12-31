@@ -1,9 +1,22 @@
 // What only two real connections show: waiting, the order of numbers, deadlocks
 // and signals. PGlite has one connection, so this runs only when PGHOST names a
 // PostgreSQL server; on GitHub that is every run.
+import { createHash, randomBytes } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { onServer, type Db } from './db.ts';
-import { asService, asUser, heardBy, keyOf, rows, signIn, type Device } from './harness.ts';
+import {
+  asOwner,
+  asService,
+  asUser,
+  createHousehold,
+  heardBy,
+  keyOf,
+  networkOf,
+  newToken,
+  rows,
+  signIn,
+  type Device,
+} from './harness.ts';
 import {
   breakFunction,
   claim,
@@ -265,7 +278,186 @@ async function signalsAfterCommit(w: Both): Promise<void> {
   ).rejects.toThrow('stop');
   await heardBy();
   expect(heard).toHaveLength(1);
+  // Signing out tells the streams to check their sessions.
+  await asService(w.two, w.b, () => rows(w.two, 'select private.signout()'));
+  await heardBy();
+  expect(heard.at(-1)).toBe('sessions');
   await stop();
+}
+
+const weighing = (kg: number, date: string) =>
+  sent('weight_entries', newId(), { person_id: personA, date, kg }, ['kg']);
+
+/** A held transaction of the server's owner. */
+const byOwner =
+  (db: Db) =>
+  <T>(fn: () => Promise<T>) =>
+    asOwner(db, async () => {
+      await db.exec('begin');
+      try {
+        const value = await fn();
+        await db.exec('commit');
+        return value;
+      } finally {
+        await db.exec('rollback');
+      }
+    });
+
+const weights = async (w: Both, device: Device, since = 0) => {
+  const reply = await pull(w.db, device, since);
+  return reply.rows
+    .filter((r) => r.table === 'weight_entries' && r.row.person_id === personA)
+    .map((r) => Number(r.row.kg))
+    .sort();
+};
+
+/** A refused row is rolled back on its own; the household must stay locked. */
+async function lockedAfterARefusedRow(w: Both): Promise<void> {
+  const refused = sent('batches', newId(), { plan_id: newId(), recipe_id: 'soup', scale: 1 }, ['what']);
+  const first = await held(by(w.one, w.a), async () => {
+    const reply = await pushNow(w.one, [refused]);
+    expect(reply.rejected.map((r) => r.code)).toEqual(['23503']);
+  });
+  const second = push(w.two, w.b, [pot(newId(), 'Late', 1, ['name'])]);
+  await waits(w.db, second);
+  await first.commit();
+  expect((await second).rejected).toEqual([]);
+}
+
+async function noOfferRunAfterAWipe(w: Both): Promise<void> {
+  await w.db.query("update public.offer_sources set last_try = '2026-01-01T05:00:00.000Z'");
+  await countTry(w.one, w.a);
+  const wipe = await held(wipeBy(w.one, w.a), () => wipeNow(w.one));
+  const begun = job(w.two, () => beginRun(w.two, w.home));
+  await waits(w.db, begun);
+  await wipe.commit();
+  expect(await begun).toBe(false);
+}
+
+async function noWeightAfterACorrection(w: Both): Promise<void> {
+  const unclaim = await held(byOwner(w.one), () => rows(w.one, "select private.unclaim('person-a')"));
+  const late = push(w.two, w.a, [weighing(60, '2027-01-06')]);
+  await waits(w.db, late);
+  await unclaim.commit();
+  expect((await late).rejected.map((r) => r.code)).toEqual(['42501']);
+  const left = (await contents(w.db, w.home)).weight_entries as { person_id: string }[];
+  expect(left.filter((r) => r.person_id === personA)).toEqual([]);
+}
+
+const share = (db: Db, on: boolean) => () => rows(db, "select private.set_share('weight_entries', $1)", [on]);
+
+/** Sharing and a weigh-in at once, in both orders: the other phone gets every row. */
+async function sharingAndWeighingAtOnce(w: Both): Promise<void> {
+  const cursor = (await pull(w.db, w.b)).next;
+  const first = await held(by(w.one, w.a), () => pushNow(w.one, [weighing(61, '2027-01-05')]));
+  const on = setShare(w.two, w.a, 'weight_entries', true);
+  await waits(w.db, on);
+  await first.commit();
+  await on;
+  expect(await weights(w, w.b, cursor)).toEqual([61, 61.5]);
+
+  await setShare(w.db, w.a, 'weight_entries', false);
+  const later = (await pull(w.db, w.b)).next;
+  const sharing = await held(by(w.one, w.a), share(w.one, true));
+  const second = push(w.two, w.a, [weighing(62, '2027-01-06')]);
+  await waits(w.db, second);
+  await sharing.commit();
+  await second;
+  expect(await weights(w, w.b, later)).toEqual([61, 61.5, 62]);
+
+  await setShare(w.db, w.a, 'weight_entries', false);
+  expect(await weights(w, w.b)).toEqual([]);
+}
+
+const twelve = (w: Both) => Promise.all(Array.from({ length: 12 }, () => w.db.again!()));
+
+const start = (db: Db, name: string, network: Buffer) =>
+  asService(db, null, async () => {
+    const [made] = await rows<{ wait_s: number }>(db, 'select * from private.signin_start($1, $2)', [
+      name,
+      network,
+    ]);
+    return made!.wait_s;
+  });
+
+const finishNow = async (db: Db, name: string, network: Buffer, key = keyOf(name)) => {
+  const [made] = await rows<{ r: string }>(
+    db,
+    'select private.signin_finish($1, $2, $3, $4, null, true) as r',
+    [name, network, key, newToken()],
+  );
+  return made!.r;
+};
+
+async function fiveGuessesAtOnce(w: Both): Promise<void> {
+  const dbs = await twelve(w);
+  const network = networkOf('person-a');
+  const waited = await Promise.all(dbs.map((db) => start(db, 'person-a', network)));
+  expect(waited.filter((s) => s === 0)).toHaveLength(5);
+  const finish = (db: Db, key: Buffer) => asService(db, null, () => finishNow(db, 'person-a', network, key));
+  const wrong = await Promise.all(dbs.map((db) => finish(db, keyOf('wrong'))));
+  expect(new Set(wrong)).toEqual(new Set(['wrong']));
+  // All counted tries are used up: even the right password is not compared.
+  expect(await finish(dbs[0]!, keyOf('person-a'))).toBe('wrong');
+}
+
+async function oneAccountToANetwork(w: Both): Promise<void> {
+  await createHousehold(w.db, ['person-d', 'person-e']);
+  const network = networkOf('one phone');
+  await start(w.db, 'person-d', network);
+  await start(w.db, 'person-e', network);
+  const first = await held(
+    <T>(fn: () => Promise<T>) => asService(w.one, null, fn),
+    () => finishNow(w.one, 'person-d', network),
+  );
+  const second = asService(w.two, null, () => finishNow(w.two, 'person-e', network));
+  await waits(w.db, second);
+  expect(await first.commit()).toBe('ok');
+  expect(await second).toBe('other_phone');
+}
+
+/** A new password and a sign-in with the old cookie, many times at once. */
+async function newPasswordWhileSigningIn(w: Both): Promise<void> {
+  let device = w.a;
+  const failures: string[] = [];
+  for (let i = 0; i < 15; i++) {
+    await countTry(w.one, device);
+    await start(w.two, 'person-a', device.network!);
+    const token = newToken();
+    const results = await Promise.allSettled([
+      asService(w.one, device, () =>
+        rows(w.one, 'select private.password_change($1, $2, $3, $4)', [
+          keyOf('person-a'),
+          randomBytes(16),
+          createHash('sha256').update(keyOf('person-a')).digest(),
+          token,
+        ]),
+      ),
+      asService(w.two, null, () =>
+        rows(w.two, 'select private.signin_finish($1, $2, $3, $4, $5, true)', [
+          'person-a',
+          device.network,
+          keyOf('person-a'),
+          newToken(),
+          device.token,
+        ]),
+      ),
+    ]);
+    for (const r of results) if (r.status === 'rejected') failures.push((r.reason as Error).message);
+    device = (await signIn(w.db, 'person-a')).device;
+  }
+  expect(failures).toEqual([]);
+}
+
+async function nobodyOnAReusedConnection(w: Both): Promise<void> {
+  await push(w.one, w.a, [pot(newId(), 'Mine', 1, ['name'])]);
+  await w.one.become('caveshop_app');
+  await w.one.exec('begin; set local role authenticated');
+  const [seen] = await rows<{ n: number }>(w.one, 'select count(*)::int as n from public.pots');
+  await w.one.exec('rollback');
+  expect(seen!.n).toBe(0);
+  await expect(w.one.exec('create temporary table t (n int)')).rejects.toThrow('permission denied');
+  await w.one.become(null);
 }
 
 // -----------------------------------------------------------------------------
@@ -279,6 +471,14 @@ const CASES = {
   'the offer job waiting behind a wipe finds no run': wipeAgainstOffers,
   'no deadlock when everything happens at once': noDeadlock,
   'the signal reaches another connection only after commit': signalsAfterCommit,
+  'a refused row does not free the household': lockedAfterARefusedRow,
+  'the offer job waiting behind a wipe starts no run': noOfferRunAfterAWipe,
+  'a weigh-in waiting behind a correction is refused': noWeightAfterACorrection,
+  'sharing and weighing at once reach the other phone': sharingAndWeighingAtOnce,
+  'parallel guesses are compared five times at most': fiveGuessesAtOnce,
+  'two accounts from one new phone: one is bound': oneAccountToANetwork,
+  'a new password while signing in: no deadlock': newPasswordWhileSigningIn,
+  'a reused connection is nobody': nobodyOnAReusedConnection,
 };
 
 const PUSH = 'public.push(uuid,integer,json,uuid[])';

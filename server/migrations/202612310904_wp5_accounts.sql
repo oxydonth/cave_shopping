@@ -3,6 +3,9 @@
 
 -- Sign-in ----------------------------------------------------------------------
 
+-- Whoever writes for one account locks its row first, then counts tries, then
+-- touches sessions, so that no two of them can wait for each other.
+
 -- Counts the try before anything is compared; returns the seconds to wait.
 create function private.attempt_begin(p_name text, p_network bytea) returns int
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
@@ -67,7 +70,7 @@ language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
   a private.accounts;
 begin
-  select * into a from private.accounts where name = p_name;
+  select * into a from private.accounts where name = p_name for no key update;
   if not private.check_key(a.id, p_name, p_network, p_key) then return 'wrong'; end if;
   -- Only after a correct password: one network account belongs to one account.
   if a.network_hash is distinct from p_network and (
@@ -76,7 +79,12 @@ begin
     return 'other_phone';
   end if;
   if a.network_hash is null and not coalesce(p_confirm, false) then return 'confirm'; end if;
-  update private.accounts set network_hash = p_network where id = a.id;
+  begin
+    update private.accounts set network_hash = p_network where id = a.id;
+  -- Another account took this network account at the same moment.
+  exception when unique_violation then
+    return 'other_phone';
+  end;
   delete from private.sessions where token_hash = p_old_hash or expires_at < now();
   insert into private.sessions (token_hash, user_id) values (p_token_hash, a.id);
   delete from private.sessions where user_id = a.id and token_hash not in (
@@ -104,7 +112,7 @@ language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
   a private.accounts;
 begin
-  select * into a from private.accounts where id = private.current_user_id();
+  select * into a from private.accounts where id = private.current_user_id() for no key update;
   if a.id is null or not private.check_key(a.id, a.name, private.network_hash(), p_key) then return false; end if;
   update private.sessions set confirmed_tx = pg_current_xact_id() where token_hash = private.session_hash();
   return true;
