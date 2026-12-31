@@ -425,8 +425,9 @@ export async function createEngine(options: EngineOptions) {
         if (!sent || !local) continue;
         draft.accept(table, incoming.id);
         if (overruledBy(local, incoming)) overruled.add(incoming.id);
-        // Changed again while it was on its way: what is new stays unsent.
-        const merged = local.rev === sent.rev ? incoming : merge(table, incoming, local.row);
+        // Changed again while it was on its way, or not yet known to an older
+        // server: what the reply lacks stays unsent.
+        const merged = merge(table, incoming, local.row);
         const dirty = merged !== incoming;
         draft.put({ table, row: merged, dirty, unsent: dirty ? local.unsent : [] }, false);
       }

@@ -26,7 +26,7 @@ import {
   type Phone,
   type Served,
 } from './served.ts';
-import { breakFunction, contents, newId, personA, personB, own } from './world.ts';
+import { breakFunction, contents, newId, personA, personB, own, sent } from './world.ts';
 
 // Two phones and a database each time: slow on a busy machine.
 vi.setConfig({ testTimeout: 60_000 });
@@ -743,6 +743,47 @@ describe('weight on a phone', () => {
 });
 
 // The interface ----------------------------------------------------------------------
+
+describe('a server that is older than the app', () => {
+  it('is sent the new column again until it knows it', async () => {
+    const s = await serve();
+    const [a, b] = await pair(s);
+    const id = newId();
+    // The server as it was before the column.
+    await own(s.w.db, "update private.synced_tables set groups = groups - 'weight' where name = 'pots'");
+    await own(s.w.db, 'alter table public.pots drop column empty_g');
+    await own(s.w.db, "select private.build_upsert('pots')");
+    await edit(a, (tx) => void tx.put('pots', id, { name: 'new app', emptyG: 5 }));
+    await a.engine.sync();
+    expect(row(a, 'pots', id)).toMatchObject({ name: 'new app', emptyG: 5 });
+    expect(a.engine.state()).toMatchObject({ unsent: 1, rejected: 0, server: 'ok' });
+    await a.restart();
+    expect(row(a, 'pots', id)!.emptyG).toBe(5);
+    await own(s.w.db, "select private.add_column('pots', 'empty_g', 'numeric', 'weight')");
+    await settle(a, b);
+    expect(row(b, 'pots', id)!.emptyG).toBe(5);
+    await same(s, [a, b], 'pots', [id]);
+  });
+
+  it('keeps a column that this app does not know, also when it edits the row', async () => {
+    const s = await serve();
+    const [a, b] = await pair(s);
+    const id = newId();
+    await edit(a, (tx) => void tx.put('pots', id, { name: 'first' }));
+    await settle(a, b);
+    await own(s.w.db, "select private.add_column('pots', 'colour', 'text', 'colour')");
+    // As a newer app on the other phone would fill it.
+    const filled = sent('pots', id, { colour: 'red' }, ['colour']);
+    const { epoch, wipes } = b.store.contents.meta;
+    const body = { epoch, client: 1, rows: [filled], wipes };
+    expect((await call(s, b.from, '/api/push', { body })).body).toMatchObject({ rejected: [] });
+    await a.engine.sync();
+    expect(row(a, 'pots', id)).toMatchObject({ colour: 'red' });
+    await edit(a, (tx) => void tx.put('pots', id, { name: 'renamed' }));
+    await settle(a, b);
+    expect((await onServer(s, 'pots')).get(id)).toMatchObject({ name: 'renamed', colour: 'red' });
+  });
+});
 
 describe('what the app sees', () => {
   it('tells of what arrived from the other phone, and keeps the other account out', async () => {
