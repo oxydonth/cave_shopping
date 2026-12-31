@@ -1,6 +1,6 @@
 # WP3: Recipes
 
-Goal: 74 recipes in our own words whose calories come only from their ingredients. Two people with clearly different calorie needs can eat from them for several weeks without boredom, also on busy evenings. Contracts: [ARCHITECTURE.md](../ARCHITECTURE.md). Scope: section 6 of [PLAN.md](../PLAN.md).
+Goal: 76 recipes in our own words whose calories come only from their ingredients. Two people with clearly different calorie needs can eat from them for several weeks without boredom, also on busy evenings. Contracts: [ARCHITECTURE.md](../ARCHITECTURE.md). Scope: section 6 of [PLAN.md](../PLAN.md).
 
 > **Persian is postponed** (owner, 2026-12-30). See the rule in [ARCHITECTURE.md](../ARCHITECTURE.md); it overrides what this plan says about Persian texts and readers.
 
@@ -9,12 +9,12 @@ Goal: 74 recipes in our own words whose calories come only from their ingredient
 
 | Decision | Reason |
 |---|---|
-| 29 German, 27 Persian, 10 breakfasts, 8 snacks. Every breakfast, lunch and dinner is a **whole meal**, with its rice, bread or salad | A person has one meal per slot, so a separate side dish could not be planned |
+| 31 German, 27 Persian, 10 breakfasts, 8 snacks. Every breakfast, lunch and dinner is a **whole meal**, with its rice, bread or salad | A person has one meal per slot, so a separate side dish could not be planned |
 | One recipe serves both people; only the share differs | One pot, one shopping list. Breakfasts and snacks are made per person and close the remaining gap |
-| 55 dinners of 550 to 850 kcal per standard serving | The range WP4 needs to portion for different targets |
-| 14 dishes take 25 minutes or less in total, 19 take 30 or less, all usable as lunch and as dinner | Weekday time limits, and lunches on days without leftovers |
-| 53 dinners also work as lunch the next day; 23 of them keep two days or more | A normal week: 7 dinners, about 4 of them cooked double for lunch, the other lunches quick |
-| Few ingredients, used often: egg in 25 recipes, yoghurt, cucumber and tomato in 12 or more each, beef mince in 10, chicken or turkey in 8 | Whole packs get used up |
+| 57 dinners of 550 to 850 kcal per standard serving | The range WP4 needs to portion for different targets |
+| 15 dishes take 25 minutes or less in total, 21 take 30 or less, all usable as lunch and as dinner | Weekday time limits, and lunches on days without leftovers |
+| 55 dinners also work as lunch the next day; 24 of them keep two days or more | A normal week: 7 dinners, about 4 of them cooked double for lunch, the other lunches quick |
+| Few ingredients, used often: egg in 25 recipes, yoghurt, cucumber and tomato in 12 or more each, beef mince in 10, chicken or turkey in 9 | Whole packs get used up |
 | 23 dinners without meat or fish; 5 of the Persian stews and rice dishes and the goulash use stewing beef; fish is frozen saithe or tinned tuna | Everyday cost. Beef replaces lamb; a step names lamb as the classic choice |
 | Pork in 4 recipes, no alcohol in any. No recipe uses broth powder; roots, onion, tomato paste and herbs give the taste | One exclusion must not empty the pool (table below), and no label depends on a brand |
 | 6 dinners of 25 to 30 minutes and 2 breakfasts contain neither dairy nor gluten and use only food that keeps 14 days or more without the freezer: `bratkartoffeln-spiegelei`, `bohneneintopf-weisse-bohnen`, `kartoffelgulasch-bohnen`, `weisskohl-moehren-reis`, `dal-adas`, `pamador`, `yeralma-yumurta`, `apfelreis-mandeln` | Late in the week, small freezer, common diets. How many weeks work is measured in [WP-4](WP-4.md), section 1 |
@@ -22,24 +22,26 @@ Goal: 74 recipes in our own words whose calories come only from their ingredient
 
 | Usable in that slot after excluding | pork | meat | fish | nuts | gluten | dairy | egg |
 |---|---|---|---|---|---|---|---|
-| Dinners | 51 | 27 | 51 | 53 | 26 | 29 | 32 |
-| Lunches | 55 | 31 | 55 | 56 | 26 | 31 | 35 |
-| Quick dinners, 25 min or less | 12 | 10 | 12 | 14 | 5 | 6 | 5 |
-| Breakfasts | 12 | 12 | 12 | 8 | 4 | 6 | 9 |
-| Snacks | 13 | 13 | 13 | 8 | 10 | 5 | 12 |
+| Dinners | 53 | 28 | 52 | 55 | 26 | 18 | 30 |
+| Lunches | 57 | 32 | 56 | 58 | 26 | 19 | 30 |
+| Quick dinners, 25 min or less | 13 | 11 | 12 | 15 | 4 | 2 | 4 |
+| Breakfasts | 12 | 12 | 12 | 8 | 4 | 4 | 6 |
+| Snacks | 13 | 13 | 13 | 8 | 10 | 5 | 10 |
 
-**Marks for the food selector.** Each person can mark a food "never", "not raw" or "not cooked". That only works if every item says how it is eaten. 109 items are marked `raw` and 115 `plate`; 17 dishes have neither, because everything is cooked together. Side salads that the title does not name are served as small bowls of single foods, and each person mixes and dresses their own on the plate. A salad that is part of the dish, such as the slaw beside the schnitzel, is mixed and dressed as usual. The dish stays recognisable, and nobody has to pick anything out.
+Counted from the labels in WP2's seeds. Dairy and egg are lower than first planned because several foods could not be confirmed without them ([WP-2](WP-2.md), "Labels"). `thunfisch-tomaten-nudeln` and `haehnchen-paprika-reis` were added so that 18 dinners without dairy remain.
 
-| One person's choice (invented examples) | Dinners that fit (of 55) | of these with something left off | Lunches (59) | Breakfasts (12) | Snacks (13) |
+**Marks for the food selector.** Each person can mark a food "never", "not raw" or "not cooked". That only works if every item says how it is eaten. 109 items are marked `raw` and 115 `plate`; 19 dishes have neither, because everything is cooked together. Side salads that the title does not name are served as small bowls of single foods, and each person mixes and dresses their own on the plate. A salad that is part of the dish, such as the slaw beside the schnitzel, is mixed and dressed as usual. The dish stays recognisable, and nobody has to pick anything out.
+
+| One person's choice (invented examples) | Dinners that fit (of 57) | of these with something left off | Lunches (61) | Breakfasts (12) | Snacks (13) |
 |---|---|---|---|---|---|
-| Any one of the nine vegetables served raw: not raw | 54 or 55 | 0 to 8 | 58 or 59 | 12 | 12 or 13 |
-| Any three of them: not raw | 53 to 55 | 0 to 15 | 57 to 59 | 12 | 11 to 13 |
-| All nine: not raw | 53 | 18 | 57 | 12 | 11 |
-| All nine, fresh herbs and lemon juice: not raw | 51 | 23 | 54 | 11 | 10 |
-| Any three of the nine except onion: never | 38 to 54 | 0 to 14 | 42 to 58 | 11 or 12 | 11 to 13 |
-| Celeriac: never | 52 | 0 | 56 | 12 | 13 |
-| Yoghurt: not raw | 53 | 7 | 57 | 10 | 10 |
-| Fresh herbs: never | 47 | 13 | 50 | 11 | 11 |
+| Any one of the nine vegetables served raw: not raw | 56 or 57 | 0 to 8 | 60 or 61 | 12 | 12 or 13 |
+| Any three of them: not raw | 55 to 57 | 0 to 15 | 59 to 61 | 12 | 11 to 13 |
+| All nine: not raw | 55 | 18 | 59 | 12 | 11 |
+| All nine, fresh herbs and lemon juice: not raw | 53 | 23 | 56 | 11 | 10 |
+| Any three of the nine except onion: never | 38 to 56 | 0 to 14 | 42 to 60 | 11 or 12 | 11 to 13 |
+| Celeriac: never | 54 | 0 | 58 | 12 | 13 |
+| Yoghurt: not raw | 55 | 7 | 59 | 10 | 10 |
+| Fresh herbs: never | 49 | 13 | 52 | 11 | 11 |
 | Garlic: never | 31 | 0 | 35 | 12 | 13 |
 | Onion: never | 14 | 3 | 17 | 11 | 13 |
 
@@ -154,7 +156,7 @@ For built-in recipes every warning, and every exception to `rawMissing`, must be
 
 Slots: B breakfast, L lunch, D dinner, S snack. Draft grams: for two servings, the starting point for the authors. Band: calculated kcal per standard serving. Min: active/total. Keeps: days, `f` = can be frozen. Marks: **r** = `raw`, **p** = `plate`, **rp** = both. Labels: P pork (always with M), M meat, F fish, N nuts, G gluten, L any dairy, E egg.
 
-The bands come from the draft grams and rounded food values, ±8%, dinners held within 550 to 850. If BLS values move a recipe out of its band, the author changes the grams of starch, protein or fat; changing the band needs the reviewer's agreement. Order: 29 German, 27 Persian (from `ghormeh-sabzi`), 10 breakfasts (from `overnight-oats-beeren`), 8 snacks (from `mast-o-khiar`).
+The bands come from the draft grams and rounded food values, ±8%, dinners held within 550 to 850. If BLS values move a recipe out of its band, the author changes the grams of starch, protein or fat; changing the band needs the reviewer's agreement. Order: 31 German, 27 Persian (from `ghormeh-sabzi`), 10 breakfasts (from `overnight-oats-beeren`), 8 snacks (from `mast-o-khiar`).
 
 | Id | English · German · Persian · Latin | Slots | Draft grams | Band | Min | Keeps | Labels |
 |---|---|---|---|---|---|---|---|
@@ -235,7 +237,7 @@ The bands come from the draft grams and rounded food values, ±8%, dinners held 
 | `ei-rohkost` | Boiled eggs with raw vegetables · Gekochte Eier mit Rohkost | S | egg 220, cucumber 200 **rp**, radish 100 **rp**, mustard 10 **p**, salt 1, black-pepper 0.3 | 160–190 | 12/12 | 1 | E |
 | `kichererbsen-paprika` | Oven chickpeas with paprika · Geröstete Kichererbsen | S | chickpeas-can 265, rapeseed-oil 10, sweet-paprika 3, salt 2, cumin 1 | 200–230 | 5/35 | 1 |  |
 
-`prepAhead`: `overnight-oats-beeren` 8 h (berries boiled and cooled the evening before), `joojeh-kabab` 4 h in the fridge. `cookEarly`: the 10 dishes with mince and the 8 with raw poultry; the fish is frozen or tinned. If WP2 gives stewing beef 2 days or less, its 6 dishes join.
+`prepAhead`: `overnight-oats-beeren` 8 h (berries boiled and cooled the evening before), `joojeh-kabab` 4 h in the fridge. `cookEarly`: the 10 dishes with mince and the 9 with raw poultry; the fish is frozen or tinned. If WP2 gives stewing beef 2 days or less, its 6 dishes join.
 `chicken-thigh` is fillet without skin and bone, so the grams are all meat and nobody has to pick out bones. It cooks faster than whole legs: on the tray (`ofenhaehnchen-wurzelgemuese`) the roots start alone and the fillets join for about the last 30 minutes; in `fesenjan` they join the walnut sauce for about the last 40; in `zereshk-polo-ba-morgh` they braise for about 35. The 70 °C rule of section 4 decides, not the clock.
 Plain rice for `dal-adas` and `pamador` is cooked as kateh: rinsed, not soaked, 20 to 25 minutes in the covered pot beside the stew. `weisskohl-moehren-reis` uses parboiled rice in the same pan. Fried eggs marked **p** are fried in their own pan and put on at the table. Potatoes for the 30-minute dishes are cut into small cubes. `dal-adas` is sour from lemon; a step names tamarind as the classic choice. `yeralma-yumurta` is an everyday dish; a step names butter as the classic choice.
 Reserves if marks thin out the pool: `kashk-e-bademjan` (کشک بادمجان), `salad-olivieh` (سالاد الویه), `khoresh-karafs` (خورش کرفس), `erbsensuppe`, `reibekuchen-apfelmus`, `milchreis-apfel`.
@@ -244,24 +246,9 @@ Reserves if marks thin out the pool: `kashk-e-bademjan` (کشک بادمجان),
 
 ### If an "ohne …" version is not sold
 
-WP2 names some foods "ohne Milch", "ohne Ei", "ohne Gluten" or "ohne Wein". If two chains do not sell that version, the food gets the label, and these dishes drop out for a person who excludes it. Foods not listed cost no dish.
+WP2 has reported: the labels it could not confirm are in its seeds, and the table above and the counts of section 1 use them. A shelf check ([WP-2](WP-2.md), "To settle from the shelf") can only drop labels, so no count falls.
 
-| Label | Food | Dishes that drop out | Dinners left |
-|---|---|---|---|
-| dairy (now 29) | `flatbread` | adasi, khorak-e-loobia, abgoosht, kotlet, kabab-tabei, omlet-gojeh-farangi, eshkeneh | 22 |
-| | `mixed-rye-bread` | linseneintopf, thunfisch-bohnen-salat | 27 |
-| | `breadcrumbs` | ofenfisch-kartoffelsalat, haehnchenschnitzel-krautsalat | 27 |
-| | `kassler` or `kale-frozen` | gruenkohl-kassler | 28 |
-| | `spinach-frozen` | ghormeh-sabzi | 28 |
-| | `wholemeal-bread` | brot-ei-gurke (breakfast, lunch) | 29 |
-| egg (now 32) | `flatbread` | adasi, khorak-e-loobia, abgoosht, kabab-tabei, nan-panir-sabzi | 29 |
-| | `short-pasta` | rindergulasch, putengeschnetzeltes | 30 |
-| | `reshteh` | ash-reshteh | 31 |
-| | `gouda` | brot-kaese-paprika (breakfast, lunch, snack) | 32 |
-| gluten (now 26) | `ham-cooked` | bauernfruehstueck | 25 |
-| alcohol (now 55) | `mustard` | linseneintopf, wirsingpfanne-hack, frikadellen-kohlrabi, senfeier, seelachs-dillsosse, ofenfisch-kartoffelsalat, putengeschnetzeltes, gruenkohl-kassler, thunfisch-bohnen-salat, nudelsalat-erbsen-ei, brot-ei-gurke, ei-rohkost | 45 |
-
-No single food brings a count below our minimum of 18 dinners. If all of them failed at once, 17 dinners and 3 breakfasts would be left without dairy, and 26 dinners without egg. The answer then is `lavash`, if that is sold without milk, or a dairy-free reserve such as `khoresh-karafs`. The tables in this plan and in `expected.ts` change only after WP2 reports.
+With the labels as they are, 4 breakfasts are left without dairy, which is exactly the minimum of section 5, and 2 quick dinners. The next reserve should add to these.
 
 ## 4. Food safety rules
 
@@ -312,7 +299,7 @@ Faults found in WP10's trial come back as invented examples: correct the recipe,
 |---|---|
 | Calories are calculated, never typed in | `extraField` and `band` pass for all; doubling the oil in a sample breaks `band` |
 | Every rule can fail | For each of the 27 rules, one broken invented recipe is reported and one good one is not; `only` and `levels` work; without `expected` nothing crashes |
-| Data is complete | 29, 27, 10 and 8; every row of the table has a file and the other way round; `fa` and `faLatin` for all Persian dishes, `yeralma-yumurta` included, no Arabic ك or ي; every id exists in WP2's list |
+| Data is complete | 31, 27, 10 and 8; every row of the table has a file and the other way round; `fa` and `faLatin` for all Persian dishes, `yeralma-yumurta` included, no Arabic ك or ي; every id exists in WP2's list |
 | Labels work | WP4's `recipeLabels` equals the table; an added pork item in a sample is noticed |
 | Marks for the food selector are right | The marks equal the table. Broken samples: cucumber marked `plate` but stirred into the yoghurt; carrot marked `raw` in a step that fries it; radish without a mark that is only sliced, while a later step boils eggs; butter spread on bread without `raw`; bread at half the kcal marked `plate`; "Carrot salad with egg" with the carrot marked `plate`. The table of invented choices in section 1 is recalculated with `fitFor`: no number may fall, and for each fitting dish no avoided food in the avoided state remains |
 | Enough variety | The table "usable in that slot after excluding" is recalculated; no number may fall below it. All dinners calculate to 550 to 850 kcal. At least 13 dishes take 25 minutes or less, at least 8 of them with the lunch slot. The eight dishes named in section 1 have no item that WP2 lets keep less than 14 days closed, no label L or G, and take 30 minutes or less |
@@ -349,4 +336,4 @@ None block building.
 
 ## Appendix: ingredient ids used
 
-109 ids, all present in [WP-2.md](WP-2.md): `almonds`, `apple`, `aubergine`, `bacon`, `baking-powder`, `banana`, `barberries`, `basmati-rice`, `bay-leaf`, `beef-mince`, `beef-stewing`, `bell-pepper`, `berries-frozen`, `black-pepper`, `breadcrumbs`, `broad-beans-frozen`, `brown-lentils-dry`, `butter`, `capers`, `caraway`, `carrot`, `celeriac`, `chicken-breast`, `chicken-thigh`, `chickpeas-can`, `chives`, `chopped-tomatoes`, `cinnamon`, `cocoa`, `coriander-leaf`, `cornstarch`, `courgette`, `cucumber`, `cumin`, `dates`, `dill`, `dried-fenugreek-leaf`, `dried-lime`, `dried-mint`, `egg`, `emmental`, `feta`, `flatbread`, `garlic`, `gherkins`, `gouda`, `green-beans-frozen`, `ham-cooked`, `hokkaido-squash`, `honey`, `jam`, `kale-frozen`, `kashk`, `kassler`, `kidney-beans-can`, `kohlrabi`, `leek`, `lemon`, `lettuce`, `marjoram`, `milk-1-5`, `mint`, `mixed-rye-bread`, `mushrooms`, `mustard`, `nutmeg`, `oat-drink`, `onion`, `orange`, `parboiled-rice`, `parsley`, `peanut-butter`, `peas-frozen`, `pomegranate-molasses`, `potato-floury`, `potato-waxy`, `pumpkin-seeds`, `quark-low-fat`, `radish`, `raisins`, `rapeseed-oil`, `red-lentils-dry`, `reshteh`, `rolled-oats`, `round-rice`, `saffron`, `saithe-frozen`, `salt`, `savoy-cabbage`, `short-pasta`, `sour-cream`, `spaetzle-fresh`, `spinach-frozen`, `sugar`, `sweet-paprika`, `tomato`, `tomato-paste`, `tuna-can`, `turkey-breast`, `turmeric`, `walnuts`, `wheat-flour`, `wheat-roll`, `white-beans-can`, `white-cabbage`, `wholemeal-bread`, `wine-vinegar`, `yellow-split-peas-dry`, `yoghurt-3-5`.
+110 ids, all present in [WP-2.md](WP-2.md): `almonds`, `apple`, `aubergine`, `bacon`, `baking-powder`, `banana`, `barberries`, `basmati-rice`, `bay-leaf`, `beef-mince`, `beef-stewing`, `bell-pepper`, `berries-frozen`, `black-pepper`, `breadcrumbs`, `broad-beans-frozen`, `brown-lentils-dry`, `butter`, `capers`, `caraway`, `carrot`, `celeriac`, `chicken-breast`, `chicken-thigh`, `chickpeas-can`, `chives`, `chopped-tomatoes`, `cinnamon`, `cocoa`, `coriander-leaf`, `cornstarch`, `courgette`, `cucumber`, `cumin`, `dates`, `dill`, `dried-fenugreek-leaf`, `dried-lime`, `dried-mint`, `egg`, `emmental`, `feta`, `flatbread`, `garlic`, `gherkins`, `gouda`, `green-beans-frozen`, `ham-cooked`, `hokkaido-squash`, `honey`, `jam`, `kale-frozen`, `kashk`, `kassler`, `kidney-beans-can`, `kohlrabi`, `leek`, `lemon`, `lettuce`, `marjoram`, `milk-1-5`, `mint`, `mixed-rye-bread`, `mushrooms`, `mustard`, `nutmeg`, `oat-drink`, `onion`, `orange`, `oregano`, `parboiled-rice`, `parsley`, `peanut-butter`, `peas-frozen`, `pomegranate-molasses`, `potato-floury`, `potato-waxy`, `pumpkin-seeds`, `quark-low-fat`, `radish`, `raisins`, `rapeseed-oil`, `red-lentils-dry`, `reshteh`, `rolled-oats`, `round-rice`, `saffron`, `saithe-frozen`, `salt`, `savoy-cabbage`, `short-pasta`, `sour-cream`, `spaetzle-fresh`, `spinach-frozen`, `sugar`, `sweet-paprika`, `tomato`, `tomato-paste`, `tuna-can`, `turkey-breast`, `turmeric`, `walnuts`, `wheat-flour`, `wheat-roll`, `white-beans-can`, `white-cabbage`, `wholemeal-bread`, `wine-vinegar`, `yellow-split-peas-dry`, `yoghurt-3-5`.
