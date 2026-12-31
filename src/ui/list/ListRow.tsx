@@ -1,0 +1,66 @@
+import { SlotPanels } from '../../app/SlotPanels.tsx';
+import { t } from '../../i18n/index.ts';
+import type { Ingredient, ListItem } from '../../domain/types.ts';
+import { Badge, Button, CheckRow } from '../base/index.ts';
+import { packsOf } from '../model/deriveList.ts';
+import { amountText, neededText } from './amountText.ts';
+import { ItemName, plainName } from './ItemName.tsx';
+import styles from './list.module.css';
+
+export function ListRow({
+  item,
+  ingredient,
+  freeze,
+  onTick,
+  onMore,
+  onTake,
+}: {
+  item: ListItem;
+  ingredient?: Ingredient;
+  /** Part of it goes into the freezer at home. */
+  freeze: boolean;
+  onTick: (checked: boolean) => void;
+  onMore: () => void;
+  /** A speciality item that can be taken along on this trip. */
+  onTake?: () => void;
+}) {
+  const amount = amountText(ingredient, packsOf(item));
+  const needed = !item.checked && ingredient && item.neededGrams !== null;
+  return (
+    <CheckRow
+      checked={item.checked}
+      onChange={onTick}
+      title={
+        <span data-row={item.id}>
+          <ItemName item={item} ingredient={ingredient} />
+        </span>
+      }
+      detail={
+        (amount || needed) && (
+          <span>
+            <span className={styles.amount}>{amount}</span>
+            {needed && ` · ${neededText(ingredient, item.neededGrams!)}`}
+          </span>
+        )
+      }
+      badges={
+        <>
+          {freeze && <Badge>{t('ui.list.freeze')}</Badge>}
+          <SlotPanels place="ListItemExtras" props={{ itemId: item.id }} />
+        </>
+      }
+      end={
+        <>
+          {onTake && <Button onClick={onTake}>{t('ui.list.toTrip')}</Button>}
+          <Button
+            variant="quiet"
+            aria-label={t('ui.list.more', { name: plainName(item, ingredient) })}
+            onClick={onMore}
+          >
+            ⋯
+          </Button>
+        </>
+      }
+    />
+  );
+}

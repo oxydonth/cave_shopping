@@ -1,0 +1,43 @@
+.english {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.amount {
+  color: var(--ink);
+  font-size: var(--text);
+  font-weight: 700;
+}
+
+.section {
+  margin-block: 0.5rem 0;
+  font-size: var(--text-row);
+}
+
+.aisle {
+  margin-block: 0.25rem 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 700;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap);
+}
+
+.actions > * {
+  flex: 1 1 8rem;
+}
+
+.note {
+  margin: 0;
+  text-align: center;
+}

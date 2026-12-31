@@ -1,0 +1,158 @@
+// The shopping list on small phones: the everyday way, sizes, contrast and keyboard.
+// `SHOTS=<folder>` also writes screenshots.
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
+
+const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core'), 'utf8');
+
+async function open(page: Page, scenario = 'week', text = 100) {
+  await page.goto(`/?today=2027-01-06&scenario=${scenario}#/list`);
+  await expect(page.locator('html[data-app-ready]')).toBeAttached();
+  await expect(page.getByRole('heading', { level: 1, name: 'List' })).toBeVisible();
+  await page.evaluate((size) => (document.documentElement.style.fontSize = `${size}%`), text);
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+}
+
+async function shot(page: Page, name: string) {
+  const folder = process.env['SHOTS'];
+  if (folder) await page.screenshot({ path: `${folder}/${name}.png` });
+}
+
+/** What is wrong with sizes, as readable lines. */
+const sizes = (page: Page) =>
+  page.evaluate(() => {
+    const wrong: string[] = [];
+    const main = document.querySelector('main')!;
+    if (main.scrollWidth > main.clientWidth || document.documentElement.scrollWidth > innerWidth) {
+      wrong.push('sideways scrolling');
+    }
+    const scope = document.querySelector('dialog[open]') ?? document;
+    const targets = scope.querySelectorAll<HTMLElement>(
+      'button, a[href], select, input:not([type=radio], [type=checkbox]), label:has(input)',
+    );
+    for (const target of targets) {
+      const box = target.getBoundingClientRect();
+      const name = target.getAttribute('aria-label') ?? target.textContent?.trim().slice(0, 30);
+      if (box.width === 0) continue;
+      if (box.width < 47.5 || box.height < 47.5) {
+        wrong.push(`${name}: ${Math.round(box.width)} × ${Math.round(box.height)}`);
+      }
+      if (box.right > innerWidth + 0.5 || box.left < -0.5) wrong.push(`${name}: outside`);
+    }
+    return wrong;
+  });
+
+async function accessibility(page: Page) {
+  await page.evaluate(axe);
+  return page.evaluate(async () => {
+    interface Violation {
+      id: string;
+      nodes: { target: string[] }[];
+    }
+    const run = (window as unknown as { axe: { run(): Promise<{ violations: Violation[] }> } }).axe;
+    const { violations } = await run.run();
+    return violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
+  });
+}
+
+const boxOf = (page: Page, name: RegExp) => page.getByRole('checkbox', { name });
+const trolley = (page: Page) => page.getByRole('list', { name: /In the trolley/ });
+
+/** Ticks two things, adds one by hand and changes an amount. */
+async function shopALittle(page: Page, name: string) {
+  await boxOf(page, /Möhren/).click();
+  await boxOf(page, /Zwiebeln · Onions|Zwiebeln Onions/)
+    .first()
+    .click();
+  await expect(trolley(page).getByRole('listitem')).toHaveCount(2);
+  await shot(page, `${name}-ticked`);
+  await page.getByRole('button', { name: '+ Add' }).click();
+  await page.getByRole('textbox').fill('Spülmittel');
+  await shot(page, `${name}-add`);
+  expect.soft(await sizes(page), 'add sheet').toEqual([]);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('textbox')).toHaveValue('');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(boxOf(page, /Spülmittel/)).toBeVisible();
+  await page.getByRole('button', { name: /More for .Eier/ }).click();
+  await shot(page, `${name}-amount`);
+  expect.soft(await sizes(page), 'amount sheet').toEqual([]);
+  expect.soft(await accessibility(page), 'amount sheet').toEqual([]);
+  await page.keyboard.press('Escape');
+}
+
+const PHONES = [
+  { name: '320', width: 320, height: 568, text: 100 },
+  { name: '360', width: 360, height: 640, text: 100 },
+  { name: 'large-text', width: 360, height: 640, text: 200 },
+];
+
+for (const phone of PHONES) {
+  test(`the list fits ${phone.name}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize(phone);
+    await open(page, 'week', phone.text);
+    await shot(page, `list-${phone.name}`);
+    expect.soft(await sizes(page), 'list').toEqual([]);
+    await shopALittle(page, `list-${phone.name}`);
+    expect.soft(await sizes(page), 'after ticking').toEqual([]);
+    await page.locator('main').evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await shot(page, `list-${phone.name}-end`);
+    // The last row is free of the bar and the buttons.
+    const last = (await page.locator('main li').last().boundingBox())!;
+    const add = (await page.getByRole('button', { name: '+ Add' }).boundingBox())!;
+    expect.soft(last.y + last.height, 'last row').toBeLessThanOrEqual(add.y);
+  });
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`axe finds nothing on the list, ${colorScheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 360, height: 640 });
+    await open(page);
+    await shot(page, `list-${colorScheme}`);
+    expect.soft(await accessibility(page), 'list').toEqual([]);
+    await shopALittle(page, `list-${colorScheme}`);
+    expect.soft(await accessibility(page), 'after ticking').toEqual([]);
+  });
+}
+
+test('one tap ticks, Undo takes it back, "Done shopping" puts away', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await open(page);
+  const rows = page.getByRole('checkbox');
+  const before = await rows.count();
+  await expect(page.getByRole('button', { name: /Done shopping/ })).toBeHidden();
+  await boxOf(page, /Möhren/).click();
+  await expect(trolley(page).getByRole('checkbox', { name: /Möhren/ })).toBeChecked();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(trolley(page)).toBeHidden();
+  await expect(boxOf(page, /Möhren/)).not.toBeChecked();
+  await boxOf(page, /Möhren/).click();
+  await page.getByRole('button', { name: 'Done shopping (1)' }).click();
+  // The plan has no shop yet: one question, among the shops that are on.
+  await page.getByRole('button', { name: 'Aldi' }).click();
+  await expect(rows).toHaveCount(before - 1);
+  await expect(page.getByRole('status').filter({ hasText: '1 thing put away.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(rows).toHaveCount(before);
+});
+
+test('the list works with the keyboard', async ({ page }) => {
+  await open(page);
+  const first = page.getByRole('checkbox').first();
+  const second = page.getByRole('checkbox').nth(1);
+  const next = await second.evaluate((el) => el.closest('label')!.textContent);
+  await first.focus();
+  await page.keyboard.press('Space');
+  await expect(trolley(page).getByRole('listitem')).toHaveCount(1);
+  // The focus stays where it was, on the row that moved up.
+  await expect
+    .poll(() => page.evaluate(() => document.activeElement?.closest('label')?.textContent))
+    .toBe(next);
+  await page.keyboard.press('Space');
+  await expect(trolley(page).getByRole('listitem')).toHaveCount(2);
+});
