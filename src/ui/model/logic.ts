@@ -1,26 +1,13 @@
-// The one place screens import planning logic from: src/logic (WP4). Two things are
-// added here until they are in there:
-// - `buildWeek` (not here: `AppPort.build`) and `eatOut` are not written yet; `eatOut`
-//   below is a much simpler stand-in, and no screen may rely on how it chooses.
-// - the lactose-free fields of step L1 (`Batch.swaps`, `insteadOf`, `checkPack`).
-import { addDays } from '../../domain/dates.ts';
-import type {
-  Batch,
-  DateStr,
-  Id,
-  Ingredient,
-  Meal,
-  Person,
-  Recipe,
-  Slot,
-  WeekPlan,
-} from '../../domain/types.ts';
-import type { EatOutContext, EatOutOption } from '../../logic/eatOut.ts';
+// The one place screens import planning logic from: src/logic (WP4). `buildWeek` is
+// not here but `AppPort.build`, and `eatOut` runs in the planner's worker. One thing
+// is added here until it is in there: the lactose-free fields of step L1
+// (`Batch.swaps`, `insteadOf`, `checkPack`).
+import type { Batch, Id, Ingredient, Person, Recipe, WeekPlan } from '../../domain/types.ts';
 import * as fit from '../../logic/fit.ts';
 import * as amounts from '../../logic/nutrition.ts';
 
 export { addDays, diffDays, weekday, weekStartOf } from '../../domain/dates.ts';
-export type { EatOutContext, EatOutOption } from '../../logic/eatOut.ts';
+export { eatOut, type EatOutContext, type EatOutOption } from '../../logic/eatOut.ts';
 export { allowedFor, recipeLabels } from '../../logic/fit.ts';
 export { isKnown, unknownDishes, type UnknownDish } from '../../logic/fixed.ts';
 export { REGIONS, shopOpen, shoppingDayFor } from '../../logic/holidays.ts';
@@ -112,45 +99,4 @@ export function fitFor(
       return group !== undefined && group !== 'free' && !person.lactoseFree!.fine.includes(group);
     });
   return checkPack.length ? { ...found, checkPack } : found;
-}
-
-// ---------------------------------------------------------------- eating out
-
-/** One option per `move`, `drop` with a problem. */
-export function eatOut(
-  plan: WeekPlan,
-  who: Id[],
-  date: DateStr,
-  slots: Slot[],
-  as: 'eatenOut' | 'skipped',
-  kcalAssumed: Record<string, number>,
-  ctx: EatOutContext,
-): { options: EatOutOption[] } {
-  const hit = (m: Meal) => m.date === date && slots.includes(m.slot) && who.includes(m.personId);
-  const moved = new Set(plan.meals.filter(hit).map((m) => m.batchId));
-  const meals = plan.meals.map((m): Meal => {
-    if (!hit(m)) return m;
-    const out: Meal = { personId: m.personId, date: m.date, slot: m.slot, kind: as };
-    const kcal = kcalAssumed[amounts.mealKey(m)];
-    return as === 'eatenOut' && kcal !== undefined ? { ...out, kcalAssumed: kcal } : out;
-  });
-  const used = new Set(meals.map((m) => m.batchId));
-  const base: WeekPlan = {
-    ...plan,
-    meals,
-    batches: plan.batches.filter((b) => used.has(b.id) || b.cooked),
-    guests: plan.guests.filter((g) => used.has(g.batchId)),
-  };
-  const later: WeekPlan = {
-    ...base,
-    batches: base.batches.map((b) => (moved.has(b.id) ? { ...b, cookDate: addDays(b.cookDate, 1) } : b)),
-  };
-  return {
-    options: [
-      { plan: base, move: 'smaller', problems: [] },
-      { plan: later, move: 'later', problems: [] },
-      ...(ctx.bought && ctx.freezerGrams > 0 ? [{ plan: base, move: 'freeze' as const, problems: [] }] : []),
-      { plan: base, move: 'drop', problems: [{ code: 'dayUnder', severity: 'warning', date }] },
-    ],
-  };
 }

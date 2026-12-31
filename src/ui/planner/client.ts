@@ -2,16 +2,23 @@
 // the real port is `planWeek`.
 import type { WeekInput } from '../../domain/types.ts';
 import type { BuildResult } from '../contract.ts';
-import type { PlanReply } from './worker.ts';
+import type { EatOutAnswer, EatOutArgs, PlanReply } from './worker.ts';
 
 /** Kept for the next build: starting it takes time on a phone. */
 let worker: Worker | null = null;
 /** Ends the build in progress, if there is one. */
 let stop: ((reason: unknown) => void) | null = null;
 
+/** A second worker for meals out, so that a build never ends one, nor the other way round. */
+let eater: Worker | null = null;
+/** One meal out after the other: a worker has one `onmessage`. */
+let eating: Promise<unknown> = Promise.resolve();
+
+const newWorker = () => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+
 function started(): Worker {
   if (worker) return worker;
-  const fresh = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+  const fresh = newWorker();
   // One that does not load must not stay: it would never answer.
   fresh.onerror = () => {
     if (worker === fresh) worker = null;
@@ -47,8 +54,8 @@ export function planWeek(input: WeekInput, signal: AbortSignal): Promise<BuildRe
     signal.addEventListener('abort', cancel);
     running.onmessage = ({ data }: MessageEvent<PlanReply>) => {
       done();
-      if ('error' in data) reject(new Error(data.error));
-      else resolve(data.result);
+      if ('result' in data) resolve(data.result);
+      else reject(new Error('error' in data ? data.error : 'The planner sent something else'));
     };
     running.onerror = (event) => {
       event.preventDefault();
@@ -61,4 +68,41 @@ export function planWeek(input: WeekInput, signal: AbortSignal): Promise<BuildRe
       fail(error);
     }
   });
+}
+
+/** Starts the worker of `planEatOut` ahead of the first meal out. */
+export function prepareEatOut(): void {
+  if (typeof Worker !== 'undefined') eater ??= newWorker();
+}
+
+function ask(args: EatOutArgs): Promise<EatOutAnswer> {
+  return new Promise((resolve, reject) => {
+    const running = (eater ??= newWorker());
+    const fail = (reason: Error) => {
+      running.terminate();
+      if (eater === running) eater = null;
+      reject(reason);
+    };
+    running.onmessage = ({ data }: MessageEvent<PlanReply>) => {
+      if ('options' in data) resolve(data);
+      else fail(new Error('error' in data ? data.error : 'The planner sent something else'));
+    };
+    running.onerror = (event) => {
+      event.preventDefault();
+      fail(new Error('The planner stopped'));
+    };
+    running.onmessageerror = () => fail(new Error('The planner sent nothing readable'));
+    try {
+      running.postMessage({ eatOut: args });
+    } catch (error) {
+      fail(error as Error);
+    }
+  });
+}
+
+/** `eatOut` in a worker. */
+export function planEatOut(args: EatOutArgs): Promise<EatOutAnswer> {
+  const next = eating.then(() => ask(args));
+  eating = next.catch(() => {});
+  return next;
 }
