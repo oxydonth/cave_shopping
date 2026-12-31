@@ -31,6 +31,7 @@
       "frozen": 60
     },
     "labels": ["gluten", "lactose"],
+    "lactose": "hidden",
     "sources": {
       "edibleShare": {
         "key": "no-waste",
@@ -115,6 +116,7 @@
       "frozen": 60
     },
     "labels": ["gluten", "lactose", "alcohol"],
+    "lactose": "hidden",
     "sources": {
       "edibleShare": {
         "key": "no-waste",
@@ -205,6 +207,7 @@
       "frozen": 60
     },
     "labels": ["gluten", "lactose", "egg"],
+    "lactose": "hidden",
     "family": "flatbread",
     "sources": {
       "edibleShare": {
@@ -246,6 +249,7 @@
       "frozen": 60
     },
     "labels": ["gluten", "lactose"],
+    "lactose": "hidden",
     "family": "flatbread",
     "sources": {
       "edibleShare": {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkIngredient, type CheckOptions } from './check.ts';
+import { checkIngredient, checkVersion, type CheckOptions } from './check.ts';
 import checkSource from './check.ts?raw';
 import listsSource from './lists.ts?raw';
 import type { Ingredient } from '../../domain/types.ts';
@@ -164,5 +164,47 @@ describe('checkIngredient', () => {
       ['', './lists.ts'],
       ['type ', '../../domain/types.ts'],
     ]);
+  });
+});
+
+describe('a lactose-free version', () => {
+  const milk = food({ id: 'milk', labels: ['lactose'], family: 'milk' });
+  const version = food({
+    id: 'milk-free',
+    labels: ['lactose'],
+    family: 'milk',
+    versionOf: 'milk',
+    lactose: 'free',
+  });
+  const against = (one: Ingredient, ...others: Ingredient[]) =>
+    checkVersion(one, new Map([one, ...others].map((i) => [i.id, i]))).map((f) => String(f.values['field']));
+
+  it('is sound beside the food it replaces', () => {
+    expect(checkIngredient(version, published)).toEqual([]);
+    expect(against(version, milk)).toEqual([]);
+    expect(against(milk, version)).toEqual([]);
+  });
+
+  it('is no version of a version, of itself or of nothing', () => {
+    expect(against({ ...version, id: 'third', versionOf: 'milk-free' }, version, milk)).toEqual([
+      'versionOf',
+    ]);
+    expect(against(version)).toEqual(['versionOf']);
+    expect(against({ ...version, versionOf: 'milk-free' })).toEqual(['versionOf']);
+    expect(found({ versionOf: 'test-food' })).toEqual(['shape versionOf']);
+  });
+
+  it('belongs to the same family, so that avoiding one avoids both', () => {
+    const { family, ...alone } = version;
+    expect(family).toBe('milk');
+    expect(against(alone, milk)).toEqual(['family']);
+  });
+
+  it('says something about lactose only when made from milk', () => {
+    for (const lactose of ['butter', 'ripened', 'hidden', 'free'] as const) {
+      expect(found({ lactose, labels: ['lactose'] })).toEqual([]);
+      expect(found({ lactose })).toEqual(['shape lactose']);
+    }
+    expect(found({ lactose: 'none' as 'free', labels: ['lactose'] })).toEqual(['shape lactose']);
   });
 });

@@ -166,6 +166,7 @@
       "opened": 90
     },
     "labels": ["lactose"],
+    "lactose": "butter",
     "sources": {
       "edibleShare": {
         "key": "no-waste",
@@ -379,6 +380,7 @@
       "opened": 180
     },
     "labels": ["gluten", "lactose"],
+    "lactose": "hidden",
     "sources": {
       "edibleShare": {
         "key": "no-waste",

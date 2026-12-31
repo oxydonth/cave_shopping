@@ -332,7 +332,15 @@
     "kcal": [40, 55],
     "edibleShare": [0.95, 1]
   },
+  "milk-1-5-lactose-free": {
+    "kcal": [40, 55],
+    "edibleShare": [0.95, 1]
+  },
   "milk-3-5": {
+    "kcal": [58, 72],
+    "edibleShare": [0.95, 1]
+  },
+  "milk-3-5-lactose-free": {
     "kcal": [58, 72],
     "edibleShare": [0.95, 1]
   },
@@ -346,7 +354,16 @@
     "edibleShare": [0.95, 1],
     "note": "yoghurt-1-5: BLS gives low-fat yoghurt 5 g protein and 6 g carbohydrate, more than most labels"
   },
+  "yoghurt-1-5-lactose-free": {
+    "kcal": [42, 65],
+    "edibleShare": [0.95, 1],
+    "note": "yoghurt-1-5-lactose-free: as yoghurt-1-5, BLS gives low-fat yoghurt 5 g protein and 6 g carbohydrate, more than most labels"
+  },
   "yoghurt-3-5": {
+    "kcal": [58, 78],
+    "edibleShare": [0.95, 1]
+  },
+  "yoghurt-3-5-lactose-free": {
     "kcal": [58, 78],
     "edibleShare": [0.95, 1]
   },
@@ -354,7 +371,15 @@
     "kcal": [105, 140],
     "edibleShare": [0.95, 1]
   },
+  "greek-yoghurt-lactose-free": {
+    "kcal": [105, 140],
+    "edibleShare": [0.95, 1]
+  },
   "quark-low-fat": {
+    "kcal": [60, 85],
+    "edibleShare": [0.95, 1]
+  },
+  "quark-low-fat-lactose-free": {
     "kcal": [60, 85],
     "edibleShare": [0.95, 1]
   },
@@ -362,7 +387,15 @@
     "kcal": [275, 320],
     "edibleShare": [0.95, 1]
   },
+  "cream-lactose-free": {
+    "kcal": [275, 320],
+    "edibleShare": [0.95, 1]
+  },
   "sour-cream": {
+    "kcal": [105, 135],
+    "edibleShare": [0.95, 1]
+  },
+  "sour-cream-lactose-free": {
     "kcal": [105, 135],
     "edibleShare": [0.95, 1]
   },
@@ -371,7 +404,16 @@
     "edibleShare": [0.95, 1],
     "note": "creme-fraiche: the BLS row for 30 % fat holds 27 g fat"
   },
+  "creme-fraiche-lactose-free": {
+    "kcal": [260, 320],
+    "edibleShare": [0.95, 1],
+    "note": "creme-fraiche-lactose-free: as creme-fraiche, the BLS row for 30 % fat holds 27 g fat"
+  },
   "butter": {
+    "kcal": [710, 780],
+    "edibleShare": [0.95, 1]
+  },
+  "butter-lactose-free": {
     "kcal": [710, 780],
     "edibleShare": [0.95, 1]
   },
@@ -395,7 +437,15 @@
     "kcal": [230, 300],
     "edibleShare": [0.95, 1]
   },
+  "mozzarella-lactose-free": {
+    "kcal": [230, 300],
+    "edibleShare": [0.95, 1]
+  },
   "cream-cheese": {
+    "kcal": [225, 300],
+    "edibleShare": [0.95, 1]
+  },
+  "cream-cheese-lactose-free": {
     "kcal": [225, 300],
     "edibleShare": [0.95, 1]
   },

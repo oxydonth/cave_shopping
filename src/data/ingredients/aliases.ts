@@ -301,6 +301,51 @@ export const aliases: Record<Id, string[]> = {
   feta: ['Feta', 'Schafskäse', 'Schafkäse', 'Salzlakenkäse', 'Käse', 'cheese', 'white cheese', 'panir'],
   mozzarella: ['Mozzarella', 'Käse', 'cheese', 'panir pitza', 'panir'],
   'cream-cheese': ['Frischkäse', 'Käse', 'cheese', 'soft cheese', 'panir khameh', 'panir'],
+  // Their own words only: "Milch" alone means the ordinary one
+  'milk-1-5-lactose-free': ['laktosefreie Milch', 'Milch laktosefrei', 'lactose-free milk'],
+  'milk-3-5-lactose-free': [
+    'laktosefreie Milch',
+    'Milch laktosefrei',
+    'lactose-free milk',
+    'laktosefreie Vollmilch',
+    'lactose-free whole milk',
+  ],
+  'yoghurt-1-5-lactose-free': [
+    'laktosefreier Joghurt',
+    'Joghurt laktosefrei',
+    'lactose-free yoghurt',
+    'lactose-free yogurt',
+  ],
+  'yoghurt-3-5-lactose-free': [
+    'laktosefreier Joghurt',
+    'Joghurt laktosefrei',
+    'lactose-free yoghurt',
+    'lactose-free yogurt',
+  ],
+  'greek-yoghurt-lactose-free': [
+    'laktosefreier griechischer Joghurt',
+    'lactose-free Greek yoghurt',
+    'lactose-free Greek yogurt',
+  ],
+  'quark-low-fat-lactose-free': ['Magerquark laktosefrei'],
+  'cream-lactose-free': ['laktosefreie Sahne', 'Sahne laktosefrei', 'lactose-free cream'],
+  'sour-cream-lactose-free': [
+    'laktosefreie saure Sahne',
+    'saure Sahne laktosefrei',
+    'lactose-free sour cream',
+  ],
+  'creme-fraiche-lactose-free': ['laktosefreie Creme fraiche', 'lactose-free creme fraiche'],
+  'butter-lactose-free': ['Butter laktosefrei'],
+  'mozzarella-lactose-free': [
+    'laktosefreier Mozzarella',
+    'Mozzarella laktosefrei',
+    'lactose-free mozzarella',
+  ],
+  'cream-cheese-lactose-free': [
+    'laktosefreier Frischkäse',
+    'Frischkäse laktosefrei',
+    'lactose-free cream cheese',
+  ],
   'spaetzle-fresh': ['Spätzle', 'Knöpfle', 'spaetzle'],
   'potato-dumpling-dough': ['Kloßteig', 'Knödelteig', 'dumpling dough'],
   // grains

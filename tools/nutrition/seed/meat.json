@@ -468,6 +468,7 @@
       "frozen": 60
     },
     "labels": ["pork", "meat", "gluten", "lactose"],
+    "lactose": "hidden",
     "sources": {
       "edibleShare": {
         "key": "no-waste",
@@ -513,6 +514,7 @@
       "frozen": 60
     },
     "labels": ["pork", "meat", "gluten", "lactose"],
+    "lactose": "hidden",
     "sources": {
       "edibleShare": {
         "key": "no-waste",
@@ -557,6 +559,7 @@
       "frozen": 60
     },
     "labels": ["pork", "meat", "gluten", "lactose"],
+    "lactose": "hidden",
     "sources": {
       "edibleShare": {
         "key": "no-waste",
@@ -603,6 +606,7 @@
       "frozen": 60
     },
     "labels": ["pork", "meat", "gluten", "lactose", "egg"],
+    "lactose": "hidden",
     "sources": {
       "edibleShare": {
         "key": "no-waste",
@@ -752,6 +756,7 @@
       "frozen": 60
     },
     "labels": ["meat", "gluten", "lactose"],
+    "lactose": "hidden",
     "family": "chicken",
     "sources": {
       "edibleShare": {

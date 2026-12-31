@@ -139,6 +139,7 @@
       "opened": 90
     },
     "labels": ["gluten", "lactose"],
+    "lactose": "hidden",
     "sources": {
       "edibleShare": {
         "key": "no-waste",

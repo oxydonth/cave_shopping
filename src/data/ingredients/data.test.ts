@@ -1,7 +1,8 @@
 // The exported data against the contract types.
 import { describe, expect, it } from 'vitest';
 import type { Ingredient } from '../../domain/types.ts';
-import { checkIngredient } from './check.ts';
+import { recipes } from '../recipes/index.ts';
+import { checkIngredient, checkVersion } from './check.ts';
 import data from './ingredients.json' with { type: 'json' };
 import { AISLES, attribution, FAMILIES, INGREDIENT_IDS, ingredients } from './index.ts';
 
@@ -37,6 +38,29 @@ describe('the generated ingredients', () => {
         id,
       ).toEqual([]);
     }
+  });
+
+  it('hold the lactose-free versions with the values of the ordinary food', () => {
+    const versions = [...ingredients.values()].filter((i) => i.versionOf);
+    expect(versions).toHaveLength(12);
+    for (const version of versions) {
+      const ordinary = ingredients.get(version.versionOf!)!;
+      const { id, name, per100g, labels, family } = version;
+      expect(checkVersion(version, ingredients), id).toEqual([]);
+      expect(name).not.toEqual(ordinary.name);
+      expect({ per100g, labels, family }, id).toEqual({
+        per100g: ordinary.per100g,
+        labels: ordinary.labels,
+        family: ordinary.family,
+      });
+      expect(version.lactose, id).toBe('free');
+    }
+  });
+
+  it('keep versions out of the built-in dishes: only a pot is given one', () => {
+    for (const recipe of recipes.values())
+      for (const { ingredientId } of recipe.items)
+        expect(ingredients.get(ingredientId)?.versionOf, recipe.id).toBeUndefined();
   });
 
   it('name the publisher of the values', () => {

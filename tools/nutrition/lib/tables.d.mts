@@ -1,4 +1,5 @@
 export const LABEL_GROUPS: [string[], string[]][];
+export const LACTOSE: Record<'butter' | 'ripened' | 'hidden' | 'free', string[]>;
 export const WITHOUT: Record<string, string[]>;
 export const INFUSIONS: string[];
 export const FINISHED_AT_HOME: string[];

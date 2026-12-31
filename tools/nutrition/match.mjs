@@ -20,7 +20,8 @@ const COOKED = /gekocht|gegart/i;
 export function makeBatches(seeds, foods, ids = INGREDIENT_IDS, size = BATCH_SIZE) {
   const cooked = new Map([...foods].filter(([, food]) => COOKED.test(food.de)));
   const entries = seeds
-    .filter((seed) => !seed.infusion)
+    // A version takes the row of its ordinary food.
+    .filter((seed) => !seed.infusion && !seed.versionOf)
     .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
     .map((seed) => {
       const entry = {

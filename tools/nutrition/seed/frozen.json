@@ -27,6 +27,7 @@
       "opened": 90
     },
     "labels": ["lactose"],
+    "lactose": "hidden",
     "sources": {
       "edibleShare": {
         "key": "no-waste",
@@ -74,6 +75,7 @@
       "opened": 90
     },
     "labels": ["lactose"],
+    "lactose": "hidden",
     "family": "spinach",
     "sources": {
       "edibleShare": {
@@ -118,6 +120,7 @@
       "opened": 90
     },
     "labels": ["lactose"],
+    "lactose": "hidden",
     "family": "broad-beans",
     "sources": {
       "edibleShare": {
@@ -162,6 +165,7 @@
       "opened": 90
     },
     "labels": ["pork", "meat", "gluten", "lactose"],
+    "lactose": "hidden",
     "sources": {
       "edibleShare": {
         "key": "no-waste",
@@ -341,6 +345,7 @@
       "opened": 90
     },
     "labels": ["lactose"],
+    "lactose": "hidden",
     "family": "green-beans",
     "sources": {
       "edibleShare": {

@@ -2,7 +2,7 @@
 // check.ts. Build only. An entry is `{ seed, ingredient, sources, food, cooked }`;
 // `ingredient.per100g` is missing while a food has no nutrition source yet.
 import { foldWord, sharedAliases } from '../../../src/data/ingredients/aliases.ts';
-import { checkIngredient } from '../../../src/data/ingredients/check.ts';
+import { checkIngredient, checkVersion } from '../../../src/data/ingredients/check.ts';
 import { fromBls } from './energy.mjs';
 import * as tables from './tables.mjs';
 
@@ -137,6 +137,10 @@ function labels({ seed }) {
   const found = [];
   if (!sameSet(seed.labels, tables.expectedLabels(id)))
     found.push(finding(id, 'labels', { field: 'labels' }));
+  const group = Object.keys(tables.LACTOSE).find((g) => tables.LACTOSE[g].includes(id));
+  if (seed.lactose !== group) found.push(finding(id, 'labels', { field: 'lactose' }));
+  const ordinary = group === 'free' ? id.replace(/-lactose-free$/, '') : undefined;
+  if (seed.versionOf !== ordinary) found.push(finding(id, 'labels', { field: 'versionOf' }));
   return found.concat(
     Object.entries(tables.WITHOUT_WORDS).flatMap(([what, words]) => {
       const said = {
@@ -269,11 +273,11 @@ function aliases(entries, ctx) {
     for (const id of found_)
       if (!accepted.get(word)?.includes(id)) found.push(finding(id, 'aliases', { field: 'shared', word }));
 
-  // A family's own word leads to every member.
+  // A family's own word leads to every member. "Milk" alone means the ordinary one, never a version.
   for (const family of ctx.families)
     for (const lang of ['de', 'en']) {
       const word = foldWord(family[lang]);
-      for (const { seed } of entries.filter((e) => e.seed.family === family.id)) {
+      for (const { seed } of entries.filter((e) => e.seed.family === family.id && !e.seed.versionOf)) {
         const words = [seed.name.de, seed.name.en, ...(ctx.aliases[seed.id] ?? [])].map(foldWord);
         const excused = (ctx.accepted.familyExceptions ?? []).some(
           (x) => x.family === family.id && x.lang === lang && x.id === seed.id && x.note,
@@ -312,6 +316,7 @@ const perEntryWarnings = [balance, otherEnergy, cooked];
 export function audit(entries, ctx) {
   const found = [];
   const seen = new Set();
+  const all = new Map(entries.map((e) => [e.seed.id, e.ingredient]));
   for (const entry of entries) {
     const { seed, ingredient, sources } = entry;
     if (seen.has(seed.id)) found.push(finding(seed.id, 'sources', { field: 'duplicate id' }));
@@ -328,6 +333,7 @@ export function audit(entries, ctx) {
           only: ingredient.per100g ? undefined : ['shape'],
         },
       ),
+      ...checkVersion(ingredient, all),
     );
     for (const rule of [...perEntry, ...perEntryWarnings]) found.push(...rule(entry, ctx));
   }

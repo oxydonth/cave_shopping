@@ -94,6 +94,15 @@
     }
   },
   {
+    "id": "milk-1-5-lactose-free",
+    "name": {
+      "de": "Laktosefreie Milch, 1,5 % Fett",
+      "en": "Lactose-free milk, 1.5 % fat"
+    },
+    "versionOf": "milk-1-5",
+    "lactose": "free"
+  },
+  {
     "id": "milk-3-5",
     "name": {
       "de": "Vollmilch, 3,5 % Fett",
@@ -137,6 +146,15 @@
         "note": "planning values; the pack date wins"
       }
     }
+  },
+  {
+    "id": "milk-3-5-lactose-free",
+    "name": {
+      "de": "Laktosefreie Vollmilch, 3,5 % Fett",
+      "en": "Lactose-free whole milk, 3.5 % fat"
+    },
+    "versionOf": "milk-3-5",
+    "lactose": "free"
   },
   {
     "id": "oat-drink",
@@ -227,6 +245,15 @@
     }
   },
   {
+    "id": "yoghurt-1-5-lactose-free",
+    "name": {
+      "de": "Laktosefreier Joghurt, 1,5 % Fett",
+      "en": "Lactose-free yoghurt, 1.5 % fat"
+    },
+    "versionOf": "yoghurt-1-5",
+    "lactose": "free"
+  },
+  {
     "id": "yoghurt-3-5",
     "name": {
       "de": "Joghurt, 3,5 % Fett",
@@ -269,6 +296,15 @@
         "note": "planning values; the pack date wins"
       }
     }
+  },
+  {
+    "id": "yoghurt-3-5-lactose-free",
+    "name": {
+      "de": "Laktosefreier Joghurt, 3,5 % Fett",
+      "en": "Lactose-free yoghurt, 3.5 % fat"
+    },
+    "versionOf": "yoghurt-3-5",
+    "lactose": "free"
   },
   {
     "id": "greek-yoghurt",
@@ -315,6 +351,15 @@
     }
   },
   {
+    "id": "greek-yoghurt-lactose-free",
+    "name": {
+      "de": "Laktosefreier griechischer Joghurt, 10 % Fett",
+      "en": "Lactose-free Greek yoghurt, 10 % fat"
+    },
+    "versionOf": "greek-yoghurt",
+    "lactose": "free"
+  },
+  {
     "id": "quark-low-fat",
     "name": {
       "de": "Magerquark",
@@ -356,6 +401,15 @@
         "note": "planning values; the pack date wins"
       }
     }
+  },
+  {
+    "id": "quark-low-fat-lactose-free",
+    "name": {
+      "de": "Laktosefreier Magerquark",
+      "en": "Lactose-free low-fat quark"
+    },
+    "versionOf": "quark-low-fat",
+    "lactose": "free"
   },
   {
     "id": "cream",
@@ -402,6 +456,15 @@
     }
   },
   {
+    "id": "cream-lactose-free",
+    "name": {
+      "de": "Laktosefreie Schlagsahne, 30 % Fett",
+      "en": "Lactose-free whipping cream, 30 % fat"
+    },
+    "versionOf": "cream",
+    "lactose": "free"
+  },
+  {
     "id": "sour-cream",
     "name": {
       "de": "Saure Sahne, 10 % Fett",
@@ -439,6 +502,15 @@
         "note": "planning values; the pack date wins"
       }
     }
+  },
+  {
+    "id": "sour-cream-lactose-free",
+    "name": {
+      "de": "Laktosefreie saure Sahne, 10 % Fett",
+      "en": "Lactose-free sour cream, 10 % fat"
+    },
+    "versionOf": "sour-cream",
+    "lactose": "free"
   },
   {
     "id": "creme-fraiche",
@@ -484,6 +556,15 @@
     }
   },
   {
+    "id": "creme-fraiche-lactose-free",
+    "name": {
+      "de": "Laktosefreie Crème fraîche, 30 % Fett",
+      "en": "Lactose-free crème fraîche, 30 % fat"
+    },
+    "versionOf": "creme-fraiche",
+    "lactose": "free"
+  },
+  {
     "id": "butter",
     "name": {
       "de": "Butter",
@@ -507,6 +588,7 @@
       "frozen": 180
     },
     "labels": ["lactose"],
+    "lactose": "butter",
     "sources": {
       "edibleShare": {
         "key": "no-waste",
@@ -522,6 +604,15 @@
         "note": "planning values; the pack date wins"
       }
     }
+  },
+  {
+    "id": "butter-lactose-free",
+    "name": {
+      "de": "Laktosefreie Butter",
+      "en": "Lactose-free butter"
+    },
+    "versionOf": "butter",
+    "lactose": "free"
   },
   {
     "id": "gouda",
@@ -550,6 +641,7 @@
       "opened": 7
     },
     "labels": ["lactose", "egg"],
+    "lactose": "ripened",
     "sources": {
       "edibleShare": {
         "key": "no-waste",
@@ -593,6 +685,7 @@
       "opened": 7
     },
     "labels": ["lactose", "egg"],
+    "lactose": "ripened",
     "sources": {
       "edibleShare": {
         "key": "no-waste",
@@ -636,6 +729,7 @@
       "opened": 21
     },
     "labels": ["lactose"],
+    "lactose": "ripened",
     "sources": {
       "edibleShare": {
         "key": "no-waste",
@@ -735,6 +829,15 @@
     }
   },
   {
+    "id": "mozzarella-lactose-free",
+    "name": {
+      "de": "Laktosefreier Mozzarella, Vollfettstufe",
+      "en": "Lactose-free mozzarella, full fat"
+    },
+    "versionOf": "mozzarella",
+    "lactose": "free"
+  },
+  {
     "id": "cream-cheese",
     "name": {
       "de": "Frischkäse, Doppelrahmstufe",
@@ -778,6 +881,15 @@
     }
   },
   {
+    "id": "cream-cheese-lactose-free",
+    "name": {
+      "de": "Laktosefreier Frischkäse, Doppelrahmstufe",
+      "en": "Lactose-free cream cheese, full fat"
+    },
+    "versionOf": "cream-cheese",
+    "lactose": "free"
+  },
+  {
     "id": "spaetzle-fresh",
     "name": {
       "de": "Spätzle, frisch",
@@ -804,6 +916,7 @@
       "opened": 3
     },
     "labels": ["gluten", "lactose", "egg"],
+    "lactose": "hidden",
     "sources": {
       "edibleShare": {
         "key": "no-waste",
@@ -843,6 +956,7 @@
       "opened": 2
     },
     "labels": ["gluten", "lactose", "egg"],
+    "lactose": "hidden",
     "sources": {
       "edibleShare": {
         "key": "no-waste",

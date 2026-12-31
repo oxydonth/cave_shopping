@@ -31,13 +31,25 @@ export const LABEL_GROUPS = [
   [
     ['lactose'],
     list(
-      `milk-1-5 milk-3-5 yoghurt-1-5 yoghurt-3-5 greek-yoghurt quark-low-fat cream sour-cream creme-fraiche butter parmesan feta mozzarella cream-cheese ghee peas-frozen spinach-frozen green-beans-frozen broad-beans-frozen`,
+      `milk-1-5 milk-3-5 yoghurt-1-5 yoghurt-3-5 greek-yoghurt quark-low-fat cream sour-cream creme-fraiche butter parmesan feta mozzarella cream-cheese ghee peas-frozen spinach-frozen green-beans-frozen broad-beans-frozen milk-1-5-lactose-free milk-3-5-lactose-free yoghurt-1-5-lactose-free yoghurt-3-5-lactose-free greek-yoghurt-lactose-free quark-low-fat-lactose-free cream-lactose-free sour-cream-lactose-free creme-fraiche-lactose-free butter-lactose-free mozzarella-lactose-free cream-cheese-lactose-free`,
     ),
   ],
   [['lactose', 'egg'], list(`gouda emmental`)],
   [['egg'], list(`egg mayonnaise`)],
   [['alcohol'], list(`white-wine red-wine verjuice rose-water`)],
 ];
+
+/** Groups with little lactose, and the lactose-free products: docs/plans/lactose-free.md. */
+export const LACTOSE = {
+  butter: list('butter ghee'),
+  ripened: list('parmesan emmental gouda'),
+  hidden: list(
+    `mixed-rye-bread toast-bread flatbread lavash breadcrumbs spaetzle-fresh potato-dumpling-dough peas-frozen spinach-frozen broad-beans-frozen kale-frozen green-beans-frozen vegetable-broth-powder kassler bacon ham-cooked bratwurst chicken-breast-sliced`,
+  ),
+  free: list(
+    `milk-1-5-lactose-free milk-3-5-lactose-free yoghurt-1-5-lactose-free yoghurt-3-5-lactose-free greek-yoghurt-lactose-free quark-low-fat-lactose-free cream-lactose-free sour-cream-lactose-free creme-fraiche-lactose-free butter-lactose-free mozzarella-lactose-free cream-cheese-lactose-free`,
+  ),
+};
 
 export const expectedLabels = (id) => LABEL_GROUPS.find(([, ids]) => ids.includes(id))?.[0] ?? [];
 
@@ -101,8 +113,10 @@ export const FAMILY_MEMBERS = {
   flatbread: list('flatbread lavash'),
   almonds: list('almonds almond-slivers'),
   sesame: list('sesame tahini'),
-  milk: list('milk-1-5 milk-3-5'),
-  yoghurt: list('yoghurt-1-5 yoghurt-3-5 greek-yoghurt'),
+  milk: list('milk-1-5 milk-1-5-lactose-free milk-3-5 milk-3-5-lactose-free'),
+  yoghurt: list(
+    'yoghurt-1-5 yoghurt-1-5-lactose-free yoghurt-3-5 yoghurt-3-5-lactose-free greek-yoghurt greek-yoghurt-lactose-free',
+  ),
   beef: list('beef-mince beef-stewing beef-roulade mixed-mince'),
   lamb: list('lamb-mince lamb-shoulder lamb-shank'),
   chicken: list('chicken-breast chicken-breast-sliced chicken-thigh chicken-whole'),
@@ -159,7 +173,7 @@ export const FREEZE_DAYS = Object.fromEntries(
       180,
       [
         ...POULTRY,
-        ...list(`beef-stewing beef-roulade lamb-shoulder lamb-shank pork-shoulder pork-loin pork-neck butter
+        ...list(`beef-stewing beef-roulade lamb-shoulder lamb-shank pork-shoulder pork-loin pork-neck butter butter-lactose-free
           parsley dill chives coriander-leaf mint chilli spinach green-beans`),
       ],
     ],
@@ -167,7 +181,8 @@ export const FREEZE_DAYS = Object.fromEntries(
 );
 
 export const LIQUIDS = list(`milk-1-5 milk-3-5 oat-drink cream rapeseed-oil olive-oil sunflower-oil
-  wine-vinegar white-wine red-wine beer rose-water verjuice kashk pomegranate-molasses`);
+  wine-vinegar white-wine red-wine beer rose-water verjuice kashk pomegranate-molasses
+  milk-1-5-lactose-free milk-3-5-lactose-free cream-lactose-free`);
 
 /** `keepsDays.closed` by aisle; other aisles 60 to 730. */
 export const CLOSED_LIMITS = {

@@ -17,6 +17,8 @@ export interface Seed {
   labels: string[];
   family?: string;
   rawAnimal?: true;
+  versionOf?: string;
+  lactose?: string;
   infusion?: boolean;
   noCookedRow?: string;
   other?: Record<string, unknown>;

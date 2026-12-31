@@ -248,7 +248,7 @@ At matching 17 ranges were moved, each with its reason in `ranges.json`, and the
 
 `bratwurst` varies too much for a name, so it carries every label its common versions need.
 
-**Expected labels for all 199 ids.** This table is the test data.
+**Expected labels for all 211 ids.** This table is the test data.
 
 | Labels | Ids |
 |---|---|
@@ -265,7 +265,7 @@ At matching 17 ranges were moved, each with its reason in `ranges.json`, and the
 | Gluten, lactose, alcohol | toast-bread |
 | Gluten, egg | spaghetti, egg-noodles, reshteh |
 | Gluten, alcohol | beer |
-| Lactose | milk-1-5, milk-3-5, yoghurt-1-5, yoghurt-3-5, greek-yoghurt, quark-low-fat, cream, sour-cream, creme-fraiche, butter, parmesan, feta, mozzarella, cream-cheese, ghee, peas-frozen, spinach-frozen, green-beans-frozen, broad-beans-frozen |
+| Lactose | milk-1-5, milk-3-5, yoghurt-1-5, yoghurt-3-5, greek-yoghurt, quark-low-fat, cream, sour-cream, creme-fraiche, butter, parmesan, feta, mozzarella, cream-cheese, ghee, peas-frozen, spinach-frozen, green-beans-frozen, broad-beans-frozen, milk-1-5-lactose-free, milk-3-5-lactose-free, yoghurt-1-5-lactose-free, yoghurt-3-5-lactose-free, greek-yoghurt-lactose-free, quark-low-fat-lactose-free, cream-lactose-free, sour-cream-lactose-free, creme-fraiche-lactose-free, butter-lactose-free, mozzarella-lactose-free, cream-cheese-lactose-free |
 | Lactose, egg | gouda, emmental |
 | Egg | egg, mayonnaise |
 | Alcohol | white-wine, red-wine, verjuice, rose-water |
@@ -283,7 +283,7 @@ Labels are filters for dishes, not an allergy guarantee.
 
 ### Families
 
-A family is what a person means by one food when saying "I don't eat that", or "not raw". The food selector stores `{ family }`, so varieties added later are included at once. 27 families cover 66 ids; each id is in at most one.
+A family is what a person means by one food when saying "I don't eat that", or "not raw". The food selector stores `{ family }`, so varieties added later are included at once. 27 families cover 71 ids; each id is in at most one.
 
 | Family | Label (German · English) | Members |
 |---|---|---|
@@ -307,8 +307,8 @@ A family is what a person means by one food when saying "I don't eat that", or "
 | `flatbread` | Fladenbrot · Flatbread | flatbread, lavash |
 | `almonds` | Mandeln · Almonds | almonds, almond-slivers |
 | `sesame` | Sesam · Sesame | sesame, tahini |
-| `milk` | Milch · Milk | milk-1-5, milk-3-5 |
-| `yoghurt` | Joghurt · Yoghurt | yoghurt-1-5, yoghurt-3-5, greek-yoghurt |
+| `milk` | Milch · Milk | milk-1-5, milk-1-5-lactose-free, milk-3-5, milk-3-5-lactose-free |
+| `yoghurt` | Joghurt · Yoghurt | yoghurt-1-5, yoghurt-1-5-lactose-free, yoghurt-3-5, yoghurt-3-5-lactose-free, greek-yoghurt, greek-yoghurt-lactose-free |
 | `beef` | Rindfleisch · Beef | beef-mince, beef-stewing, beef-roulade, mixed-mince |
 | `lamb` | Lammfleisch · Lamb | lamb-mince, lamb-shoulder, lamb-shank |
 | `chicken` | Hähnchen · Chicken | chicken-breast, chicken-breast-sliced, chicken-thigh, chicken-whole |
@@ -358,7 +358,7 @@ A family is what a person means by one food when saying "I don't eat that", or "
 | Milch, milk, شیر | `milk-1-5`, `milk-3-5` |
 | Hähnchen, chicken, مرغ, morgh | `chicken-breast`, `chicken-breast-sliced`, `chicken-thigh`, `chicken-whole` |
 
-**Variants of one food always share its plain word:** the build fails if a family's own label, for example "Weiße Bohnen", does not lead to every member; exceptions, such as tomato paste, need a note. Everyday Persian spellings are listed beside the formal ones. Words for yoghurt, mince, potatoes, onions, pasta, bread, flour and cabbage follow the same way.
+**Variants of one food always share its plain word:** the build fails if a family's own label, for example "Weiße Bohnen", does not lead to every member; exceptions, such as tomato paste, need a note. A version has only words of its own: "Milch" means the ordinary one, "laktosefreie Milch" the version. Everyday Persian spellings are listed beside the formal ones. Words for yoghurt, mince, potatoes, onions, pasta, bread, flour and cabbage follow the same way.
 
 ### Checks
 
@@ -369,13 +369,13 @@ Errors fail the build. Warnings need a `note` in `matches.json`, otherwise they 
 | `energy` | error | \|kcal − (4P + 9F + 4C + 2Fi + 7A) − otherKcal\| above the larger of 1 kcal and 1%; with quality `label` 5 kcal and 5%. If `fibreKnown` is false, kcal may exceed the sum by a further 2 × min(40, 100 − P − F − C − A) |
 | `mass` | error | Protein, fat, carbs, fibre and alcohol add up to more than 102 g |
 | `range` | error | A nutrient below 0 or above 100, kcal below 0 or above 902 |
-| `shape` | error | Share not above 0 or over 1; no pack or a pack of 0 g; unknown aisle, label or family; empty name; `rawAnimal` without `meat` or `fish`; first pack `lose` but not equal to `gramsPerPiece`; `pieceStep` without `gramsPerPiece`; keeping days not whole, under 0 or over 730; `opened` longer than `closed`; `frozen` set in the `frozen` aisle; `pork` without `meat` |
+| `shape` | error | Share not above 0 or over 1; no pack or a pack of 0 g; unknown aisle, label or family; empty name; `rawAnimal` without `meat` or `fish`; first pack `lose` but not equal to `gramsPerPiece`; `pieceStep` without `gramsPerPiece`; keeping days not whole, under 0 or over 730; `opened` longer than `closed`; `frozen` set in the `frozen` aisle; `pork` without `meat`; `lactose` with an unknown word or without the label `lactose`; `versionOf` names no food, itself or another version, or the family differs (`checkVersion`) |
 | `families` | error | A family with fewer than two members (retired ones count), without a German or English label, or with a label used twice; an id whose family differs from the table |
 | `published-energy` | error | BLS `ENERCC` matches neither our formula nor our formula + 2 × `OLSAC`, same tolerance |
 | `expected` | error | kcal, `edibleShare` or `gramsPerPiece` outside `ranges.json`. Widest range allowed: kcal 40 or 30% of the middle, whichever is larger; share 0.15; piece weight highest = 1.6 × lowest. A range that leaves the one in `ranges.lock.json` needs a note of the form `<id>: <reason>`. Once a value has a source, a missing lock file fails |
 | `limits` | error | `gramsPerMl` outside 0.85–1.45; pack outside 5–5,000 g (saffron from 0.1 g); `cookedFactor` of a `dry` food outside 2.0–3.5, else 0.5–1.25; `closed` outside the aisle's limits: meat 1–30, but `rawAnimal` 1–3 (not in the `frozen` aisle), fish 1–14, bakery 2–14, produce 2–90, dairy 5–90, frozen 90–365, all others 60–730 |
 | `rawAnimal` | error | Set differs from the 19 ids listed; `kassler` not 3–7 days closed; fresh mince and fish not 1 day; fresh poultry not 2 |
-| `labels`, `names` | error | An id in `VINEGAR` does not exist; labels differ from the table; a name says "ohne …" and the label is set; an id in the "ohne" table lacks the words in either language; two vinegars without the family `vinegar` |
+| `labels`, `names` | error | An id in `VINEGAR` does not exist; labels differ from the table; a name says "ohne …" and the label is set; an id in the "ohne" table lacks the words in either language; two vinegars without the family `vinegar`; `lactose` or `versionOf` differs from [lactose-free.md](lactose-free.md) |
 | `state` | error | `raw` or `dry`: the source's name contains a cooking word (`gekocht`, `gegart`, `gebraten`, `gegrillt`, `gedünstet`, `geschmort`, `gebacken`, `frittiert`, `pochiert`, `gedämpft`, `gargezogen`, `gratiniert`, `getoastet`, and the English ones: `boiled`, `cooked`, `fried`, `roasted`, `baked`, `poached`, `steamed`, `toasted`). `raw` meat, fish or vegetable: under 40 g water, or none of `roh`, `raw`, `tiefgefroren` in the name without the excuse `raw-word` (BLS leaves out "roh" for frozen food). Raw meat over 25 g protein. `dry`: over 20 g water. `drained`: name without `abgetropft`/`drained`, or water outside 50–95 g (tuna and olives: excuse `water`). `bacon`, `bratwurst`, `ham-cooked`, `kassler`, `smoked-salmon` and `wiener-sausage`, sold ready, take no cooking word either. A marinated row fails unless the name says so. A blank `sourceName` fails; a `dry` food with a `cookedFactor` and no `cookedCode` states why in `noCookedRow` |
 | `sources` | error | A filled field without a source, a duplicate id, or a match for an unknown id; an `analogue` or `assumed` value without a note; a match without `checkedBy`, or beside an `other` row; a `cookedCode` whose row is not cooked or does not keep every word of the raw name |
 | `sources` | error | `black-tea` is the one infusion: its dry leaves are bought and stay in the pot, so the build counts them as 0 without any source row. The flag on another id, or a match on this one, fails |
@@ -387,6 +387,8 @@ Errors fail the build. Warnings need a `note` in `matches.json`, otherwise they 
 A warning stops the build unless the match excuses that rule by name (`excuses`), so one reason never covers a second finding. An `other` row may state `organicAcids` in grams, counted at 3 kcal.
 
 `energy` cannot catch a wrong BLS match, because we calculate the energy from the same numbers. `published-energy`, `expected` and `state` do that job. The word rule was tried on the 108 vegetable, meat and fish entries named in the errata: it agreed with the preparation digit in 107; the exception is a pâté baked in pastry. In the app `energy` is the main guard, since the user types both sides. WP12 may let the user override it; the caller decides that, not the rule. Tolerances are starting values; loosening one after the download needs a written reason.
+
+**A version's seed** holds `id`, `name`, `versionOf` and `lactose`; the build takes everything else from the ordinary food, the nutrition values as an `analogue`.
 
 **Changing the list later.** An id is never renamed, reused or deleted. A food that is no longer wanted gets `retired: true`, so old plans and stock still resolve.
 
@@ -415,7 +417,7 @@ A warning stops the build unless the match excuses that rule by name (`excuses`)
 | Raw animal foods | The 19 ids, no others. `tuna-can` with the mark fails; `trout` without it fails; cooked chicken under `chicken-breast` fails on name and on protein |
 | Families | Members equal the table. Planted faults fail: a family with one member, an unknown family, a missing label. An invented mixed sauce with a family link is caught by the table; retiring one of two members still passes |
 | One alias list | Every id has an entry and every entry an id. Planted faults fail: unknown id, a word added to a second id, an Arabic ك. An accepted clash passes, and removing it from the accepted list fails. 40 fixed spellings, 10 each in German, English, Persian and Latin Persian, lead to the right id or ids |
-| Labels | All 199 ids equal the table; removing one label or one "ohne …" fails. The labels of every WP3 dish equal WP3's table |
+| Labels | All 211 ids equal the table; removing one label or one "ohne …" fails. The labels of every WP3 dish equal WP3's table |
 
 **Spot check of step 7.** 20 of the 172 ids with a BLS row, drawn with Python's `random.Random(20261231)` from the sorted ids, compared cell by cell with the data workbook by a second reader that shares no code with ours (Python's `zipfile` and XML parser). Row is the sheet row; the nutrients are the cells of columns M, P, S, V and Y: protein, fat, carbohydrate, fibre, alcohol.
 
@@ -477,7 +479,7 @@ Ids are fixed; additions are allowed. `stockUp` is true for the whole last row a
 | `bakery` (6) | mixed-rye-bread, wholemeal-bread, toast-bread, wheat-roll, flatbread, lavash |
 | `meat` (20) | beef-mince, mixed-mince, lamb-mince, beef-stewing, beef-roulade, lamb-shoulder, lamb-shank, pork-shoulder, pork-loin, pork-neck, kassler, bacon, ham-cooked, bratwurst, wiener-sausage, chicken-breast, chicken-breast-sliced, chicken-thigh, chicken-whole, turkey-breast |
 | `fish` (3) | salmon-fillet, trout, smoked-salmon |
-| `dairy` (20) | egg, milk-1-5, milk-3-5, oat-drink, yoghurt-1-5, yoghurt-3-5, greek-yoghurt, quark-low-fat, cream, sour-cream, creme-fraiche, butter, gouda, emmental, parmesan, feta, mozzarella, cream-cheese, spaetzle-fresh, potato-dumpling-dough |
+| `dairy` (32) | egg, milk-1-5, milk-1-5-lactose-free, milk-3-5, milk-3-5-lactose-free, oat-drink, yoghurt-1-5, yoghurt-1-5-lactose-free, yoghurt-3-5, yoghurt-3-5-lactose-free, greek-yoghurt, greek-yoghurt-lactose-free, quark-low-fat, quark-low-fat-lactose-free, cream, cream-lactose-free, sour-cream, sour-cream-lactose-free, creme-fraiche, creme-fraiche-lactose-free, butter, butter-lactose-free, gouda, emmental, parmesan, feta, mozzarella, mozzarella-lactose-free, cream-cheese, cream-cheese-lactose-free, spaetzle-fresh, potato-dumpling-dough |
 | `grains` (15) | basmati-rice, parboiled-rice, round-rice, spaghetti, short-pasta, egg-noodles, pearl-barley, brown-lentils-dry, red-lentils-dry, yellow-split-peas-dry, chickpeas-dry, kidney-beans-dry, white-beans-dry, mung-beans-dry, pinto-beans-dry |
 | `cans` (15) | chickpeas-can, kidney-beans-can, sweetcorn-can, chopped-tomatoes, passata, tomato-paste, sauerkraut, red-cabbage-jar, gherkins, olives, sour-cherries-jar, tuna-can, white-beans-can, capers, apple-sauce |
 | `baking` (9) | wheat-flour, semolina, cornstarch, breadcrumbs, sugar, vanilla-sugar, baking-powder, dry-yeast, cocoa |
@@ -489,10 +491,11 @@ Ids are fixed; additions are allowed. `stockUp` is true for the whole last row a
 | `drinks` (4) | white-wine, red-wine, beer, black-tea |
 | `speciality` (21) | saffron, dried-lime, barberries, sumac, pomegranate-molasses, verjuice, rose-water, golpar, advieh, cardamom, dried-mint, dried-fenugreek-leaf, dried-dill, ghormeh-herbs-dry, kashk, reshteh, pistachio-slivers, almond-slivers, orange-peel-slivers, broad-beans-dry, tamarind-paste |
 
-Total: 199 ids. WP3's recipes use 109. The other 90 each have a named use:
+Total: 211 ids. WP3's recipes use 109. The other 102 each have a named use:
 
 | Use | Ids |
 |---|---|
+| Lactose-free versions, for the person who needs them ([lactose-free.md](lactose-free.md)) | milk-1-5-lactose-free, milk-3-5-lactose-free, yoghurt-1-5-lactose-free, yoghurt-3-5-lactose-free, greek-yoghurt-lactose-free, quark-low-fat-lactose-free, cream-lactose-free, sour-cream-lactose-free, creme-fraiche-lactose-free, butter-lactose-free, mozzarella-lactose-free, cream-cheese-lactose-free |
 | WP3 reserve dishes | celery, apple-sauce, mayonnaise |
 | Classic version or fresh form of a WP3 dish | lamb-shoulder, lamb-shank, lamb-mince, chicken-whole, spinach, green-beans, chickpeas-dry, kidney-beans-dry, white-beans-dry, pinto-beans-dry, pearl-barley, ghormeh-herbs-dry, dried-dill, advieh, cardamom, broad-beans-dry, pistachio-slivers, almond-slivers, orange-peel-slivers, mixed-mince, cherry-tomato |
 | Persian family dishes (WP12): abghooreh, polo with sour cherries or prawns, mash polo, ghelyeh mahi, sholeh zard, fruit stews, ardeh, tea | verjuice, sour-cherries-jar, prawns-frozen, mung-beans-dry, tamarind-paste, chilli, chilli-flakes, rose-water, prunes, dried-apricots, tahini, sesame, lavash, golpar, sumac, ghee, basil, pomegranate, olives, black-tea, thyme, spring-onion, red-onion, beetroot |

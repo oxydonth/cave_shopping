@@ -60,6 +60,8 @@ function entryOf(seed, matches, extract, aisle) {
     retired: seed.retired,
     rawAnimal: seed.rawAnimal,
     family: seed.family,
+    versionOf: seed.versionOf,
+    lactose: seed.lactose,
   };
   for (const [key, value] of Object.entries(ingredient)) if (value === undefined) delete ingredient[key];
 
@@ -128,14 +130,36 @@ export async function formatJson(value, path) {
   return format(JSON.stringify(value), { ...options, filepath: path });
 }
 
+/**
+ * The seed and the match of a version: what it does not say itself is the ordinary
+ * food's, the nutrition values as an analogue.
+ */
+export function withVersions(seeds, matches) {
+  const byId = new Map(seeds.map((seed) => [seed.id, seed]));
+  const all = { ...matches };
+  const full = seeds.map((seed) => {
+    const ordinary = seed.versionOf && byId.get(seed.versionOf);
+    // Its own match or its own values win.
+    if (!ordinary) return seed;
+    const match = matches[ordinary.id];
+    if (match && !all[seed.id] && !seed.other)
+      all[seed.id] = {
+        ...match,
+        analogue: true,
+        note: ['Values of the ordinary food', match.note].filter(Boolean).join('. '),
+      };
+    return { ...ordinary, lactose: undefined, ...seed };
+  });
+  return { seeds: full, matches: all };
+}
+
 export async function readInput(dir) {
   const seeds = readdirSync(join(dir, 'seed'))
     .filter((name) => name.endsWith('.json'))
     .sort()
     .flatMap((name) => json(join(dir, 'seed', name)));
   return {
-    seeds,
-    matches: json(join(dir, 'matches.json'), {}),
+    ...withVersions(seeds, json(join(dir, 'matches.json'), {})),
     extract: json(join(dir, 'bls-extract.json'), { foods: {} }),
     ranges: json(join(dir, 'ranges.json'), {}),
     lock: json(join(dir, 'ranges.lock.json'), null),

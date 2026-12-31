@@ -22,6 +22,10 @@ export interface BuildResult {
 }
 export function build(input: BuildInput): BuildResult;
 export function formatJson(value: unknown, path: string): Promise<string>;
+export function withVersions<S, M>(
+  seeds: S[],
+  matches: Record<Id, M>,
+): { seeds: S[]; matches: Record<Id, M> };
 export function readInput(dir: string): Promise<Omit<BuildInput, 'aliases'>>;
 export function run(
   input: BuildInput,

@@ -155,7 +155,14 @@
     "wein": ["white-wine", "red-wine"],
     "wine": ["white-wine", "red-wine"],
     "sharab": ["white-wine", "red-wine"],
-    "chilli": ["chilli", "chilli-flakes"]
+    "chilli": ["chilli", "chilli-flakes"],
+    "laktosefreie milch": ["milk-1-5-lactose-free", "milk-3-5-lactose-free"],
+    "milch laktosefrei": ["milk-1-5-lactose-free", "milk-3-5-lactose-free"],
+    "lactose-free milk": ["milk-1-5-lactose-free", "milk-3-5-lactose-free"],
+    "laktosefreier joghurt": ["yoghurt-1-5-lactose-free", "yoghurt-3-5-lactose-free"],
+    "joghurt laktosefrei": ["yoghurt-1-5-lactose-free", "yoghurt-3-5-lactose-free"],
+    "lactose-free yoghurt": ["yoghurt-1-5-lactose-free", "yoghurt-3-5-lactose-free"],
+    "lactose-free yogurt": ["yoghurt-1-5-lactose-free", "yoghurt-3-5-lactose-free"]
   },
   "familyExceptions": [
     {

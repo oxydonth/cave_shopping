@@ -77,6 +77,11 @@ describe('the alias list', () => {
     ['zereshk', 'barberries'],
     ['nana', 'dried-mint', 'mint'],
     ['berenj', 'basmati-rice', 'parboiled-rice', 'round-rice'],
+    // The plain word is the ordinary food, never the version
+    ['Milch', 'milk-1-5', 'milk-3-5'],
+    ['yoghurt', 'greek-yoghurt', 'yoghurt-1-5', 'yoghurt-3-5'],
+    ['laktosefreie Milch', 'milk-1-5-lactose-free', 'milk-3-5-lactose-free'],
+    ['laktosefreie Butter', 'butter-lactose-free'],
     // Words for two foods that differ much: the user is asked
     ['rote Bohnen', 'kidney-beans-can', 'kidney-beans-dry'],
     ['haricot beans', 'white-beans-can', 'white-beans-dry'],

@@ -690,7 +690,8 @@
       "keepsDays": { "closed": 5, "opened": 4, "frozen": 60 },
       "aisle": "bakery",
       "stockUp": false,
-      "labels": ["gluten", "lactose"]
+      "labels": ["gluten", "lactose"],
+      "lactose": "hidden"
     },
     {
       "id": "wholemeal-bread",
@@ -724,7 +725,8 @@
       "keepsDays": { "closed": 8, "opened": 5, "frozen": 60 },
       "aisle": "bakery",
       "stockUp": false,
-      "labels": ["gluten", "lactose", "alcohol"]
+      "labels": ["gluten", "lactose", "alcohol"],
+      "lactose": "hidden"
     },
     {
       "id": "wheat-roll",
@@ -761,7 +763,8 @@
       "aisle": "bakery",
       "stockUp": false,
       "labels": ["gluten", "lactose", "egg"],
-      "family": "flatbread"
+      "family": "flatbread",
+      "lactose": "hidden"
     },
     {
       "id": "lavash",
@@ -774,7 +777,8 @@
       "aisle": "bakery",
       "stockUp": false,
       "labels": ["gluten", "lactose"],
-      "family": "flatbread"
+      "family": "flatbread",
+      "lactose": "hidden"
     },
     {
       "id": "beef-mince",
@@ -948,7 +952,8 @@
       "aisle": "meat",
       "stockUp": false,
       "labels": ["pork", "meat", "gluten", "lactose"],
-      "rawAnimal": true
+      "rawAnimal": true,
+      "lactose": "hidden"
     },
     {
       "id": "bacon",
@@ -970,7 +975,8 @@
       "keepsDays": { "closed": 21, "opened": 5, "frozen": 60 },
       "aisle": "meat",
       "stockUp": false,
-      "labels": ["pork", "meat", "gluten", "lactose"]
+      "labels": ["pork", "meat", "gluten", "lactose"],
+      "lactose": "hidden"
     },
     {
       "id": "ham-cooked",
@@ -985,7 +991,8 @@
       "keepsDays": { "closed": 14, "opened": 2, "frozen": 60 },
       "aisle": "meat",
       "stockUp": false,
-      "labels": ["pork", "meat", "gluten", "lactose"]
+      "labels": ["pork", "meat", "gluten", "lactose"],
+      "lactose": "hidden"
     },
     {
       "id": "bratwurst",
@@ -1002,7 +1009,8 @@
       "keepsDays": { "closed": 14, "opened": 2, "frozen": 60 },
       "aisle": "meat",
       "stockUp": false,
-      "labels": ["pork", "meat", "gluten", "lactose", "egg"]
+      "labels": ["pork", "meat", "gluten", "lactose", "egg"],
+      "lactose": "hidden"
     },
     {
       "id": "wiener-sausage",
@@ -1056,7 +1064,8 @@
       "aisle": "meat",
       "stockUp": false,
       "labels": ["meat", "gluten", "lactose"],
-      "family": "chicken"
+      "family": "chicken",
+      "lactose": "hidden"
     },
     {
       "id": "chicken-thigh",
@@ -1194,6 +1203,22 @@
       "family": "milk"
     },
     {
+      "id": "milk-1-5-lactose-free",
+      "name": { "de": "Laktosefreie Milch, 1,5 % Fett", "en": "Lactose-free milk, 1.5 % fat" },
+      "source": { "kind": "bls", "ref": "M111200" },
+      "per100g": { "kcal": 43.503, "protein": 3.49, "fat": 1.54, "carbs": 3.86, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "gramsPerMl": 1.03,
+      "packs": [{ "grams": 1030, "label": "Packung, 1 l" }],
+      "keepsDays": { "closed": 7, "opened": 3 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["lactose"],
+      "family": "milk",
+      "versionOf": "milk-1-5",
+      "lactose": "free"
+    },
+    {
       "id": "milk-3-5",
       "name": { "de": "Vollmilch, 3,5 % Fett", "en": "Whole milk, 3.5 % fat" },
       "source": { "kind": "bls", "ref": "M111300" },
@@ -1206,6 +1231,22 @@
       "stockUp": false,
       "labels": ["lactose"],
       "family": "milk"
+    },
+    {
+      "id": "milk-3-5-lactose-free",
+      "name": { "de": "Laktosefreie Vollmilch, 3,5 % Fett", "en": "Lactose-free whole milk, 3.5 % fat" },
+      "source": { "kind": "bls", "ref": "M111300" },
+      "per100g": { "kcal": 61.907, "protein": 3.55, "fat": 3.49, "carbs": 4.03, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "gramsPerMl": 1.03,
+      "packs": [{ "grams": 1030, "label": "Packung, 1 l" }],
+      "keepsDays": { "closed": 7, "opened": 3 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["lactose"],
+      "family": "milk",
+      "versionOf": "milk-3-5",
+      "lactose": "free"
     },
     {
       "id": "oat-drink",
@@ -1237,6 +1278,24 @@
       "family": "yoghurt"
     },
     {
+      "id": "yoghurt-1-5-lactose-free",
+      "name": { "de": "Laktosefreier Joghurt, 1,5 % Fett", "en": "Lactose-free yoghurt, 1.5 % fat" },
+      "source": { "kind": "bls", "ref": "M141200" },
+      "per100g": { "kcal": 62.414, "protein": 5.035, "fat": 1.6, "carbs": 6.046, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 500, "label": "Becher" },
+        { "grams": 150, "label": "Becher" }
+      ],
+      "keepsDays": { "closed": 14, "opened": 4 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["lactose"],
+      "family": "yoghurt",
+      "versionOf": "yoghurt-1-5",
+      "lactose": "free"
+    },
+    {
       "id": "yoghurt-3-5",
       "name": { "de": "Joghurt, 3,5 % Fett", "en": "Yoghurt, 3.5 % fat" },
       "source": { "kind": "bls", "ref": "M141300" },
@@ -1251,6 +1310,24 @@
       "stockUp": false,
       "labels": ["lactose"],
       "family": "yoghurt"
+    },
+    {
+      "id": "yoghurt-3-5-lactose-free",
+      "name": { "de": "Laktosefreier Joghurt, 3,5 % Fett", "en": "Lactose-free yoghurt, 3.5 % fat" },
+      "source": { "kind": "bls", "ref": "M141300" },
+      "per100g": { "kcal": 66.793, "protein": 3.98, "fat": 3.46, "carbs": 4.13, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 500, "label": "Becher" },
+        { "grams": 150, "label": "Becher" }
+      ],
+      "keepsDays": { "closed": 14, "opened": 4 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["lactose"],
+      "family": "yoghurt",
+      "versionOf": "yoghurt-3-5",
+      "lactose": "free"
     },
     {
       "id": "greek-yoghurt",
@@ -1269,6 +1346,27 @@
       "family": "yoghurt"
     },
     {
+      "id": "greek-yoghurt-lactose-free",
+      "name": {
+        "de": "Laktosefreier griechischer Joghurt, 10 % Fett",
+        "en": "Lactose-free Greek yoghurt, 10 % fat"
+      },
+      "source": { "kind": "bls", "ref": "M141500" },
+      "per100g": { "kcal": 124.2, "protein": 3.3, "fat": 10, "carbs": 4.5, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 500, "label": "Becher" },
+        { "grams": 150, "label": "Becher" }
+      ],
+      "keepsDays": { "closed": 14, "opened": 4 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["lactose"],
+      "family": "yoghurt",
+      "versionOf": "greek-yoghurt",
+      "lactose": "free"
+    },
+    {
       "id": "quark-low-fat",
       "name": { "de": "Magerquark", "en": "Low-fat quark" },
       "source": { "kind": "bls", "ref": "M713100" },
@@ -1284,6 +1382,23 @@
       "labels": ["lactose"]
     },
     {
+      "id": "quark-low-fat-lactose-free",
+      "name": { "de": "Laktosefreier Magerquark", "en": "Lactose-free low-fat quark" },
+      "source": { "kind": "bls", "ref": "M713100" },
+      "per100g": { "kcal": 66.407, "protein": 11.85, "fat": 0.18, "carbs": 3.68, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 500, "label": "Becher" },
+        { "grams": 250, "label": "Becher" }
+      ],
+      "keepsDays": { "closed": 14, "opened": 4 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["lactose"],
+      "versionOf": "quark-low-fat",
+      "lactose": "free"
+    },
+    {
       "id": "cream",
       "name": { "de": "Schlagsahne, 30 % Fett", "en": "Whipping cream, 30 % fat" },
       "source": { "kind": "bls", "ref": "M173800" },
@@ -1297,6 +1412,21 @@
       "labels": ["lactose"]
     },
     {
+      "id": "cream-lactose-free",
+      "name": { "de": "Laktosefreie Schlagsahne, 30 % Fett", "en": "Lactose-free whipping cream, 30 % fat" },
+      "source": { "kind": "bls", "ref": "M173800" },
+      "per100g": { "kcal": 308.066, "protein": 2.312, "fat": 31.7, "carbs": 3.27, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "gramsPerMl": 1,
+      "packs": [{ "grams": 200, "label": "Becher" }],
+      "keepsDays": { "closed": 14, "opened": 3 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["lactose"],
+      "versionOf": "cream",
+      "lactose": "free"
+    },
+    {
       "id": "sour-cream",
       "name": { "de": "Saure Sahne, 10 % Fett", "en": "Sour cream, 10 % fat" },
       "source": { "kind": "bls", "ref": "M172500" },
@@ -1307,6 +1437,20 @@
       "aisle": "dairy",
       "stockUp": false,
       "labels": ["lactose"]
+    },
+    {
+      "id": "sour-cream-lactose-free",
+      "name": { "de": "Laktosefreie saure Sahne, 10 % Fett", "en": "Lactose-free sour cream, 10 % fat" },
+      "source": { "kind": "bls", "ref": "M172500" },
+      "per100g": { "kcal": 119.385, "protein": 3.1, "fat": 10, "carbs": 4.1, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 200, "label": "Becher" }],
+      "keepsDays": { "closed": 14, "opened": 4 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["lactose"],
+      "versionOf": "sour-cream",
+      "lactose": "free"
     },
     {
       "id": "creme-fraiche",
@@ -1324,6 +1468,23 @@
       "labels": ["lactose"]
     },
     {
+      "id": "creme-fraiche-lactose-free",
+      "name": { "de": "Laktosefreie Crème fraîche, 30 % Fett", "en": "Lactose-free crème fraîche, 30 % fat" },
+      "source": { "kind": "bls", "ref": "M176800" },
+      "per100g": { "kcal": 264.96, "protein": 2.4, "fat": 27.03, "carbs": 2.55, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 200, "label": "Becher" },
+        { "grams": 150, "label": "Becher" }
+      ],
+      "keepsDays": { "closed": 21, "opened": 5 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["lactose"],
+      "versionOf": "creme-fraiche",
+      "lactose": "free"
+    },
+    {
       "id": "butter",
       "name": { "de": "Butter", "en": "Butter" },
       "source": { "kind": "bls", "ref": "Q630000" },
@@ -1333,7 +1494,22 @@
       "keepsDays": { "closed": 45, "opened": 21, "frozen": 180 },
       "aisle": "dairy",
       "stockUp": false,
-      "labels": ["lactose"]
+      "labels": ["lactose"],
+      "lactose": "butter"
+    },
+    {
+      "id": "butter-lactose-free",
+      "name": { "de": "Laktosefreie Butter", "en": "Lactose-free butter" },
+      "source": { "kind": "bls", "ref": "Q630000" },
+      "per100g": { "kcal": 747.333, "protein": 0.59, "fat": 82.5, "carbs": 0.6, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 250, "label": "Stück" }],
+      "keepsDays": { "closed": 45, "opened": 21, "frozen": 180 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["lactose"],
+      "versionOf": "butter",
+      "lactose": "free"
     },
     {
       "id": "gouda",
@@ -1348,7 +1524,8 @@
       "keepsDays": { "closed": 30, "opened": 7 },
       "aisle": "dairy",
       "stockUp": false,
-      "labels": ["lactose", "egg"]
+      "labels": ["lactose", "egg"],
+      "lactose": "ripened"
     },
     {
       "id": "emmental",
@@ -1363,7 +1540,8 @@
       "keepsDays": { "closed": 30, "opened": 7 },
       "aisle": "dairy",
       "stockUp": false,
-      "labels": ["lactose", "egg"]
+      "labels": ["lactose", "egg"],
+      "lactose": "ripened"
     },
     {
       "id": "parmesan",
@@ -1378,7 +1556,8 @@
       "keepsDays": { "closed": 90, "opened": 21 },
       "aisle": "dairy",
       "stockUp": false,
-      "labels": ["lactose"]
+      "labels": ["lactose"],
+      "lactose": "ripened"
     },
     {
       "id": "feta",
@@ -1408,6 +1587,20 @@
       "labels": ["lactose"]
     },
     {
+      "id": "mozzarella-lactose-free",
+      "name": { "de": "Laktosefreier Mozzarella, Vollfettstufe", "en": "Lactose-free mozzarella, full fat" },
+      "source": { "kind": "bls", "ref": "M032100" },
+      "per100g": { "kcal": 258.56, "protein": 17.12, "fat": 20.99, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 125, "label": "Packung, abgetropft" }],
+      "keepsDays": { "closed": 14, "opened": 3 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["lactose"],
+      "versionOf": "mozzarella",
+      "lactose": "free"
+    },
+    {
       "id": "cream-cheese",
       "name": { "de": "Frischkäse, Doppelrahmstufe", "en": "Cream cheese, full fat" },
       "source": { "kind": "bls", "ref": "M710800" },
@@ -1421,6 +1614,26 @@
       "aisle": "dairy",
       "stockUp": false,
       "labels": ["lactose"]
+    },
+    {
+      "id": "cream-cheese-lactose-free",
+      "name": {
+        "de": "Laktosefreier Frischkäse, Doppelrahmstufe",
+        "en": "Lactose-free cream cheese, full fat"
+      },
+      "source": { "kind": "bls", "ref": "M710800" },
+      "per100g": { "kcal": 252.261, "protein": 6.6, "fat": 23.25, "carbs": 3.69, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 200, "label": "Becher" },
+        { "grams": 175, "label": "Becher" }
+      ],
+      "keepsDays": { "closed": 30, "opened": 7 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["lactose"],
+      "versionOf": "cream-cheese",
+      "lactose": "free"
     },
     {
       "id": "spaetzle-fresh",
@@ -1442,7 +1655,8 @@
       "keepsDays": { "closed": 21, "opened": 3 },
       "aisle": "dairy",
       "stockUp": false,
-      "labels": ["gluten", "lactose", "egg"]
+      "labels": ["gluten", "lactose", "egg"],
+      "lactose": "hidden"
     },
     {
       "id": "potato-dumpling-dough",
@@ -1461,7 +1675,8 @@
       "keepsDays": { "closed": 21, "opened": 2 },
       "aisle": "dairy",
       "stockUp": false,
-      "labels": ["gluten", "lactose", "egg"]
+      "labels": ["gluten", "lactose", "egg"],
+      "lactose": "hidden"
     },
     {
       "id": "basmati-rice",
@@ -2058,7 +2273,8 @@
       "keepsDays": { "closed": 180, "opened": 90 },
       "aisle": "baking",
       "stockUp": false,
-      "labels": ["gluten", "lactose"]
+      "labels": ["gluten", "lactose"],
+      "lactose": "hidden"
     },
     {
       "id": "sugar",
@@ -2380,7 +2596,8 @@
       "keepsDays": { "closed": 365, "opened": 90 },
       "aisle": "oils",
       "stockUp": false,
-      "labels": ["lactose"]
+      "labels": ["lactose"],
+      "lactose": "butter"
     },
     {
       "id": "wine-vinegar",
@@ -2451,7 +2668,8 @@
       "keepsDays": { "closed": 365, "opened": 180 },
       "aisle": "oils",
       "stockUp": false,
-      "labels": ["gluten", "lactose"]
+      "labels": ["gluten", "lactose"],
+      "lactose": "hidden"
     },
     {
       "id": "salt",
@@ -2652,7 +2870,8 @@
       "keepsDays": { "closed": 365, "opened": 90 },
       "aisle": "frozen",
       "stockUp": false,
-      "labels": ["lactose"]
+      "labels": ["lactose"],
+      "lactose": "hidden"
     },
     {
       "id": "spinach-frozen",
@@ -2675,7 +2894,8 @@
       "aisle": "frozen",
       "stockUp": false,
       "labels": ["lactose"],
-      "family": "spinach"
+      "family": "spinach",
+      "lactose": "hidden"
     },
     {
       "id": "broad-beans-frozen",
@@ -2691,7 +2911,8 @@
       "aisle": "frozen",
       "stockUp": false,
       "labels": ["lactose"],
-      "family": "broad-beans"
+      "family": "broad-beans",
+      "lactose": "hidden"
     },
     {
       "id": "kale-frozen",
@@ -2713,7 +2934,8 @@
       "keepsDays": { "closed": 365, "opened": 90 },
       "aisle": "frozen",
       "stockUp": false,
-      "labels": ["pork", "meat", "gluten", "lactose"]
+      "labels": ["pork", "meat", "gluten", "lactose"],
+      "lactose": "hidden"
     },
     {
       "id": "berries-frozen",
@@ -2777,7 +2999,8 @@
       "aisle": "frozen",
       "stockUp": false,
       "labels": ["lactose"],
-      "family": "green-beans"
+      "family": "green-beans",
+      "lactose": "hidden"
     },
     {
       "id": "white-wine",

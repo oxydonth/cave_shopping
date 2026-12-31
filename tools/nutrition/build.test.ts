@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { build, run } from './build.mjs';
+import { build, run, withVersions } from './build.mjs';
 import { COOKED_RICE, world, type Seed, type World } from './test/world.ts';
 
 /** What stops the build, as `rule id field`, after planting a fault. */
@@ -295,6 +295,51 @@ describe('build', () => {
     expect(failures((w) => delete w.matches['wine-vinegar']!.excuses)).toEqual(['other-energy wine-vinegar']);
     expect(failures((w) => (code(w, 'carrot').values['WATER'] = 75))).toEqual(['balance carrot']);
     expect(failures((w) => (w.extract.foods['C2']!.values['CHO'] = 40))).toEqual(['cooked basmati-rice']);
+  });
+
+  it('gives a version everything of its ordinary food that it does not say itself', () => {
+    const id = 'milk-1-5-lactose-free';
+    const withMilk = (change: (w: World, seed: Seed) => void = () => {}) => {
+      const w = world();
+      const own = {
+        id,
+        name: { de: 'Laktosefreie Milch', en: 'Lactose-free milk' },
+        versionOf: 'milk-1-5',
+        lactose: 'free',
+      };
+      const full = withVersions([...w.seeds, own as Seed], w.matches);
+      Object.assign(w, full);
+      w.ids = [...w.ids!, id];
+      w.ranges[id] = w.ranges['milk-1-5']!;
+      w.lock = w.ranges;
+      w.aliases[id] = ['laktosefreie Milch'];
+      change(w, w.seeds.at(-1)!);
+      return build(w);
+    };
+    const failed = (change: (w: World, seed: Seed) => void) =>
+      withMilk(change).failed.map((f) => `${f.rule} ${f.id} ${String(f.values['field'])}`);
+
+    const result = withMilk();
+    expect(result.failed.filter((f) => f.id === id || f.id === 'milk-1-5')).toEqual([]);
+    const { name, versionOf, lactose, ...rest } = result.ingredients.find((i) => i.id === id)!;
+    const { name: ordinaryName, ...ordinary } = result.ingredients.find((i) => i.id === 'milk-1-5')!;
+    expect(name).not.toEqual(ordinaryName);
+    expect([versionOf, lactose]).toEqual(['milk-1-5', 'free']);
+    expect({ ...rest, id: 'milk-1-5', aisle: ordinary.aisle }).toEqual(ordinary);
+    expect(result.sources[id]?.['nutrition']).toMatchObject({
+      quality: 'analogue',
+      note: 'Values of the ordinary food',
+    });
+
+    expect(failed((_, seed) => (seed.versionOf = 'milk-3-5'))).toContain(`labels ${id} versionOf`);
+    expect(failed((_, seed) => (seed.versionOf = 'unicorn'))).toContain(`shape ${id} versionOf`);
+    expect(failed((w) => (w.seeds.find((s) => s.id === 'milk-1-5')!.versionOf = 'milk-3-5'))).toContain(
+      `shape ${id} versionOf`,
+    );
+    expect(failed((_, seed) => delete seed.lactose)).toContain(`labels ${id} lactose`);
+    expect(failed((w) => (w.seeds.find((s) => s.id === 'milk-3-5')!.lactose = 'hidden'))).toContain(
+      'labels milk-3-5 lactose',
+    );
   });
 
   it('writes the two files and notices when they no longer match', async () => {

@@ -20,6 +20,8 @@ const seeds = input.seeds as {
   labels: string[];
   family?: string;
   rawAnimal?: true;
+  versionOf?: string;
+  lactose?: string;
 }[];
 const seed = (id: string) => seeds.find((s) => s.id === id)!;
 
@@ -88,13 +90,50 @@ describe('the tables of the build', () => {
   });
 });
 
+describe('milk', () => {
+  const rows = [
+    ...plan('lactose-free.md').matchAll(/^\| (Has a version|`butter`|`ripened`|None) \| (.+?) \| .+ \|$/gm),
+  ].map(([, group, foods]) => [group!.replaceAll('`', ''), ticked(foods!)] as const);
+  const planned = (group: string) => sorted(rows.flatMap(([g, ids]) => (g === group ? ids : [])));
+  const milky = seeds.filter((s) => s.labels.includes('lactose') && !s.versionOf).map((s) => s.id);
+  const inGroup = (group: string) => sorted(seeds.filter((s) => s.lactose === group).map((s) => s.id));
+
+  it('is in 36 foods, in the groups of the plan', () => {
+    expect(milky).toHaveLength(36);
+    expect(inGroup('butter')).toEqual(planned('butter'));
+    expect(inGroup('ripened')).toEqual(planned('ripened'));
+    const elsewhere = rows.flatMap(([, ids]) => ids);
+    expect(inGroup('hidden')).toEqual(sorted(milky.filter((id) => !elsewhere.includes(id))));
+    expect(inGroup('hidden')).toHaveLength(18);
+    for (const id of planned('None')) expect(seed(id).lactose, id).toBeUndefined();
+    expect(planned('None')).toEqual(['feta', 'kashk']);
+  });
+
+  it('has 12 lactose-free versions, each beside its food and with its label', () => {
+    const versions = seeds.filter((s) => s.versionOf);
+    expect(sorted(versions.map((s) => s.versionOf!))).toEqual(planned('Has a version'));
+    expect(versions).toHaveLength(12);
+    expect(inGroup('free')).toEqual(sorted(versions.map((s) => s.id)));
+    for (const s of versions) {
+      expect(s.id).toBe(`${s.versionOf}-lactose-free`);
+      expect(INGREDIENT_IDS.indexOf(s.id)).toBe(INGREDIENT_IDS.indexOf(s.versionOf!) + 1);
+      expect(s.labels).toEqual(seed(s.versionOf!).labels);
+      expect(s.name.de).toMatch(/^Laktosefreie[r]? /);
+      expect(s.name.en).toMatch(/^Lactose-free /);
+      expect(input.ranges[s.id]).toMatchObject({
+        kcal: (input.ranges[s.versionOf!] as { kcal: number[] }).kcal,
+      });
+    }
+  });
+});
+
 describe('the seeds', () => {
   it('are one per id, filed by aisle', () => {
     for (const [aisle, ids] of Object.entries(IDS_BY_AISLE)) {
       const file = JSON.parse(readFileSync(`${dir}seed/${aisle}.json`, 'utf8')) as { id: string }[];
       expect(file.map((s) => s.id)).toEqual(ids);
     }
-    expect(seeds).toHaveLength(199);
+    expect(seeds).toHaveLength(211);
   });
 
   it('pass every rule that needs no nutrition value and no alias', () => {

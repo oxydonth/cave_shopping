@@ -2,7 +2,7 @@
 // forms. Pure, and it imports only types and lists.ts, so the app can bundle it.
 // `Finding.values` holds numbers and field names, never a sentence.
 import { AISLES, FAMILIES } from './lists.ts';
-import type { Finding, Ingredient, Label, RuleName } from '../../domain/types.ts';
+import type { Finding, Id, Ingredient, Label, RuleName } from '../../domain/types.ts';
 
 export type { Finding, RuleName };
 
@@ -35,6 +35,13 @@ const LABELS: Record<Label, true> = {
   gluten: true,
   lactose: true,
   egg: true,
+};
+
+const LACTOSE: Record<NonNullable<Ingredient['lactose']>, true> = {
+  butter: true,
+  ripened: true,
+  hidden: true,
+  free: true,
 };
 
 type Values = Finding['values'];
@@ -99,6 +106,10 @@ function shape(i: Ingredient): Finding[] {
   if (new Set(i.labels).size !== i.labels.length) wrong('labels');
   if (i.labels.includes('pork') && !i.labels.includes('meat')) wrong('labels');
   if (i.family !== undefined && !FAMILIES.some((f) => f.id === i.family)) wrong('family');
+  // Made from milk even without lactose: "No milk at all" leaves it out by the label.
+  if (i.lactose !== undefined && !(Object.hasOwn(LACTOSE, i.lactose) && i.labels.includes('lactose')))
+    wrong('lactose');
+  if (i.versionOf === i.id) wrong('versionOf');
   if (i.rawAnimal && !i.labels.includes('meat') && !i.labels.includes('fish')) wrong('rawAnimal');
   if (i.name.de.trim() === '') wrong('name.de');
   if (i.name.en.trim() === '') wrong('name.en');
@@ -128,4 +139,15 @@ export const rules: Record<RuleName, (i: Ingredient, o: CheckOptions) => Finding
 
 export function checkIngredient(i: Ingredient, o: CheckOptions): Finding[] {
   return (o.only ?? (Object.keys(rules) as RuleName[])).flatMap((name) => rules[name](i, o));
+}
+
+/**
+ * A version against the food it replaces: that food exists and is no version itself,
+ * and whoever avoids one of the two by its family avoids both.
+ */
+export function checkVersion(i: Ingredient, ingredients: ReadonlyMap<Id, Ingredient>): Finding[] {
+  if (i.versionOf === undefined) return [];
+  const ordinary = ingredients.get(i.versionOf);
+  if (!ordinary || ordinary.versionOf !== undefined) return [finding(i, 'shape', { field: 'versionOf' })];
+  return ordinary.family === i.family ? [] : [finding(i, 'shape', { field: 'family' })];
 }
