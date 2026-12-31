@@ -17,12 +17,30 @@ import type {
 } from '../../domain/types.ts';
 // Not from the index: that would put the whole sync engine into the release.
 import { rowId } from '../../sync/ids.ts';
-import { defaultPlace, freezerSpace } from '../../logic/place.ts';
+import { THAWED_DAYS } from '../../logic/limits.ts';
+import { defaultPlace, freezerSpace, isFrozenGoods } from '../../logic/place.ts';
 import type { CookUses } from '../contract.ts';
-import { allocate, dishId, fitFor, itemsForBatch, swapsFor } from './logic.ts';
+import { addDays, allocate, dishId, fitFor, itemsForBatch, swapsFor } from './logic.ts';
 
 type Recipes = ReadonlyMap<Id, Recipe>;
 type Ingredients = ReadonlyMap<Id, Ingredient>;
+
+/**
+ * The last day a lot is good (WP-11, "Calculated use-by"): most have no stated date, and
+ * `null` would say that they keep. A lot somebody entered without a date keeps none here:
+ * WP11 guesses one, or asks.
+ */
+function useByOf(lot: Lot, ingredient: Ingredient): DateStr | null {
+  const { keepsDays } = ingredient;
+  if (lot.thawedOn) return addDays(lot.thawedOn, Math.min(THAWED_DAYS, keepsDays.closed));
+  if (lot.place === 'freezer' && lot.movedOn && !isFrozenGoods(ingredient))
+    return lot.useByFor === 'frozen' ? lot.useBy : addDays(lot.movedOn, keepsDays.frozen ?? 90);
+  const known = lot.origin !== 'entry';
+  const closed = lot.useBy ?? (known ? addDays(lot.gotOn, keepsDays.closed) : null);
+  if (!lot.openedOn || !(known || (ingredient.rawAnimal && closed))) return closed;
+  const opened = addDays(lot.openedOn, keepsDays.opened);
+  return closed !== null && closed < opened ? closed : opened;
+}
 
 export function stockItems(
   lots: Lot[],
@@ -43,8 +61,10 @@ export function stockItems(
       else if (m.kind === 'count') grams = m.grams;
       else grams = Math.max(0, grams - m.grams);
     }
-    if (grams <= 1e-6 || !ingredients.has(lot.ingredientId)) return [];
-    const { id, ingredientId, useBy, place, openedOn, thawedOn } = lot;
+    const ingredient = ingredients.get(lot.ingredientId);
+    if (grams <= 1e-6 || !ingredient) return [];
+    const { id, ingredientId, place, openedOn, thawedOn } = lot;
+    const useBy = useByOf(lot, ingredient);
     const item: StockItem = {
       id,
       ingredientId,
