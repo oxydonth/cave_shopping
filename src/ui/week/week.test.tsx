@@ -439,7 +439,7 @@ describe('marked on the other phone first', () => {
 });
 
 describe('two plans for one week', () => {
-  it('"Yes" marks only the dishes of the plan in use', async () => {
+  const twoPlans = async () => {
     const port = createFakePort('yesterday');
     const first = thisWeek(port);
     const second = {
@@ -450,8 +450,23 @@ describe('two plans for one week', () => {
     };
     await port.remote({ opId: 'far', kind: 'savePlan', plan: second, chains: [] });
     expect(port.getSnapshot().plans.filter((p) => p.weekStart === first.weekStart)).toHaveLength(2);
-    const inUse = thisWeek(port).id;
-    const { user } = open('yesterday', '/week', port);
+    return { inUse: thisWeek(port).id, ...open('yesterday', '/week', port) };
+  };
+
+  it('"Not quite" skips meals of the plan in use only', async () => {
+    const { port, user, inUse } = await twoPlans();
+    await user.click(screen.getByRole('button', { name: 'Not quite' }));
+    const sheet = within(screen.getByRole('dialog'));
+    await user.click(sheet.getAllByRole('checkbox')[0]!);
+    await user.click(sheet.getByRole('button', { name: 'Save' }));
+    for (const plan of port.getSnapshot().plans) {
+      const skipped = plan.meals.filter((m) => m.kind === 'skipped').length;
+      expect(skipped).toBe(plan.id === inUse ? 2 : 0);
+    }
+  });
+
+  it('"Yes" marks only the dishes of the plan in use', async () => {
+    const { port, user, inUse } = await twoPlans();
     await user.click(screen.getByRole('button', { name: 'Yes' }));
     for (const plan of port.getSnapshot().plans) {
       const cooked = plan.batches.filter((b) => b.cooked).length;

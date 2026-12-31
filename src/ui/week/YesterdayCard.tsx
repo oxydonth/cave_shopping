@@ -55,7 +55,7 @@ export function YesterdayCard({ onStore }: { onStore: () => void }) {
       netGrams: null,
       potId: null,
     }));
-    const skip = left.flatMap((u) => u.past);
+    const skip = left.flatMap((u) => u.past.map((meal) => ({ planId: u.plan.id, meal })));
     const ok = await save(port, { kind: 'cookBatch', batches, logs, skip }, said);
     saving.current = false;
     // Kept open if it failed, with what was ticked.

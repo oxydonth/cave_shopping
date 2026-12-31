@@ -195,10 +195,10 @@ function edit(tx: Tx, data: SyncData, change: Exclude<Change, { kind: 'undo' }>,
         const logs = change.logs.filter((l) => l.batchId === batchId);
         tx.cookBatch(batchId, logs, writes);
       }
-      const skip = new Set(change.skip);
+      const skip = new Set(change.skip?.map(({ planId, meal }) => `${planId}|${meal}`));
       for (const plan of plans) {
         for (const { personId, date, slot } of plan.meals) {
-          if (!skip.has(`${personId}|${date}|${slot}`)) continue;
+          if (!skip.has(`${plan.id}|${personId}|${date}|${slot}`)) continue;
           const patch = { kind: 'skipped' as const, batchId: null, share: null, without: null };
           tx.put('meals', { planId: plan.id, personId, date, slot }, patch);
         }

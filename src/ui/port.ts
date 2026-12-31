@@ -75,8 +75,14 @@ export type Change = { opId: Id } & (
       on: DateStr;
       actions: StockAction[];
     }
-  // skip = meal keys; swaps = by batch, what the pot really used, stored with "cooked".
-  | { kind: 'cookBatch'; batches: CookUses; logs: CookLog[]; skip?: string[]; swaps?: Record<Id, Swaps> }
+  // skip = meals by plan and meal key; swaps = by batch, what the pot really used, stored with "cooked".
+  | {
+      kind: 'cookBatch';
+      batches: CookUses;
+      logs: CookLog[];
+      skip?: { planId: Id; meal: string }[];
+      swaps?: Record<Id, Swaps>;
+    }
   | { kind: 'rows'; puts: Write[]; plan?: WeekPlan; silent?: true }
   | { kind: 'undo'; of: Id }
 );

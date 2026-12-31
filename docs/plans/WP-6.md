@@ -228,7 +228,7 @@ type Change = { opId: Id } & (
   | { kind: 'checkItem'; itemId; packs: ListItem['packs'] | null }                              // null = untick
   | { kind: 'saveItems'; add: ListItem[]; remove: Id[] }                                        // manual rows only
   | { kind: 'finishShopping'; items: { id: Id; chain: string | null }[]; on: DateStr; actions: StockAction[] }   // the port adds `trip` and calls Tx.finishShopping
-  | { kind: 'cookBatch'; batches: ReturnType<typeof cookUses>; logs: CookLog[]; skip?: string[] }   // one Tx.cookBatch each, once per batch; skip = meal keys
+  | { kind: 'cookBatch'; batches: ReturnType<typeof cookUses>; logs: CookLog[]; skip?: { planId: Id; meal: string }[] }   // one Tx.cookBatch each, once per batch; skip = meals by plan and meal key
   | { kind: 'rows'; puts: { table; id; patch }[]; plan?: WeekPlan; silent?: true }              // WP7, WP8, WP10 to WP13, WP15
   | { kind: 'undo'; of: Id } );
 deriveList(plan, open: WeekPlan[], rows: ListItem[], stock, recipes, ingredients, today, choice: ShopChoice | null): { put: ListItem[]; remove: Id[] };
