@@ -7,7 +7,7 @@ import { useSnapshot } from '../port.ts';
 import { FoodChoiceSheet } from './DontWant.tsx';
 
 export function FoodSelector({ personId }: { personId: Id }) {
-  const foods = useSnapshot((s) => [...s.ingredients.values()]);
+  const foods = useSnapshot((s) => [...s.ingredients.values()].filter((i) => !i.versionOf));
   const [open, setOpen] = useState<Id | null>(null);
   return (
     <>

@@ -8,7 +8,7 @@ import { FoodChoiceSheet } from './DontWant.tsx';
 export function FoodsScreen() {
   const me = useSnapshot((s) => s.me);
   const profiles = useSnapshot((s) => s.profiles);
-  const ingredients = useSnapshot((s) => [...s.ingredients.values()]);
+  const ingredients = useSnapshot((s) => [...s.ingredients.values()].filter((i) => !i.versionOf));
   const [person, setPerson] = useState(me ?? profiles[0]?.personId ?? '');
   const [search, setSearch] = useState('');
   const [chosen, setChosen] = useState<string | null>(null);
