@@ -1,10 +1,10 @@
 // "How many calories a day?" for one person: a page of the first start and of the settings.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Person } from '../../domain/types.ts';
 import { formatKcal } from '../../i18n/format.ts';
 import { t } from '../../i18n/index.ts';
-import { NumberField } from '../base/index.ts';
-import { canPlanWith, lowTarget, sharesOf } from './people.ts';
+import { Button, NumberField } from '../base/index.ts';
+import { lowTarget, sharesOf, targetFault } from './people.ts';
 import type { Step } from './save.tsx';
 import styles from './settings.module.css';
 import { Unit } from './Unit.tsx';
@@ -23,33 +23,36 @@ export function TargetForm({
   // `undefined`: not touched, so what the other phone sends is shown and never overwritten.
   const [kcal, setKcal] = useState<number | null>();
   const [protein, setProtein] = useState<number | null>();
+  // Something is typed that is no number: the field says so, and nothing is saved.
+  const [unread, setUnread] = useState({ kcal: false, protein: false });
   const [tried, setTried] = useState(false);
   const [left, setLeft] = useState(false);
-  const [told, setTold] = useState<number | null>(null);
+
+  const notice = useRef<HTMLDivElement>(null);
+  const [asked, setAsked] = useState(0);
+  // On a small phone the question may stand below what is in view.
+  useEffect(() => {
+    if (asked) notice.current?.scrollIntoView?.({ block: 'center' });
+  }, [asked]);
 
   const next: Person = {
     ...person,
     dailyKcal: (kcal === undefined ? person.dailyKcal : kcal) ?? 0,
     proteinMinG: (protein === undefined ? person.proteinMinG : protein) ?? 0,
   };
-  const noKcal = !(next.dailyKcal > 0);
-  const badProtein = !(next.proteinMinG >= 0);
-  // Only the extras can be wrong then: they must stay below half of the target.
-  const extras = !noKcal && !badProtein && !canPlanWith(next);
-  const low = lowTarget(next);
+  const wrong = targetFault(next);
+  const low = wrong ? null : lowTarget(next);
+  // Asked about only if it was changed here, and saved only by its own button.
+  const asking = low !== null && next.dailyKcal !== person.dailyKcal;
 
-  const submit = () => {
+  const submit = (confirmed: boolean) => {
     setTried(true);
-    if (noKcal || badProtein || extras) return;
+    if (unread.kcal || unread.protein || wrong) return;
+    if (asking && !confirmed) return setAsked((n) => n + 1);
     const patch: Partial<Person> = {
       ...(next.dailyKcal !== person.dailyKcal && { dailyKcal: next.dailyKcal }),
       ...(next.proteinMinG !== person.proteinMinG && { proteinMinG: next.proteinMinG }),
     };
-    // Said once, never a block.
-    if (low !== null && patch.dailyKcal !== undefined && told !== next.dailyKcal) {
-      setTold(next.dailyKcal);
-      return;
-    }
     if (Object.keys(patch).length === 0) return onSave(null);
     onSave({
       kind: 'savePerson',
@@ -58,11 +61,11 @@ export function TargetForm({
     });
   };
 
-  const error = !tried
-    ? undefined
-    : noKcal
-      ? t('ui.settings.kcalMissing')
-      : extras
+  const said = tried && !unread.kcal && !unread.protein ? wrong : null;
+  const kcalError =
+    said === 'kcalMissing' || said === 'kcalWrong'
+      ? t(`ui.settings.${said}`)
+      : said === 'extras'
         ? t('ui.settings.extrasTooMuch', { kcal: formatKcal(person.bufferKcal) })
         : undefined;
   return (
@@ -72,7 +75,7 @@ export function TargetForm({
       className={styles.stack}
       onSubmit={(event) => {
         event.preventDefault();
-        submit();
+        submit(false);
       }}
     >
       <NumberField
@@ -80,24 +83,32 @@ export function TargetForm({
         hint={t('ui.settings.kcalHint')}
         suffix={<Unit of="kcal" />}
         autoComplete="off"
-        value={next.dailyKcal || null}
+        value={kcal === undefined ? person.dailyKcal || null : kcal}
         onChange={setKcal}
+        onUnread={(bad) => setUnread((u) => ({ ...u, kcal: bad }))}
         onBlur={() => setLeft(true)}
-        error={error}
+        error={kcalError}
       />
-      {low !== null && (left || told !== null) && (
-        <p role="status" className={styles.notice}>
-          {t('ui.settings.kcalLow', { kcal: formatKcal(low) })}
-        </p>
+      {low !== null && (left || tried) && (
+        <div ref={notice} role="status" className={`${styles.notice} ${styles.stack}`}>
+          <p>{t('ui.settings.kcalLow', { kcal: formatKcal(low) })}</p>
+          {asking && (
+            <Button onClick={() => submit(true)}>
+              {t('ui.settings.kcalLowYes', { kcal: formatKcal(next.dailyKcal) })}
+            </Button>
+          )}
+        </div>
       )}
       <NumberField
         label={t('ui.settings.proteinLabel')}
         hint={t('ui.settings.proteinHint')}
         suffix={<Unit of="gram" />}
         autoComplete="off"
-        value={next.proteinMinG || null}
+        kind="decimal"
+        value={protein === undefined ? person.proteinMinG || null : protein}
         onChange={setProtein}
-        error={tried && badProtein ? t('ui.common.notNumber') : undefined}
+        onUnread={(bad) => setUnread((u) => ({ ...u, protein: bad }))}
+        error={said === 'proteinWrong' ? t('ui.settings.proteinWrong') : undefined}
       />
     </form>
   );

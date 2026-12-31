@@ -1,5 +1,5 @@
 // Between signing in and the questions: the first sync, the two names, "I am…".
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { Id } from '../../domain/types.ts';
 import { t } from '../../i18n/index.ts';
 import { getLang } from '../../i18n/lang.ts';
@@ -8,7 +8,7 @@ import { Button, Field, Screen, Segments, StateView } from '../base/index.ts';
 import { usePort, useSnapshot } from '../port.ts';
 import { NotSaved, useStore } from '../settings/save.tsx';
 import styles from '../settings/settings.module.css';
-import { markDone } from './progress.ts';
+import { clearStart, markDone } from './progress.ts';
 
 /** Nothing is asked before everything has arrived, or this phone would ask again what the other answered. */
 export function Waiting() {
@@ -31,6 +31,8 @@ export function Waiting() {
 export function People() {
   const { store, failed } = useStore();
   const form = useId();
+  // A household without people starts from the beginning.
+  useEffect(clearStart, []);
   const [names, setNames] = useState(['', '']);
   const [tried, setTried] = useState(false);
   const clean = names.map((n) => n.trim());

@@ -1,11 +1,12 @@
 // The first start (WP-6): one question per page. Each page saves only what was changed
 // on it; where to go on follows from the data, so a reload loses nothing.
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import type { Id } from '../../domain/types.ts';
 import { t } from '../../i18n/index.ts';
 import { Badge, Button, LinkButton, Row, Rows, Screen, Segments } from '../base/index.ts';
 import { FoodSelector, ruleNames } from '../foods/index.ts';
+import { clearCooking } from '../recipe/index.ts';
 import { personName } from '../model/names.ts';
 import { usePort, useSnapshot } from '../port.ts';
 import { FreezerForm } from '../settings/FreezerForm.tsx';
@@ -32,6 +33,10 @@ export function StartScreen() {
   const navigate = useNavigate();
   const { step, person } = useParams();
   const s = useSnapshot((snapshot) => snapshot);
+  const { key: visit } = useLocation();
+  // The question this visit of `/start` opened with: an answer from the other phone
+  // must not change the page under somebody who is typing.
+  const [begun, setBegun] = useState<{ visit: string; at: StartStep } | null>(null);
 
   /** On from here: to the week if nothing is left to ask on this phone. */
   const goOn = () => {
@@ -39,6 +44,12 @@ export function StartScreen() {
     if (now.me === null) return;
     void navigate(openStep(now, doneHere()) || doneHere().size ? '/start' : '/week');
   };
+
+  // Nobody uses this phone (any more), also after the other one deleted everything.
+  const nobody = s.me === null && s.sync.account !== 'signInAgain';
+  useEffect(() => {
+    if (nobody) clearCooking();
+  }, [nobody]);
 
   if (s.sync.account !== 'in') return <SignIn onDone={goOn} />;
   if (s.me === null) {
@@ -48,7 +59,10 @@ export function StartScreen() {
   }
   const wanted = asked(step, person);
   const known = wanted && stepsOf(s).some((at) => stepKey(at) === stepKey(wanted));
-  const at = known ? wanted : step === 'ready' ? null : openStep(s, doneHere());
+  const still = begun?.visit === visit && stepsOf(s).some((each) => stepKey(each) === stepKey(begun.at));
+  const open = known ? wanted : step === 'ready' ? null : openStep(s, doneHere());
+  const at = !step && still ? begun.at : open;
+  if (!step && open && !still) setBegun({ visit, at: open });
   return at ? <StepPage key={stepKey(at)} at={at} /> : <Ready />;
 }
 

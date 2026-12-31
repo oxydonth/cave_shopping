@@ -3,7 +3,7 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hideBar } from '../base/index.ts';
 import { createFakePort, FAKE_TODAY, type FakePort } from '../fake/index.tsx';
 import { RULES } from '../foods/rules.ts';
@@ -35,6 +35,7 @@ const onPage = (name: string) => waitFor(() => expect(title()).toBe(name));
 const press = (name: string | RegExp) => userEvent.click(screen.getByRole('button', { name }));
 const tick = (name: string | RegExp) => userEvent.click(screen.getByRole('checkbox', { name }));
 const kcal = () => screen.getByLabelText('Calories a day');
+const SHARES = { breakfast: 0.25, lunch: 0.3, dinner: 0.35, snack: 0.1 };
 const word = ['any', 'word'].join('-');
 
 async function signIn() {
@@ -164,19 +165,96 @@ describe('the first start', () => {
     await onPage('How much does Kim eat?');
   });
 
-  it('must have a target, tells once that it is low, and then goes on', async () => {
+  it('saves an unusually low target only by its own button, never by "Next"', async () => {
     const port = createFakePort('firstStart');
     show(port);
     await signIn();
+    await onPage('I am…');
     await claim('Robin');
+    await onPage('Robin, how much do you eat?');
     await press('Next');
     expect(text()).toContain('Please enter the calories for a day.');
-    await userEvent.type(kcal(), '1100');
+    await userEvent.type(kcal(), '230');
+    await userEvent.dblClick(screen.getByRole('button', { name: 'Next' }));
     await press('Next');
+    await userEvent.type(kcal(), '{Enter}{Enter}');
     expect(text()).toContain('Less than 1,200 kcal a day is unusually little.');
+    expect(title()).toBe('Robin, how much do you eat?');
     expect(person(port, 'person-a').dailyKcal).toBe(0);
-    await press('Next');
-    expect(person(port, 'person-a').dailyKcal).toBe(1100);
+    await press(/^Yes, plan with .*230/);
+    await onPage('How much does Kim eat?');
+    expect(person(port, 'person-a').dailyKcal).toBe(230);
+  });
+
+  it('keeps its page and what is typed when the other phone answers the same question', async () => {
+    const port = createFakePort('firstStart');
+    show(port);
+    await signIn();
+    await onPage('I am…');
+    await claim('Robin');
+    await onPage('Robin, how much do you eat?');
+    await userEvent.type(kcal(), '21');
+    await act(() =>
+      port.remote({ opId: 'r', kind: 'savePerson', id: 'person-a', patch: { dailyKcal: 1900 } }),
+    );
+    expect(title()).toBe('Robin, how much do you eat?');
+    expect((kcal() as HTMLInputElement).value).toBe('21');
+  });
+
+  it('forgets the cooking notes of whoever used the phone before', () => {
+    localStorage.setItem('cave.cooking.x', '{}');
+    show(createFakePort('firstStart'));
+    expect(localStorage.getItem('cave.cooking.x')).toBeNull();
+  });
+});
+
+describe('building a week', () => {
+  const half = async () => {
+    const port = createFakePort('firstStart');
+    show(port);
+    await signIn();
+    await onPage('I am…');
+    await claim('Robin');
+    await onPage('Robin, how much do you eat?');
+    const target = (id: string) =>
+      port.dispatch({ opId: id, kind: 'savePerson', id, patch: { dailyKcal: 2300, slotShares: SHARES } });
+    const answer = (id: string) =>
+      port.dispatch({ opId: `r-${id}`, kind: 'saveProfile', id, patch: { rulesAnswered: true } });
+    await target('person-a');
+    await target('person-b');
+    await answer('person-a');
+    cleanup();
+    return { port, answer };
+  };
+
+  it('is not offered on the week page while one person has not answered, by any tab', async () => {
+    const { port, answer } = await half();
+    const build = vi.spyOn(port, 'build');
+    show(port, '/week');
+    for (const next of [false, true]) {
+      if (next) await userEvent.click(screen.getByRole('radio', { name: 'Next week' }));
+      expect(screen.queryByRole('button', { name: /^(Build|Plan)/ })).toBeNull();
+      expect(text()).toContain('their allergies are answered');
+      expect(screen.getByRole('link', { name: 'Answer now' }).getAttribute('href')).toBe(
+        '/start/rules/person-b',
+      );
+    }
+    expect(build).not.toHaveBeenCalled();
+    await act(() => answer('person-b'));
+    expect(screen.queryByRole('link', { name: 'Answer now' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: /^Build/ }).length).toBeGreaterThan(0);
+  });
+
+  it('is not possible again for a week that is there', async () => {
+    const port = createFakePort();
+    await port.dispatch({ opId: 'x', kind: 'saveProfile', id: 'person-b', patch: { rulesAnswered: false } });
+    const build = vi.spyOn(port, 'build');
+    show(port, '/week');
+    await press('Plan this week again');
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    const sheet = within(screen.getByRole('dialog', { name: 'Almost ready' }));
+    expect(sheet.getByRole('link', { name: 'Answer now' })).toBeTruthy();
+    expect(build).not.toHaveBeenCalled();
   });
 });
 

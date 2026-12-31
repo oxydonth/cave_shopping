@@ -20,10 +20,11 @@ export function ExtrasForm({
   onSave: (step: Step | null) => void;
 }) {
   const [draft, setDraft] = useState<number | null>();
+  const [unread, setUnread] = useState(false);
   const [tried, setTried] = useState(false);
   const bufferKcal = (draft === undefined ? person.bufferKcal : draft) ?? 0;
   const next = { ...person, bufferKcal };
-  const good = canPlanWith(next);
+  const good = !unread && canPlanWith(next);
   return (
     <form
       id={id}
@@ -45,9 +46,14 @@ export function ExtrasForm({
         hint={t('ui.settings.extrasHint')}
         suffix={<Unit of="kcal" />}
         autoComplete="off"
-        value={bufferKcal || null}
+        value={draft === undefined ? person.bufferKcal || null : draft}
         onChange={setDraft}
-        error={tried && !good ? t('ui.settings.extrasTooMuch', { kcal: formatKcal(bufferKcal) }) : undefined}
+        onUnread={setUnread}
+        error={
+          tried && !unread && !good
+            ? t('ui.settings.extrasTooMuch', { kcal: formatKcal(bufferKcal) })
+            : undefined
+        }
       />
       {good && <p role="status">{t('ui.settings.extrasAim', { kcal: formatKcal(plannedKcal(next)) })}</p>}
     </form>

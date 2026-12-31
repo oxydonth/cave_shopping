@@ -9,6 +9,7 @@ import { hideBar, showBar } from '../base/index.ts';
 import { createFakePort, FAKE_TODAY, type FakePort } from '../fake/index.tsx';
 import { PortProvider } from '../port.ts';
 import slot from '../slot.tsx';
+import { forgetHere } from './leave.ts';
 import startDe from '../start/messages.de.ts';
 import startEn from '../start/messages.ts';
 import de from './messages.de.ts';
@@ -162,6 +163,44 @@ describe('one person', () => {
   });
 });
 
+describe('a number that is none', () => {
+  it.each([
+    ['/person/person-a/target', 'Calories a day', '2300,5'],
+    ['/person/person-a/target', 'Calories a day', '8o'],
+    ['/person/person-a/target', 'At least this much protein a day', '8o'],
+    ['/person/person-a/target', 'At least this much protein a day', '1.500'],
+    ['/person/person-a/extras', 'Calories to keep free a day', '3oo'],
+    ['/household/freezer', 'Or exactly', '8o'],
+  ])('is said and not saved: %s, %s, %s', async (path, label, typed) => {
+    const port = createFakePort();
+    show(port, path);
+    await retype(label, typed);
+    await press('Save');
+    expect(port.changes).toEqual([]);
+    expect(text()).toMatch(/Please enter a number\.|Which do you mean\?/);
+    expect(screen.getByLabelText<HTMLInputElement>(label).value).toBe(typed);
+  });
+
+  it('is a decimal comma in the protein', async () => {
+    const port = createFakePort();
+    show(port, '/person/person-a/target');
+    await retype('At least this much protein a day', '80,5');
+    await press('Save');
+    expect(person(port).proteinMinG).toBe(80.5);
+  });
+
+  it('names the calories, not the extras, when they are far too few', async () => {
+    const port = createFakePort();
+    await port.dispatch({ opId: 'x', kind: 'savePerson', id: 'person-a', patch: { bufferKcal: 0 } });
+    show(port, '/person/person-a/target');
+    await retype('Calories a day', '50');
+    await press('Save');
+    expect(text()).toContain('The app cannot plan a day with this number.');
+    expect(text()).not.toContain('extras (');
+    expect(port.changes).toHaveLength(1);
+  });
+});
+
 describe('the household', () => {
   it('adds, corrects and removes a pot', async () => {
     const port = createFakePort('noPlan');
@@ -256,15 +295,56 @@ describe('data and account', () => {
     await waitFor(() => expect(button().disabled).toBe(false), { timeout: 3000 });
   });
 
-  it('never loses unsent changes without a second tap', async () => {
+  const leftovers = () => {
+    localStorage.setItem('cave.cooking.plan-1-6-dinner', '{"recipeId":"ash","done":[0]}');
+    localStorage.setItem('cave_shopping:start', '["foods"]');
+    showBar({ message: 'Saved.', undo: 'x' });
+  };
+  const kept = () => Object.keys(localStorage).filter((key) => key !== 'cave_shopping:lang');
+
+  it('never loses unsent changes to an impatient second tap', async () => {
     const port = createFakePort('offline');
-    port.replies.signOut = 'unsent';
+    let reply: (r: 'unsent') => void = () => {};
+    const real = port.signOut;
+    const signOut = vi
+      .spyOn(port, 'signOut')
+      .mockImplementationOnce(() => new Promise((resolve) => (reply = resolve)));
     show(port, '/account/sign-out');
+    leftovers();
     await press('Sign out');
-    expect(text()).toContain('not been sent yet and would be lost.');
+    expect(text()).toContain('Checking whether everything has been sent');
+    await press('Sign out');
+    expect(signOut).toHaveBeenCalledTimes(1);
+    const under = screen.getByRole('button', { name: 'Sign out' }).parentElement!;
+    await act(async () => reply('unsent'));
+    // The question is a page of its own; what now stands in that place keeps everything.
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Not everything is sent yet');
+    expect(under.isConnected).toBe(false);
+    const lose = screen.getByRole('button', { name: 'Sign out and lose them' });
+    expect(lose.parentElement!.contains(screen.getByRole('link', { name: 'Stay signed in' }))).toBe(false);
+    expect(text()).toContain('3 changes have not been sent yet and would be lost.');
     expect(port.getSnapshot().sync.account).toBe('in');
-    await press('Sign out and lose them');
-    expect(port.getSnapshot().sync.account).toBe('out');
+    expect(kept()).toHaveLength(2);
+    signOut.mockImplementation(real);
+    await userEvent.click(lose);
+    expect(signOut).toHaveBeenLastCalledWith({ discardUnsent: true });
+    await waitFor(() => expect(port.getSnapshot().sync.account).toBe('out'));
+  });
+
+  it('forgets by itself what the store does not hold, before any other page helps', () => {
+    leftovers();
+    forgetHere();
+    expect(kept()).toEqual([]);
+  });
+
+  it('leaves nothing on this phone after signing out', async () => {
+    const port = createFakePort();
+    show(port, '/account/sign-out');
+    leftovers();
+    await press('Sign out');
+    await onPage('Welcome');
+    expect(kept()).toEqual([]);
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
   it('shows no "Undo" beside deleting', async () => {
@@ -289,8 +369,35 @@ describe('data and account', () => {
     expect(text()).toContain('Nothing was changed.');
     expect(port.getSnapshot().people).toHaveLength(2);
     port.replies.deleteAll = 'ok';
+    leftovers();
     await press('Delete all data now');
+    await waitFor(() => expect(kept()).toEqual([]));
     expect(port.getSnapshot().people).toEqual([]);
+  });
+
+  it('says when no copy was saved, and asks again before deleting', async () => {
+    const port = createFakePort();
+    vi.spyOn(port, 'exportAll').mockRejectedValue(new Error('full'));
+    show(port, '/account/delete');
+    await press('Save a copy of all data');
+    expect(screen.getByRole('alert').textContent).toBe('No copy was saved.');
+    await press('Go on to deleting');
+    await onPage('Delete all data');
+    expect(screen.getByRole('heading', { name: 'Delete without a copy?' })).toBeTruthy();
+    await press('Go on without a copy');
+    await onPage('Really delete everything?');
+  });
+
+  it('counts a closed share sheet as no copy', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    const share = vi.fn(() => Promise.reject(new DOMException('closed', 'AbortError')));
+    Object.assign(navigator, { canShare: () => true, share });
+    show(createFakePort(), '/account/delete');
+    await press('Save a copy of all data');
+    expect(share).toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toBe('No copy was saved.');
+    Object.assign(navigator, { canShare: undefined, share: undefined });
+    vi.unstubAllGlobals();
   });
 
   it('shows the last sync, and saves a copy as a file', async () => {

@@ -1,19 +1,18 @@
 // All settings on one page: people, household, data. Each row shows what is set.
-import { useState } from 'react';
 import { SlotPanels } from '../../app/SlotPanels.tsx';
 import { attribution } from '../../data/ingredients/attribution.ts';
 import { formatDate, formatTime } from '../../i18n/format.ts';
 import { t, tn } from '../../i18n/index.ts';
 import { Button, LinkButton, Row, Rows, Screen, SyncLabel } from '../base/index.ts';
 import { START_PATH } from '../paths.ts';
-import { usePort, useSnapshot, useToday } from '../port.ts';
+import { useSnapshot, useToday } from '../port.ts';
 import { meFirst } from './meFirst.ts';
 import { freezerText } from './FreezerForm.tsx';
 import { accountPath, householdPath, personPath } from './paths.ts';
-import { NotSaved, ThisWeek } from './save.tsx';
-import { saveFile } from './saveFile.ts';
+import { ThisWeek } from './save.tsx';
 import styles from './settings.module.css';
 import { regionName, weekdayName } from './ShoppingForm.tsx';
+import { useCopy } from './useCopy.ts';
 
 function LastSync() {
   const { sync } = useSnapshot((s) => s);
@@ -39,20 +38,10 @@ function LastSync() {
 }
 
 export function SettingsScreen() {
-  const port = usePort();
   const s = useSnapshot((snapshot) => snapshot);
-  const [exportFailed, setExportFailed] = useState(false);
+  const { copy, busy, failed } = useCopy();
   const { settings } = s;
   const limits = Object.keys(settings.timeLimits).length;
-
-  const exportAll = async () => {
-    try {
-      await saveFile(await port.exportAll());
-      setExportFailed(false);
-    } catch {
-      setExportFailed(true);
-    }
-  };
 
   return (
     <Screen title={t('ui.settings')}>
@@ -107,9 +96,15 @@ export function SettingsScreen() {
           <Row title={t('ui.settings.password')} to={accountPath('password')} />
           <Row title={t('ui.settings.signOut')} to={accountPath('sign-out')} />
         </Rows>
-        <Button onClick={() => void exportAll()}>{t('ui.settings.export')}</Button>
+        <Button disabled={busy} onClick={copy}>
+          {t('ui.settings.export')}
+        </Button>
         <p className={styles.small}>{t('ui.settings.exportText')}</p>
-        <NotSaved failed={exportFailed} />
+        {failed && (
+          <p role="alert" className={styles.error}>
+            {t('ui.settings.exportFailed')}
+          </p>
+        )}
         <Rows>
           <Row title={t('ui.settings.delete')} to={accountPath('delete')} />
         </Rows>

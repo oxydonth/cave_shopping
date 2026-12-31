@@ -2,14 +2,14 @@
 import { useEffect, useId, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { t, tn } from '../../i18n/index.ts';
-import { Button, hideBar, Screen, showBar } from '../base/index.ts';
-import { clearStart } from '../start/progress.ts';
+import { Button, Card, hideBar, LinkButton, Screen, showBar } from '../base/index.ts';
 import { START_PATH } from '../paths.ts';
 import { usePort, useSnapshot, type Reply } from '../port.ts';
 import { SETTINGS_PATH } from './paths.ts';
+import { forgetHere } from './leave.ts';
 import { PasswordField, RefusalNote, useRefusal } from './Reply.tsx';
-import { saveFile } from './saveFile.ts';
 import styles from './settings.module.css';
+import { useCopy } from './useCopy.ts';
 
 /** The reply, with "offline" for a call that broke off. */
 const ask = async (call: () => Promise<Reply>): Promise<Reply> => {
@@ -86,44 +86,61 @@ export function SignOutScreen() {
   const port = usePort();
   const navigate = useNavigate();
   const unsent = useSnapshot((s) => s.sync.unsent);
-  const [losing, setLosing] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const { refusal, refuse, left } = useRefusal();
+  const [state, setState] = useState<'open' | 'busy' | 'unsent'>('open');
+  const { refusal, refuse, left, waiting } = useRefusal();
 
   const signOut = async (discardUnsent: boolean) => {
-    setBusy(true);
+    refuse(null);
+    setState('busy');
     const reply = await ask(() => port.signOut({ discardUnsent }));
-    setBusy(false);
     if (reply === 'ok') {
-      clearStart();
+      forgetHere();
       await navigate(START_PATH);
-    } else if (reply === 'unsent') setLosing(true);
-    else refuse(reply);
+      return;
+    }
+    setState(reply === 'unsent' ? 'unsent' : 'open');
+    if (reply !== 'unsent') refuse(reply);
   };
 
+  // A question of its own, where an impatient second tap hits nothing that loses anything.
+  if (state === 'unsent') {
+    return (
+      <Screen
+        key="unsent"
+        title={t('ui.settings.signOutAsk')}
+        back={SETTINGS_PATH}
+        actions={
+          <LinkButton variant="main" to={SETTINGS_PATH}>
+            {t('ui.settings.signOutStay')}
+          </LinkButton>
+        }
+      >
+        <div className={styles.stack}>
+          <p role="alert" className={styles.error}>
+            {unsent > 0 ? tn('ui.settings.signOutUnsent', unsent) : t('ui.settings.signOutUnsentSome')}
+          </p>
+          <p>{t('ui.settings.signOutWait')}</p>
+          <Button variant="danger" onClick={() => void signOut(true)}>
+            {t('ui.settings.signOutLose')}
+          </Button>
+        </div>
+      </Screen>
+    );
+  }
   return (
     <Screen
+      key="open"
       title={t('ui.settings.signOut')}
       back={SETTINGS_PATH}
       actions={
-        losing ? (
-          <Button variant="danger" disabled={busy} onClick={() => void signOut(true)}>
-            {t('ui.settings.signOutLose')}
-          </Button>
-        ) : (
-          <Button variant="main" disabled={busy} onClick={() => void signOut(false)}>
-            {t('ui.settings.signOut')}
-          </Button>
-        )
+        <Button variant="main" disabled={state === 'busy' || waiting} onClick={() => void signOut(false)}>
+          {t('ui.settings.signOut')}
+        </Button>
       }
     >
       <div className={styles.stack}>
         <p>{t('ui.settings.signOutText')}</p>
-        {losing && (
-          <p role="alert" className={styles.error}>
-            {unsent > 0 ? tn('ui.settings.signOutUnsent', unsent) : t('ui.settings.signOutUnsentSome')}
-          </p>
-        )}
+        <p role="status">{state === 'busy' && t('ui.settings.signOutBusy')}</p>
         <RefusalNote refusal={refusal} left={left} wrong={t('ui.settings.notSaved')} />
       </div>
     </Screen>
@@ -135,6 +152,8 @@ export function DeleteScreen() {
   const navigate = useNavigate();
   const form = useId();
   const [sure, setSure] = useState(false);
+  const { copy, busy: copying, failed: noCopy } = useCopy();
+  const [askingCopy, setAskingCopy] = useState(false);
   const [own, setOwn] = useState('');
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -150,7 +169,7 @@ export function DeleteScreen() {
     const reply = await ask(() => port.deleteAll(own));
     setBusy(false);
     if (reply === 'ok') {
-      clearStart();
+      forgetHere();
       await navigate(START_PATH);
     } else if (reply !== 'unsent') refuse(reply);
   };
@@ -166,7 +185,9 @@ export function DeleteScreen() {
             {t('ui.settings.deleteNow')}
           </Button>
         ) : (
-          <Button onClick={() => setSure(true)}>{t('ui.settings.deleteNext')}</Button>
+          <Button disabled={copying} onClick={() => (noCopy ? setAskingCopy(true) : setSure(true))}>
+            {t('ui.settings.deleteNext')}
+          </Button>
         )
       }
     >
@@ -195,7 +216,22 @@ export function DeleteScreen() {
           <p>{t('ui.settings.deleteWhat')}</p>
           <p>{t('ui.settings.deleteWhen')}</p>
           <p>{t('ui.settings.deleteExport')}</p>
-          <Button onClick={() => void port.exportAll().then(saveFile)}>{t('ui.settings.export')}</Button>
+          <Button disabled={copying} onClick={copy}>
+            {t('ui.settings.export')}
+          </Button>
+          {noCopy && (
+            <p role="alert" className={styles.error}>
+              {t('ui.settings.exportFailed')}
+            </p>
+          )}
+          {noCopy && askingCopy && (
+            <Card title={t('ui.settings.deleteNoCopy')}>
+              <Button onClick={copy}>{t('ui.settings.exportAgain')}</Button>
+              <Button variant="danger" onClick={() => setSure(true)}>
+                {t('ui.settings.deleteWithout')}
+              </Button>
+            </Card>
+          )}
           <p>{t('ui.settings.deleteCopies')}</p>
         </div>
       )}

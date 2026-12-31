@@ -33,7 +33,10 @@ export default {
     'Alle Mahlzeiten eines Tages zusammen. Die App kann diese Zahl nicht für dich ausrechnen und gibt keinen medizinischen Rat.',
   'ui.settings.kcalMissing': 'Bitte die Kalorien für einen Tag eingeben.',
   'ui.settings.kcalLow':
-    'Weniger als {kcal} am Tag sind ungewöhnlich wenig. Bitte prüfe die Zahl und sprich mit einem Arzt oder einer Ärztin, bevor du länger so wenig isst. Du kannst trotzdem weitergehen.',
+    'Weniger als {kcal} am Tag sind ungewöhnlich wenig. Bitte prüfe die Zahl und sprich mit einem Arzt oder einer Ärztin, bevor du länger so wenig isst. Gespeichert wird sie nur, wenn du sie bestätigst.',
+  'ui.settings.kcalLowYes': 'Ja, mit {kcal} am Tag planen',
+  'ui.settings.kcalWrong': 'Mit dieser Zahl kann die App keinen Tag planen. Bitte prüfe sie.',
+  'ui.settings.proteinWrong': 'Mit dieser Zahl kann die App nicht planen. Bitte prüfe sie.',
   'ui.settings.proteinLabel': 'Mindestens so viel Eiweiß am Tag',
   'ui.settings.proteinHint': 'Lass es leer, wenn du keine solche Zahl hast.',
   'ui.settings.proteinShort': 'mindestens {grams} Eiweiß',
@@ -170,12 +173,19 @@ export default {
   'ui.settings.waitLeft': 'In {time} Minuten kannst du es wieder versuchen.',
   'ui.settings.signOut': 'Abmelden',
   'ui.settings.signOutText':
-    'Von diesem Handy wird alles entfernt; auf dem Server zu Hause bleibt es. Um die App hier wieder zu nutzen, meldest du dich neu an.',
+    'Deine Daten werden von diesem Handy entfernt; auf dem Server zu Hause bleiben sie. Nur die Sprache bleibt eingestellt. Um die App hier wieder zu nutzen, meldest du dich neu an.',
   'ui.settings.signOutUnsent.one': '{count} Änderung wurde noch nicht gesendet und ginge verloren.',
   'ui.settings.signOutUnsent.other': '{count} Änderungen wurden noch nicht gesendet und gingen verloren.',
   'ui.settings.signOutUnsentSome': 'Einige Änderungen wurden noch nicht gesendet und gingen verloren.',
+  'ui.settings.signOutBusy': 'Es wird geprüft, ob alles gesendet ist …',
+  'ui.settings.signOutAsk': 'Noch ist nicht alles gesendet',
+  'ui.settings.signOutWait':
+    'Bleib angemeldet, bis das Handy den Server zu Hause erreicht hat; dann geht nichts verloren.',
+  'ui.settings.signOutStay': 'Angemeldet bleiben',
   'ui.settings.signOutLose': 'Abmelden und sie verlieren',
   'ui.settings.export': 'Kopie aller Daten sichern',
+  'ui.settings.exportFailed': 'Es wurde keine Kopie gesichert.',
+  'ui.settings.exportAgain': 'Kopie noch einmal versuchen',
   'ui.settings.exportText':
     'Eine Datei zum Lesen und Aufheben, mit Allergien und ohne das Gewicht von euch. Sie lässt sich nicht wieder einlesen.',
   'ui.settings.delete': 'Alle Daten löschen',
@@ -184,6 +194,8 @@ export default {
   'ui.settings.deleteWhen': 'Vom Server sofort, von jedem Handy, sobald es sich wieder verbindet.',
   'ui.settings.deleteExport': 'Wenn du etwas behalten willst, sichere vorher eine Kopie.',
   'ui.settings.deleteNext': 'Weiter zum Löschen',
+  'ui.settings.deleteNoCopy': 'Ohne Kopie löschen?',
+  'ui.settings.deleteWithout': 'Ohne Kopie weiter',
   'ui.settings.deleteSure': 'Wirklich alles löschen?',
   'ui.settings.deleteForBoth':
     'Damit werden die Daten von euch beiden gelöscht. In der App lässt sich das nicht rückgängig machen.',

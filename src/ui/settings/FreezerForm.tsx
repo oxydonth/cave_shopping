@@ -29,6 +29,7 @@ export function FreezerForm({
 }) {
   const stored = useSnapshot((s) => s.settings.freezerGrams);
   const [draft, setDraft] = useState<number | null>();
+  const [unread, setUnread] = useState(false);
   const [tried, setTried] = useState(false);
   const grams = draft === undefined ? stored : draft;
   const size = SIZES.find((s) => FREEZER[s] === grams) ?? null;
@@ -50,7 +51,10 @@ export function FreezerForm({
         label={t('ui.settings.freezer')}
         hideLabel
         value={size}
-        onChange={(next) => setDraft(FREEZER[next])}
+        onChange={(next) => {
+          setDraft(FREEZER[next]);
+          setUnread(false);
+        }}
         options={SIZES.map((s) => ({ value: s, label: t(`ui.settings.freezer.${s}`) }))}
       />
       {size && <p role="status">{t(`ui.settings.freezerMeans.${size}`)}</p>}
@@ -62,7 +66,8 @@ export function FreezerForm({
           autoComplete="off"
           value={grams}
           onChange={setDraft}
-          error={tried && !good ? t('ui.settings.freezerMissing') : undefined}
+          onUnread={setUnread}
+          error={tried && !unread && !good ? t('ui.settings.freezerMissing') : undefined}
         />
       )}
     </form>

@@ -14,6 +14,7 @@ function PotSheet({ pot, onClose }: { pot: Pot | null; onClose: () => void }) {
   const form = useId();
   const [name, setName] = useState(pot?.name ?? '');
   const [grams, setGrams] = useState<number | null>(pot?.emptyGrams ?? null);
+  const [unread, setUnread] = useState(false);
   const [tried, setTried] = useState(false);
   const goodName = name.trim() !== '';
   const goodGrams = grams !== null && grams > 0;
@@ -76,7 +77,8 @@ function PotSheet({ pot, onClose }: { pot: Pot | null; onClose: () => void }) {
           autoComplete="off"
           value={grams}
           onChange={setGrams}
-          error={tried && !goodGrams ? t('ui.settings.potWeightMissing') : undefined}
+          onUnread={setUnread}
+          error={tried && !unread && !goodGrams ? t('ui.settings.potWeightMissing') : undefined}
         />
         <NotSaved failed={failed} />
       </form>

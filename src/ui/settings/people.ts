@@ -28,6 +28,14 @@ const problemOf = (person: Person) => checkPeople([{ ...person, slotShares: shar
 
 export const canPlanWith = (person: Person): boolean => problemOf(person)?.severity !== 'error';
 
+/** What the logic cannot plan with, so that the right number is named. */
+export function targetFault(person: Person): 'kcalMissing' | 'kcalWrong' | 'proteinWrong' | 'extras' | null {
+  if (canPlanWith(person)) return null;
+  if (!(person.dailyKcal > 0)) return 'kcalMissing';
+  if (!canPlanWith({ ...person, bufferKcal: 0, proteinMinG: 0 })) return 'kcalWrong';
+  return canPlanWith({ ...person, bufferKcal: 0 }) ? 'extras' : 'proteinWrong';
+}
+
 /** The limit below which the logic calls a target unusually low, if this one is. */
 export const lowTarget = (person: Person): number | null => {
   const problem = problemOf(person);
