@@ -6,6 +6,7 @@ import { Button, showBar } from '../base/index.ts';
 import { mealKey } from '../model/logic.ts';
 import { personName } from '../model/names.ts';
 import { newId, usePort, useSnapshot } from '../port.ts';
+import styles from './eating-out.module.css';
 
 export function EatOutMealActions({
   planId,
@@ -41,13 +42,27 @@ export function EatOutMealActions({
   ];
   return (
     <>
-      {(['eatenOut', 'skipped'] as const).map((kind) =>
-        choices.map(({ name, who }) => (
-          <Button key={`${kind}-${who.join()}`} onClick={() => void set(who, kind)}>
-            {t(kind === 'eatenOut' ? 'ui.eatingOut.out' : 'ui.eatingOut.skip', { name })}
-          </Button>
-        )),
-      )}
+      {(['eatenOut', 'skipped'] as const).map((kind) => {
+        const out = kind === 'eatenOut';
+        const label = t(out ? 'ui.eatingOut.button' : 'ui.eatingOut.skipRow');
+        return (
+          <div key={kind} className={styles.row} role="group" aria-label={label}>
+            <span className={styles.label} aria-hidden="true">
+              {label}
+            </span>
+            {choices.map(({ name, who }) => (
+              <Button
+                key={who.join()}
+                className={styles.choice}
+                aria-label={t(out ? 'ui.eatingOut.out' : 'ui.eatingOut.skip', { name })}
+                onClick={() => void set(who, kind)}
+              >
+                {name}
+              </Button>
+            ))}
+          </div>
+        );
+      })}
     </>
   );
 }

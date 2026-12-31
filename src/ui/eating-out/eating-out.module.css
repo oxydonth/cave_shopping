@@ -1,0 +1,15 @@
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap);
+}
+
+.label {
+  flex: 0 0 4.5rem;
+}
+
+.row .choice {
+  flex: 1 1 4rem;
+  padding-inline: 0.5rem;
+}
