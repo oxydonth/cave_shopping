@@ -15,7 +15,7 @@ import type {
   WeekInput,
   WeekPlan,
 } from '../domain/types.ts';
-import { decide, keeping, waitsForNextTrip, type Use } from './allocation.ts';
+import { decide, keeping, waitsForNextTrip, type Decision, type Use } from './allocation.ts';
 import { daysBetween, weekDates } from './days.ts';
 import { fitFor, isExcluded, leftOffPlate, type Fit } from './fit.ts';
 import { fixedParts, isKnown, isUsual, type Fixed } from './fixed.ts';
@@ -82,6 +82,8 @@ export interface ValidateOptions {
 
 /** For rounding errors only. */
 const EPSILON = 1e-6;
+/** Grams. */
+const LEAST_MISSED = 0.5;
 /**
  * Part of the target. Whole pieces make the bounds of a day coarse; this near to the best that can be
  * reached counts as reached.
@@ -855,17 +857,21 @@ export function checkFreshness(
   const { tripDay: wanted = plan.shoppingDay } = opts;
   // While the shops are closed nothing is bought: not for the week, and not on the day.
   const tripDay = wanted !== null && wanted < nextOpenDay ? nextOpenDay : wanted;
-  const { byIngredient, shoppingDay, space, wantedSpace } = decide({
-    plan: checked,
-    open: opts.open.map(usable),
-    stock: (opts.stock ?? []).filter((item) => isAmount(item.grams)),
-    recipes,
-    ingredients,
-    today: opts.today,
-    freezerGrams,
-    tripDay,
-  });
+  const others = opts.open.map(usable);
+  const decideFor = (one: WeekPlan) =>
+    decide({
+      plan: one,
+      open: others,
+      stock: (opts.stock ?? []).filter((item) => isAmount(item.grams)),
+      recipes,
+      ingredients,
+      today: opts.today,
+      freezerGrams,
+      tripDay,
+    });
+  const { byIngredient, shoppingDay, space, wantedSpace } = decideFor(checked);
 
+  const problems: Problem[] = [];
   const personById = new Map(people.map((person) => [person.id, person]));
   const fixed = fixedParts(opts.keep, from);
   const batchOf = new Map(checked.batches.map((batch) => [batch.id, batch]));
@@ -877,7 +883,6 @@ export function checkFreshness(
     return meals.length > 0 && meals.every((meal) => isUsual(meal, recipe, personById.get(meal.personId)));
   };
 
-  const problems: Problem[] = [];
   const garnishes: Use[] = [];
   const onDay: Use[] = [];
   /** Batches that need the freezer, and those among them that it refused. */
@@ -896,6 +901,31 @@ export function checkFreshness(
       ingredientId: use.ingredientId,
     };
   };
+
+  // Nor may a dish take what another plan needs before the shops open.
+  if (opts.today < nextOpenDay && opts.open.length > 0) {
+    const missedBy = (all: readonly Decision[]) => {
+      const grams = new Map<Id, number>();
+      for (const { ingredient, served } of all)
+        for (const use of served.unserved)
+          if (!use.own && use.date < nextOpenDay)
+            grams.set(ingredient.id, (grams.get(ingredient.id) ?? 0) + use.grams);
+      return grams;
+    };
+    const missed = missedBy(byIngredient);
+    if (missed.size > 0) {
+      const alone = missedBy(decideFor({ ...checked, batches: [], meals: [], guests: [] }).byIngredient);
+      for (const { ingredient, served } of byIngredient) {
+        if ((missed.get(ingredient.id) ?? 0) <= (alone.get(ingredient.id) ?? 0) + LEAST_MISSED) continue;
+        const takers = served.taken.filter(({ use }) => use.own && use.date < nextOpenDay);
+        for (const batchId of new Set(takers.map(({ use }) => use.batchId)))
+          problems.push({
+            ...stale(takers.find(({ use }) => use.batchId === batchId)!.use),
+            code: 'shopsClosed',
+          });
+      }
+    }
+  }
 
   for (const { ingredient, served, unserved, noFreeze } of byIngredient) {
     const frozenGoods = isFrozenGoods(ingredient);

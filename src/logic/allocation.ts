@@ -537,7 +537,7 @@ function buy(
 // ---------------------------------------------------------------- all ingredients together
 
 /** What is decided about one ingredient. */
-interface Decision {
+export interface Decision {
   ingredient: Ingredient;
   packs: Pack[];
   served: Served;

@@ -4,7 +4,7 @@
 import type { DateStr, Meal, WeekInput, WeekPlan } from '../../domain/types.ts';
 import type { BuildResult } from '../build.ts';
 import { SLOTS } from '../limits.ts';
-import { BY_PLANNER, isByPlanner, mealKey } from '../nutrition.ts';
+import { BY_PLANNER, isByPlanner, mealKey, outKcal } from '../nutrition.ts';
 import { createPortioner } from '../portions.ts';
 import { validateWeek } from '../validate.ts';
 import { nameBatches } from './ids.ts';
@@ -69,7 +69,9 @@ function withDishes(input: WeekInput, plan: WeekPlan): WeekPlan {
     const keep = { batches: filled.batches, meals: rest };
     kitchen ??= openKitchen({ ...input, keep: { batches: filled.batches, meals: filled.meals } });
     const eaters = group.map(({ personId }) => people.findIndex((one) => one.id === personId));
-    const dishes = kitchen.choices(slot, eaters, kitchen.dayOf(date), true);
+    // The other meals of that day stay as they are, so the dish has to bring what was counted for it.
+    const kcal = group.map((meal, at) => outKcal(meal, people[eaters[at]!]!));
+    const dishes = kitchen.fromHome(slot, eaters, kitchen.dayOf(date), kcal);
     const { from } = kitchen;
     const errorsOf = (week: WeekPlan) =>
       validateWeek(week, people, recipes, ingredients, { ...input, from }).filter(

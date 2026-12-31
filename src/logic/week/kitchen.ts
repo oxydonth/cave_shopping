@@ -84,6 +84,8 @@ export interface Supply {
 }
 
 const SHORT_LIVED_DAYS = 3;
+/** A portion may still become this much smaller; the check says whether it is enough. */
+const NEARLY = 0.97;
 /** Nobody tires of what comes from here. */
 const EVERYDAY_AISLES: ReadonlySet<string> = new Set(['bakery', 'grains', 'breakfast', 'baking']);
 
@@ -381,6 +383,35 @@ export function openKitchen(input: WeekInput, homeFirst = false, gone: Id | null
     return found;
   };
 
+  /**
+   * Dishes that the food at home is enough for if each of these people gets so many calories, however
+   * small the pot. Also dishes of every day: with nothing else to buy they are better than none.
+   */
+  const fromHome = (slot: Slot, eaters: readonly number[], day: number, kcal: readonly number[]): Dish[] => {
+    const all = [...recipes.values()].filter((recipe) => recipe.slots.includes(slot));
+    return all.flatMap((recipe) => {
+      // Looked at first, since hardly any dish is at home.
+      if (!recipe.items.every((row) => ingredients.has(row.ingredientId))) return [];
+      if (!recipe.items.every((row) => atHome(ingredients.get(row.ingredientId)!, day, !!row.raw) > 0))
+        return [];
+      const dish = mayServe(recipe)
+        ? dishOfBatch({ id: '', recipeId: recipe.id, scale: 0, cookDate: '' })
+        : null;
+      if (!dish || !eaters.every((person) => dish.servings[person]!.fits)) return [];
+      let servings = 0;
+      eaters.forEach((person, at) => {
+        const one = dish.servings[person]!;
+        servings += Math.min(Math.max(kcal[at]!, one.min[slot]), one.max[slot]) / one.kcal;
+      });
+      const isEnough = recipe.items.every((row) => {
+        const food = ingredients.get(row.ingredientId)!;
+        const grams = (row.grams * servings) / SERVINGS_AT_SCALE_1 / food.edibleShare;
+        return atHome(food, day, !!row.raw) >= grams * NEARLY;
+      });
+      return isEnough ? [dish] : [];
+    });
+  };
+
   /** Whether a larger freezer would give this person more dishes to choose from. */
   const lacksFreezer = (person: number, day: number, slot: Slot): boolean =>
     dishes.some(
@@ -419,6 +450,7 @@ export function openKitchen(input: WeekInput, homeFirst = false, gone: Id | null
     supplyOf,
     limitOn,
     choices,
+    fromHome,
     dayOf: (date: string) => daysBetween(input.weekStart, date),
     dateOf: (day: number) => dates[day] ?? addDays(input.weekStart, day),
   };

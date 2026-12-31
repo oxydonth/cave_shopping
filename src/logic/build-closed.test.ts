@@ -5,7 +5,7 @@ import { ingredients } from '../data/ingredients/index.ts';
 import { recipes } from '../data/recipes/index.ts';
 import type { DateStr, Problem, Recipe, StockItem, WeekInput, WeekPlan } from '../domain/types.ts';
 import { buildWeek, search as searchWeek } from './build.ts';
-import { isByPlanner } from './nutrition.ts';
+import { isByPlanner, nutrition } from './nutrition.ts';
 import { person, weekInput } from './test/inputs.ts';
 import { validateWeek } from './validate.ts';
 import { planWhileClosed } from './week/closed.ts';
@@ -92,9 +92,14 @@ describe('a week planned while the shops are closed', () => {
   });
 
   it('takes no more than there is at home', () => {
-    // Enough for one dinner of two small servings at most.
+    // Enough for the dinner of one person at most.
     const plan = found(sunday({ stock: atHome([dinner], 0.4) }));
-    expect(cooked(plan, '2027-01-10')).toEqual([]);
+    for (const { recipeId, scale } of cooked(plan, '2027-01-10')) {
+      expect(recipeId).toBe(dinner.id);
+      expect(scale).toBeLessThanOrEqual(0.4);
+    }
+    // That would be no proper meal for anybody.
+    expect(cooked(found(sunday({ stock: atHome([dinner], 0.1) })), '2027-01-10')).toEqual([]);
   });
 
   it('is checked on its own: a dish from food that nobody can buy is an error', () => {
@@ -272,5 +277,71 @@ describe('a week planned while the shops are closed', () => {
     const { result } = searchWeek(input);
     const plan = 'closest' in result ? result.closest : result.plan;
     expect(errors(check(plan, input)).filter((p) => p.code === 'shopsClosed')).toEqual([]);
+  });
+
+  it('cooks a small pot from what is there, if it is still a proper meal', () => {
+    // Less than two servings, but enough for one portion each.
+    const plan = found(sunday({ stock: atHome([dinner], 0.8) }));
+    const [pot, ...others] = cooked(plan, '2027-01-10');
+    expect(others).toEqual([]);
+    expect(pot!.recipeId).toBe(dinner.id);
+    expect(pot!.scale).toBeLessThanOrEqual(0.8);
+    const eating = plan.meals.filter((meal) => meal.batchId === pot!.id);
+    expect(eating.length).toBeGreaterThan(0);
+    const { kcal } = nutrition(dinner, pot!.scale, ingredients);
+    for (const meal of eating) {
+      const { dailyKcal, slotShares } = people().find((one) => one.id === meal.personId)!;
+      const part = (kcal * meal.share!) / (dailyKcal * slotShares[meal.slot]);
+      expect(part).toBeGreaterThan(0.5);
+    }
+  });
+
+  describe('beside the plan of the next week', () => {
+    /** Its first day is closed as well, and its dinner of that day is `dinner`. */
+    const next = (cookDate: DateStr, scale = 1): WeekPlan => ({
+      id: 'next',
+      weekStart: '2026-12-27',
+      shoppingDay: '2026-12-26',
+      batches: [{ id: 'next-dinner', recipeId: dinner.id, scale, cookDate }],
+      meals: people().map(({ id }) => ({
+        personId: id,
+        date: cookDate,
+        slot: 'dinner',
+        kind: 'batch',
+        batchId: 'next-dinner',
+        share: 0.5,
+      })),
+      guests: [],
+    });
+    const lasting = (times: number) =>
+      atHome([dinner], times).map((lot) => ({ ...lot, useBy: '2027-01-02' }));
+    const shut = (plan: WeekPlan, input: WeekInput) =>
+      errors(check(plan, input)).filter((p) => p.code === 'shopsClosed');
+
+    it('leaves the food that the other plan needs before the shops open', () => {
+      const plan = found(lastDay({ stock: lasting(1), open: [next('2026-12-27')] }));
+      expect(cooked(plan, '2026-12-26')).toEqual([]);
+      const more = found(lastDay({ stock: lasting(4), open: [next('2026-12-27')] }));
+      expect(cooked(more, '2026-12-26').map((b) => b.recipeId)).toContain(dinner.id);
+    });
+
+    it('takes what the other plan can still buy', () => {
+      const plan = found(lastDay({ stock: lasting(1.5), open: [next('2026-12-29', 1.5)] }));
+      expect(cooked(plan, '2026-12-26').map((b) => b.recipeId)).toContain(dinner.id);
+    });
+
+    it('is checked on its own: a dish that takes this food is an error', () => {
+      const alone = lastDay({ stock: lasting(1.5) });
+      const plan = found(alone);
+      const pots = cooked(plan, '2026-12-26').map((b) => b.id);
+      expect(pots).not.toEqual([]);
+      const named = shut(plan, { ...alone, open: [next('2026-12-27', 1.5)] });
+      expect(named.length).toBeGreaterThan(0);
+      for (const { batchId } of named) expect(pots).toContain(batchId);
+      // There is enough for both, or the other plan can buy it, or it lacks its food anyway.
+      const roomy = { ...alone, stock: lasting(4), open: [next('2026-12-27', 1.5)] };
+      expect(shut(plan, roomy)).toEqual([]);
+      expect(shut(plan, { ...alone, open: [next('2026-12-29', 1.5)] })).toEqual([]);
+    });
   });
 });
