@@ -268,7 +268,8 @@ export function runEdit(store: RowReader, clock: Clock, fn: (tx: Tx) => void): C
             {
               kind,
               batchId: meal.batchId ?? null,
-              share: meal.share ?? null,
+              // The solver's sum can miss 1 by the last bit, and the server takes 0 to 1 only.
+              share: meal.share === undefined ? null : Math.min(1, Math.max(0, meal.share)),
               without: meal.without ?? null,
               kcalAssumed: meal.kcalAssumed ?? null,
             },
