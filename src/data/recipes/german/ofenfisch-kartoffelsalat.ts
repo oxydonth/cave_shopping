@@ -65,7 +65,7 @@ export default {
     'Boil {potato-waxy} in their skins with {salt:0.5} for about 20 minutes until just soft. Thaw {saithe-frozen} in cold water in a bag and pat dry.',
     'Heat the oven to 220 °C. Beat {egg} on a plate with {salt:0.25} and put {breadcrumbs} on another.',
     'Dip the fish in the egg, then the crumbs, lay it on a lined tray brushed with {rapeseed-oil:0.3} and drizzle with {rapeseed-oil:0.2}.',
-    'Bake for about 20 minutes, turning once, until crisp and the fish flakes easily and the egg is set.',
+    'Bake for about 20 minutes, turning once, until crisp and the fish flakes easily and the egg coating is set all the way through.',
     'Dice {onion} and pour a few spoonfuls of boiling water over it in a large bowl. Add {wine-vinegar}, {mustard}, {rapeseed-oil:0.5}, {black-pepper} and {salt:0.25}.',
     'Peel and slice the potatoes while warm, slice {cucumber} and mix both into the dressing.',
     'Put {dill} in a small bowl at the table; everyone takes what they like. Serve the fish with the salad.',

@@ -34,7 +34,7 @@ export default {
     'Heat the oven to 200 °C. Drain and rinse {chickpeas-can} and dry them well.',
     'Toss them with {rapeseed-oil}, {sweet-paprika}, {cumin} and {salt} on a tray.',
     'Roast for about 30 minutes, shaking once, until golden and crisp.',
-    'Cool on the tray. Keep leftovers in an open bowl in a cool dry place and eat by the next day; they soften.',
+    'Cool on the tray. Keep leftovers in a box in the fridge, put in within 2 hours, and eat by the next day; they soften.',
   ],
   minutes: {
     active: 5,

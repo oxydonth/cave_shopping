@@ -56,7 +56,7 @@ export default {
     'Add {onion}, {bell-pepper} and {garlic}, fry for 3 minutes, then stir in {sweet-paprika}.',
     'Add {parboiled-rice}, {chopped-tomatoes}, {salt}, {black-pepper} and water just to cover. Cover and simmer for about 18 minutes, until the rice is soft.',
     'Check that the chicken has had 70 °C in the centre for 2 minutes, with no pink and clear juices.',
-    'Rice leftovers: never leave them in the pot. Spread them flat in a shallow box, into the fridge within 1 hour, eat within 24 hours and reheat only once, until steaming. To freeze, do it within that same hour. Chill the chicken within that hour with it.',
+    'Rice leftovers: never leave them in the pot. Spread them flat in a shallow box, into the fridge within 1 hour, eat within 24 hours and reheat only once, until steaming. To freeze, do it within that same hour. The chicken goes into the box with the rice.',
   ],
   minutes: {
     active: 20,

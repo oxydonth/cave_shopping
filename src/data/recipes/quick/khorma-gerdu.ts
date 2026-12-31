@@ -21,7 +21,7 @@ export default {
       raw: true,
     },
   ],
-  steps: ['Take out the stones if there are any, and fill or serve {dates} with {walnuts}.'],
+  steps: ['Split {dates}, take out any stones and fill them with {walnuts}.'],
   minutes: {
     active: 3,
     total: 3,

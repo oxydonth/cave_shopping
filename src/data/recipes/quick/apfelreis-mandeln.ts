@@ -46,7 +46,7 @@ export default {
   ],
   steps: [
     'Peel the apples and cut them into small pieces. Rinse the raisins.',
-    'Put {round-rice}, {salt} and about three times its height in water in a pan, bring to the boil and simmer for 10 minutes, stirring now and then.',
+    'Put {round-rice} and {salt} in a pan with water two finger widths above the rice, bring to the boil and simmer for 10 minutes, stirring now and then.',
     'Add {apple}, {raisins}, {cinnamon}, {honey} and {lemon} juice and cook on low heat for about 12 minutes, until the rice is soft.',
     'Put {almonds} in a small bowl at the table; everyone takes what they like.',
     'Rice leftovers: never leave them in the pot. Spread them flat in a shallow box, into the fridge within 1 hour, eat within 24 hours and reheat only once, until steaming.',
