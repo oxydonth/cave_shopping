@@ -15,7 +15,8 @@ import type {
   WeekPlan,
   Write,
 } from '../../domain/types.ts';
-import { rowId } from '../../sync/index.ts';
+// Not from the index: that would put the whole sync engine into the release.
+import { rowId } from '../../sync/ids.ts';
 import type { CookUses } from '../contract.ts';
 import { allocate, dishId, fitFor, itemsForBatch } from './logic.ts';
 
