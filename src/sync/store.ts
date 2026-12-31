@@ -375,7 +375,13 @@ export async function openStore(
     return turn;
   };
 
-  if (!outdated) await change(() => {});
+  // A phone with no room still shows what it has.
+  if (!outdated) {
+    await change(() => {}).catch(async (error: unknown) => {
+      if ((error as Error).name !== 'QuotaExceededError') throw error;
+      await look();
+    });
+  }
   const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(name) : null;
   return {
     contents,

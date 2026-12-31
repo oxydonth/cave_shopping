@@ -1,6 +1,7 @@
 // Edits, undo and syncing on the phone (WP-5 section 4). Everything is stored
 // before it is shown or sent, so that nothing is lost when the app is closed.
 import type { Id } from '../domain/types.ts';
+import { NotErased } from './errors.ts';
 import type { SyncState, Tx, Unsubscribe, UndoReply } from './index.ts';
 import { createLive, type Listen } from './live.ts';
 import { isoTime, planConflicts, toSyncData, type SyncData } from './map.ts';
@@ -125,11 +126,18 @@ export async function createEngine(options: EngineOptions) {
   }
   seeAll();
 
+  let full = false;
   if (release !== undefined && release !== meta().release && !store.outdated) {
-    await store.change((draft) => {
-      for (const { table, id } of [...contents.rejected.values()]) draft.accept(table, id);
-      draft.meta({ release });
-    });
+    await store
+      .change((draft) => {
+        for (const { table, id } of [...contents.rejected.values()]) draft.accept(table, id);
+        draft.meta({ release });
+      })
+      .catch((error: unknown) => {
+        // A full phone still starts.
+        if (!noRoom(error)) throw error;
+        full = true;
+      });
   }
 
   const reader = {
@@ -165,7 +173,7 @@ export async function createEngine(options: EngineOptions) {
 
   // What the screens read -------------------------------------------------------
 
-  let server: SyncState['server'] = 'ok';
+  let server: SyncState['server'] = full ? 'storageFull' : 'ok';
   let notices: SyncState['notices'] = [];
   let wrongPerson = false;
   const overruled = new Set<Id>();
@@ -741,10 +749,31 @@ export async function createEngine(options: EngineOptions) {
       try {
         await store.destroy();
       } catch (also) {
-        throw new Error('Not erased', { cause: also });
+        throw new NotErased(also);
       }
       store.announce();
     }
+  }
+
+  /**
+   * Runs `fn` while no round is under way or starts, and begins anew from there.
+   * Neither the network nor another tab is waited for: every change of theirs
+   * asks first who is signed in.
+   */
+  async function halted(fn: () => Promise<void>): Promise<void> {
+    leaving = true;
+    for (const fail of waits) fail(new Stop(null));
+    try {
+      await working.catch(() => {});
+      await fn();
+    } finally {
+      leaving = false;
+    }
+    server = 'ok';
+    notices = [];
+    wrongPerson = false;
+    overruled.clear();
+    refresh();
   }
 
   return {
@@ -815,25 +844,44 @@ export async function createEngine(options: EngineOptions) {
       return !taken;
     },
 
-    /**
-     * After signing out or erasing: nothing of the account stays. Fails if it
-     * could not be erased. Neither the network nor another tab is waited for:
-     * every change of theirs asks first who is signed in.
-     */
-    async forget(): Promise<void> {
-      leaving = true;
-      for (const fail of waits) fail(new Stop(null));
-      try {
-        await working.catch(() => {});
-        await eraseAll();
-      } finally {
-        leaving = false;
-      }
-      server = 'ok';
-      notices = [];
-      wrongPerson = false;
-      overruled.clear();
-      refresh();
+    /** After signing out: nothing of the account stays. Fails if it could not be erased. */
+    forget: (): Promise<void> => halted(eraseAll),
+
+    /** After "Delete all data": nothing stays but who is signed in, and this phone's switch. */
+    wiped: (): Promise<void> =>
+      halted(async () => {
+        try {
+          await write((draft) => {
+            const { identity, keepsWeight } = meta();
+            draft.clear();
+            draft.meta({ account: 'in', keepsWeight, identity: identity && { ...identity, personId: null } });
+          });
+        } catch {
+          await eraseAll();
+        }
+      }),
+
+    /** Reads what another tab stored meanwhile. */
+    async look(): Promise<void> {
+      if (await store.look()) refresh();
+    },
+    /** Whose entries the phone holds; null: nobody's. */
+    holds: () => meta().identity?.name ?? null,
+    /** The wipes the server has told of. */
+    wipes: () => meta().wipes,
+    /** What this tab may show of the store, as the exports take it. */
+    shown: () => ({ tables: view(), me: context().me }),
+    /** A newer app has the store. */
+    outdated: () => store.outdated,
+
+    /** The server took "I am …". */
+    async claimed(personId: Id): Promise<void> {
+      await write((draft) => draft.meta({ identity: { ...meta().identity!, personId } }));
+    },
+
+    /** The server no longer knows the session. */
+    async lapsed(): Promise<void> {
+      await write((draft) => draft.meta({ account: 'signInAgain' }));
     },
 
     async keepWeightHere(on: boolean): Promise<void> {
