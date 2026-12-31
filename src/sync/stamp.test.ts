@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   AHEAD_MS,
+  correctionFrom,
   createClock,
   makeStamp,
   moveBack,
@@ -39,7 +40,7 @@ describe('clock', () => {
     expect(clock.tick()).toBe(1001);
     clock.see({ a: makeStamp(1, 5000, 'bbbbbbbb') });
     expect(clock.tick()).toBe(5001);
-    clock.correct(9000);
+    clock.correct(9000 - now);
     expect(clock.tick()).toBe(9000);
     now = 1500;
     expect(clock.tick()).toBe(9500);
@@ -50,9 +51,29 @@ describe('clock', () => {
     let now = server + 3 * 86_400_000;
     const clock = createClock('aaaaaaaa', () => now);
     clock.tick();
-    clock.correct(server);
+    clock.correct(server - now);
     now += 3_600_000;
     expect(clock.tick()).toBe(server + 3_600_000);
+  });
+});
+
+describe('the correction from a reply', () => {
+  // The server read 100 while a request was on its way that took 30.
+  const from = (held: number, took = 30) => correctionFrom(held, 100, 80, took);
+
+  it('keeps one that the reply leaves possible', () => {
+    for (const held of [20, 35, 50]) expect(from(held)).toBe(held);
+  });
+
+  it('else takes the nearer end', () => {
+    expect(from(0)).toBe(20);
+    expect(from(90)).toBe(50);
+    expect(from(-90)).toBe(20);
+  });
+
+  it('is the difference of the clocks where the request took no time', () => {
+    expect(from(0, 0)).toBe(20);
+    expect(from(90, 0)).toBe(20);
   });
 });
 

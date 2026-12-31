@@ -6,7 +6,7 @@ import type { SyncState, Tx, Unsubscribe, UndoReply } from './index.ts';
 import { createLive, type Listen } from './live.ts';
 import { isoTime, planConflicts, toSyncData, type SyncData } from './map.ts';
 import { mergeRow, type StoredRow } from './merge.ts';
-import { createClock, moveBack, newer, rankOf } from './stamp.ts';
+import { correctionFrom, createClock, moveBack, newer, rankOf } from './stamp.ts';
 import { keyOf, type Draft, type RowRecord, type Store, type UndoStep } from './store.ts';
 import { groupsOf, isTableName, snake, TABLES, type TableName } from './tables.ts';
 import { runEdit, same, undoChanges } from './tx.ts';
@@ -112,6 +112,14 @@ function overruledBy(record: RowRecord, server: StoredRow): boolean {
   });
 }
 
+/** A reply, when it arrived by the phone's clock, and how long the request took. */
+interface Answered {
+  status: number;
+  body: unknown;
+  received: number;
+  took: number;
+}
+
 export async function createEngine(options: EngineOptions) {
   const { store, send, now = Date.now, release, merge = mergeRow, sendLimit = SEND_LIMIT } = options;
   const seen = options.seen ?? (() => globalThis.document?.visibilityState !== 'hidden');
@@ -122,7 +130,7 @@ export async function createEngine(options: EngineOptions) {
   /** Never behind what is stored, and not ahead of the server because of it. */
   function seeAll() {
     for (const record of contents.records.values()) clock.see(record.row.stamps);
-    if (meta().lastSync !== null) clock.correct(now() + meta().correction);
+    if (meta().lastSync !== null) clock.correct(meta().correction);
   }
   seeAll();
 
@@ -334,7 +342,7 @@ export async function createEngine(options: EngineOptions) {
   // Replies -----------------------------------------------------------------------
 
   /** What a reply says before its rows. Throws if the round ends here. */
-  async function heed(head: Head): Promise<void> {
+  async function heed(head: Head, { received, took }: Answered): Promise<void> {
     // Signed out while the reply was on its way.
     const identity = meta().identity;
     if (!identity || !ours()) throw new Stop(null);
@@ -376,8 +384,8 @@ export async function createEngine(options: EngineOptions) {
         personId = null;
       }
       if (personId === null && head.person_id && head.person_id !== head.revoked) personId = head.person_id;
-      const correction = head.server_now! - now();
-      clock.correct(head.server_now!);
+      const correction = correctionFrom(meta().correction, head.server_now!, received, took);
+      clock.correct(correction);
       draft.meta({
         ...known,
         correction,
@@ -398,13 +406,15 @@ export async function createEngine(options: EngineOptions) {
   const waits = new Set<(why: Stop) => void>();
 
   /** `body` is made after the look at the store, from what is there then. */
-  async function call(path: string, body?: () => object): Promise<{ status: number; body: unknown }> {
+  async function call(path: string, body?: () => object): Promise<Answered> {
     // Before every send, also without a word from the tab that changed it.
     if (await store.look()) refresh();
     if (leaving || !ours()) throw new Stop(null);
     let reply;
     let late: ReturnType<typeof setTimeout> | undefined;
     let giveUp!: (why: Stop) => void;
+    const sent = now();
+    const began = performance.now();
     try {
       reply = await Promise.race([
         send(path, body?.()),
@@ -419,12 +429,17 @@ export async function createEngine(options: EngineOptions) {
       clearTimeout(late);
       waits.delete(giveUp);
     }
+    const received = now();
+    // The longer of the two: the clock may be set during the request, and
+    // `performance.now` may sleep with the phone.
+    const took = Math.max(received - sent, Math.ceil(performance.now() - began));
     if (reply.status === 401) {
       await keep((draft) => draft.meta({ account: 'signInAgain' }));
       throw new Stop(null);
     }
     if (reply.status === 507) throw new Stop('full');
-    if (reply.status === 400 || reply.status === 413 || reply.status === 200) return reply;
+    if (reply.status === 400 || reply.status === 413 || reply.status === 200)
+      return { ...reply, received, took };
     throw new Stop('unreachable');
   }
 
@@ -441,7 +456,7 @@ export async function createEngine(options: EngineOptions) {
       const reply = await call('/api/pull', () => ({ since, ...known() }));
       if (reply.status !== 200) throw new Stop('unreachable');
       head = reply.body as Pulled;
-      await heed(head);
+      await heed(head, reply);
       found.push(...head.rows);
       since = head.next;
     } while (head.more);
@@ -553,7 +568,7 @@ export async function createEngine(options: EngineOptions) {
       return;
     }
     const head = reply.body as Pushed;
-    await heed(head);
+    await heed(head, reply);
     const changed = await keep((draft) => {
       for (const { table, row } of head.rows) {
         const incoming = fromServer(row);

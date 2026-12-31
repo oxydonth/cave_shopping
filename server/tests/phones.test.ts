@@ -15,7 +15,7 @@ import { eventStream, type Listen, type LiveEvents } from '../../src/sync/live.t
 import { LIMITS } from '../app/server.ts';
 import { SEND_TIMEOUT } from '../app/service.ts';
 import { mergeRow, type StoredRow } from '../../src/sync/merge.ts';
-import { AHEAD_MS, newDevice } from '../../src/sync/stamp.ts';
+import { AHEAD_MS, newDevice, parseStamp } from '../../src/sync/stamp.ts';
 import { STORE_VERSION } from '../../src/sync/store-version.ts';
 import { openStore, type Store } from '../../src/sync/store.ts';
 import { groupsOf, type TableName } from '../../src/sync/tables.ts';
@@ -678,6 +678,12 @@ describe('two phones with two tabs, and people who change', () => {
 
 // Fixed cases ------------------------------------------------------------------------
 
+/**
+ * So that what comes next is later by its stamp too: two changes in one
+ * millisecond are told apart by the phones' letters, which are drawn by chance.
+ */
+const aMoment = () => new Promise<void>((done) => setTimeout(done, 10));
+
 const milk = (d: Device) =>
   edit(
     d,
@@ -713,10 +719,78 @@ describe('fixed cases', () => {
     await settle(a, b);
     expect(row(b, 'list_items', id)).toMatchObject({ checked: true, text: 'Oat drink', deleted: false });
     await edit(a, (tx) => tx.remove('list_items', id));
+    await aMoment();
     await edit(b, (tx) => void tx.put('list_items', id, { checked: false }));
     await settle(a, b);
     expect(row(a, 'list_items', id)).toMatchObject({ deleted: false, checked: false });
     await same(s, [a, b], 'list_items', [id]);
+  });
+
+  it('lets a later edit win over an earlier one, however long a reply was on its way', async () => {
+    const s = await serve();
+    const [a, b] = await pair(s);
+    const id = newId();
+    await edit(a, (tx) => void tx.put('pots', id, { name: 'first' }));
+    await settle(a, b);
+    b.during = () => new Promise((done) => setTimeout(done, 1_500));
+    await b.engine.sync();
+    b.during = null;
+    await edit(a, (tx) => tx.remove('pots', id));
+    await aMoment();
+    await edit(b, (tx) => void tx.put('pots', id, { name: 'after the removal' }));
+    await settle(a, b);
+    expect(row(a, 'pots', id)).toMatchObject({ deleted: false, name: 'after the removal' });
+    await same(s, [a, b], 'pots', [id]);
+  });
+
+  it("keeps another account out of a phone that holds someone's entries", async () => {
+    const s = await serve();
+    const [a] = await pair(s);
+    expect(await a.engine.signedIn('person-b')).toBe(false);
+    expect(a.store.contents.meta.identity?.name).toBe('person-a');
+    expect(a.engine.state().account).toBe('in');
+  });
+
+  /** How far the phone's correction is from `ms`. */
+  const offBy = (d: Device, ms: number) => Math.abs(d.store.contents.meta.correction - ms);
+  const slowly = () => new Promise<void>((done) => setTimeout(done, 1_500));
+
+  it('keeps its correction over a slow reply, also after a restart', async () => {
+    const s = await serve();
+    const [a] = await pair(s);
+    a.skew = 3_600_000;
+    await a.engine.sync();
+    expect(offBy(a, -3_600_000)).toBeLessThan(500);
+    a.during = slowly;
+    await a.engine.sync();
+    expect(offBy(a, -3_600_000)).toBeLessThan(500);
+    a.during = null;
+    await a.restart();
+    const id = newId();
+    await edit(a, (tx) => void tx.put('pots', id, { name: 'stamped after a restart' }));
+    const stamp = Object.values(row(a, 'pots', id)!.stamps)[0]!;
+    expect(Math.abs(parseStamp(stamp)!.ms - Date.now())).toBeLessThan(500);
+  });
+
+  it('follows a clock that is set back while a request is on its way', async () => {
+    const s = await serve();
+    const [a] = await pair(s);
+    a.during = async () => void (a.skew = -3_600_000);
+    await a.engine.sync();
+    expect(offBy(a, 3_600_000)).toBeLessThan(500);
+  });
+
+  // For the phone, a sleep during a request and a clock set ahead during it look
+  // the same: the correction still fits the reply, and is kept until the next.
+  it('keeps its correction over a sleep during a request, and follows a clock set ahead', async () => {
+    const s = await serve();
+    const [a] = await pair(s);
+    a.during = async () => void (a.skew = 3_600_000);
+    await a.engine.sync();
+    expect(offBy(a, 0)).toBeLessThan(500);
+    a.during = null;
+    await a.engine.sync();
+    expect(offBy(a, -3_600_000)).toBeLessThan(500);
   });
 
   it('keeps both chosen plans of a week until one is chosen', async () => {

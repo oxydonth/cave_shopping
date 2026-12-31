@@ -57,10 +57,11 @@ export interface Clock {
   tick(): number;
   see(stamps: Readonly<Record<string, string>>): void;
   /**
-   * From `server_now` of a reply. A time seen that is ahead of it is forgotten:
-   * after a wrong clock was set right, stamps must not stay ahead.
+   * From now on the time is the phone's plus `correction`. A time seen that is
+   * ahead of that is forgotten: after a wrong clock was set right, stamps must
+   * not stay ahead.
    */
-  correct(serverNow: number): void;
+  correct(correction: number): void;
 }
 
 export function createClock(device: string, now: () => number = Date.now): Clock {
@@ -75,11 +76,23 @@ export function createClock(device: string, now: () => number = Date.now): Clock
     see(stamps) {
       for (const stamp of Object.values(stamps)) seen = Math.max(seen, parseStamp(stamp)?.ms ?? 0);
     },
-    correct(serverNow) {
-      correction = serverNow - now();
-      seen = Math.min(seen, serverNow);
+    correct(to) {
+      correction = to;
+      seen = Math.min(seen, now() + to);
     },
   };
+}
+
+/**
+ * The server read its clock, `serverNow`, at some moment between a request
+ * leaving and its reply arriving: at `received` by the phone's clock, `took`
+ * later. So what the phone's clock lacks lies between `serverNow - received` and
+ * `took` more than that. A correction that fits is kept, as a reply that was long
+ * on its way says little; else it goes to the nearer end.
+ */
+export function correctionFrom(held: number, serverNow: number, received: number, took: number): number {
+  const least = serverNow - received;
+  return Math.min(Math.max(held, least), least + took);
 }
 
 /** The server changes a stamp that is further ahead of its time than this. */
