@@ -454,6 +454,8 @@ A warning stops the build unless the match excuses that rule by name (`excuses`)
 
 ## Contract change requests
 
+**Lactose-free versions:** 12 products with `versionOf`, the groups in `lactose`, aliases: [lactose-free.md](lactose-free.md).
+
 None.
 
 ## Questions for the owner

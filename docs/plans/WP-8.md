@@ -221,6 +221,8 @@ All titles, brands and prices are invented.
 | Same slip twice | Typed on two offline phones, then synced: one warning, budget and stock count once, the history shows each price once; "This is another one" counts both; a different total gives no warning |
 | Privacy, speed | The evaluation refuses a path in the repository and prints no title; 1,000 offers and 5,000 points: book ready in 200 ms, 10,000 `quotes` calls in 100 ms on CI |
 ## 6. Contract change requests
+**Lactose-free versions:** own lexicon entries and the first estimate: [lactose-free.md](lactose-free.md).
+
 1. **WP7, manual entry:** a chosen name that is in `sharedAliases` ("Dill") is still asked once, so "without asking" does not hold for those.
 2. **WP6 and WP10:** a list row whose match is `fatUnknown` shows "Offer does not state the fat. Take …".
 3. **WP10, `compareTrip`:** a trip may have several receipts, so "one receipt counts per plan and shop" should become all counted receipts of the same `planId`, `chain` and `trip`.

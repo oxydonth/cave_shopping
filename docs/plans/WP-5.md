@@ -305,6 +305,8 @@ All test data is invented, because online logs are public.
 - **Not tried:** overlapping transactions and `LISTEN` (PGlite has one connection); the live stream; everything in the browser store, including erasing, undo, halving a refused call and the barcode queue; the full table list of section 2 (the trial had 16 to 19 tables, some with older columns); `offer_job_config`; exports; real PostgreSQL, Tailscale and phones. The phones in the trials were models of these rules, not the real engine. One scrypt took 130 to 460 ms on a busy development machine, so response times are compared by counting scrypt runs, not by the clock.
 
 ## 10. Contract change requests
+**Lactose-free versions:** `people.milk`, `batches.swaps`, `household_items.made_of`, in step L1: [lactose-free.md](lactose-free.md).
+
 1. **WP1:** `src/domain/types.ts` also gets `TripPrediction`, `Write` and `Decision`; `SyncData` and `Row` stay in `src/sync`.
 2. **WP6:** `Snapshot extends SyncData`; the port sets `trip` for `finishShopping`; a plan's shops come from `planInfo`.
 

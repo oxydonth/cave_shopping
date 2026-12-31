@@ -289,6 +289,8 @@ Also: the lookup switch is off in a new household; `mainAction` for every row of
 - **Not verified:** wake lock, keyboard over the bottom bar and font appearance on real phones. The list simulation covers one ingredient, one pack size and no cooking in between.
 
 ## 9. Contract change requests
+**Lactose-free versions:** the choice for milk, notes on dish, cooking page and list, "took the ordinary one": [lactose-free.md](lactose-free.md).
+
 1. **WP1, `PanelPlaces`:** `ListItemMenu: { item: ListItem }`, menu entries of a list row, filled by WP8 and WP10.
 2. **WP5, `finishShopping`:** `chain: string | null`, as in `ListItem`. Before WP7 there is no shop to name.
 

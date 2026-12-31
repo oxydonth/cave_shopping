@@ -225,6 +225,8 @@ Long tests follow WP-1's `SIM_SIZE`. `small`: 40 weeks per setting, normal trip,
 - Many guests can need more than one pot; the app does not check pot size.
 
 ## 11. Contract change requests
+**Lactose-free versions:** `Batch.swaps`, `deriveSwaps`, `notFor`; owner of step L1: [lactose-free.md](lactose-free.md).
+
 None.
 
 ## 12. Questions for the owner

@@ -173,3 +173,7 @@ Act in this order.
 - A target written in words, shortened (such as "2.3k") or followed by a unit of something else is not found.
 - A password that is one plain word is not recognised.
 - A push to another branch than `main` checks only what GitHub does not have yet.
+
+## Health-related data in the app
+
+Allergies, excluded foods and the choice for milk ("Lactose-free is fine", "No milk at all") can say something about a person's health. The app treats them so: they are stored only in the household's private database and on its phones, never in this repository, a log, a barcode lookup or an offer request. **Both people of the household can read and change them,** because either may cook or shop; the screen says so before the question. They are part of the household export and its encrypted backups, and "Delete all data" removes them like all other data. The app gives no medical advice.

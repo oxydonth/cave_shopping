@@ -337,6 +337,8 @@ Faults found in WP10's trial come back as invented examples: correct the recipe,
 
 ## 9. Contract change requests
 
+**Lactose-free versions:** built-in recipes name only ordinary foods; one more row in the pool test: [lactose-free.md](lactose-free.md).
+
 None open.
 
 ## 10. Questions for the owner

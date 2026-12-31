@@ -246,6 +246,8 @@ Seeds used for tuning are listed in the test folder; tests use others. Long runs
 - Not modelled in the prototype: freezing food that was already at home, and frozen portions. Offers on stock-up items are ignored. Purchase limits per customer are unknown.
 
 ## 11. Contract change requests
+**Lactose-free versions:** dishes are priced after `deriveSwaps`: [lactose-free.md](lactose-free.md).
+
 1. **WP10:** fill `carried` with the `later` needs of the running plan that fall on this trip, so both the comparison and the list contain them. Show `later` food in the result as "buy on the next trip" or "buy on the day".
 2. **WP4:** food for dinner on the next regular shopping day that would not keep goes into `later`, not into the freezer. The figures above assume this order.
 

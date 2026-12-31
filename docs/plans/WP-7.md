@@ -287,6 +287,8 @@ All pages are invented: made-up brands, articles and ids, built by code. Request
 - The filters and hint words were tuned on a New Year week. Unknown section names fall back to the base price rule.
 
 ## 6. Contract change requests
+**Lactose-free versions:** the hint `lactoseFree` and a tick in the entry form: [lactose-free.md](lactose-free.md).
+
 None.
 
 ## 7. Questions for the owner

@@ -46,6 +46,7 @@ A package edits only its own folders, with these exceptions:
 - `server/app/routes.ts`: WP15 adds its line for `/api/barcode`, WP16 the one for `/status/`. In `deploy`, WP15 may add the network and secret of its lookup, and WP7 its job.
 - `src/ui/week/weekInput.ts` (WP6): WP13 adds the call of `planningScores`; until then ratings are `{}`.
 - A new dependency is listed in the plan and added in that package's own pull request.
+- Step L1 of [lactose-free.md](plans/lactose-free.md) is one pull request of WP4's builder after WP2, WP4 and WP5 are merged. It may edit their folders, `src/domain/types.ts` and WP5's first migration, as long as no real database exists.
 
 ## Types
 
@@ -77,6 +78,10 @@ interface Ingredient {
   retired?: true;              // resolves in existing plans, never chosen for new batches
   rawAnimal?: true;            // raw meat, poultry, mince or fish: strict dates and wording, never refrozen after thawing
   family?: string;             // varieties a person sees as one food, e.g. all kinds of onion
+  versionOf?: Id;              // a product of its own that replaces this food, such as lactose-free milk; one level only. Values, labels and family
+                               // are inherited unless known. Built-in recipes never name one
+  lactose?: 'butter' | 'ripened' | 'hidden' | 'free';                // only with the label `lactose`. free = lactose-free product; the others =
+                               // little lactose, see plans/lactose-free.md. Absent with the label = full lactose, the careful side
 }
 
 interface Recipe {
@@ -105,11 +110,15 @@ interface Person { id: Id; dailyKcal: number; proteinMinG: number;
   slotShares: Record<Slot, number>; excludedLabels: Label[]; excludedRecipes: Id[]; avoids: Avoid[];
   usual: Partial<Record<'breakfast' | 'lunch' | 'snack', { recipeId: Id; servings: number }>> }   // eaten every day in this slot until
                                // changed; weekInput.ts turns it into `keep`, amount fixed. recipeId is the root; the newest version is used
+// Person also has `lactoseFree?: { fine: ('butter' | 'ripened' | 'hidden')[] }`: dairy only lactose-free, except the groups in `fine`.
+// "No milk at all" is the label `lactose` in excludedLabels. Both come from the one stored field `people.milk`. Health-related: private to the household
 interface Avoid {              // the food selector: what one person does not want to eat
   what: { ingredientId: Id } | { family: string };                   // family: every variety, also ones added later
   when: 'always' | 'raw' | 'cooked' }                                // raw: does not want it raw, cooked is fine
 
-interface Batch { id: Id; recipeId: Id; scale: number; cookDate: DateStr; cooked?: boolean }   // recipeId and cooked merge together, cooked wins
+interface Batch { id: Id; recipeId: Id; scale: number; cookDate: DateStr; cooked?: boolean;   // recipeId, cooked and swaps merge together, cooked wins
+  swaps?: Record<Id, Id> }           // recipe's food -> food used instead, for the whole pot, same edible grams and marks. A person may choose one
+                                     // (another meat); lactose-free versions are derived afterwards by deriveSwaps. Fixed once cooked
 interface Meal { personId: Id; date: DateStr; slot: Slot;            // these three are the key: at most one meal each
   kind: 'batch' | 'eatenOut' | 'skipped';
   batchId?: Id; share?: number;      // part of the batch, 0..1; the shares of a batch add up to at most 1
@@ -140,6 +149,7 @@ interface StockItem { id: Id; ingredientId: Id; grams: number; opened: boolean; 
 interface HouseholdItem { id: Id; text: string; place: StockItem['place']; level: StockItem['level'];
   useBy: DateStr | null; grams?: number; thrownOn?: DateStr }        // things no recipe uses; never planned with. grams: kept portions, cooked weight,
                                                                      // count towards the freezer; thrownOn: thrown away, for the trial
+// HouseholdItem also has `madeOf?: { recipeId: Id; swaps: Record<Id, Id> }` for a kept portion, so notFor can tell who must not eat it
 interface Need { ingredientId: Id; grams: number; firstUse: DateStr; refill?: true; usedGrams?: number }     // bought weight, stock subtracted
 interface ListItem { id: Id; ingredientId: Id | null; text: string; packs: { grams: number; count: number }[];
   chain: string | null; list: 'week' | 'stockUp'; checked: boolean;
@@ -214,6 +224,14 @@ mealNutrition(plan, mealKey, recipes, ingredients): { kcal; protein; fat; carbs;
 itemsForBatch(plan, batchId, recipes, ingredients):
   { ingredientId: Id; grams: number; pieces?: number; group?: string; plate?: { mealKey: string; grams: number }[] }[];  // batchItems minus `without`, plus grams per meal for plate items;
                                // cooking screen, list and stock all use this one
+                               // here, in mealNutrition and in the labels `Batch.swaps` is applied first; a replaced row carries `insteadOf: Id`.
+                               // `Meal.without` and the marks in steps keep the recipe's id
+swapsFor(recipe, eaters: Person[], ingredients, chosen?): Record<Id, Id>;         // for one pot: chosen swaps kept, versions added for the eaters. Also for a
+                               // recipe opened without a batch (all people) and trial plans; batchItems takes it as optional last argument `swaps`
+deriveSwaps(plan, people, recipes, ingredients, today): { plan: WeekPlan; ask: { batchId: Id; foods: Id[] }[] };   // uncooked batches after today: swapsFor.
+                               // Due today or earlier: stored swaps stay, `ask` names foods whose version would be new; no answer = ordinary.
+                               // Runs whenever the port calculates its snapshot; buildWeek, eatOut and WP9 call swapsFor for dishes they place
+notFor(recipe, swaps, person, ingredients): Id[];                                 // foods really in this pot that the person must not get; [] = fine
 validateWeek(plan, people, recipes, ingredients, opts?: { tripDay?: DateStr | null; stock?: StockItem[]; freezerGrams?: number }): Problem[];
                                // later trip: fresh from that day; null = no trip, all must be covered; stock = what is at home counts
 buildWeek(input: WeekInput): { plan: WeekPlan } | { impossible: Problem[]; proven: boolean; closest: WeekPlan; problems: Problem[] };
@@ -237,6 +255,8 @@ defaultPlace(ingredient, opened): StockItem['place'];   recipeLabels(recipe, ing
 fitFor(recipe, person, ingredients): { fits: boolean; without: Id[]; because: { ingredientId?: Id; label?: Label }[] };
                                // an avoided item marked `plate` goes into `without`; any other avoided item: the dish does not fit.
                                // excludedLabels (allergy, religion) always exclude the whole dish
+                               // optional last argument `swaps`. Full lactose with a version fits, without one it counts as avoided. Also returns
+                               // `checkPack: Id[]`: foods with little lactose that the person has not ticked. A food avoided by id includes its versions
 allowedFor(recipe, person, ingredients): boolean;                                 // = fitFor(...).fits
 toPacks(needs, packsFor, { ingredients, shoppingDay }): { items: ListItem[]; leftovers: StockItem[] };
 freezerSpace(ingredient, grams): number;   // room a food takes, in grams of compact food; every sum against freezerGrams uses it
