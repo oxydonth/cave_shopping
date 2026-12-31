@@ -469,6 +469,8 @@ function serveBest(
 const useKey = (use: Use) => `${use.planIndex}|${use.batchId}|${use.raw}|${use.garnish}`;
 /** More tries than a week has uses: each adds a pack. */
 const MOST_PACKS_ADDED = 60;
+/** More packs of one size are bought in bundles, which are opened as a whole: it takes time to try each. */
+const MOST_OF_A_SIZE = 50;
 
 /** Enough to serve all of `buyFor`, so that no opened pack ends before its last use. */
 function buy(
@@ -509,7 +511,11 @@ function buy(
         from: shoppingDay,
       });
     if (isLoose(ingredient)) add(packsTotal(bought));
-    else for (const pack of bought) for (let n = 0; n < pack.count; n++) add(pack.grams);
+    else
+      for (const pack of bought) {
+        const bundle = Math.ceil(pack.count / MOST_OF_A_SIZE);
+        for (let rest = pack.count; rest > 0; rest -= bundle) add(pack.grams * Math.min(bundle, rest));
+      }
     const served = serveBest(ingredient, competing, inOrder([...packs, ...fresh]), noFreeze, false);
     if (!served.unserved.some((use) => wanted.has(useKey(use)))) {
       const frozen = Math.max(0, served.frozen - frozenAlready);

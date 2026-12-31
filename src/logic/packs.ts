@@ -12,6 +12,8 @@ type Packs = ListItem['packs'];
 const LOOSE = 'lose';
 /** Rounding errors must not buy another pack. */
 const EPSILON = 1e-6;
+/** Combinations that are looked at; the first ones use the largest packs. Real sizes need far fewer. */
+const MOST_TRIES = 20_000;
 
 /** Sold in any amount: it is one item in the stock, and opening means nothing. */
 export const isLoose = (ingredient: Ingredient): boolean =>
@@ -31,11 +33,13 @@ export function choosePacks(grams: number, sizes: readonly { grams: number }[]):
   const enough = (rest: number, size: number) => Math.max(0, Math.ceil((rest - EPSILON) / size));
   const counts = sorted.map(() => 0);
   let best: { total: number; packs: number; counts: number[] } | undefined;
+  let tries = 0;
   const search = (at: number, rest: number, total: number, packs: number): void => {
     const size = sorted[at]!;
     const most = enough(rest, size);
     const least = at === sorted.length - 1 ? most : 0;
-    for (let count = most; count >= least; count--) {
+    for (let count = most; count >= least && (!best || tries < MOST_TRIES); count--) {
+      tries++;
       counts[at] = count;
       const now = total + count * size;
       if (at < sorted.length - 1 && rest - count * size > EPSILON) {

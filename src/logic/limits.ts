@@ -75,6 +75,8 @@ export const BOUNDS = {
   rowGrams: 10_000,
   /** The smallest pack, saffron for example; 0 = none. */
   packGrams: 0.05,
+  /** Packs of the largest size for one ingredient of a dish. */
+  packs: 1000,
   /** Steps of whole pieces in one ingredient of a dish. */
   pieces: 1000,
   /** Days food keeps. */

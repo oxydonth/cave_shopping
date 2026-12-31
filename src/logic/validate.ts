@@ -138,6 +138,8 @@ export function isSound(recipe: Recipe, ingredients: Ingredients): boolean {
       food.packs.some((pack) => pack.grams !== 0 && !(pack.grams >= BOUNDS.packGrams && isAmount(pack.grams)))
     )
       return false;
+    const largest = Math.max(0, ...food.packs.map((pack) => pack.grams));
+    if (largest > 0 && !(grams / edibleShare <= BOUNDS.packs * largest)) return false;
     if (!keeps(keepsDays.closed) || !keeps(keepsDays.opened)) return false;
     if (keepsDays.frozen !== undefined && !keeps(keepsDays.frozen)) return false;
   }
