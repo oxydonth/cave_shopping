@@ -69,6 +69,10 @@ export const makeStock = (today: string): StockItem[] => [
   lot('oats', 300, { opened: true }),
   lot('oil', 500, { opened: true }),
   lot('lentils', 500),
+  // A little of a speciality item: it is refilled.
+  lot('barberry', 25),
+  // Ends before the dish it is for: frozen until then.
+  lot('chicken', 300, { place: 'fridge', useBy: today }),
   lot('yoghurt', 200, { place: 'fridge', opened: true, useBy: addDays(today, 2) }),
   lot('carrot', 400, { place: 'fridge', useBy: addDays(today, 5) }),
 ];
@@ -79,8 +83,9 @@ export function makeList(
   stock: StockItem[],
   today: string,
   chains: readonly string[] = [],
+  open: WeekPlan[] = [],
 ): ListItem[] {
-  const { needs } = allocate(plan, stock, recipes, ingredients, today);
+  const { needs } = allocate(plan, stock, recipes, ingredients, today, { open });
   const { items } = toPacks(needs, (id) => ingredients.get(id)!.packs, {
     ingredients,
     shoppingDay: plan.shoppingDay,

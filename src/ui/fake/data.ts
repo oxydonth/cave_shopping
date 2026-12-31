@@ -22,7 +22,14 @@ type Food = [
   kcal: number,
   protein: number,
   pack: number,
-  more?: { labels?: Label[]; family?: string; stockUp?: true; closed?: number },
+  more?: {
+    labels?: Label[];
+    family?: string;
+    stockUp?: true;
+    closed?: number;
+    frozen?: number;
+    edible?: number;
+  },
 ];
 
 const FOODS: Food[] = [
@@ -36,7 +43,16 @@ const FOODS: Food[] = [
   ['apple', 'Äpfel', 'Apples', 'produce', 55, 0, 1000, { family: 'apple' }],
   ['parsley', 'Petersilie', 'Parsley', 'produce', 40, 4, 40, { closed: 4 }],
   ['bread', 'Roggenbrot', 'Rye bread', 'bakery', 220, 6, 500, { labels: ['gluten'], closed: 4 }],
-  ['chicken', 'Hähnchenschenkel', 'Chicken thighs', 'meat', 180, 18, 600, { labels: ['meat'], closed: 2 }],
+  [
+    'chicken',
+    'Hähnchenschenkel',
+    'Chicken thighs',
+    'meat',
+    180,
+    18,
+    600,
+    { labels: ['meat'], closed: 2, frozen: 90, edible: 0.7 },
+  ],
   ['trout', 'Forelle', 'Trout', 'fish', 120, 20, 300, { labels: ['fish'], closed: 1 }],
   ['egg', 'Eier', 'Eggs', 'dairy', 140, 13, 360, { labels: ['egg'], closed: 21 }],
   ['yoghurt', 'Joghurt', 'Yoghurt', 'dairy', 65, 4, 500, { labels: ['lactose'], family: 'yoghurt' }],
@@ -95,9 +111,13 @@ export const ingredients: ReadonlyMap<Id, Ingredient> = new Map(
       name: { de, en },
       source: { kind: 'other', ref: 'invented' },
       per100g: { kcal, protein, fat: 0, carbs: 0, fibre: 0, alcohol: 0 },
-      edibleShare: 1,
+      edibleShare: more?.edible ?? 1,
       packs: [{ grams: pack, label: `${pack} g` }],
-      keepsDays: { closed: more?.closed ?? 7, opened: Math.min(more?.closed ?? 3, 3) },
+      keepsDays: {
+        closed: more?.closed ?? 7,
+        opened: Math.min(more?.closed ?? 3, 3),
+        ...(more?.frozen && { frozen: more.frozen }),
+      },
       aisle,
       stockUp: more?.stockUp ?? false,
       labels: more?.labels ?? [],

@@ -129,6 +129,13 @@ const SCENARIOS = {
   wrongPerson: sync(() => ({ wrongPerson: true })),
   rejected: sync(() => ({ rejected: 1 })),
   overruled: sync((_, s) => ({ overruled: [s.plans[0]!.batches[0]!.id] })),
+  /** The week after is planned too: `takenOverGrams`, `later`, `refill` and `freeze`. */
+  nextWeek: (s) => {
+    const first = s.plans[0]!;
+    const weekStart = addDays(first.weekStart, 7);
+    const shoppingDay = addDays(weekStart, -1);
+    s.plans.push(makeWeek('plan-next', weekStart, shoppingDay, { seed: 2 }));
+  },
   /** One person takes lactose-free: swapped pots, one to ask about, a kept portion. */
   lactoseFree: (s, today) => {
     const swaps: Swaps = { yoghurt: 'yoghurt-lactose-free' };
@@ -170,6 +177,10 @@ export function rowsOf(s: FakeSetup, today: DateStr): SampleRow[] {
     ...(s.household ? householdRows() : []),
     ...s.plans.flatMap((plan) => planRows(plan)),
     ...(first ? listRows(makeList(withSwaps(first, s.swaps), s.stock, today, s.chains)) : []),
+    // A later week has its own rows; a second plan of the same week has none.
+    ...s.plans
+      .filter((p) => p.weekStart !== first?.weekStart)
+      .flatMap((p) => listRows(makeList(p, s.stock, today, s.chains, [first!]))),
     ...Object.keys(s.madeOf).map((id): SampleRow => ({
       table: 'household_items',
       id,

@@ -5,7 +5,6 @@ import { openMemorySync, type MemorySync, type TableName, type Tx } from '../../
 import { applyChange } from '../changes.ts';
 import { stockItems } from '../model/inventory.ts';
 import { allocate } from '../model/logic.ts';
-import { planAt } from '../model/plans.ts';
 import { newId, type AppPort, type Change, type Snapshot, type SyncState } from '../port.ts';
 import { ingredients, recipes } from './data.ts';
 import type { FakeSetup } from './scenarios.ts';
@@ -111,7 +110,8 @@ export function createFakePort(
       ),
     };
     const stock = stockItems(data.lots, data.moves, ingredients, today);
-    const plan = planAt(data, today) ?? data.plans[0];
+    // The next trip is for the newest week.
+    const plan = [...data.plans].sort((a, b) => b.weekStart.localeCompare(a.weekStart))[0];
     return {
       ...data,
       ask: setup.ask.filter(
@@ -123,7 +123,9 @@ export function createFakePort(
       problems,
       stock,
       allocation: plan
-        ? allocate(plan, stock, recipes, ingredients, today)
+        ? allocate(plan, stock, recipes, ingredients, today, {
+            open: data.plans.filter((p) => p.weekStart < plan.weekStart),
+          })
         : { uses: [], free: stock, needs: [], later: [] },
       sync: { ...sync.state(), ...override },
     };

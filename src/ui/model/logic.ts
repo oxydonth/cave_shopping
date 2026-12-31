@@ -314,8 +314,11 @@ const REGIONAL: Record<string, string> = {
   '11-01': 'BW BY NW RP SL',
 };
 
+const REGIONS = 'BW BY BE BB HB HH HE MV NI NW RP SL SN ST SH TH'.split(' ');
+
 /** Not a Sunday and no public holiday of `region`. */
 export function shopOpen(date: DateStr, region: string | null): boolean {
+  if (region !== null && !REGIONS.includes(region)) throw new RangeError('unknown holiday region');
   const day = date.slice(5);
   if (weekday(date) === 7 || ['01-01', '05-01', '10-03', '12-25', '12-26'].includes(day)) return false;
   const after = diffDays(easter(Number(date.slice(0, 4))), date);
@@ -360,6 +363,10 @@ export interface Allocation {
   later: Need[];
 }
 
+/**
+ * Simple: the earliest end first, one pass, weights as bought. It gives every field of the
+ * real one (`later`, `takenOverGrams`, `refill`, `freeze`), by much rougher rules.
+ */
 export function allocate(
   plan: WeekPlan,
   stock: StockItem[],
@@ -373,38 +380,92 @@ export function allocate(
     .sort((a, b) => (a.useBy ?? '9999').localeCompare(b.useBy ?? '9999'));
   const uses: StockUse[] = [];
   const needs = new Map<Id, Need>();
+  const later: Need[] = [];
+  /** Own uses, for the refill of speciality items. */
+  const used = new Map<Id, { grams: number; firstUse: DateStr }>();
+  const trip = plan.shoppingDay > today ? plan.shoppingDay : today;
+  let freezer = opts.freezerGrams ?? Infinity;
   const batches = [...(opts.open ?? []), plan]
     .flatMap((p) =>
       p.batches
-        .filter((b) => !b.cooked && (b.cookDate >= today || b.id === opts.batchId))
+        .filter((b) => (!b.cooked && b.cookDate >= today) || (p === plan && b.id === opts.batchId))
         .map((b) => ({ p, b, date: b.id === opts.batchId ? today : b.cookDate })),
     )
     .sort((a, b) => a.date.localeCompare(b.date));
   for (const { p, b, date } of batches) {
     const own = p === plan && (opts.batchId === undefined || b.id === opts.batchId);
     for (const item of itemsForBatch(p, b.id, recipes, ingredients)) {
-      let rest = item.grams;
+      const ingredient = food(ingredients, item.ingredientId);
+      let rest = item.grams / ingredient.edibleShare;
+      if (own) {
+        const sum = used.get(ingredient.id) ?? { grams: 0, firstUse: date };
+        used.set(ingredient.id, { ...sum, grams: sum.grams + rest });
+      }
+      const keepsFrozen = ingredient.keepsDays.frozen ?? -1;
       for (const s of left) {
-        if (s.ingredientId !== item.ingredientId || (s.useBy !== null && s.useBy < date)) continue;
-        const grams = Math.min(rest, s.grams);
+        if (s.ingredientId !== ingredient.id) continue;
+        const freeze = s.useBy !== null && s.useBy < date;
+        // Frozen before it expires; not while cooking, and never what is eaten raw.
+        const cannot =
+          freeze &&
+          (item.raw ||
+            opts.batchId !== undefined ||
+            s.place === 'freezer' ||
+            s.thawed ||
+            s.useBy! < today ||
+            keepsFrozen < diffDays(today, date));
+        if (cannot) continue;
+        const grams = Math.min(rest, s.grams, freeze ? freezer : Infinity);
         if (grams <= 0) continue;
         s.grams -= grams;
         rest -= grams;
-        if (own) uses.push({ stockId: s.id, ingredientId: s.ingredientId, batchId: b.id, date, grams });
+        if (freeze) freezer -= grams;
+        if (own)
+          uses.push({
+            stockId: s.id,
+            ingredientId: s.ingredientId,
+            batchId: b.id,
+            date,
+            grams,
+            ...(freeze && { freeze: true as const }),
+          });
       }
-      if (rest <= 1e-6 || !own) continue;
-      const need = needs.get(item.ingredientId) ?? {
-        ingredientId: item.ingredientId,
+      // What an older plan cooks on or after this trip's day is bought on this trip.
+      const takenOver = p !== plan && p.shoppingDay < plan.shoppingDay && date >= trip;
+      if (rest <= 1e-6 || !(own || (takenOver && opts.batchId === undefined))) continue;
+      const days = diffDays(trip, date);
+      const tooEarly =
+        opts.batchId === undefined &&
+        !ingredient.rawAnimal &&
+        days > ingredient.keepsDays.closed &&
+        (item.raw || keepsFrozen < days);
+      if (tooEarly) {
+        later.push({ ingredientId: ingredient.id, grams: rest, firstUse: date });
+        continue;
+      }
+      const need = needs.get(ingredient.id) ?? {
+        ingredientId: ingredient.id,
         grams: 0,
         firstUse: date,
         usedGrams: 0,
       };
       need.grams += rest;
-      need.usedGrams! += item.grams;
-      needs.set(item.ingredientId, need);
+      need.usedGrams! += rest;
+      if (takenOver) need.takenOverGrams = (need.takenOverGrams ?? 0) + rest;
+      needs.set(ingredient.id, need);
     }
   }
-  return { uses, free: left.filter((s) => s.grams > 1e-6), needs: [...needs.values()], later: [] };
+  const free = left.filter((s) => s.grams > 1e-6);
+  if (opts.batchId === undefined) {
+    // A speciality item: as much stays at home as this week uses.
+    for (const [ingredientId, { grams, firstUse }] of used) {
+      if (needs.has(ingredientId) || !food(ingredients, ingredientId).stockUp) continue;
+      const atHome = free.filter((s) => s.ingredientId === ingredientId).reduce((a, s) => a + s.grams, 0);
+      if (atHome < grams - 1e-6)
+        needs.set(ingredientId, { ingredientId, grams: grams - atHome, firstUse, refill: true });
+    }
+  }
+  return { uses, free, needs: [...needs.values()], later };
 }
 
 export const needs = (
@@ -514,7 +575,7 @@ export function stockAfterCooking(
   recipes: Recipes,
   ingredients: Ingredients,
   today: DateStr,
-  opts: Pick<AllocateOptions, 'open'> = {},
+  opts: { open: WeekPlan[] },
 ): StockItem[] {
   const used = new Map<Id, number>();
   for (const use of allocate(plan, stock, recipes, ingredients, today, { ...opts, batchId }).uses)
@@ -573,7 +634,13 @@ export const setPortions = (
 export interface ValidateOptions {
   tripDay?: DateStr | null;
   stock?: StockItem[];
+  open?: readonly WeekPlan[];
+  today?: DateStr;
   freezerGrams?: number;
+  keep?: Keep;
+  from?: DateStr;
+  timeLimits?: WeekInput['timeLimits'];
+  cookDays?: number;
 }
 
 /** Only meals whose batch or dish is gone. */
@@ -597,7 +664,7 @@ export function validateWeek(
     }));
 }
 
-export type EatOutContext = WeekInput & { today: DateStr; bought: boolean; open?: WeekPlan[] };
+export type EatOutContext = WeekInput & { bought: boolean };
 export interface EatOutOption {
   plan: WeekPlan;
   move: 'later' | 'freeze' | 'drop' | 'smaller';

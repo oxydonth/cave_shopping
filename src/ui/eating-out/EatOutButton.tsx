@@ -2,9 +2,11 @@
 import { useState } from 'react';
 import { t } from '../../i18n/index.ts';
 import { Button, Sheet, showBar } from '../base/index.ts';
+import { frozenThisWeek } from '../model/inventory.ts';
 import { eatOut } from '../model/logic.ts';
 import { planAt } from '../model/plans.ts';
 import { newId, usePort, useToday } from '../port.ts';
+import { weekInput } from '../week/index.ts';
 
 export function EatOutButton({ date }: { date: string }) {
   const port = usePort();
@@ -17,6 +19,7 @@ export function EatOutButton({ date }: { date: string }) {
     const plan = planAt(s, date);
     if (!plan) return;
     const who = s.people.map((p) => p.id);
+    const input = weekInput(s, today, plan.weekStart, { plan });
     const [best] = eatOut(
       plan,
       who,
@@ -25,20 +28,13 @@ export function EatOutButton({ date }: { date: string }) {
       'eatenOut',
       {},
       {
-        ...plan,
-        people: s.planningPeople,
-        recipes: s.recipes,
-        ingredients: s.ingredients,
-        stock: s.stock,
-        seed: 1,
-        freezerGrams: s.settings.freezerGrams,
-        cookDays: 5,
-        keep: { batches: [], meals: [] },
-        recentRecipes: [],
-        guests: plan.guests,
-        timeLimits: s.settings.timeLimits,
-        ratings: {},
-        today,
+        ...input,
+        // What is left of this week's limit.
+        freezerGrams: Math.max(
+          0,
+          input.freezerGrams -
+            frozenThisWeek(s.lots, s.moves, s.householdItems, s.ingredients, plan.shoppingDay),
+        ),
         bought: s.list.some((i) => i.checked),
       },
     ).options;

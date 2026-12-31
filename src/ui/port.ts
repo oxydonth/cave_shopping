@@ -62,6 +62,10 @@ export type Change = { opId: Id } & (
   | { kind: 'setLabel'; personId: Id; label: Label; on: boolean }
   | { kind: 'checkItem'; itemId: Id; packs: ListItem['packs'] | null } // null = untick
   | { kind: 'saveItems'; add: ListItem[]; remove: Id[] } // manual rows only
+  // "Add to this trip" and "Buy saffron": `list` of a row cannot change, so this adds a manual row
+  // for this week's list with the ingredient and packs of the stock-up row `itemId`. The list does
+  // not show a stock-up row whose ingredient has such a row in the same plan. Removed by `saveItems`.
+  | { kind: 'addToTrip'; itemId: Id }
   | {
       kind: 'finishShopping';
       items: { id: Id; chain: string | null }[];

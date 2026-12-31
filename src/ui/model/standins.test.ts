@@ -28,6 +28,13 @@ describe('the shared stand-ins', () => {
   it('keeps past days when the week is built again', () => {
     const input = weekInput(s, FAKE_TODAY, plan.weekStart, { plan });
     expect(input.keep.meals.some((m) => m.date < FAKE_TODAY)).toBe(true);
+    // The whole stock, and every kept meal has its batch, cooked or not.
+    expect(input.stock).toBe(s.stock);
+    const unmarked = createFakePort('yesterday').getSnapshot();
+    const again = weekInput(unmarked, FAKE_TODAY, plan.weekStart, { plan: unmarked.plans[0]! });
+    const ids = new Set(again.keep.batches.map((b) => b.id));
+    expect(again.keep.meals.every((m) => m.kind !== 'batch' || ids.has(m.batchId!))).toBe(true);
+    expect(ids.size).toBeGreaterThan(0);
     expect(input.id).toBe(plan.id);
   });
 

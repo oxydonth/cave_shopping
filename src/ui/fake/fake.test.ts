@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { itemsForBatch, mealKey } from '../model/logic.ts';
+import { allocate, itemsForBatch, mealKey } from '../model/logic.ts';
 import { UndoRefused } from '../port.ts';
 import { createFakePort, FAKE_TODAY, SCENARIO_NAMES } from './index.tsx';
 
@@ -85,12 +85,13 @@ describe('the fake port', () => {
     const port = createFakePort();
     const { plans, stock } = port.getSnapshot();
     const batchId = plans[0]!.batches.find((b) => !b.cooked)!.id;
-    const use = { lotId: stock[0]!.id, grams: 100, opens: true };
+    const rice = stock.find((i) => i.ingredientId === 'rice')!;
+    const use = { lotId: rice.id, grams: 100, opens: true };
     for (const opId of ['a', 'b']) {
       const log = { batchId, group: null, cookedOn: FAKE_TODAY, netGrams: null, potId: null };
       await port.dispatch({ opId, kind: 'cookBatch', batches: [{ batchId, uses: [use] }], logs: [log] });
     }
-    expect(port.getSnapshot().stock[0]!.grams).toBe(stock[0]!.grams - 100);
+    expect(port.getSnapshot().stock.find((i) => i.id === rice.id)!.grams).toBe(rice.grams - 100);
   });
 
   it('writes rows of other packages and refuses a table it does not know', async () => {
@@ -113,6 +114,8 @@ describe('the fake port', () => {
       people: s.planningPeople,
       recipes: s.recipes,
       ingredients: s.ingredients,
+      today: FAKE_TODAY,
+      open: [],
       stock: s.stock,
       seed: 2,
       freezerGrams: 0,
@@ -181,4 +184,37 @@ it('answers password, sign-out, delete and wipe as told', async () => {
   expect(port.getSnapshot().plans).toHaveLength(1);
   expect(await port.signOut({ discardUnsent: true })).toBe('ok');
   expect(port.getSnapshot().plans).toHaveLength(0);
+});
+
+describe('the allocation', () => {
+  it('has `later`, `takenOverGrams`, `refill`, `freeze` and bought weight', () => {
+    const s = createFakePort('nextWeek').getSnapshot();
+    const { needs, later, uses } = s.allocation;
+    expect(needs.some((n) => n.takenOverGrams! > 0)).toBe(true);
+    expect(later.length).toBeGreaterThan(0);
+    const current = createFakePort().getSnapshot();
+    expect(current.allocation.needs.some((n) => n.refill)).toBe(true);
+    expect(current.allocation.uses.some((u) => u.freeze)).toBe(true);
+    // Thighs have bones: more is bought than is eaten.
+    const plan = current.plans[0]!;
+    const batch = plan.batches.find((b) => !b.cooked && b.recipeId === 'chicken-tray')!;
+    const [edible] = itemsForBatch(plan, batch.id, s.recipes, s.ingredients);
+    const bought = allocate({ ...plan, batches: [batch] }, [], s.recipes, s.ingredients, FAKE_TODAY);
+    expect(bought.needs.find((n) => n.ingredientId === 'chicken')!.grams).toBeCloseTo(edible!.grams / 0.7);
+    expect(uses.length).toBeGreaterThan(0);
+  });
+});
+
+it('adds a stock-up row to this trip once, without touching the row', async () => {
+  const port = createFakePort();
+  const row = port.getSnapshot().list.find((i) => i.list === 'stockUp')!;
+  const week = () =>
+    port.getSnapshot().list.filter((i) => i.list === 'week' && i.ingredientId === row.ingredientId);
+  await port.dispatch({ opId: 'add', kind: 'addToTrip', itemId: row.id });
+  await port.dispatch({ opId: 'again', kind: 'addToTrip', itemId: row.id });
+  expect(week()).toHaveLength(1);
+  expect(week()[0]).toMatchObject({ source: 'manual', packs: row.packs, weekPlanId: row.weekPlanId });
+  expect(port.getSnapshot().list.find((i) => i.id === row.id)).toEqual(row);
+  await port.dispatch({ opId: 'u', kind: 'undo', of: 'add' });
+  expect(week()).toHaveLength(0);
 });

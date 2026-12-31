@@ -130,6 +130,35 @@ function edit(tx: Tx, data: SyncData, change: Exclude<Change, { kind: 'undo' }>,
         tx.put('list_items', id, { ...fixed, ...rest, neededG: neededGrams, dropped: false });
       }
       return;
+    case 'addToTrip': {
+      const row = data.list.find((i) => i.id === change.itemId);
+      if (!row) throw new Error('No such row');
+      const planId = row.weekPlanId;
+      const already = data.list.some(
+        (i) =>
+          i.list === 'week' &&
+          i.source === 'manual' &&
+          i.weekPlanId === planId &&
+          i.ingredientId === row.ingredientId &&
+          !i.finished,
+      );
+      if (already) return;
+      const { ingredientId, packs, neededGrams: neededG, chain } = row;
+      tx.put('list_items', change.opId, {
+        planId,
+        source: 'manual',
+        list: 'week',
+        part: 1,
+        ingredientId,
+        text: row.text,
+        packs,
+        neededG,
+        chain,
+        dropped: false,
+        checked: false,
+      });
+      return;
+    }
     case 'finishShopping': {
       // trip = 1 + the highest finished trip of this plan and chain.
       const items = change.items.map(({ id, chain }) => {
