@@ -170,16 +170,21 @@ export async function createEngine(options: EngineOptions) {
   let wrongPerson = false;
   const overruled = new Set<Id>();
 
+  /**
+   * Whether anything is shown. Not once a newer app has the store: what happens
+   * there, such as a sign-out, is not heard of here.
+   */
+  const showing = () => !store.outdated && ours();
   const none = new Map<string, Map<Id, StoredRow>>();
-  const view = () => (ours() ? contents.tables : none);
+  const view = () => (showing() ? contents.tables : none);
   const context = () => ({
-    me: ours() ? meta().identity!.personId : null,
+    me: showing() ? meta().identity!.personId : null,
     keepsWeight: meta().keepsWeight,
   });
-  let shown = ours();
+  let shown = showing();
   let data: SyncData = toSyncData(view(), context());
   const readState = (): SyncState => {
-    const here = ours();
+    const here = showing();
     return {
       account: here ? meta().account : 'out',
       wrongPerson: here && wrongPerson,
@@ -206,8 +211,8 @@ export async function createEngine(options: EngineOptions) {
   /** `changed` left out: everything may have. */
   function refresh(changed?: ReadonlySet<string>) {
     // Hidden, or shown again: every table looks different.
-    if (ours() !== shown) changed = undefined;
-    shown = ours();
+    if (showing() !== shown) changed = undefined;
+    shown = showing();
     const before = data;
     data = toSyncData(view(), context(), data, changed);
     const next = readState();

@@ -268,6 +268,32 @@ describe('a phone and the live stream', () => {
     expect(open(), 'closed').toBe(0);
   });
 
+  it('still syncs every minute beside an open stream', async () => {
+    const s = await serve();
+    const listen: Listen = (events) => {
+      events.opened();
+      return () => {};
+    };
+    const a = await device(s, 'person-a', { listen, seen: () => true });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      a.calls.length = 0;
+      a.engine.start(new EventTarget() as unknown as Window);
+      const after = async (ms: number) => {
+        await vi.advanceTimersByTimeAsync(ms);
+        // The round itself runs on real promises.
+        for (let i = 0; i < 100; i++) await new Promise((done) => setImmediate(done));
+        return a.calls.length;
+      };
+      await after(0);
+      const first = await after(1);
+      expect(first).toBeGreaterThan(0);
+      expect(await after(60_000)).toBeGreaterThan(first);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('asks nothing again while nobody sees the app', async () => {
     const s = await serve();
     let seen = false;
@@ -317,9 +343,12 @@ describe('a phone whose store a newer app has used', () => {
     await edit(a, pot('unsent'));
     const app = await openDB(a.database, STORE_VERSION + 1);
     expect(a.engine.state().server).toBe('upgrade');
-    expect([a.engine.state().account, opened, closed]).toEqual(['in', 1, 1]);
-    // What was read stays on the screen, and nothing more is taken or sent.
-    expect(a.engine.snapshot().pots.map((p) => p.name)).toContain('unsent');
+    // Nothing is shown: a sign-out in the newer app would not be heard of here.
+    expect(a.engine.state()).toMatchObject({ account: 'out', unsent: 0, lastSync: null });
+    const { me, pots, people, profiles } = a.engine.snapshot();
+    expect([me, pots, people, profiles]).toEqual([null, [], [], []]);
+    expect([opened, closed]).toEqual([1, 1]);
+    // Nothing more is taken or sent.
     await expect(edit(a, pot('later'))).rejects.toMatchObject({ name: 'VersionError' });
     a.online = true;
     a.calls.length = 0;

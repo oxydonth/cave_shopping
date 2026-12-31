@@ -87,7 +87,7 @@ describe('the store', () => {
     });
     expect([store.outdated, told]).toEqual([true, 1]);
     await expect(add(store, 'two')).rejects.toMatchObject({ name: 'VersionError' });
-    // What was read stays to be shown.
+    // Kept in memory; the engine shows none of it.
     expect(ids(store)).toEqual(['one']);
     expect((await newer.getAll('rows')).length).toBe(1);
     newer.close();
