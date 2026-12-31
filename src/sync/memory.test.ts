@@ -445,7 +445,10 @@ describe('exports', () => {
     // Indented, as the plan asks, so the text is found also by a plain search.
     expect(text).toContain('\n  "kind": "cave_shopping/household"');
     expect(Object.keys(file.tables).filter((t) => /weight|target/.test(t))).toEqual([]);
-    expect(text).not.toMatch(/"kg"|heightCm|61\.5|171/);
+    // Not within an id, which is random and may well contain "171".
+    const weight = /"kg"|heightCm|(?<![\w-])(61\.5|171)(?![\w-])/;
+    expect('"any": 61.5,\n"other": 171\n').toMatch(weight);
+    expect(text).not.toMatch(weight);
     expect(file.tables.people).toHaveLength(2);
     expect(file.tables.ratings).toHaveLength(1);
   });
