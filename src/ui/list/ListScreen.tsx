@@ -26,7 +26,7 @@ import { boughtActions } from '../model/inventory.ts';
 import { weekStartOf } from '../model/logic.ts';
 import { mealsFor, sectionsOf, type Section } from '../model/shopping.ts';
 import { newId, usePort, useSnapshot, useToday, type Change } from '../port.ts';
-import { StatusArea } from '../status/index.ts';
+import { StatusArea, SyncStatus } from '../status/index.ts';
 import { AddSheet } from './AddSheet.tsx';
 import { useHeldList } from './held.ts';
 import { plainName } from './ItemName.tsx';
@@ -278,13 +278,14 @@ export function ListScreen() {
     ]),
     bar,
   );
-  const spare = useKeepPlace(bar, onPage);
+  const spare = useKeepPlace(bar, onPage, snapshot.sync.server);
 
   return (
     <Screen
       title={t('ui.list')}
       actions={
         <>
+          <SyncStatus />
           <div role="status">
             {changes > 0 && <Button onClick={showAll}>{tn('ui.list.waiting', changes)}</Button>}
           </div>

@@ -46,6 +46,10 @@
   padding-block: 0;
 }
 
+.footer p.sync {
+  margin: 0;
+}
+
 .button {
   display: inline-flex;
   align-items: center;
@@ -103,6 +107,8 @@ a.button.main {
 }
 
 .sheet {
+  /* Also opened from the footer, whose text is kept smaller. */
+  font-size: 1rem;
   box-sizing: border-box;
   inline-size: 100%;
   max-inline-size: 32rem;

@@ -3,8 +3,15 @@
 // under the list keeps them where they are, until it is out of sight.
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 
-/** `rows` names the rows on the page: when they change, they move anyway. */
-export function useKeepPlace(bar: object | null, rows: string): RefObject<HTMLDivElement | null> {
+/**
+ * `rows` names the rows on the page: when they change, they move anyway. `status` is what
+ * the label about the connection, which stands below the list like the bar, goes by.
+ */
+export function useKeepPlace(
+  bar: object | null,
+  rows: string,
+  status: string,
+): RefObject<HTMLDivElement | null> {
   const spare = useRef<HTMLDivElement>(null);
   // Where the list was last scrolled to.
   const top = useRef(0);
@@ -30,6 +37,6 @@ export function useKeepPlace(bar: object | null, rows: string): RefObject<HTMLDi
     if (!same || !main || main.scrollTop >= top.current) return;
     el.style.height = `${el.offsetHeight + top.current - main.scrollTop}px`;
     main.scrollTop = top.current;
-  }, [bar, rows]);
+  }, [bar, rows, status]);
   return spare;
 }

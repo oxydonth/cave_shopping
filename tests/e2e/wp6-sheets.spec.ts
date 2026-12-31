@@ -160,3 +160,19 @@ for (const { name, hash, sheet } of NAV) {
     await expect(page.getByRole('heading', { level: 1, name: 'More' })).toBeVisible();
   });
 }
+
+for (const hash of ['#/list', '#/week']) {
+  test(`losing the connection moves no row, ${hash}`, async ({ page }) => {
+    await page.setViewportSize(PHONES[0]!);
+    const rows = () =>
+      page
+        .locator('main li, main section[data-date]')
+        .evaluateAll((all) => all.map((row) => Math.round(row.getBoundingClientRect().y)));
+    await open(page, hash);
+    const online = await rows();
+    await page.goto('about:blank');
+    await open(page, hash, 'offline');
+    await expect(page.getByText(/No internet|Offline/)).toBeInViewport();
+    expect(await rows()).toEqual(online);
+  });
+}

@@ -13,7 +13,7 @@ import { planAt } from '../model/plans.ts';
 import { weekDates } from '../model/weekView.ts';
 import { cookPath, weighPath } from '../paths.ts';
 import { PortProvider, usePort, useToday } from '../port.ts';
-import { StatusArea } from '../status/index.ts';
+import { StatusArea, SyncStatus } from '../status/index.ts';
 import { BuildForm, initialChoices, type Choices } from './BuildForm.tsx';
 import { BuildSheet } from './BuildSheet.tsx';
 import { Day } from './Day.tsx';
@@ -131,6 +131,7 @@ export function WeekScreen() {
       }
       actions={
         <>
+          <SyncStatus />
           {held.waiting > 0 && <Button onClick={held.show}>{tn('ui.week.waiting', held.waiting)}</Button>}
           {action?.kind === 'build' ? (
             <Button variant="main" onClick={build}>
