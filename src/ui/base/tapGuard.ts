@@ -3,9 +3,14 @@
 // click is swallowed, links and sheets included. So is one on what has just appeared by
 // itself: a plan that took long, news of the other phone. Installed once, around the app.
 
-/** Two taps this close in time and place count only on the same, unchanged control. */
+/**
+ * Two taps this close in time and place count only on the same, unchanged control, or on
+ * a neighbour in the same list that already stood there at the first.
+ */
 export const TAP_MS = 500;
 export const TAP_PX = 40;
+/** A finger that moves farther than this scrolls. */
+export const WOBBLE_PX = 10;
 
 const CONTROL = 'button, a[href], summary, input, select, textarea';
 
@@ -25,12 +30,25 @@ function meaning(control: Element): string {
   ]);
 }
 
+/** Where a control stands and what it does. */
+function standing(control: Element): string {
+  const { x, y } = control.getBoundingClientRect();
+  return `${Math.round(x)} ${Math.round(y)} ${meaning(control)}`;
+}
+
+/** The controls of the list that `control` is a row of, as they stand now. */
+function neighbours(control: Element): Map<Element, string> {
+  const rows = control.closest('ul, ol')?.querySelectorAll(`label, ${CONTROL}`) ?? [];
+  return new Map(Array.from(rows, (row) => [row, standing(row)]));
+}
+
 interface Tap {
   at: number;
   x: number;
   y: number;
   control: Element;
   meaning: string;
+  neighbours: Map<Element, string>;
 }
 
 export function installTapGuard(on: Window = window): () => void {
@@ -73,13 +91,16 @@ export function installTapGuard(on: Window = window): () => void {
       y: event.clientY,
       control,
       meaning: meaning(control),
+      neighbours: neighbours(control),
     };
-    const moved =
+    const unmeant =
       last &&
       tap.at - last.at < TAP_MS &&
       Math.hypot(tap.x - last.x, tap.y - last.y) <= TAP_PX &&
-      (tap.control !== last.control || tap.meaning !== last.meaning);
-    if (moved || justAppeared(target)) {
+      (tap.control === last.control
+        ? tap.meaning !== last.meaning
+        : last.neighbours.get(control) !== standing(control));
+    if (unmeant || justAppeared(target)) {
       event.preventDefault();
       event.stopImmediatePropagation();
       return;
@@ -88,6 +109,23 @@ export function installTapGuard(on: Window = window): () => void {
     act();
     if (control instanceof HTMLLabelElement && target !== control.control) passedOn = control.control;
   };
+  // Scrolling ends a double tap: what was tapped is no longer under the finger.
+  let from: { x: number; y: number } | null = null;
+  const onTouchStart = (event: TouchEvent) => {
+    const finger = event.touches[0]!;
+    from = { x: finger.clientX, y: finger.clientY };
+  };
+  const onTouchMove = (event: TouchEvent) => {
+    const finger = event.touches[0]!;
+    if (from && Math.hypot(finger.clientX - from.x, finger.clientY - from.y) > WOBBLE_PX) last = null;
+  };
+  const onWheel = () => {
+    last = null;
+  };
+  const quietly = { capture: true, passive: true };
+  on.addEventListener('touchstart', onTouchStart, quietly);
+  on.addEventListener('touchmove', onTouchMove, quietly);
+  on.addEventListener('wheel', onWheel, quietly);
   // In the capture phase of the window: ahead of every handler and of the browser's own.
   on.addEventListener('click', onClick, true);
   // Typing and "Back" bring things up as well.
@@ -96,6 +134,9 @@ export function installTapGuard(on: Window = window): () => void {
   return () => {
     observer.disconnect();
     on.removeEventListener('click', onClick, true);
+    on.removeEventListener('touchstart', onTouchStart, true);
+    on.removeEventListener('touchmove', onTouchMove, true);
+    on.removeEventListener('wheel', onWheel, true);
     for (const type of others) on.removeEventListener(type, act, true);
   };
 }

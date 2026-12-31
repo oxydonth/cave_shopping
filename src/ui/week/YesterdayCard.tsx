@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import type { CookLog, WeekPlan } from '../../domain/types.ts';
 import { formatDate } from '../../i18n/format.ts';
 import { t } from '../../i18n/index.ts';
-import { Button, Card, DishName, Sheet, showBar } from '../base/index.ts';
+import { Button, Card, DishName, Rows, Sheet, showBar } from '../base/index.ts';
 import { cookUses } from '../model/inventory.ts';
 import { addDays } from '../model/logic.ts';
 import { unmarked, type Unmarked } from '../model/unmarked.ts';
@@ -99,22 +99,27 @@ export function YesterdayCard({ onStore }: { onStore: () => void }) {
         }
       >
         <p>{t('ui.week.whichEaten')}</p>
-        {open.map(({ batch }) => (
-          <label key={batch.id} className={styles.check}>
-            <input
-              type="checkbox"
-              checked={!left.has(batch.id)}
-              onChange={() => {
-                const next = new Set(left);
-                if (!next.delete(batch.id)) next.add(batch.id);
-                setLeft(next);
-              }}
-            />
-            <span>
-              {formatDate(batch.cookDate, 'weekday')}: <DishName recipe={s.recipes.get(batch.recipeId)!} />
-            </span>
-          </label>
-        ))}
+        <Rows>
+          {open.map(({ batch }) => (
+            <li key={batch.id}>
+              <label className={styles.check}>
+                <input
+                  type="checkbox"
+                  checked={!left.has(batch.id)}
+                  onChange={() => {
+                    const next = new Set(left);
+                    if (!next.delete(batch.id)) next.add(batch.id);
+                    setLeft(next);
+                  }}
+                />
+                <span>
+                  {formatDate(batch.cookDate, 'weekday')}:{' '}
+                  <DishName recipe={s.recipes.get(batch.recipeId)!} />
+                </span>
+              </label>
+            </li>
+          ))}
+        </Rows>
       </Sheet>
     </Card>
   );

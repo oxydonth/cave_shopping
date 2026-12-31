@@ -3,7 +3,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { installTapGuard, TAP_MS, TAP_PX } from './tapGuard.ts';
+import { installTapGuard, TAP_MS, TAP_PX, WOBBLE_PX } from './tapGuard.ts';
 
 let remove = () => {};
 beforeEach(() => {
@@ -162,6 +162,54 @@ describe('the tap guard', () => {
     await act(async () => {});
     tap('Inside', { x: 300, wait: 60 });
     expect(taps()).toEqual(['inside', 'inside']);
+  });
+
+  it('forgets the last tap when the finger scrolls, but not when it wobbles', () => {
+    render(<Buttons />);
+    const finger = (clientY: number) => ({ touches: [{ clientX: 100, clientY }] });
+    const move = (by: number) => {
+      fireEvent.touchStart(document.body, finger(300));
+      fireEvent.touchMove(document.body, finger(300 - by));
+    };
+    tap('Plain', { wait: TAP_MS });
+    move(WOBBLE_PX);
+    tap('Other', { wait: 100 });
+    expect(taps()).toEqual(['plain']);
+    move(WOBBLE_PX + 1);
+    tap('Other', { wait: 100 });
+    fireEvent.wheel(document.body);
+    tap('Plain', { wait: 100 });
+    expect(taps()).toEqual(['plain', 'other', 'plain']);
+  });
+
+  it('counts a tap on a neighbouring row only if the row stood there at the first tap', () => {
+    const row = (name: string) => (
+      <li>
+        <button onClick={() => counted(name)}>{name}</button>
+      </li>
+    );
+    render(
+      <>
+        <ul>
+          {row('First')}
+          {row('Second')}
+        </ul>
+        <button onClick={() => counted('outside')}>Outside</button>
+      </>,
+    );
+    const second = screen.getByRole('button', { name: 'Second' });
+    const at = (y: number) =>
+      vi.spyOn(second, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, y, 100, 56));
+    at(56);
+    tap('First', { wait: TAP_MS });
+    tap('Second');
+    tap('Outside');
+    expect(taps()).toEqual(['First', 'Second']);
+    // The second row moves up under the finger, after the tap on the first.
+    tap('First', { wait: TAP_MS });
+    at(0);
+    tap('Second');
+    expect(taps()).toEqual(['First', 'Second', 'First']);
   });
 
   it('never stops the keyboard or a screen reader', () => {
