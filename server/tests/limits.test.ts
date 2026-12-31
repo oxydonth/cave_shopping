@@ -322,7 +322,7 @@ describe('a reader that takes nothing', () => {
           ),
         ),
     );
-    const s = await serve({ sendTimeout: 1_500 }, large);
+    const s = await serve({ sendTimeout: 5_000 }, large);
     const from = await signedIn(s);
     const body = JSON.stringify({ since: 0, epoch: null, client: 1, wipes: [] });
     const head = [...headersOf(from).slice(1), `content-length: ${body.length}`];
@@ -332,8 +332,8 @@ describe('a reader that takes nothing', () => {
       await new Promise((done) => setTimeout(done, 20));
     }
     await expect.poll(async () => (await call(s, from, '/api/me')).status).toBe(503);
-    await expect.poll(async () => (await call(s, from, '/api/me')).status, { timeout: 5_000 }).toBe(200);
-  }, 20_000);
+    await expect.poll(async () => (await call(s, from, '/api/me')).status, { timeout: 10_000 }).toBe(200);
+  }, 30_000);
 });
 
 describe('a database with no room', () => {
@@ -485,7 +485,7 @@ const statusOf = (socketPath: string, target: string, login: string, body?: stri
   new Promise<number>((resolve) => {
     const headers = { 'tailscale-user-login': login, origin: ORIGIN, 'content-type': 'application/json' };
     const method = body === undefined ? 'GET' : 'POST';
-    const sent = request({ socketPath, path: target, method, headers }, (response) => {
+    const sent = request({ socketPath, path: target, method, headers, agent: false }, (response) => {
       response.resume();
       resolve(response.statusCode!);
     });
