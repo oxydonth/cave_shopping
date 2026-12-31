@@ -237,7 +237,7 @@ async function keepsItsLimits(w: World): Promise<void> {
     ['brand', withOffer({ brand: long(201) })],
     ['packText', withOffer({ packText: long(201) })],
     ['articleNo', withOffer({ articleNo: long(41) })],
-    ['hints', withOffer({ hints: many(31, () => 'hint') })],
+    ['hints', withOffer({ hints: many(51, () => 'hint') })],
     ['a hint', withOffer({ hints: [long(41)] })],
     ['price', withOffer({ priceCents: 0 })],
     ['no price', withOffer({ priceCents: null })],

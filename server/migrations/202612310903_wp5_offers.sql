@@ -115,7 +115,7 @@ begin
           or coalesce(length(x ->> 'title'), 0) not between 1 and 200
           or length(x ->> 'brand') > 200 or length(x ->> 'packText') > 200
           or length(x ->> 'articleNo') > 40 or length(x ->> 'condition') > 20 then 'text'
-        when jsonb_array_length(coalesce(x -> 'hints', '[]')) > 30 or exists (
+        when jsonb_array_length(coalesce(x -> 'hints', '[]')) > 50 or exists (
           select 1 from jsonb_array_elements_text(coalesce(x -> 'hints', '[]')) h
           where h is null or length(h) > 40) then 'hints'
         when (x ->> 'priceCents') is null or (x ->> 'priceCents')::numeric not between 1 and 100000
