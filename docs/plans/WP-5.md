@@ -335,7 +335,7 @@ All test data is invented, because online logs are public.
 ## 10. Contract change requests
 **Lactose-free versions:** `people.milk`, `batches.swaps`, `household_items.made_of`, in step L1: [lactose-free.md](lactose-free.md).
 
-**Cook around the meat on offer:** in step A3 the checks of `avoids` allow kind `meat` and when `less`, and `map.ts` changes in three places, each with a test that fails without it:
+**Cook around the meat on offer:** in step A3 a new migration lets the checks of `avoids` allow kind `meat` and when `less`, and `map.ts` changes in three places, each with a test that fails without it:
 1. `settings()` drops keys without a default: `meatDinners` gets `null`. Test: a stored range comes back.
 2. Kind `meat` becomes `{ meat }`; today it would be read as an ingredient id. Test: with "never pork", `fitFor` refuses a dish with ham.
 3. Rows with `less` go to `lessOften`, not to `avoids`. Test: `fitFor` still accepts the dish.

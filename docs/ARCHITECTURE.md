@@ -46,7 +46,7 @@ A package edits only its own folders, with these exceptions:
 - `server/app/routes.ts`: WP15 adds its line for `/api/barcode`, WP16 the one for `/status/`. In `deploy`, WP15 may add the network and secret of its lookup, and WP7 its job.
 - `src/ui/week/weekInput.ts` (WP6): WP13 adds the call of `planningScores`; until then ratings are `{}`.
 - A new dependency is listed in the plan and added in that package's own pull request.
-- Step L1 of [lactose-free.md](plans/lactose-free.md) is one pull request of WP4's builder after WP2, WP4 and WP5 are merged. It may edit their folders, `src/domain/types.ts` and WP5's first migration, as long as no real database exists. Under the same condition step A3 of [cook-around.md](plans/cook-around.md) may change the checks of `avoids` in WP5's tables file; later it needs a migration of its own.
+- Step L1 of [lactose-free.md](plans/lactose-free.md) is one pull request of WP4's builder after WP2, WP4 and WP5 are merged. It may edit their folders and `src/domain/types.ts`, and adds a migration of its own. So does step A3 of [cook-around.md](plans/cook-around.md) for the checks of `avoids`: a migration that is on `main` is never changed or removed ([WP-5.md](plans/WP-5.md)).
 
 ## Types
 
