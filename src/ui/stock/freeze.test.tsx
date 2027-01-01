@@ -528,6 +528,16 @@ describe('never more time than before', () => {
         const dishes = wanted.filter((u) => u.ingredientId === line.ingredientId);
         if (dishes.length > 1) two++;
         await tap(under, line);
+        // A portion that was divided off says for which dish, for the other phone.
+        const refs = under.port.getSnapshot().lots.filter((l) => l.origin === 'split');
+        for (const part of line.parts) {
+          const [, , dish] = refs.find((l) => l.fromLot === part.lotId)?.ref.split('|') ?? [];
+          if (dish !== undefined)
+            expect(
+              line.parts.map((p) => p.for),
+              `seed ${seed}`,
+            ).toContain(dish);
+        }
         const left = lotsOf(under, line.ingredientId).filter((i) => i.place === 'freezer');
         for (const dish of dishes) {
           const at = left.findIndex((i) => Math.abs(i.grams - dish.grams) < 0.5);
@@ -592,5 +602,26 @@ describe('past its date is our estimate', () => {
       /beef mince.*: opened on .Saturday., our estimate says until .Sunday.\. Throw it away\.$/,
     );
     expect(screen.queryByRole('button', { name: 'Wrong date', description: /beef mince/ })).toBeNull();
+  });
+});
+
+describe('the date on the pack', () => {
+  it('counts for all that was divided from it', async () => {
+    const under = await built(LATE_MINCE);
+    await shop(under);
+    await tap(
+      under,
+      kinds(under, 'freeze').find((l) => l.ingredientId === 'beef-mince')!,
+    );
+    const part = under.port
+      .getSnapshot()
+      .lots.find((l) => l.origin === 'split' && l.ingredientId === 'beef-mince')!;
+    await act1(under, { do: 'date', lotId: part.id, useBy: '2027-01-06' });
+    const rest = lotsOf(under, 'beef-mince').find((i) => i.place === 'fridge')!;
+    expect(rest.id).toBe(part.fromLot);
+    // Opened when it was divided, so no longer than one day from then.
+    expect(rest.useBy).toBe(WEEK);
+    await act1(under, { do: 'date', lotId: part.id, useBy: SHOPPING });
+    expect(lotsOf(under, 'beef-mince').find((i) => i.place === 'fridge')!.useBy).toBe(SHOPPING);
   });
 });

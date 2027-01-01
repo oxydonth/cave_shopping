@@ -202,8 +202,8 @@ export function toWrites(
   const writes: Write[] = [];
   const lotOf = (id: Id) => lots.find((lot) => lot.id === id);
   const put = (id: Id, patch: Record<string, unknown>) => writes.push({ table: 'stock_lots', id, patch });
-  /** How often this call has divided a lot. */
-  const divided = new Map<Id, number>();
+  /** How often this call has made the same portion of a lot. */
+  const divided = new Map<string, number>();
   const marked = new Set<string>();
   const numbers = new Map<string, number>();
   const move = (
@@ -273,9 +273,11 @@ export function toWrites(
         continue;
       }
       // "Source lot + action + how many of those this phone knows", undone ones included.
-      const start = `${lot.id}|split|`;
-      const number = divided.get(lot.id) ?? 0;
-      divided.set(lot.id, number + 1);
+      // Two phones that freeze this portion make the same ref, and it counts once. Other
+      // amounts or other dishes are other portions.
+      const start = `${lot.id}|split|${action.for ?? ''}|${Math.round(action.grams)}|`;
+      const number = divided.get(start) ?? 0;
+      divided.set(start, number + 1);
       const ref = `${start}${moves.filter((m) => m.kind === 'split' && m.ref.startsWith(start)).length + number}`;
       // Dividing a closed pack opens it, both parts of it.
       const openedOn = lot.openedOn ?? (item.opened || isLoose(ingredient) ? null : today);

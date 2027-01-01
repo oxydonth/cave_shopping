@@ -20,7 +20,8 @@ export interface Line {
   lastDay?: true;
   /** past: which day is over, and what set it. */
   past?: Pick<LotDates, 'by' | 'pack'> & { since: DateStr; until: DateStr };
-  parts: { lotId: Id; grams: number }[];
+  /** `for`: the dish that takes this part. */
+  parts: { lotId: Id; grams: number; for?: Id }[];
 }
 
 /** Less than this is not worth a line: the rest of adding fractions of grams. */
@@ -46,14 +47,19 @@ function calculate(s: Snapshot, today: DateStr): Line[] {
   });
   const items = new Map(s.stock.map((item) => [item.id, item]));
   const lines = new Map<string, Line>();
-  const add = (kind: LineKind, item: StockItem, grams: number, day?: DateStr, past?: Line['past']) => {
+  const add = (
+    kind: LineKind,
+    item: StockItem,
+    grams: number,
+    { day, past, dish }: { day?: DateStr; past?: Line['past']; dish?: Id } = {},
+  ) => {
     // Each pack has its own date: what is past it gets a line of its own.
     const key = past ? `${kind}|${past.pack}|${past.until}` : `${kind}|${item.ingredientId}`;
     const line = lines.get(key) ?? { kind, ingredientId: item.ingredientId, grams: 0, parts: [] };
     if (past) line.past = past;
     lines.set(key, line);
     line.grams += grams;
-    line.parts.push({ lotId: item.id, grams });
+    line.parts.push({ lotId: item.id, grams, ...(dish && { for: dish }) });
     // Cooking days come in order; of what cannot be frozen the first to end counts.
     if (day !== undefined && (line.day === undefined || day < line.day)) line.day = day;
     if (kind === 'freeze' && item.useBy === today) line.lastDay = true;
@@ -61,28 +67,34 @@ function calculate(s: Snapshot, today: DateStr): Line[] {
 
   let room = roomLeft(s, today);
   /** As much of it as still fits goes into a line of that kind; the rest is returned. */
-  const fill = (kind: 'freeze' | 'spare', item: StockItem, grams: number, day?: DateStr): number => {
+  const fill = (
+    kind: 'freeze' | 'spare',
+    item: StockItem,
+    grams: number,
+    of?: { day: DateStr; dish: Id },
+  ): number => {
     const each = freezerSpace(s.ingredients.get(item.ingredientId)!, 1);
     const fits = Math.min(grams, room / each);
     if (fits < NEARLY) return grams;
     room -= fits * each;
-    add(kind, item, fits, day);
+    add(kind, item, fits, of);
     return grams - fits;
   };
 
   // For cooking: first what is cooked first, it gets the room. Each dish gets a portion of its own.
-  const wanted = new Map<string, { item: StockItem; date: DateStr; grams: number }>();
+  const wanted = new Map<string, { item: StockItem; date: DateStr; dish: Id; grams: number }>();
   for (const use of uses) {
     if (!use.freeze) continue;
     const key = `${use.date}|${use.batchId}|${use.stockId}`;
-    const one = wanted.get(key) ?? { item: items.get(use.stockId)!, date: use.date, grams: 0 };
+    const item = items.get(use.stockId)!;
+    const one = wanted.get(key) ?? { item, date: use.date, dish: use.batchId, grams: 0 };
     wanted.set(key, one);
     one.grams += use.grams;
   }
-  for (const [, { item, date, grams }] of [...wanted].sort(([a], [b]) => a.localeCompare(b))) {
+  for (const [, { item, date, dish, grams }] of [...wanted].sort(([a], [b]) => a.localeCompare(b))) {
     if (canFreeze(item, s.ingredients.get(item.ingredientId)!, today) !== true) continue;
-    const rest = fill('freeze', item, grams, date);
-    if (rest >= NEARLY) add('noRoom', item, rest, item.useBy!);
+    const rest = fill('freeze', item, grams, { day: date, dish });
+    if (rest >= NEARLY) add('noRoom', item, rest, { day: item.useBy! });
   }
 
   const taken = new Map<Id, number>();
@@ -105,7 +117,7 @@ function calculate(s: Snapshot, today: DateStr): Line[] {
         thawed: thawedOn,
         freezer: movedOn,
       }[by];
-      add('past', item, item.grams, undefined, { by, pack, since: since ?? boughtOn, until: item.useBy });
+      add('past', item, item.grams, { past: { by, pack, since: since ?? boughtOn, until: item.useBy } });
       continue;
     }
     if (!isRaw || item.place === 'freezer' || item.useBy !== today) continue;
@@ -122,7 +134,7 @@ function calculate(s: Snapshot, today: DateStr): Line[] {
     const item = items.get(use.stockId)!;
     const ingredient = s.ingredients.get(item.ingredientId)!;
     if (use.freeze || use.date > tomorrow || item.place !== 'freezer' || isFrozenGoods(ingredient)) continue;
-    add('thaw', item, use.grams, use.date);
+    add('thaw', item, use.grams, { day: use.date, dish: use.batchId });
   }
 
   const order: LineKind[] = ['past', 'thaw', 'freeze', 'spare', 'useToday', 'noRoom'];
@@ -147,14 +159,17 @@ function actionsFor(line: Line, stock: StockItem[]): StockAction[] {
   let { parts } = line;
   // What comes out of the freezer comes out in one piece, although two dishes want it.
   if (line.kind === 'thaw') {
-    const perLot = new Map<Id, number>();
-    for (const { lotId, grams } of parts) perLot.set(lotId, (perLot.get(lotId) ?? 0) + grams);
-    parts = [...perLot].map(([lotId, grams]) => ({ lotId, grams }));
+    parts = [...new Set(parts.map((part) => part.lotId))].map((lotId) => {
+      const of = parts.filter((part) => part.lotId === lotId);
+      const dishes = [...new Set(of.map((part) => part.for))].sort().join('+');
+      return { lotId, grams: of.reduce((sum, part) => sum + part.grams, 0), for: dishes };
+    });
   }
-  return parts.map(({ lotId, grams }) => {
+  return parts.map(({ lotId, grams, for: dish }) => {
     const there = left.get(lotId)!;
     left.set(lotId, there - grams);
-    return grams >= there - NEARLY ? { do: 'move', lotId, place } : { do: 'split', lotId, grams, place };
+    if (grams >= there - NEARLY) return { do: 'move', lotId, place };
+    return { do: 'split', lotId, grams, place, ...(dish && { for: dish }) };
   });
 }
 

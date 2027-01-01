@@ -17,7 +17,7 @@ import { newDevice } from '../../src/sync/stamp.ts';
 import { openStore } from '../../src/sync/store.ts';
 import { context } from '../../src/ui/eating-out/meals.ts';
 import '../../src/ui/list/routes.tsx';
-import { boughtActions, cookUses } from '../../src/ui/model/inventory.ts';
+import { boughtActions, cookUses, toWrites } from '../../src/ui/model/inventory.ts';
 import { affectedMeals } from '../../src/ui/model/affected.ts';
 import {
   addDays,
@@ -798,6 +798,36 @@ describe('two phones and the freezer', () => {
     }
   });
 
+  it.each([
+    ['the same portion once', [0.2, 'x'], [0.2, 'x'], 0.2],
+    ['equal portions for two dishes each', [0.2, 'x'], [0.2, 'y'], 0.4],
+    ['two amounts for one dish each', [0.2, 'x'], [0.3, 'x'], 0.5],
+    ['no more than the pack holds', [0.7, 'x'], [0.7, 'y'], 1],
+  ] as const)('count %s, frozen offline', async (_, first, second, together) => {
+    const s = await serve();
+    const { a, b } = await shopped(s);
+    const pack = a.port.getSnapshot().stock.find((i) => i.ingredientId === 'beef-mince')!;
+    const before = gramsOf(a, 'fridge');
+    a.online = b.online = false;
+    for (const [on, [share, dish]] of [
+      [a, first],
+      [b, second],
+    ] as const) {
+      const { lots, moves, ingredients } = on.port.getSnapshot();
+      const grams = share * pack.grams;
+      const split = { do: 'split' as const, lotId: pack.id, grams, place: 'freezer' as const, for: dish };
+      const puts = toWrites([split], lots, moves, ingredients, newId(), today);
+      if ('refused' in puts) throw new Error(puts.refused);
+      await dispatch(on, { kind: 'rows', puts });
+    }
+    await settle(a, b);
+    for (const on of [a, b]) {
+      expect(gramsOf(on, 'freezer')).toBeCloseTo(together * pack.grams, 3);
+      expect(gramsOf(on, 'fridge')).toBeCloseTo(before - together * pack.grams, 3);
+    }
+    expect(stockOf(b)).toEqual(stockOf(a));
+  });
+
   it('keep the frozen food if the other phone eats the dish out meanwhile', async () => {
     const s = await serve();
     const { a, b, id } = await shopped(s);
@@ -851,6 +881,7 @@ function history() {
   };
   return {
     ticked,
+    root,
     born: (lot: Id, from: Id) => born.set(lot, { from, seq: ++seq }),
     add: (tap: Omit<Tapped, 'seq'>) => taps.push({ ...tap, seq: ++seq }),
     packDate: (lot: Id, date: DateStr, op: Id) => dates.push({ lot: root(lot), date, op }),
@@ -905,6 +936,12 @@ function reserved(on: Phone) {
 /** Nothing is kept, planned or frozen later than the strictest date of what was tapped. */
 function neverLater(on: Phone, known: History, step: string) {
   const s = on.port.getSnapshot();
+  // Nor is there ever more of a pack than it held.
+  const left = new Map<Id, number>();
+  for (const item of s.stock)
+    left.set(known.root(item.id), (left.get(known.root(item.id)) ?? 0) + item.grams);
+  for (const [id, grams] of left)
+    expect(grams, `${step}: ${id}`).toBeLessThanOrEqual(s.lots.find((l) => l.id === id)!.packGrams + 0.5);
   for (const item of s.stock) {
     const { eat } = known.strictest(s, item.id);
     expect(item.useBy! <= eat, `${step}: ${item.ingredientId} until ${item.useBy}, not ${eat}`).toBe(true);

@@ -406,7 +406,8 @@ export type StockAction =
   | { do: 'use' | 'waste'; lotId: Id; grams: number }
   | { do: 'open'; lotId: Id }
   | { do: 'move'; lotId: Id; place: StockItem['place'] }
-  | { do: 'split'; lotId: Id; grams: number; place: StockItem['place'] }
+  // for: the dish or dishes the portion is for, so that two phones tell portions apart
+  | { do: 'split'; lotId: Id; grams: number; place: StockItem['place']; for?: Id }
   | { do: 'date'; lotId: Id; useBy: DateStr | null }
   | { do: 'cook'; batchId: Id; uses: { lotId: Id; grams: number; opens: boolean }[] }
   | { do: 'relabel'; lotId: Id; ingredientId: Id }
