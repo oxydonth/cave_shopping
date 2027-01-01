@@ -553,6 +553,13 @@ describe('the real port alone', () => {
     expect([answer(), labels()]).toEqual([undefined, []]);
   });
 
+  it('does not show or untick a label row about milk from before', async () => {
+    const { port, store } = real();
+    const row = { personId: 'person-a', kind: 'label' as const, ref: 'lactose' };
+    await store.edit(op(), (tx) => tx.put('exclusions', row, {}));
+    expect(personA(port.getSnapshot()).excludedLabels).toEqual([]);
+  });
+
   it('does not write the list again when a sync brought nothing that people entered', async () => {
     const { port, store } = real();
     const row = openRow(port.getSnapshot());

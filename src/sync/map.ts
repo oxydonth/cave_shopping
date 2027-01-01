@@ -162,8 +162,9 @@ function people(tables: StoredTables): Person[] {
       bufferKcal: row.bufferKcal ?? 0,
       slotShares,
       excludedLabels: [
+        // A phone may still hold such a row from before "no milk at all" was the answer.
         ...mine(exclusions)
-          .filter((e) => e.kind === 'label')
+          .filter((e) => e.kind === 'label' && e.ref !== 'lactose')
           .map((e) => e.ref as Label),
         // "No milk at all" is the answer about milk, not a row of its own.
         ...(milk.noMilk ? (['lactose'] as const) : []),
