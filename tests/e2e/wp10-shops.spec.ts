@@ -7,8 +7,22 @@ import { expect, test } from './fixtures.ts';
 import { click, faults, open, shot, type Lang } from './looks.ts';
 
 const words = {
-  en: { build: 'Build a week', use: 'Use this plan', undo: 'Undo', goTo: /Go to Aldi/ },
-  de: { build: 'Woche planen', use: 'Diesen Plan nehmen', undo: 'Rückgängig', goTo: /Geht zu .?Aldi/ },
+  en: {
+    build: 'Build a week',
+    use: 'Use this plan',
+    undo: 'Undo',
+    goTo: /Go to \W?Aldi/,
+    offers: /^Offers in this plan/,
+    notThis: /^Not this product: /,
+  },
+  de: {
+    build: 'Woche planen',
+    use: 'Diesen Plan nehmen',
+    undo: 'Rückgängig',
+    goTo: /Geht zu \W?Aldi/,
+    offers: /^Angebote in diesem Plan/,
+    notThis: /^Nicht dieses Produkt: /,
+  },
 };
 
 const offer = (id: string, title: string, priceCents: number, grams: number): Write => ({
@@ -30,10 +44,12 @@ const offer = (id: string, title: string, priceCents: number, grams: number): Wr
 });
 
 const PUTS: Write[] = [
-  offer('o1', 'Speisezwiebeln', 39, 2500),
-  offer('o2', 'Möhren', 29, 2500),
-  offer('o3', 'Speisekartoffeln festkochend', 59, 2500),
-  offer('o4', 'Haferflocken', 19, 500),
+  offer('o1', 'Speisezwiebeln', 179, 2500),
+  offer('o2', 'Möhren', 149, 2500),
+  offer('o3', 'Speisekartoffeln festkochend', 229, 2500),
+  offer('o4', 'Haferflocken', 49, 500),
+  // A long name, as shops print them: it must wrap.
+  offer('o5', 'Frische Eier aus Bodenhaltung Größe M, 30 Stück', 529, 1740),
   ...['aldi', 'kaufland'].map((chain): Write => ({
     table: 'manual_coverage',
     id: rowId('manual_coverage', { chain, validOn: '2027-01-06' }),
@@ -47,10 +63,17 @@ const PUTS: Write[] = [
   })),
 ];
 
+// With somebody who may not eat gluten: the row of an offer then asks to look at the pack.
 const put = (page: Page) =>
   page.evaluate(async (puts) => {
-    const port = (window as unknown as { fakePort: { dispatch(change: object): Promise<void> } }).fakePort;
+    const port = (
+      window as unknown as {
+        fakePort: { dispatch(change: object): Promise<void>; getSnapshot(): { me: string } };
+      }
+    ).fakePort;
     await port.dispatch({ opId: crypto.randomUUID(), kind: 'rows', puts });
+    const personId = port.getSnapshot().me;
+    await port.dispatch({ opId: crypto.randomUUID(), kind: 'setLabel', personId, label: 'gluten', on: true });
   }, PUTS);
 
 const planned = () => test.use({ viewport: { width: 320, height: 640 }, hasTouch: true });
@@ -69,12 +92,24 @@ for (const lang of ['en', 'de'] as const satisfies readonly Lang[]) {
       await expect(page.getByRole('heading', { name: say.goTo })).toBeVisible();
       expect(await faults(page), 'answer').toEqual([]);
       await shot(page, `wp10-answer-${lang}-${text}`);
+      await click(page.getByText(say.offers));
+      await expect(page.getByRole('button', { name: say.notThis }).first()).toBeVisible();
+      expect(await faults(page), 'offers').toEqual([]);
+      await shot(page, `wp10-offers-${lang}-${text}`);
       await click(use);
       await expect(page).toHaveURL(/#\/list$/);
       await expect(page.getByRole('button', { name: say.undo })).toBeVisible();
       await expect(page.getByRole('checkbox').first()).toBeVisible();
       expect(await faults(page), 'list').toEqual([]);
       await shot(page, `wp10-list-${lang}-${text}`);
+      // The row of an offer, with the way to say that it is something else.
+      await page.getByRole('button', { name: /(More for|Mehr zu) \W?Haferflocken/ }).scrollIntoViewIfNeeded();
+      await shot(page, `wp10-row-${lang}-${text}`);
+      await click(page.getByRole('button', { name: /(More for|Mehr zu) \W?Haferflocken/ }));
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await page.waitForTimeout(550);
+      expect(await faults(page), 'row sheet').toEqual([]);
+      await shot(page, `wp10-sheet-${lang}-${text}`);
     });
   }
 }
