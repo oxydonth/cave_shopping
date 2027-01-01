@@ -1766,10 +1766,11 @@ describe('two phones and one pot that both cook offline', () => {
     const kind = (on: Phone) => planOf(on, id).meals.find((m) => mealKey(m) === mealKey(meal))!.kind;
     a.online = b.online = false;
     const steps = [await markAndSkip(a), await markAndSkip(b)];
-    await take(a, steps[0]!);
+    // The later one: its Undo puts the row back over what the other one wrote.
+    await take(b, steps[1]!);
     await settle(a, b);
     for (const on of [a, b]) expect(kind(on)).toBe('skipped');
-    await take(b, steps[1]!);
+    await take(a, steps[0]!);
     await settle(a, b);
     for (const on of [a, b]) expect(kind(on)).toBe('batch');
   });
