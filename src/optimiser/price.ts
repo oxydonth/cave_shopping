@@ -49,6 +49,8 @@ export type Priced = Pick<
 > & {
   /** Which stock each dish uses, and what of it is not weighed exactly. */
   uses: { stockId: Id; ingredientId: Id; batchId: Id; grams: number }[];
+  /** The dishes that take something of what is bought, by food. */
+  boughtFor: ReadonlyMap<Id, ReadonlySet<Id>>;
   /** Why the week cannot be bought like this; empty if it can. */
   problems: Problem[];
 };
@@ -233,13 +235,19 @@ export function priceWeek(
   // ---------------------------------------------------------------- what is left, and what comes later
   const decisionOf = new Map(second.byIngredient.map((one) => [one.ingredient.id, one]));
   const uses: Priced['uses'] = [];
+  const boughtFor = new Map<Id, Set<Id>>();
   const toCheck = new Set<Id>();
   const itemOf = new Map(input.stock.map((item) => [item.id, item]));
   for (const one of second.byIngredient) {
     for (const use of one.later) if (use.own) laterUses.push(use);
     for (const { stockId, use, grams } of one.served.taken) {
       const item = itemOf.get(stockId.replace(FROZEN, ''));
-      if (!use.own || !item) continue;
+      if (!use.own) continue;
+      if (!item) {
+        const { id } = one.ingredient;
+        boughtFor.set(id, (boughtFor.get(id) ?? new Set()).add(use.batchId));
+        continue;
+      }
       uses.push({ stockId: item.id, ingredientId: item.ingredientId, batchId: use.batchId, grams });
       if (item.level !== 'exact') toCheck.add(item.id);
     }
@@ -354,6 +362,7 @@ export function priceWeek(
     unusedStock: unusedStock.sort((a, b) => b.cents - a.cents || (a.stockId < b.stockId ? -1 : 1)),
     toCheck: [...toCheck].sort(),
     uses,
+    boughtFor,
     problems,
   };
 }

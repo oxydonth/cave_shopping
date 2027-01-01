@@ -2,10 +2,15 @@
 // The real price book and the search together: offers, cards, days, and shops of which little is known.
 import { describe, expect, it } from 'vitest';
 import { ingredients } from '../data/ingredients/index.ts';
-import type { Offer, PriceBookInput } from '../domain/types.ts';
+import type { Offer, PriceBookInput, PricePoint } from '../domain/types.ts';
+import { isLoose } from '../logic/packs.ts';
 import { createPriceBook } from '../prices/book.ts';
 import { starterPrices } from '../prices/starter/index.ts';
+import { explainShop } from './explain.ts';
+import { TIERS } from './limits.ts';
 import { collectQuotes } from './quotes.ts';
+import { compare } from './shops.ts';
+import { invented } from './test/data.ts';
 
 const DAY = '2027-01-09';
 const book = (more: Partial<PriceBookInput> = {}) =>
@@ -72,5 +77,59 @@ describe('collectQuotes', () => {
       expect(offersIn(offer({ condition }), DAY, [`shop-b:${condition}`])).toHaveLength(0);
       expect(offersIn(offer({ condition }), DAY, [`shop-a:${condition}`])).toHaveLength(1);
     }
+  });
+});
+
+describe('a shop without a single known price', () => {
+  const given = invented(6601, { shops: 3, offers: 0, home: 0 }).input;
+  const ids = [...new Set(given.quotes.map((quote) => quote.ingredientId))];
+  /** Prices seen at the shelf of one shop: all sizes, or only the largest. */
+  const seen = (chain: string, level: number, sizes: 'all' | 'largest'): PricePoint[] =>
+    ids.flatMap((ingredientId) => {
+      const food = ingredients.get(ingredientId)!;
+      const centsPerKg = starterPrices.find((one) => one.ingredientId === ingredientId)!.centsPerKg * level;
+      const loose = isLoose(food);
+      const all = loose ? [1000] : food.packs.map((pack) => pack.grams);
+      return (sizes === 'all' ? all : [Math.max(...all)]).map((packGrams) => ({
+        ingredientId,
+        chain,
+        packGrams,
+        packCount: 1,
+        loose,
+        organic: false,
+        priceCents: Math.max(1, Math.round((centsPerKg * packGrams) / 1000)),
+        seenOn: '2027-01-04',
+        source: 'shelf' as const,
+        promo: false,
+        titleKey: null,
+        ref: `${chain}-${ingredientId}-${packGrams}`,
+      }));
+    });
+  const compareAt = (points: PricePoint[], chains: string[]) => {
+    const quotes = collectQuotes(book({ points }), ids, chains, DAY, []);
+    const input = { ...given, chains, quotes, usualChain: null };
+    return { input, found: compare(input, { tier: TIERS.small }).result };
+  };
+
+  it('does not win by small packs that nobody has seen there', () => {
+    const { input, found } = compareAt(seen('shop-a', 1, 'largest'), ['shop-a', 'shop-b']);
+    expect(found.best!.chains).toEqual(['shop-a']);
+    expect(found.best!.estimatedCents).toBe(0);
+    const guess = found.ranked.find((option) => option.chains[0] === 'shop-b')!;
+    expect(guess.estimatedCents).toBe(guess.tillCents);
+    expect(explainShop(input, guess, found.best!).isSure).toBe(false);
+  });
+
+  it('does not win over a dear shop because a third one is cheap', () => {
+    const points = [...seen('shop-a', 1.25, 'all'), ...seen('shop-c', 0.75, 'all')];
+    const all = compareAt(points, ['shop-a', 'shop-b', 'shop-c']);
+    expect(all.found.best!.chains).toEqual(['shop-c']);
+    // The same knowledge, but the cheap shop is not among those to choose from.
+    const { input, found } = compareAt(points, ['shop-a', 'shop-b']);
+    expect(found).toMatchObject({ choice: 'betterKnown', nearlySame: true, pair: null });
+    expect(found.best!.chains).toEqual(['shop-a']);
+    const why = explainShop(input, found.runnerUp!, found.best!);
+    expect(why).toMatchObject({ chains: ['shop-b'], isSure: false, estimatedShare: 1 });
+    expect(why.guessedCents).toBeGreaterThan(300);
   });
 });

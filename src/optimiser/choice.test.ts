@@ -51,7 +51,16 @@ describe('the shop', () => {
     expect(at(Math.floor(5000 - error) - 1).option.chains).toEqual(['shop-b']);
   });
 
-  it('is not one that leads only by packs that nobody has seen there', () => {
+  it('is never the dearer of two known ones', () => {
+    // The lead over the dearest rests on guesses, that over the one between them does not.
+    const lead = { ...unknown, scoreCents: 4000 };
+    const between = option(4700, [['a', 'shop-c', 4700, 0]]);
+    const guessOf = (_: ShopOption, other: ShopOption) => (other === known ? 1000 : 0);
+    expect(chooseShop([lead, between], rules, guessOf)!.option).toBe(lead);
+    expect(chooseShop([lead, known, between], rules, guessOf)!.option).toBe(between);
+  });
+
+  it('is not one that leads only by guesses', () => {
     const lead = { ...unknown, scoreCents: 4300 };
     expect(chooseShop([lead, known], rules)!.option).toBe(lead);
     const found = chooseShop([lead, known], rules, (one) => (one === lead ? 300 : 0))!;
@@ -113,6 +122,17 @@ describe('a second shop', () => {
     expect(pairOf(two(800, 2100), single, single, margin(801))).toBeNull();
     expect(pairOf(two(800, 2100), single, single, margin(799))).toMatchObject({ errorCents: 799 });
     expect(pairOf(two(800), single, single, rules, () => 801)).toBeNull();
+  });
+
+  it('is only ever dropped by a larger margin', () => {
+    for (const estimated of [0, 500, 2100]) {
+      const found = [0, 0.1, 0.2, 0.4, 0.8, 1.6].map(
+        (priceMargin) => pairOf(two(900, estimated), single, single, { ...rules, priceMargin }) !== null,
+      );
+      expect(found[0]).toBe(true);
+      expect(found).toEqual([...found].sort((a, b) => Number(b) - Number(a)));
+      expect(found.at(-1)).toBe(estimated === 0 || 1.6 * estimated < 900);
+    }
   });
 
   it('must be better than the cheapest shop too, not only than the one that was chosen', () => {

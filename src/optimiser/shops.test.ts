@@ -282,6 +282,76 @@ describe('a second shop', () => {
   });
 });
 
+describe('a shop of which little is known', () => {
+  /** Each shop with its own level; the prices of `unknown` are only the median of the others. */
+  const withUnknown = (seed: number, level: readonly number[], unknown: string, offers = 0) => {
+    const { input: given, truth } = invented(seed, {
+      shops: level.length,
+      known: level.map(() => 1),
+      level,
+      offers,
+    });
+    const quotes = given.quotes.map((quote) => {
+      if (quote.chain !== unknown || quote.basis === 'offer') return quote;
+      const others = given.quotes
+        .filter(
+          (one) =>
+            one.chain !== unknown &&
+            one.basis === 'known' &&
+            one.ingredientId === quote.ingredientId &&
+            one.packGrams === quote.packGrams,
+        )
+        .map((one) => one.priceCents)
+        .sort((a, b) => a - b);
+      const middle = others.length >> 1;
+      const median = others.length % 2 ? others[middle]! : (others[middle - 1]! + others[middle]!) / 2;
+      return { ...quote, basis: 'estimate' as const, priceCents: Math.max(1, Math.ceil(median)) };
+    });
+    return { given: { ...given, quotes, usualChain: null }, truth };
+  };
+  const unchecked = (given: OptimiseInput, chain: string): OptimiseInput => ({
+    ...given,
+    coverage: given.coverage.filter((row) => row.chain !== chain),
+  });
+
+  it('is never recommended over a known dear one for its guesses', { timeout: 120_000 }, () => {
+    let looksCheaper = 0;
+    for (let seed = 6501; seed < 6501 + runs(15); seed++) {
+      // A is known and dear, nobody knows a price of B, C is known and cheap.
+      const { given } = withUnknown(seed, [1.25, 1, 0.75], 'shop-b');
+      expect(run(given).best!.chains, `seed ${seed}`).toEqual(['shop-c']);
+
+      // Today nobody can say anything of C, but its prices still make those of B look low.
+      const without = unchecked(given, 'shop-c');
+      const found = run(without);
+      const [a, b] = ['shop-a', 'shop-b'].map((chain) =>
+        found.ranked.find((one) => one.chains[0] === chain)!,
+      );
+      if (b!.scoreCents < a!.scoreCents - priceError(a!, b!, given.priceMargin)) looksCheaper++;
+      expect(found.best!.chains, `seed ${seed}`).toEqual(['shop-a']);
+      expect(found).toMatchObject({ choice: 'betterKnown', nearlySame: true, pair: null });
+      expect(b!.estimatedCents).toBe(b!.tillCents);
+      // Nor if it is the usual one.
+      expect(run({ ...without, usualChain: 'shop-b' }).best!.chains).toEqual(['shop-a']);
+    }
+    // Otherwise this test would show nothing.
+    expect(looksCheaper).toBeGreaterThan(runs(15) / 2);
+  });
+
+  it('may win by its offers, which are known', () => {
+    let wins = 0;
+    for (let seed = 6531; seed < 6531 + runs(10); seed++) {
+      const { given } = withUnknown(seed, [1, 1, 1], 'shop-b', 45);
+      const onlyHere = {
+        ...given,
+        quotes: given.quotes.filter((quote) => quote.basis !== 'offer' || quote.chain === 'shop-b'),
+      };
+      if (run(onlyHere).best!.chains[0] === 'shop-b') wins++;
+    }
+    expect(wins).toBeGreaterThan(runs(10) / 2);
+  });
+});
+
 describe('a trip', () => {
   it('is not needed if everything is at home', { timeout: 120_000 }, () => {
     const count = runs(25);

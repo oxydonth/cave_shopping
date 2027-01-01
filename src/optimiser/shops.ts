@@ -13,10 +13,11 @@ import type {
 } from '../domain/types.ts';
 import { buildWeek } from '../logic/build.ts';
 import { SLOTS } from '../logic/limits.ts';
-import { dishId, mealKey } from '../logic/nutrition.ts';
+import { mealKey } from '../logic/nutrition.ts';
 import { nameBatches } from '../logic/week/ids.ts';
-import { byScore, chooseShop, packGap, pairOf } from './choice.ts';
-import { createJudge, type Judge, type Judged } from './exact.ts';
+import { byScore, chooseShop, guessedLead, pairOf } from './choice.ts';
+import { createJudge, keptIn, type Judge, type Judged } from './exact.ts';
+import { createReasons, dishesOf } from './explain.ts';
 import { inOrder } from './in-order.ts';
 import {
   ALTERNATIVES,
@@ -301,15 +302,16 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
   }
 
   // ---------------------------------------------------------------- the answer
+  const reasonsFor = createReasons(world);
   const optionOf = (one: Contender): ShopOption[] =>
-    one.best ? [toOption(world, one.best.judged, one.shops, isUsual ? null : statusOf)] : [];
+    one.best ? [toOption(world, one.best.judged, one.shops, isUsual ? null : statusOf, reasonsFor)] : [];
   const shops = singles.flatMap(optionOf).sort(byScore);
   const home = optionOf(atHome)[0] ?? null;
   const noWeek = singles
     .filter((one) => !one.best)
     .map((one) => ({ chain: chains[one.shops[0]!]!, problems: one.problems }));
-  const gapOf = (option: ShopOption): number => packGap(world, option);
-  const chosen = chooseShop(shops, input, gapOf);
+  const guessOf = (option: ShopOption, other: ShopOption): number => guessedLead(world, option, other);
+  const chosen = chooseShop(shops, input, guessOf);
   const needsTrip =
     !home || (chosen !== null && chosen.option.scoreCents <= home.scoreCents - input.thresholdCents);
   const best = needsTrip ? (chosen?.option ?? null) : home;
@@ -325,7 +327,7 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
       ranked,
       choice: needsTrip && chosen ? chosen.choice : 'price',
       nearlySame: needsTrip && !!chosen?.nearlySame,
-      pair: two && best ? pairOf(two, best, shops[0]!, input, gapOf) : null,
+      pair: two && best ? pairOf(two, best, shops[0]!, input, guessOf) : null,
       trip: !needsTrip
         ? 'no'
         : best && best.lines.length > 0 && best.lines.every((line) => line.confirm)
@@ -448,20 +450,6 @@ function dishesAtHome(world: World): ReadonlyMap<Id, Recipe> | null {
   return isEnough ? recipes : null;
 }
 
-/** The dishes that a plan has at the places of its own pattern; -1 = not to be had any more. */
-function dishesOf(world: World, pattern: Pattern): number[] {
-  const { recipes } = world.input;
-  const batchOf = new Map(pattern.plan.batches.map((batch) => [batch.id, batch]));
-  const mealOf = new Map(pattern.plan.meals.map((meal) => [mealKey(meal), meal]));
-  return pattern.places.map(({ meals, candidates }) => {
-    const { person, day, slot } = meals[0]!;
-    const personId = world.week.people[person]!.id;
-    const meal = mealOf.get(mealKey({ personId, date: world.dateOf(day), slot }));
-    const recipe = recipes.get(batchOf.get(meal?.batchId ?? '')?.recipeId ?? '');
-    return recipe ? candidates.findIndex(({ dish }) => dish.id === dishId(recipe)) : -1;
-  });
-}
-
 // ---------------------------------------------------------------- one option
 
 function toOption(
@@ -469,11 +457,13 @@ function toOption(
   { plan: draft, priced }: Judged,
   shops: readonly number[],
   statusOf: ((chain: string) => OfferCoverage['status']) | null,
+  reasonsFor: ReturnType<typeof createReasons>,
 ): ShopOption {
   const { week, input, replaced, chains } = world;
   const kept = new Set(week.keep.batches.map((batch) => batch.id));
   const taken = [...replaced, ...week.open.flatMap((other) => other.batches.map((batch) => batch.id))];
   const plan = nameBatches(draft, kept, taken, input.seed);
+  const meals = reasonsFor(draft, priced, shops, keptIn(world, draft));
   const mine = shops.map((shop) => chains[shop]!);
   return {
     chains: mine,
@@ -496,6 +486,7 @@ function toOption(
         : mine.every((chain) => statusOf(chain) === 'complete')
           ? 'complete'
           : 'partial',
-    meals: [],
+    // The batches have got their lasting ids, in the same order.
+    meals: meals.map((reason, at) => ({ ...reason, batchId: plan.batches[at]!.id })),
   };
 }
