@@ -9,6 +9,7 @@ import { connect, createServer, type AddressInfo, type Server, type Socket } fro
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { CLIENT } from '../../src/sync/engine.ts';
 import { createStaticHandler, listFiles } from '../../tools/build/static.ts';
 import { openDatabase, QUERY_TIMEOUT } from '../app/database.ts';
 import { appServer, LIMITS } from '../app/server.ts';
@@ -96,7 +97,7 @@ const chunk = (text: string) => `${text.length.toString(16)}\r\n${text}\r\n`;
 const padded = (bytes: number) => ({
   since: 0,
   epoch: null,
-  client: 1,
+  client: CLIENT,
   wipes: [],
   rows: [],
   a: 'x'.repeat(bytes),
@@ -125,7 +126,7 @@ describe('how much is read', () => {
   it('no body of so very many values that the heap would not hold it', async () => {
     const s = await serve();
     const from = await signedIn(s);
-    const raw = `{"epoch":null,"client":1,"wipes":[],"rows":[${'{},'.repeat(200_000)}{}]}`;
+    const raw = `{"epoch":null,"client":${CLIENT},"wipes":[],"rows":[${'{},'.repeat(200_000)}{}]}`;
     const reply = await call(s, from, '/api/push', { raw });
     expect([reply.status, reply.body]).toEqual([413, { error: 'too_large' }]);
   });
@@ -324,7 +325,7 @@ describe('a reader that takes nothing', () => {
     );
     const s = await serve({ sendTimeout: 5_000 }, large);
     const from = await signedIn(s);
-    const body = JSON.stringify({ since: 0, epoch: null, client: 1, wipes: [] });
+    const body = JSON.stringify({ since: 0, epoch: null, client: CLIENT, wipes: [] });
     const head = [...headersOf(from).slice(1), `content-length: ${body.length}`];
     for (let i = 0; i < 24; i++) {
       deaf(s.port, '/api/pull', from.login, head, body);

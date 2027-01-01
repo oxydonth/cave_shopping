@@ -11,7 +11,7 @@ export type Pots = Pick<SyncData, 'plans' | 'planInfo' | 'people'>;
 export interface PotWrite {
   id: Id;
   swaps: Swaps | null;
-  swapsFor?: string;
+  swapsFor?: string | null;
 }
 
 /**
@@ -52,9 +52,16 @@ export function potWrites(
       const recipe = recipes.get(batch.recipeId);
       if (!recipe || batch.cooked || !isKnown({ recipes, ingredients }, batch)) return [];
       const eaters = eatersOf(batch, plan.meals, now.people);
-      if (eaters.some((person) => held.has(person.id))) return [];
-      const print = swapsPrint(batch.recipeId, eaters);
       const was = were?.get(batch.id);
+      if (eaters.some((person) => held.has(person.id))) {
+        // The edit may have put other food in, from an answer that only this phone has. No
+        // fingerprint may go on vouching for it: after the correction it is worked out anew.
+        const isOther =
+          !!were && (was?.batch.recipeId !== batch.recipeId || !sameSwaps(was.batch.swaps, batch.swaps));
+        const isVouched = batch.swapsFor !== undefined;
+        return isOther && isVouched ? [{ id: batch.id, swaps: batch.swaps ?? null, swapsFor: null }] : [];
+      }
+      const print = swapsPrint(batch.recipeId, eaters);
       const isPicked = !!were && was?.batch.recipeId !== batch.recipeId;
       let isChosen = false;
       if (before && was && !isPicked) {

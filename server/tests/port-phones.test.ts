@@ -579,6 +579,85 @@ describe('lactose-free on two phones that read the same rows differently', () =>
       affectedMeals(on.port.getSnapshot(), today, true).some((one) => one.batch.id === pot(on).id);
     expect([warned(a), warned(b)]).toEqual([true, false]);
   });
+
+  it('works out anew after the correction what was swapped while an answer was refused', async () => {
+    const s = await serve();
+    // The server takes no word twice.
+    let isBent = false;
+    const says: Bends = (table, row) => {
+      if (isBent && table === 'people' && row.milk === 'all') row.milk_fine = ['butter', 'butter'];
+    };
+    const { a, b, id } = await household(s, {}, { says });
+    const pot = await yoghurtPot(a, b, id);
+    const answer = (lactoseFree: { fine: [] } | undefined) =>
+      dispatch(a, { kind: 'savePerson', id: personA, patch: { lactoseFree } });
+    await answer({ fine: [] });
+    await settle(a, b);
+    expect(Object.keys(pot(a).swaps!)).toEqual(['yoghurt-3-5']);
+    isBent = true;
+    await answer(undefined);
+    await rounds(a, b);
+    expect(a.engine.state().rejected).toBe(1);
+    // A dish there and back, as this phone proposes it: with ordinary food.
+    const { id: potId } = pot(a);
+    for (const recipeId of ['yeralma-yumurta', 'mirza-ghasemi']) {
+      const plan = planOf(a, id);
+      const batches = plan.batches.map((batch) =>
+        batch.id === potId ? { ...batch, recipeId, swaps: {} } : batch,
+      );
+      await dispatch(a, { kind: 'savePlan', plan: { ...plan, batches }, chains: [] });
+      // Nothing vouches for it any more, and nothing is worked out from what only this phone has.
+      expect(pot(a).swapsFor).toBeUndefined();
+    }
+    await answer({ fine: [] });
+    await stops(a, b);
+    for (const on of [a, b]) expect(Object.keys(pot(on).swaps ?? {})).toEqual(['yoghurt-3-5']);
+  });
+
+  it('works a pot out again once a person changes an answer here, round after round', async () => {
+    const s = await serve();
+    const { a, b, id } = await household(s);
+    const pot = await yoghurtPot(a, b, id);
+    const answer = (lactoseFree: { fine: [] } | undefined) =>
+      dispatch(a, { kind: 'savePerson', id: personA, patch: { lactoseFree } });
+    const { id: potId } = pot(a);
+    const other = [...recipes.values()].find(
+      (dish) => dish.id !== 'mirza-ghasemi' && dish.items.some((row) => row.ingredientId === 'yoghurt-3-5'),
+    )!;
+    // Each of the two brakes holds after it has written for both dishes once.
+    const picks = [other.id, 'mirza-ghasemi'];
+    for (const [round, recipeId] of [...picks, ...picks, ...picks].entries()) {
+      await answer(undefined);
+      await settle(a, b);
+      b.online = false;
+      await answer({ fine: [] });
+      // The other phone does not know of it yet and picks with ordinary food.
+      const plan = planOf(b, id);
+      const batches = plan.batches.map((batch) => (batch.id === potId ? { ...batch, recipeId } : batch));
+      await dispatch(b, { kind: 'savePlan', plan: { ...plan, batches }, chains: [] });
+      b.online = true;
+      await stops(a, b);
+      for (const on of [a, b])
+        expect(Object.keys(pot(on).swaps ?? {}), `round ${round}`).toEqual(['yoghurt-3-5']);
+    }
+  });
+
+  it('writes over each other fingerprint that comes, also towards the same products', async () => {
+    const s = await serve();
+    // The app from before writes what it is told to, and works out no pot.
+    const { a, b, id } = await household(s, { isOld: true });
+    const pot = await yoghurtPot(a, b, id);
+    await dispatch(a, { kind: 'savePerson', id: personA, patch: { lactoseFree: { fine: [] } } });
+    await settle(a, b);
+    const { id: potId } = shared(planOf(a, id))[0]!;
+    for (const swapsFor of ['1:0000000000000001', '1:0000000000000002']) {
+      await (b.engine as unknown as Sync).edit(newId(), (tx) =>
+        tx.put('batches', potId, { swaps: null, swapsFor }),
+      );
+      await stops(a, b);
+      expect(Object.keys(pot(a).swaps ?? {})).toEqual(['yoghurt-3-5']);
+    }
+  });
 });
 
 describe('lactose-free on two phones with different food data', () => {

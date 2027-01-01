@@ -5,6 +5,7 @@ import { request, type IncomingHttpHeaders, type ServerResponse } from 'node:htt
 import { connect, createServer, type AddressInfo, type Socket } from 'node:net';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { rowId } from '../../src/sync/ids.ts';
+import { CLIENT } from '../../src/sync/engine.ts';
 import { openDatabase, type Database } from '../app/database.ts';
 import { createLive, isFor, LIVE_ALL, LIVE_EACH, type Watcher } from '../app/live.ts';
 import { Busy } from '../app/password.ts';
@@ -24,7 +25,7 @@ async function signedIn(s: Served, name: string, from: Phone = phone(`login of $
 }
 
 const push = async (s: Served, from: Phone, row: Sent) => {
-  const body = { epoch: null, client: 1, wipes: [], rows: [row] };
+  const body = { epoch: null, client: CLIENT, wipes: [], rows: [row] };
   expect((await call(s, from, '/api/push', { body })).body).toMatchObject({ status: 'ok', rejected: [] });
 };
 const pot = () => sent('pots', newId(), { name: 'Pot' }, ['name']);

@@ -3,6 +3,7 @@
 // the cookie, sign-in, the routes, a full server, and what a failure says.
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { CLIENT } from '../../src/sync/engine.ts';
 import { createAccounts, resetAccount, unclaim } from '../accounts/accounts.ts';
 import { hashPlaces, scryptKey, type Derive, type Places } from '../app/password.ts';
 import { RULES, type Rules } from '../app/rules.ts';
@@ -249,7 +250,7 @@ async function claimsEndWithTheirCall(s: Served): Promise<void> {
 
 // The routes ---------------------------------------------------------------------
 
-const pullBody = { since: 0, epoch: null, client: 1, wipes: [] };
+const pullBody = { since: 0, epoch: null, client: CLIENT, wipes: [] };
 
 async function syncs(s: Served): Promise<void> {
   const a = await signedIn(s, 'person-a');
@@ -265,7 +266,7 @@ async function syncs(s: Served): Promise<void> {
   // What the database cannot store refuses its own row, and no other.
   const bad = sent('pots', newId(), { name: 'half \ud800', empty_g: 1 }, ['name'], stamp());
   const pushed = await call(s, a, '/api/push', {
-    body: { epoch: null, client: 1, rows: [pot, bad], wipes: [] },
+    body: { epoch: null, client: CLIENT, rows: [pot, bad], wipes: [] },
   });
   expect(pushed.body.status).toBe('ok');
   expect((pushed.body.rows as unknown[]).length).toBe(1);
@@ -290,8 +291,8 @@ async function syncs(s: Served): Promise<void> {
     ['/api/claim', { personId: 'me' }],
     ['/api/pull', { ...pullBody, since: -1 }],
     ['/api/pull', { ...pullBody, epoch: 'yesterday' }],
-    ['/api/push', { epoch: null, client: 1, rows: {}, wipes: [] }],
-    ['/api/push', { epoch: null, client: 1, rows: Array.from({ length: 2001 }, () => 1), wipes: [] }],
+    ['/api/push', { epoch: null, client: CLIENT, rows: {}, wipes: [] }],
+    ['/api/push', { epoch: null, client: CLIENT, rows: Array.from({ length: 2001 }, () => 1), wipes: [] }],
   ] as const) {
     const reply = await call(s, a, path, { body });
     expect([path, reply.status, reply.body]).toEqual([path, 400, { error: 'request' }]);
@@ -323,7 +324,7 @@ async function takesNothingWhenFull(s: Served): Promise<void> {
   const id = newId();
   const push = () =>
     call(s, from, '/api/push', {
-      body: { epoch: null, client: 1, rows: [sent('pots', id, { name: 'One' }, ['name'])], wipes: [] },
+      body: { epoch: null, client: CLIENT, rows: [sent('pots', id, { name: 'One' }, ['name'])], wipes: [] },
     });
   s.status = { full: true, notices: [{ code: 'spaceLow', since: '2027-01-01T00:00:00.000Z' }] };
   const refused = await push();
@@ -346,7 +347,12 @@ async function saysOnlyCodes(s: Served): Promise<void> {
   const secret = 'kept-to-myself';
   const push = () =>
     call(s, from, '/api/push', {
-      body: { epoch: null, client: 1, rows: [sent('pots', newId(), { name: secret }, ['name'])], wipes: [] },
+      body: {
+        epoch: null,
+        client: CLIENT,
+        rows: [sent('pots', newId(), { name: secret }, ['name'])],
+        wipes: [],
+      },
     });
   for (const [code, status, error] of [
     ['53100', 507, 'full'],

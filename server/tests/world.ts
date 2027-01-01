@@ -3,6 +3,7 @@
 // row in every table of the catalogue, and B (person-c).
 import { randomUUID } from 'node:crypto';
 import { idColumns, rowId } from '../../src/sync/ids.ts';
+import { CLIENT } from '../../src/sync/engine.ts';
 import { sampleRows, SAMPLE_IDS } from '../../src/sync/sample.ts';
 import { makeStamp, type Rank } from '../../src/sync/stamp.ts';
 import { groupsOf, isTableName, snake } from '../../src/sync/tables.ts';
@@ -101,7 +102,7 @@ export interface Known {
 export async function pushNow(db: Db, items: unknown, known: Known = {}): Promise<Pushed> {
   const [made] = await rows<{ r: Pushed }>(db, 'select public.push($1, $2, $3, $4) as r', [
     known.epoch ?? null,
-    known.client ?? 1,
+    known.client ?? CLIENT,
     typeof items === 'string' ? items : JSON.stringify(items),
     known.wipes ?? [],
   ]);
@@ -116,7 +117,7 @@ export function pull(db: Db, device: Device | null, since = 0, known: Known = {}
     const [made] = await rows<{ r: Pulled }>(db, 'select public.pull($1, $2, $3, $4) as r', [
       since,
       known.epoch ?? null,
-      known.client ?? 1,
+      known.client ?? CLIENT,
       known.wipes ?? [],
     ]);
     return made!.r;

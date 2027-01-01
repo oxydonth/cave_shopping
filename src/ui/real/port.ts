@@ -188,7 +188,9 @@ export function createRealPort(sync: Sync, options: PortOptions = {}): Port {
       return () => void afterSync.delete(cb);
     },
     async dispatch(change) {
-      await applyChange(sync, change, today(), catalogue, shownInstead(change));
+      const answered = await applyChange(sync, change, today(), catalogue, shownInstead(change));
+      // What was written over before may be right again.
+      if (answered) potsWritten.clear();
       await follow(false);
     },
     build: (input, signal) => build(input, signal),

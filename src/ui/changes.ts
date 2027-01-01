@@ -12,6 +12,7 @@ import {
 import type { SyncData } from './contract.ts';
 import type { Catalogue } from './real/afterChange.ts';
 import { toWrites } from './model/inventory.ts';
+import { swapsPrint } from './model/logic.ts';
 import { potWrites, type Pots, type PotWrite } from './model/potSwaps.ts';
 import { mealKey } from './model/logic.ts';
 import { getListWriter, newId, UndoRefused, type Change, type Snapshot } from './port.ts';
@@ -314,7 +315,7 @@ function storePots(tx: Tx, writes: PotWrite[]) {
 /**
  * The change, with the products of the pots that it changes what they need, in the same step and
  * the same Undo (`potWrites`). `shown`: pots to store as the screen showed them, in the same step
- * as a `cookBatch`.
+ * as a `cookBatch`. `true`: it changed an answer of a person that pots are worked out from.
  */
 export async function applyChange(
   sync: Sync,
@@ -322,15 +323,18 @@ export async function applyChange(
   today: DateStr,
   catalogue: Catalogue,
   shown: ShownPot[] = [],
-): Promise<void> {
+): Promise<boolean> {
   // As it was before: what this change writes anew is sent, and worked out from after the change.
   const refused = sync.refused();
+  const had = answers(sync.snapshot().people);
+  let answered = false;
   if (change.kind === 'undo') {
-    const reply = await sync.undo(change.of, (tx) =>
-      storePots(tx, potWrites(tx.view(), catalogue, today, undefined, refused)),
-    );
+    const reply = await sync.undo(change.of, (tx) => {
+      answered = answers(tx.view().people) !== had;
+      storePots(tx, potWrites(tx.view(), catalogue, today, undefined, refused));
+    });
     if (!reply.ok) throw new UndoRefused(reply.reason);
-    return;
+    return answered;
   }
   const silent = change.kind === 'rows' && change.silent;
   await sync.edit(
@@ -338,18 +342,25 @@ export async function applyChange(
     (tx) => {
       const before = sync.snapshot();
       edit(tx, before, change, today, shown);
+      answered = answers(tx.view().people) !== answers(before.people);
       storePots(tx, potWrites(tx.view(), catalogue, today, before, refused));
     },
     silent ? { silent } : undefined,
   );
+  return answered;
 }
+
+/** What each person's answers put into the fingerprint of a pot. */
+const answers = (people: SyncData['people']) =>
+  people.map((person) => swapsPrint(person.id, [person])).join();
 
 /**
  * Works out the pots that were worked out for something else than what people entered now: after
  * a sync that joined two changes, or an older app cleared it. A write of its own and no Undo step.
  * `written`: what this port has written over another fingerprint. It writes the same over the same
- * only once: whatever made the other phone disagree, the two then rest. `false`: it threw and
- * wrote nothing.
+ * only once: whatever made the other phone disagree, the two then rest. The port forgets them when
+ * a person changes an answer here, which allows one more round by a person's hand. `false`: it
+ * threw and wrote nothing.
  */
 export async function workOutPots(
   sync: Sync,
