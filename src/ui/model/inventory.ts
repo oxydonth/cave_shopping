@@ -35,6 +35,28 @@ type Mark = 'opened' | 'frozen' | 'thawed' | 'divided';
 type Marks = Record<Mark, DateStr[]>;
 const markRef = (mark: Mark, day: DateStr, lotId: Id) => `${mark}|${day}|${lotId}`;
 const MARK = /^(opened|frozen|thawed|divided)\|(\d{4}-\d{2}-\d{2})\|/;
+/**
+ * A typed pack date is a movement of nothing as well, on the lot as bought, and so is what it
+ * replaces: the dates its phone knew. Of those that nothing replaces, as two phones offline
+ * make them, the strictest counts, and Undo takes back only its own.
+ */
+const TYPED = /^dated\|(\d{4}-\d{2}-\d{2})\|/;
+const REPLACED = /^replaced\|([^|]+)\|/;
+
+/** The typed dates that count, by the lot as bought. */
+function typedDates(moves: Move[]): Map<Id, { move: Id; date: DateStr }[]> {
+  const live = moves.filter((m) => !m.deleted);
+  const replaced = new Set(live.map((m) => REPLACED.exec(m.ref)?.[1]));
+  const result = new Map<Id, { move: Id; date: DateStr }[]>();
+  for (const move of live) {
+    const date = TYPED.exec(move.ref)?.[1];
+    if (!date || replaced.has(move.id)) continue;
+    const list = result.get(move.lotId) ?? [];
+    result.set(move.lotId, list);
+    list.push({ move: move.id, date });
+  }
+  return result;
+}
 
 const earliest = (...days: (DateStr | null | undefined)[]): DateStr | null =>
   days.filter((day): day is DateStr => !!day).sort()[0] ?? null;
@@ -55,7 +77,7 @@ export interface LotDates {
  * keep. A lot somebody entered without a date keeps none here: WP11 guesses one, or asks.
  * Never more time than before by any order of taps.
  */
-function datesOf(lot: Lot, root: Lot, ingredient: Ingredient, marks: Marks): LotDates {
+function datesOf(lot: Lot, root: Lot, ingredient: Ingredient, marks: Marks, typed: DateStr | null): LotDates {
   const { keepsDays } = ingredient;
   const openedOn = earliest(lot.openedOn, ...marks.opened);
   const thawedOn = earliest(lot.thawedOn, ...marks.thawed);
@@ -68,7 +90,7 @@ function datesOf(lot: Lot, root: Lot, ingredient: Ingredient, marks: Marks): Lot
     pack: root.id,
   });
   // The date on the pack is one for all that was divided from it.
-  const pack = root.useByFor === 'frozen' ? null : root.useBy;
+  const pack = typed ?? (root.useByFor === 'frozen' ? null : root.useBy);
   const known = root.origin !== 'entry';
   const closed = pack ?? (known ? addDays(lot.gotOn, keepsDays.closed) : null);
   let fridge = dated(closed, pack ? 'pack' : 'bought');
@@ -88,7 +110,7 @@ function datesOf(lot: Lot, root: Lot, ingredient: Ingredient, marks: Marks): Lot
     return never && fridge.useBy !== null && fridge.useBy < thawed ? fridge : dated(thawed, 'thawed');
   }
   if (lot.place === 'freezer' && !isFrozenGoods(ingredient) && frozen.length > 0) {
-    if (lot.useByFor === 'frozen') return dated(lot.useBy, 'pack');
+    if (lot.useByFor === 'frozen' && !typed) return dated(lot.useBy, 'pack');
     return dated(addDays(frozen[0]!, keepsDays.frozen ?? 90), 'freezer');
   }
   return fridge;
@@ -105,6 +127,7 @@ export function lotDates(lots: Lot[], moves: Move[], ingredients: Ingredients): 
     marked.set(move.lotId, list);
     list.push({ mark: found[1] as Mark, day: found[2]! });
   }
+  const typed = typedDates(moves);
   const result = new Map<Id, LotDates>();
   for (const lot of lots) {
     const ingredient = ingredients.get(lot.ingredientId);
@@ -122,7 +145,8 @@ export function lotDates(lots: Lot[], moves: Move[], ingredients: Ingredients): 
     }
     const marks: Marks = { opened: [], frozen: [], thawed: [], divided: [] };
     for (const { mark, day } of all) marks[mark].push(day);
-    result.set(lot.id, datesOf(lot, root, ingredient, marks));
+    const date = earliest(...(typed.get(root.id) ?? []).map((one) => one.date));
+    result.set(lot.id, datesOf(lot, root, ingredient, marks, date));
   }
   return result;
 }
@@ -290,7 +314,11 @@ export function toWrites(
       const food = ingredients.get(root.ingredientId);
       if (action.useBy && food?.rawAnimal && judgePackDate(food, root.gotOn, action.useBy) === 'refused')
         return { refused: 'date', lotId: action.lotId };
-      put(root.id, { useBy: action.useBy, useByFor: action.useBy ? 'closed' : null });
+      // What this phone knows is replaced; what the other one types meanwhile is not.
+      for (const one of typedDates(moves).get(root.id) ?? [])
+        move(root.id, 'use', `replaced|${one.move}|${root.id}`, 0, false);
+      if (action.useBy) move(root.id, 'use', `dated|${action.useBy}|${root.id}`, 0, false);
+      else put(root.id, { useBy: null, useByFor: null });
     } else if (action.do === 'waste') {
       move(action.lotId, 'waste', opId, action.grams, false);
     } else if (action.do === 'move' || action.do === 'split') {
@@ -322,16 +350,16 @@ export function toWrites(
       divided.set(start, number + 1);
       const ref = `${start}${moves.filter((m) => m.kind === 'split' && m.ref.startsWith(start)).length + number}`;
       // Dividing a closed pack opens it, both parts of it.
-      const openedOn = lot.openedOn ?? (item.opened || isLoose(ingredient) ? null : today);
+      const wasOpened = lotDates(lots, moves, ingredients).get(lot.id)!.openedOn;
+      const openedOn = wasOpened ?? (isLoose(ingredient) ? null : today);
       const { ingredientId, gotOn, packGrams, useBy, useByFor, thawedOn } = lot;
       const fixed = { ref, ingredientId, origin: 'split' as const };
       const id = rowId('stock_lots', fixed);
       const dates = { gotOn, openedOn, useBy, useByFor, thawedOn };
       put(id, { ...fixed, number: 1, fromLot: lot.id, packGrams, ...dates, ...placed });
-      if (openedOn !== lot.openedOn) {
-        put(lot.id, { openedOn });
-        mark(lot.id, 'opened', today);
-      }
+      if (openedOn !== lot.openedOn) put(lot.id, { openedOn });
+      // Also if it was open already: what said so may be undone, the divided pack stays open.
+      if (openedOn) mark(lot.id, 'opened', openedOn);
       mark(id, 'divided', today);
       if (what) mark(id, what, today);
       move(lot.id, 'split', ref, action.grams, false, id);

@@ -10,6 +10,7 @@ import { SlotsContext } from '../../app/slot-context.ts';
 import { SlotPanels } from '../../app/SlotPanels.tsx';
 import { BarOutlet } from '../base/BarOutlet.tsx';
 import { hideBar } from '../base/index.ts';
+import { TAP_MS } from '../base/tapGuard.ts';
 import { openStore, setupOf } from '../fake/scenarios.ts';
 import '../list/routes.tsx';
 import { ingredients } from '../../data/ingredients/index.ts';
@@ -682,15 +683,16 @@ describe('a date typed from a pack', () => {
     const under = await pastMince();
     card(under);
     await ask();
-    await type('2027-02-05');
+    await type('2027-01-18');
     expect(screen.getByText(/^That is /).textContent).toMatch(
-      /^That is 34 days after you bought it\. Does the pack really say .Friday, 5 February 2027.\?$/,
+      /^That is 16 days after you bought it\. Does the pack really say .Monday, 18 January 2027.\?$/,
     );
     expect(mince(under).useBy).toBe(WEEK);
+    await read();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Yes, save it' }));
-    expect(mince(under).useBy).toBe('2027-02-05');
+    expect(mince(under).useBy).toBe('2027-01-18');
     // No alarm: one quiet line says until when, and why.
-    screen.getByText(/^.Beef mince.*: until .Friday, 5 February., as on the pack$/);
+    screen.getByText(/^.Beef mince.*: until .Monday, 18 January., as on the pack$/);
     expect(screen.queryByRole('button', { name: 'Threw away', description: /mince/i })).toBeNull();
     await ask();
     await type('2027-01-06');
@@ -711,13 +713,62 @@ describe('a date typed from a pack', () => {
     expect(mince(under).useBy).toBe(WEEK);
   });
 
+  /** As long as the question takes no answer. */
+  const read = () => act(() => new Promise<void>((done) => setTimeout(done, TAP_MS + 20)));
+
+  it('asks nothing that a double Enter or a double tap could answer unread', async () => {
+    const under = await pastMince();
+    card(under);
+    const was = under.port.getSnapshot().stock;
+    const user = userEvent.setup();
+    await ask();
+    const field = screen.getByLabelText('Date on the pack');
+    const button = (name: string) => screen.getByRole('button', { name });
+    // Enter twice in the field, and again once the question has been there a while.
+    await user.type(field, '2027-01-18{Enter}{Enter}');
+    const question = screen.getByText(/^That is 16 days/);
+    expect(document.activeElement).toBe(question);
+    await read();
+    await user.type(field, '{Enter}');
+    expect(under.port.getSnapshot().stock).toEqual(was);
+    // Enter twice and Space on "Save date".
+    for (const key of ['{Enter}{Enter}', ' ']) {
+      await user.clear(field);
+      await user.type(field, '2027-01-19');
+      button('Save date').focus();
+      await user.keyboard(key);
+      expect(document.activeElement).toBe(screen.getByText(/^That is 17 days/));
+    }
+    // A double tap, and a quick tap on "Yes".
+    await user.clear(field);
+    await user.type(field, '2027-01-18');
+    await user.dblClick(button('Save date'));
+    await user.click(button('Yes, save it'));
+    expect(under.port.getSnapshot().stock).toEqual(was);
+    // By keyboard, after reading it.
+    await read();
+    screen.getByText(/^That is 16 days/).focus();
+    await user.tab();
+    expect(document.activeElement).toBe(button('Yes, save it'));
+    await user.keyboard('{Enter}');
+    expect(mince(under).useBy).toBe('2027-01-18');
+  });
+
+  it('keeps its quiet line as long as the date gives more than our estimate from the purchase', async () => {
+    const under = await pastMince();
+    card(under);
+    await ask();
+    await type('2027-01-05');
+    screen.getByText(/^.Beef mince.*: until .Tuesday, 5 January., as on the pack$/);
+  });
+
   it('is judged by the kind of food, counted from the purchase', () => {
     const judge = (id: string, days: number) =>
       judgePackDate(ingredients.get(id)!, '2027-01-02', addDays('2027-01-02', days));
     for (const [id, ask, refuse] of [
-      ['beef-mince', 10, 45],
-      ['salmon-fillet', 10, 45],
-      ['chicken-breast', 12, 45],
+      ['beef-mince', 10, 24],
+      ['salmon-fillet', 10, 24],
+      ['chicken-breast', 12, 24],
       ['beef-stewing', 21, 90],
       ['kassler', 28, 120],
       ['saithe-frozen', 730, 1095],
@@ -756,6 +807,40 @@ describe('a date typed from a pack', () => {
     await act1(under, { do: 'move', lotId: mince(under).id, place: 'fridge' });
     await act1(under, { do: 'date', lotId: mince(under).id, useBy: '2027-01-12' });
     expect(mince(under)).toMatchObject({ thawed: true, useBy: '2027-01-06' });
+  });
+});
+
+describe('what no dish takes', () => {
+  it('is one rest, whatever amount a phone makes of it', async () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const under = await built(seed);
+      await shop(under);
+      for (let day = SHOPPING; day < '2027-01-06'; day = addDays(day, 1)) {
+        // Room for any amount: the freezer must not cap the rest.
+        const now = under.port.getSnapshot();
+        const s = { ...now, settings: { ...now.settings, freezerGrams: 1e6, freezerWeek: null } };
+        for (const line of freezeLines(s, day).filter((l) => l.kind === 'spare')) {
+          const [part] = line.parts;
+          // A dish takes a part of the pack as well, so the rest is divided from it.
+          if (part!.grams > s.stock.find((i) => i.id === part!.lotId)!.grams - 1) continue;
+          const split = (snapshot: Snapshot) => {
+            const change = storeLine(snapshot, day, line, op());
+            if (typeof change === 'string' || change.kind !== 'rows') throw new Error('No change');
+            return change.puts.find((w) => w.table === 'stock_moves' && w.patch['kind'] === 'split')!.patch;
+          };
+          // Another phone reckons with smaller dishes, so with more of the pack left over.
+          const plans = s.plans.map((plan) => ({
+            ...plan,
+            batches: plan.batches.map((batch) => ({ ...batch, scale: batch.scale * 0.8 })),
+          }));
+          const [mine, other] = [split(s), split({ ...s, plans })];
+          expect(other['grams']).not.toBe(mine['grams']);
+          expect(other['ref']).toBe(mine['ref']);
+          return;
+        }
+      }
+    }
+    throw new Error('No week with a rest');
   });
 });
 

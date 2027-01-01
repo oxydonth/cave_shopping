@@ -853,6 +853,97 @@ describe('two phones and the freezer', () => {
     expect(stockOf(b)).toEqual(stockOf(a));
   });
 
+  /** "Wrong date" for the pack of the food; returns the id of the step. */
+  async function typeDate(on: Phone, food: Id, useBy: string, lot?: Id): Promise<Id> {
+    const { stock, lots, moves, ingredients } = on.port.getSnapshot();
+    const lotId = lot ?? stock.find((i) => i.ingredientId === food)!.id;
+    const puts = toWrites([{ do: 'date', lotId, useBy }], lots, moves, ingredients, newId(), today);
+    if ('refused' in puts) throw new Error(puts.refused);
+    const opId = newId();
+    await on.port.dispatch({ opId, kind: 'rows', puts });
+    return opId;
+  }
+  const dateOf = (on: Phone, food: Id) =>
+    on.port.getSnapshot().stock.find((i) => i.ingredientId === food)!.useBy;
+  const undo = (on: Phone, of: Id) => on.port.dispatch({ opId: newId(), kind: 'undo', of });
+
+  it.each([
+    ['without knowing of it', false],
+    ['after seeing it', true],
+  ])('keep the stricter date the other phone typed %s when one is undone', async (_, seen) => {
+    const s = await serve();
+    const { a, b, food } = await shopped(s);
+    const later = addDays(today, 8);
+    const stricter = addDays(today, 5);
+    if (!seen) a.online = b.online = false;
+    const mine = await typeDate(a, food, later);
+    if (seen) await settle(a, b);
+    await typeDate(b, food, stricter);
+    a.online = b.online = false;
+    await undo(a, mine);
+    await settle(a, b);
+    for (const on of [a, b]) expect(dateOf(on, food)).toBe(stricter);
+  });
+
+  it('count the strictest of two dates typed offline, and a later one only from who saw it', async () => {
+    const s = await serve();
+    const { a, b, food } = await shopped(s);
+    const estimate = dateOf(a, food);
+    const [first, second, third] = [addDays(today, 5), addDays(today, 8), addDays(today, 7)];
+    a.online = b.online = false;
+    await typeDate(a, food, second);
+    await typeDate(b, food, first);
+    await settle(a, b);
+    for (const on of [a, b]) expect(dateOf(on, food)).toBe(first);
+    // Typed by somebody who saw both: it replaces them, and Undo brings them back.
+    const correction = await typeDate(a, food, third);
+    await settle(a, b);
+    for (const on of [a, b]) expect(dateOf(on, food)).toBe(third);
+    await undo(a, correction);
+    await settle(a, b);
+    for (const on of [a, b]) expect(dateOf(on, food)).toBe(first);
+    expect(estimate).not.toBe(first);
+  });
+
+  it('keep the pack opened that was divided, also if the cooking before it is undone', async () => {
+    const s = await serve();
+    const { a, b, id, food } = await shopped(s);
+    today = START;
+    for (const on of [a, b]) await on.port.renew();
+    const now = a.port.getSnapshot();
+    const plan = planOf(a, id);
+    const opens = (use: { lotId: Id; opens?: boolean }) =>
+      use.opens && now.stock.find((i) => i.id === use.lotId)!.ingredientId === food;
+    // A dish of today that opens a pack of the food.
+    const batches = plan.batches
+      .filter((batch) => batch.cookDate === today)
+      .map((batch) => cookUses(plan, [batch.id], [], now.stock, now.recipes, now.ingredients, today))
+      .find((uses) => uses[0]!.uses.some(opens))!;
+    const used = batches[0]!.uses.find(opens)!;
+    // The dish leaves some of the pack over.
+    used.grams = 100;
+    await typeDate(a, food, addDays(today, 8), used.lotId);
+    // One phone cooks from the pack, the other then freezes a part of what is left.
+    const cooking = newId();
+    const logs = [{ batchId: batches[0]!.batchId, group: '', netGrams: 1000, potId: null, cookedOn: today }];
+    await a.port.dispatch({ opId: cooking, kind: 'cookBatch', batches, logs });
+    await settle(a, b);
+    const { lots, moves, ingredients } = b.port.getSnapshot();
+    const split = { do: 'split' as const, lotId: used.lotId, grams: 50, place: 'freezer' as const, for: 'x' };
+    const puts = toWrites([split], lots, moves, ingredients, newId(), today);
+    if ('refused' in puts) throw new Error(puts.refused);
+    await dispatch(b, { kind: 'rows', puts });
+    await settle(a, b);
+    a.online = b.online = false;
+    await undo(a, cooking);
+    await settle(a, b);
+    const opened = addDays(today, ingredients.get(food)!.keepsDays.opened);
+    for (const on of [a, b]) {
+      const rest = on.port.getSnapshot().stock.find((i) => i.id === used.lotId)!;
+      expect(rest).toMatchObject({ opened: true, useBy: opened });
+    }
+  });
+
   it('keep the frozen food if the other phone eats the dish out meanwhile', async () => {
     const s = await serve();
     const { a, b, id, food } = await shopped(s);
@@ -976,6 +1067,20 @@ function neverLater(on: Phone, known: History, step: string) {
     const what = `${step}: ${use.ingredientId} for ${use.date}`;
     if (use.freeze) expect(today <= freeze, `${what}, frozen after ${freeze}`).toBe(true);
     else expect(use.date <= eat, `${what}, good until ${eat}`).toBe(true);
+  }
+  // Meat in the freezer for today or tomorrow is said to be taken out.
+  const out = freezeLines(s, today).filter((l) => l.kind === 'thaw');
+  for (const use of reserved(on)) {
+    const lot = s.lots.find((l) => l.id === use.stockId)!;
+    const ingredient = s.ingredients.get(lot.ingredientId)!;
+    if (use.freeze || use.date > addDays(today, 1) || lot.place !== 'freezer') continue;
+    if (!ingredient.rawAnimal || ingredient.aisle === 'frozen') continue;
+    // Put in today it has not frozen: for tomorrow it may be said tomorrow.
+    if (use.date > today && lot.movedOn === today) continue;
+    expect(
+      out.some((l) => l.parts.some((p) => p.lotId === use.stockId)),
+      `${step}: ${use.ingredientId} for ${use.date} stays in the freezer`,
+    ).toBe(true);
   }
   for (const line of freezeLines(s, today)) {
     if (line.kind !== 'freeze' && line.kind !== 'spare') continue;
