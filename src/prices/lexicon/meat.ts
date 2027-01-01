@@ -20,14 +20,17 @@ export const meat = [
   }),
   e('bacon', 'chilled', 'g', 'speck speckwürfel schinkenwürfel bacon', {
     prefixes: 'bauch frühstücks delikatess schinken',
-    complements: '',
+    complements: 'in scheiben',
   }),
-  e('ham-cooked', 'chilled', 'g', 'kochschinken', { phrases: 'gekochter schinken' }),
+  e('ham-cooked', 'chilled', 'g', 'kochschinken', {
+    phrases: 'gekochter schinken',
+    complements: 'in scheiben|vom schwein',
+  }),
   e('bratwurst', 'chilled', 'g piece', 'bratwurst bratwürste bratwürstchen', {
     prefixes: 'rostbrat grill thüringer',
   }),
   e('wiener-sausage', 'chilled', 'g piece', 'wiener wienerle', { phrases: 'wiener würstchen' }),
-  e('salami', 'chilled', 'g', 'salami', { prefixes: 'delikatess' }),
+  e('salami', 'chilled', 'g', 'salami', { prefixes: 'delikatess', complements: 'in scheiben|vom schwein' }),
   e('pork-tenderloin', 'chilled', 'g', 'schweinefilet schweinelende'),
   e('pork-leg-roast', 'chilled', 'g', 'nussbraten', {
     phrases: 'schweinebraten aus der nuss',

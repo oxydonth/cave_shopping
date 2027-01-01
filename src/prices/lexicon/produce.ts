@@ -2,7 +2,7 @@ import { entry as e } from './entry.ts';
 
 export const produce = [
   e('onion', 'fresh', 'g piece', 'zwiebel zwiebeln', {
-    prefixes: 'speise küchen gemüse haushalts',
+    prefixes: 'speise küchen gemüse haushalts suppen',
     refuse: 'röstzwiebeln',
     loose: true,
   }),
@@ -11,7 +11,7 @@ export const produce = [
   e('leek', 'fresh', 'g piece', 'lauch porree', { loose: true }),
   e('garlic', 'fresh', 'g piece', 'knoblauch', { refuse: 'granulat' }),
   e('potato-waxy', 'fresh', 'g', 'kartoffel kartoffeln', {
-    prefixes: 'speise speisefrüh früh salat deutsche',
+    prefixes: 'speise speisefrüh früh salat deutsche suppen',
     needs: 'festkochend salatkartoffel',
     loose: true,
   }),

@@ -141,6 +141,16 @@ describe('what is never certain', () => {
     'Champignons in der Dose',
     'Gemüsebrühe Würfel',
     'Obstkorb',
+    'Mozzarella & Lachs',
+    'Lachs, Spinat',
+    'Salami, Rind',
+    'Pizza: Salami',
+    'Rindergulasch Dose',
+    'Rindergulasch tafelfertig',
+    'Delikatess Hähnchenbrust',
+    'Basilikum getrocknet',
+    'Hähnchenfilet, Hähnchen',
+    'Linsen, Rote Linsen und Xylofon',
   ])('%s', (title) => {
     expect(match(title).status).not.toBe('certain');
   });

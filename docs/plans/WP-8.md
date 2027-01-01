@@ -66,6 +66,8 @@ interface LexiconEntry { id: Id; heads: string[]; prefixes: string[]; phrases?: 
 ### Matching rules
 German compounds carry their meaning at the end: "Rispentomaten" are tomatoes, "Tomatenketchup" is ketchup. So only the **end** of a word can name the ingredient, which settles most exclusions without a list. First rule that decides wins.
 
+**The rule over all steps: certain only if nothing is left over.** Every word of the title and of the pack text must be one that named the food, or one known to change nothing: packaging, sizes, origin, quality class, praise, the food's own state. One unknown or other word means `ask`, also before a colon or in brackets, where only the kind of the food may stand ("Reis: Basmatireis"). What is not in a list is not understood; a missing word costs one question, a wrong certain may hide what somebody must not eat. `generated.test.ts` puts every name beside every kind of neighbour and allows no certain; after a change to these rules, run it once with `EVERY = true`.
+
 0. **Remembered answer** for `chain` + `titleKey`: use it, then go to rule 8.
 1. **Clean:** `normalizeDigits` from `src/i18n/digits.ts`, NFKC, lower case, entities decoded, dashes unified. Remove a leading known brand (all `brand` values in stored offers), sizes (`XXL`), fat content, origin (`Span./ital.`), quality class. `bio`, `demeter`, `naturland` set `organic` and are removed.
 2. **Cut** at the first whole word `mit, aus, in, im, vom, von, nach, für, zum, zur, auf, ohne` or bracket. The part before it names the product; the part after it is kept for rule 5. Whole `phrases` such as "Körniger Frischkäse" are tested before the cut.
