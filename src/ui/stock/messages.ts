@@ -8,6 +8,8 @@ export default {
   'stock.freeze.noRoom': 'No room in the freezer: {what} keeps until {day}.',
   'stock.freeze.thaw': 'Take out of the freezer, into the fridge: {what}, for {day}',
   'stock.past.bought': '{what}: bought on {since}, our estimate says until {until}. What does the pack say?',
+  'stock.past.boughtPacks':
+    '{what}: bought on {since}, our estimate says until {until}. What do the packs say? If they differ, give the earlier date.',
   'stock.past.pack': '{what}: the date on the pack, {until}, has passed. Throw it away.',
   'stock.past.opened': '{what}: opened on {since}, our estimate says until {until}. Throw it away.',
   'stock.past.thawed': '{what}: thawed on {since}, our estimate says until {until}. Throw it away.',

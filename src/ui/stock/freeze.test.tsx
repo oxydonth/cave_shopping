@@ -649,6 +649,34 @@ describe('past its date is our estimate', () => {
     screen.getByText(/Beef mince.*: the date on the pack, .Sunday., has passed\. Throw it away\.$/);
   });
 
+  it('asks once about two packs with the same date, and one answer counts for both', async () => {
+    const under = await built(LATE_MINCE);
+    await shop(under);
+    const second = {
+      ...{ do: 'enter' as const, ingredientId: 'beef-mince', grams: 400, packGrams: 400 },
+      ...{ rough: false, opened: false, place: 'fridge' as const, origin: 'bought' as const },
+    };
+    await act1(under, second);
+    under.day = '2027-01-04';
+    const packs = lotsOf(under, 'beef-mince');
+    expect(packs).toHaveLength(2);
+    const grams = packs[0]!.grams + packs[1]!.grams;
+    expect(kinds(under, 'past').map((l) => l.grams)).toEqual([grams]);
+    show(under);
+    screen.getByText(/What do the packs say\? If they differ, give the earlier date\.$/);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Wrong date', description: /Beef mince/ }));
+    await user.type(screen.getByLabelText('Date on the pack'), '2027-01-06');
+    await user.click(screen.getByRole('button', { name: 'Save date' }));
+    expect(lotsOf(under, 'beef-mince').map((i) => i.useBy)).toEqual(['2027-01-06', '2027-01-06']);
+    expect(screen.getByText(/Beef mince/).textContent).toMatch(/, as on the pack$/);
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(lotsOf(under, 'beef-mince').map((i) => i.useBy)).toEqual(packs.map((i) => i.useBy));
+    // "Threw away" takes both.
+    await tap(under, kinds(under, 'past')[0]!);
+    expect(lotsOf(under, 'beef-mince')).toEqual([]);
+  });
+
   it('is not asked where the date on the pack cannot count', async () => {
     const under = await built(LATE_MINCE);
     await shop(under);

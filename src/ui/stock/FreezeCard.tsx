@@ -8,7 +8,7 @@ import { diffDays } from '../model/logic.ts';
 import { newId, usePort, useSnapshot, useSnapshotIfAny, useToday } from '../port.ts';
 import { foodName, inSentence } from '../week/names.ts';
 import { DateForm } from './DateForm.tsx';
-import { freezeLines, storeLine, type Line, type LineKind } from './freezing.ts';
+import { freezeLines, lineKey, storeLine, type Line, type LineKind } from './freezing.ts';
 import styles from './freeze.module.css';
 
 const BUTTON = {
@@ -18,8 +18,6 @@ const BUTTON = {
   past: ['stock.freeze.threw', 'stock.freeze.threwBar'],
 } as const;
 const hasButton = (kind: LineKind): kind is keyof typeof BUTTON => kind in BUTTON;
-const keyOf = ({ kind, ingredientId, dates }: Line) =>
-  [kind, ingredientId, dates?.pack, dates?.until].filter(Boolean).join('-');
 
 export const useHasFreezeLines = (): boolean => {
   const today = useToday();
@@ -86,7 +84,9 @@ function Lines({ quiet }: { quiet: boolean }) {
     }
     if (line.kind === 'past') {
       const { by, since, until } = line.dates!;
-      return t(`stock.past.${by}`, { what, since: dayName(since), until: dayName(until) });
+      const several = by === 'bought' && new Set(line.parts.map((part) => part.pack)).size > 1;
+      const said = { what, since: dayName(since), until: dayName(until) };
+      return t(several ? 'stock.past.boughtPacks' : `stock.past.${by}`, said);
     }
     switch (line.kind) {
       case 'freeze':
@@ -102,7 +102,7 @@ function Lines({ quiet }: { quiet: boolean }) {
     <Card>
       <ul className={styles.lines}>
         {lines.map((line) => {
-          const key = keyOf(line);
+          const key = lineKey(line);
           const { kind, dates, ingredientId } = line;
           // Only where the printed date can give more or less time than we reckoned.
           const typed = kind === 'dated' || dates?.by === 'bought' || dates?.by === 'pack';

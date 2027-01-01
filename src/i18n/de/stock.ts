@@ -9,6 +9,8 @@ export default {
   'stock.freeze.thaw': 'Aus dem Gefrierfach in den Kühlschrank: {what}, für {day}',
   'stock.past.bought':
     '{what}: gekauft am {since}, nach unserer Schätzung haltbar bis {until}. Was steht auf der Packung?',
+  'stock.past.boughtPacks':
+    '{what}: gekauft am {since}, nach unserer Schätzung haltbar bis {until}. Was steht auf den Packungen? Bei verschiedenen Daten das frühere nehmen.',
   'stock.past.pack': '{what}: Das Datum auf der Packung, {until}, ist vorbei. Bitte wegwerfen.',
   'stock.past.opened':
     '{what}: geöffnet am {since}, nach unserer Schätzung haltbar bis {until}. Bitte wegwerfen.',
