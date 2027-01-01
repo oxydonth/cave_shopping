@@ -384,8 +384,15 @@ export function runEdit(store: RowReader, clock: Clock, fn: (tx: Tx) => void): C
       if (must('batches', batchId).cookedOn) write('batches', batchId, { cookedOn: null });
     },
     forgetNotCooked(batchId) {
-      for (const row of all('cook_logs')) {
-        if (row.batchId === batchId && String(row.group).startsWith('no|')) remove('cook_logs', row.id);
+      // Stamped as worked out from the row: after this step is taken back, who said "Not quite"
+      // still finds the row as they left it and can take it back too.
+      following = true;
+      try {
+        for (const row of all('cook_logs')) {
+          if (row.batchId === batchId && String(row.group).startsWith('no|')) remove('cook_logs', row.id);
+        }
+      } finally {
+        following = false;
       }
     },
     undoMoves: apply,
@@ -451,9 +458,12 @@ export function undoChanges(
         for (const column of groupsOf(table)[group]!) row[column] = before?.[column] ?? null;
       }
       const ownStep = groups.every((group) => auto.includes(group) || derived.includes(group));
-      // The app's changes of a row that was there never touch `life`, neither
+      // A cooking step can remove a row ("Not quite", answered with "Yes") or bring one back. That
+      // is taken back too, unless somebody removed or wrote the row since.
+      const moved = before && before.deleted !== after.deleted && now.deleted === after.deleted;
+      // Apart from that, the app's changes of a row that was there never touch `life`, neither
       // does taking them back: what was removed since stays removed.
-      if (before && ownStep) {
+      if (before && ownStep && !(moved && !since('life'))) {
         stamped = restore;
       } else {
         row.deleted = before ? before.deleted : true;

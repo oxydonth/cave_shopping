@@ -1868,6 +1868,69 @@ describe('two phones and one pot that both cook offline', () => {
       expect(ate(of, on, keys).every((line) => line === 'skipped false false')).toBe(true);
   });
 
+  // Who says "Not quite", who says "Yes" after seeing it, and which of the "Yes" goes back first.
+  const answers: [string[], string[]][] = [['a'], ['b'], ['a', 'b']].flatMap((not) =>
+    [['a'], ['b'], ['a', 'b'], ['b', 'a']].map((yes): [string[], string[]] => [not, yes]),
+  );
+  it('gives back by Undo exactly what was there, for every order of the answers', async () => {
+    for (const [not, yes] of answers) {
+      const at = `"Not quite" by ${not.join()}, "Yes" by ${yes.join()}`;
+      const of = await cooking(false);
+      const { a, b, id, pot, seen } = of;
+      // The day after: the card asks about the pot.
+      today = addDays(today, 1);
+      for (const on of [a, b]) await on.port.renew();
+      await settle(a, b);
+      const named = (name: string) => (name === 'a' ? a : b);
+      const all = (on: Phone) => ({
+        ...seen(on),
+        plan: planOf(on, id),
+        asks: unmarked(on.port.getSnapshot(), today).map((u) => u.batch.id),
+      });
+      const both = async (state: ReturnType<typeof all>, what: string) => {
+        await settle(a, b);
+        for (const on of [a, b]) expect(all(on), `${at}: ${what}`).toEqual(state);
+      };
+      const before = all(a);
+      expect(before.asks, at).toContain(pot);
+
+      a.online = b.online = false;
+      const nots: [Phone, Id][] = [];
+      for (const name of not) {
+        const opId = newId();
+        const skip = unmarked(named(name).port.getSnapshot(), today)
+          .find((u) => u.batch.id === pot)!
+          .past.map((meal) => ({ planId: id, meal }));
+        await named(name).port.dispatch({ opId, kind: 'cookBatch', batches: [], logs: [], skip });
+        nots.push([named(name), opId]);
+      }
+      a.online = b.online = true;
+      await settle(a, b);
+      const said = all(a);
+      expect(said, at).not.toEqual(before);
+      expect(said.asks, at).not.toContain(pot);
+
+      // Said twice over on each side: taken back, said again, taken back again.
+      for (const round of [1, 2]) {
+        a.online = b.online = false;
+        const steps: [Phone, Id][] = [];
+        for (const name of yes) steps.push([named(name), await mark(named(name), id, pot)]);
+        a.online = b.online = true;
+        await settle(a, b);
+        expect(all(a).cooked, at).toBe(true);
+        for (const [on, step] of steps) {
+          await take(on, step);
+          await settle(a, b);
+        }
+        await both(said, `"Yes" taken back, round ${round}`);
+      }
+      // And then what was said first: as if nobody had answered.
+      for (const [on, step] of nots) await take(on, step);
+      await both(before, '"Not quite" taken back too');
+      await closeServed();
+    }
+  });
+
   it('lets a pot be cooked after all, by who saw "Not quite", with everybody eating of it', async () => {
     const of = await cooking(false);
     const { a, b, id, pot } = of;
