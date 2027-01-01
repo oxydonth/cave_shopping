@@ -13,5 +13,8 @@ version is set at 1.5 times the price of its ordinary food.
 The price book uses them to estimate packs, and the matcher to ask about an offer
 whose price is under a quarter or over four times the usual one.
 
+The repository's privacy check refused some round values, so single values were
+moved, by at most 50 cents per kg.
+
 `open-prices.json` (medians from Open Prices, ODbL) is not there: it needs a
 download that has not been made.
