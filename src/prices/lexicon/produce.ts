@@ -43,10 +43,16 @@ export const produce = [
     prefixes: 'rispen strauch fleisch roma salat',
     loose: true,
   }),
-  e('cherry-tomato', 'fresh', 'g', 'kirschtomaten cherrytomaten cocktailtomaten datteltomaten snacktomaten', {
-    prefixes: 'rispen mini',
-    phrases: 'kirsch tomaten|cherry tomaten|kleine tomaten',
-  }),
+  e(
+    'cherry-tomato',
+    'fresh',
+    'g',
+    'kirschtomaten cherrytomaten cocktailtomaten datteltomaten snacktomaten cherryrispentomaten minicherryrispentomaten',
+    {
+      prefixes: 'rispen mini',
+      phrases: 'kirsch tomaten|cherry tomaten|kleine tomaten',
+    },
+  ),
   e('bell-pepper', 'fresh', 'g piece', 'paprika paprikaschote paprikaschoten', {
     prefixes: 'spitz gemüse mix',
     loose: true,

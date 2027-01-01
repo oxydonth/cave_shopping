@@ -288,7 +288,7 @@ const BY_CUT: Record<Cut, Partial<Record<Species, Id>>> = {
   mince: { beef: 'beef-mince', lamb: 'lamb-mince' },
   roulade: { beef: 'beef-roulade' },
   steak: {},
-  strips: { chicken: 'chicken-breast' },
+  strips: { chicken: 'chicken-breast', turkey: 'turkey-breast' },
   shoulder: { pork: 'pork-shoulder', lamb: 'lamb-shoulder' },
   neck: { pork: 'pork-neck' },
   shank: { lamb: 'lamb-shank' },
@@ -334,6 +334,8 @@ function meatFound(part: string[], all: string[], facts: Facts): Found | null {
   if (cut === 'steak' && animal === 'pork' && (all.some((w) => /lachs/.test(w)) || facts.hints.has('loin'))) {
     id = 'pork-loin';
   }
+  // pork steaks may be from the loin we have, or from another cut
+  if (!id && cut === 'steak' && animal === 'pork') return ask('complement', ['pork-loin']);
   if (!id) return none(suggest);
   if (!MEAT_PREFIX.test(before)) return ask('prefix', [id]);
   const other = part.filter(
@@ -430,6 +432,9 @@ function treated(ids: Id[], facts: Facts): boolean {
       (re.test(facts.full) || facts.hints.has(state)) && ids.some((id) => !EXPECTS[id]?.includes(state)),
   );
 }
+
+/** A dish and a food by the same name: rice pudding in cups is not rice. */
+const DISH_TOO = new Set(['milchreis']);
 
 // ---------------------------------------------------------------- suggestions
 
@@ -553,6 +558,7 @@ function read(o: ProductText, ctx: MatchContext, cleaned: Cleaned): Found {
   }
   if ([cleaned.text, ...words(before)].some((w) => ASK_FIRST.has(foldWord(w))))
     return ask('shared', found.ids);
+  if (o.source !== 'manual' && words(before).some((w) => DISH_TOO.has(w))) return ask('state', found.ids);
   return found;
 }
 
