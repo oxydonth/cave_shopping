@@ -18,8 +18,18 @@ import { openStore } from '../../src/sync/store.ts';
 import { context } from '../../src/ui/eating-out/meals.ts';
 import '../../src/ui/list/routes.tsx';
 import { boughtActions, cookUses } from '../../src/ui/model/inventory.ts';
-import { addDays, createPortioner, eatOut, guestShare } from '../../src/ui/model/logic.ts';
-import { newId, type Snapshot } from '../../src/ui/port.ts';
+import { affectedMeals } from '../../src/ui/model/affected.ts';
+import {
+  addDays,
+  createPortioner,
+  eatersOf,
+  eatOut,
+  guestShare,
+  mealKey,
+  notFor,
+  swapsPrint,
+} from '../../src/ui/model/logic.ts';
+import { newId, UndoRefused, type Snapshot } from '../../src/ui/port.ts';
 import type { Catalogue } from '../../src/ui/real/afterChange.ts';
 import { createRealPort, type Port } from '../../src/ui/real/port.ts';
 import { weekInput } from '../../src/ui/week/weekInput.ts';
@@ -55,12 +65,29 @@ interface Phone {
 let today: DateStr;
 let devices = 0;
 
-async function phone(s: Served, name: 'person-a' | 'person-b', catalogue?: Catalogue): Promise<Phone> {
+async function phone(
+  s: Served,
+  name: 'person-a' | 'person-b',
+  catalogue?: Catalogue,
+  /** An app from before pots had products: what it sends has no such columns. */
+  isOld = false,
+): Promise<Phone> {
   const from = networkPhone(`login of ${name}`);
   const made = { online: true, refused: [] as unknown[], sent: 0 };
   const send: Send = async (path, body) => {
     if (!made.online) throw new Error('offline');
+    // The app from before knows no such columns, in what it sends or in what it takes.
+    const forget = (carried: unknown) => {
+      for (const { table, row } of (carried as { rows?: { table: string; row: Record<string, unknown> }[] })
+        .rows ?? [])
+        if (table === 'batches') {
+          delete row.swaps;
+          delete row.swaps_for;
+        }
+    };
+    if (isOld && body) forget(body);
     const reply = await call(s, from, path, body ? { body } : {});
+    if (isOld) forget(reply.body);
     if (path === '/api/push' && reply.status === 200) {
       const sent = (body as { rows: { table: string; row: object }[] }).rows;
       made.sent += sent.length;
@@ -76,7 +103,10 @@ async function phone(s: Served, name: 'person-a' | 'person-b', catalogue?: Catal
   expect((await call(s, from, '/api/signin', { body })).body).toEqual({ result: 'ok' });
   await engine.signedIn(name);
   await engine.sync();
-  const port = createRealPort(engine as unknown as Sync, { today: () => today, catalogue });
+  // The app from before writes what people do, and works out no pot.
+  const port = isOld
+    ? (undefined as never)
+    : createRealPort(engine as unknown as Sync, { today: () => today, catalogue });
   return Object.assign(made, { port, engine });
 }
 
@@ -413,7 +443,7 @@ describe('lactose-free on two phones that did not hear of each other', () => {
 });
 
 describe('lactose-free on two phones with different food data', () => {
-  it('stops writing, and leaves Undo and cooking on both', async () => {
+  it('holds in every pot what one phone wrote, and nobody writes again', async () => {
     // One phone has the newer app, in which the dish takes no yoghurt any more.
     const dish = recipes.get('mirza-ghasemi')!;
     const items = dish.items.filter((row) => row.ingredientId !== 'yoghurt-3-5');
@@ -422,60 +452,263 @@ describe('lactose-free on two phones with different food data', () => {
     const { a, b, id } = await household(s, { ingredients, recipes: newer });
     const [first, second] = shared(planOf(a, id));
     const pot = (of: WeekPlan, potId: Id) => of.batches.find((batch) => batch.id === potId)!;
-    const dishes = async (on: Phone, recipeId: string) => {
+    const dishes = async (on: Phone, recipeId: string, pots = [first!.id, second!.id]) => {
       const plan = planOf(on, id);
-      const batches = plan.batches.map((batch) =>
-        batch.id === first!.id || batch.id === second!.id ? { ...batch, recipeId } : batch,
-      );
+      const batches = plan.batches.map((batch) => (pots.includes(batch.id) ? { ...batch, recipeId } : batch));
       const opId = newId();
       await on.port.dispatch({ opId, kind: 'savePlan', plan: { ...plan, batches }, chains: [] });
       return opId;
     };
-    /** Both have taken all, and then neither sends anything more. */
-    const quiet = async () => {
-      await settle(a, b);
+    /** Both show and hold `swaps`, and neither sends anything more. */
+    const both = async (potId: Id, swaps: object) => {
       await settle(a, b);
       const sent = a.sent + b.sent;
       await settle(a, b);
       expect(a.sent + b.sent).toBe(sent);
+      for (const on of [a, b]) {
+        expect(pot(planOf(on, id), potId).swaps ?? {}).toEqual(swaps);
+        expect(pot(storedPlan(on, id), potId).swaps ?? {}).toEqual(swaps);
+      }
     };
     await dishes(a, 'kuku-sabzi');
     await dispatch(a, { kind: 'savePerson', id: personA, patch: { lactoseFree: { fine: [] } } });
-    await quiet();
+    await settle(a, b);
 
+    // Picked on the phone whose data put yoghurt in it: the other one leaves the product there.
     const saved = await dishes(a, 'mirza-ghasemi');
     const shown = pot(planOf(a, id), first!.id).swaps!;
     expect(Object.keys(shown)).toEqual(['yoghurt-3-5']);
-    const listed = () => a.port.getSnapshot().list.map((row) => row.ingredientId);
-    expect(listed()).toContain(shown['yoghurt-3-5']);
-    await quiet();
-    expect(pot(planOf(a, id), first!.id).swaps).toEqual(shown);
-    expect(pot(planOf(b, id), first!.id).swaps).toBeUndefined();
-
-    // The other phone stored its products over the week, which can still be undone.
+    await both(first!.id, shown);
     await dispatch(a, { kind: 'undo', of: saved });
-    await quiet();
+    await both(first!.id, shown);
     for (const on of [a, b]) expect(pot(planOf(on, id), first!.id).recipeId).toBe('kuku-sabzi');
 
-    await dishes(a, 'mirza-ghasemi');
-    await quiet();
-    // Stored is what the other phone worked out; this one still shows its own.
-    expect(pot(storedPlan(a, id), first!.id).swaps ?? {}).toEqual({});
-    expect(pot(planOf(a, id), first!.id).swaps).toEqual(shown);
-    // Each cooks with what it shows: this one a day early, the other on the day.
-    for (const [on, potId, day, products] of [
-      [a, first!.id, today, shown],
-      [b, second!.id, second!.cookDate, {}],
-    ] as const) {
-      today = day;
-      await on.port.renew();
-      expect(pot(planOf(on, id), potId).swaps ?? {}).toEqual(products);
-      await cook(on, id, potId, 1500);
-      await quiet();
-      for (const other of [a, b]) {
-        expect(pot(storedPlan(other, id), potId)).toMatchObject({ cooked: true });
-        expect(pot(storedPlan(other, id), potId).swaps ?? {}).toEqual(products);
+    // Picked on the other one: by its data there is nothing to swap, and the first one says so.
+    await dishes(b, 'mirza-ghasemi', [second!.id]);
+    await both(second!.id, {});
+    const warned = (on: Phone) =>
+      affectedMeals(on.port.getSnapshot(), today, true).some((one) => one.batch.id === second!.id);
+    expect([warned(a), warned(b)]).toEqual([true, false]);
+  });
+});
+
+/** Dishes with and without food that has a lactose-free version. */
+const DISHES = [
+  'mirza-ghasemi',
+  'kuku-sabzi',
+  ...[...recipes.values()]
+    .filter(
+      (r) =>
+        !r.retired && r.items.some((row) => ingredients.get(row.ingredientId)?.labels.includes('lactose')),
+    )
+    .map((r) => r.id)
+    .slice(0, 6),
+];
+const milky = (id: Id) => {
+  const food = ingredients.get(id)!;
+  return food.labels.includes('lactose') || food.versionOf !== undefined;
+};
+
+describe('what a pot holds, over random days of two phones and an app from before', () => {
+  it('is shown, listed and stored alike, and said where it does not suit', async () => {
+    // One phone's food data has no lactose-free yoghurt.
+    const other = new Map(ingredients);
+    for (const food of ingredients.values())
+      if (food.versionOf === 'yoghurt-3-5') other.set(food.id, { ...food, retired: true });
+
+    for (let seed = 1; seed <= runs(10); seed++) {
+      const random = rng(seed);
+      const pick = <T>(all: readonly T[]): T | undefined => all[Math.floor(random() * all.length)];
+      const s = await serve();
+      const { a, b, id } = await household(s, { ingredients: other, recipes });
+      const old = await phone(s, 'person-b', undefined, true);
+      const done = new Map<Phone, Id[]>([
+        [a, []],
+        [b, []],
+      ]);
+      const pots = () => planOf(a, id).batches;
+      let last = new Map<Id, string>();
+      let hadOther = false;
+      let step = 0;
+
+      const check = async () => {
+        const at = `seed ${seed}, step ${step}`;
+        // With a third phone what one writes after a sync takes a round more to get round.
+        for (const on of [a, b, old]) {
+          on.online = true;
+          await on.engine.sync();
+          await written();
+        }
+        await settle(a, b, old);
+        const sent = a.sent + b.sent + old.sent;
+        await settle(a, b, old);
+        expect(a.sent + b.sent + old.sent, `${at}: still writing`).toBe(sent);
+
+        const held = (plan: WeekPlan) =>
+          plan.batches.map((batch) => [batch.id, batch.recipeId, batch.swaps ?? {}]).sort();
+        for (const on of [a, b]) {
+          expect(held(planOf(on, id)), `${at}: shown`).toEqual(held(storedPlan(on, id)));
+          expect(held(storedPlan(on, id)), `${at}: stored alike`).toEqual(held(storedPlan(a, id)));
+
+          const now = on.port.getSnapshot();
+          const plan = planOf(on, id);
+          const inPots = (later: boolean) =>
+            plan.batches
+              .filter((batch) => !batch.cooked && (!later || batch.cookDate > today))
+              .flatMap((batch) =>
+                recipes
+                  .get(batch.recipeId)!
+                  .items.map((row) => batch.swaps?.[row.ingredientId] ?? row.ingredientId),
+              )
+              .filter(milky);
+          const listed = now.list
+            .filter((row) => row.source === 'plan' && row.weekPlanId === id && !row.finished)
+            .flatMap((row) => (row.ingredientId && milky(row.ingredientId) ? [row.ingredientId] : []));
+          for (const food of listed) expect(inPots(false), `${at}: listed`).toContain(food);
+          if (now.people.every((person) => person.avoids.length === 0))
+            for (const food of inPots(true)) expect(listed, `${at}: to list`).toContain(food);
+
+          const affected = affectedMeals(now, today, true).map((one) => one.key);
+          for (const meal of plan.meals) {
+            const batch = meal.kind === 'batch' && plan.batches.find((one) => one.id === meal.batchId);
+            if (!batch || batch.cooked) continue;
+            const person = now.people.find((one) => one.id === meal.personId)!;
+            const not = notFor(recipes.get(batch.recipeId)!, batch.swaps, person, now.ingredients);
+            if (not.length) expect(affected, `${at}: not said`).toContain(mealKey(meal));
+            if (batch.cookDate > today)
+              expect(
+                storedPlan(on, id).batches.find((one) => one.id === batch.id)!.swapsFor,
+                `${at}: from`,
+              ).toBe(swapsPrint(batch.recipeId, eatersOf(batch, plan.meals, now.people)));
+          }
+        }
+        // A due pot is changed by nothing but its dish, a cooking or an app from before.
+        const due = new Map(
+          storedPlan(a, id)
+            .batches.filter((batch) => batch.cookDate <= today && !batch.cooked)
+            .map((batch) => [batch.id, JSON.stringify([batch.recipeId, batch.swaps])]),
+        );
+        if (!hadOther)
+          for (const batch of storedPlan(a, id).batches)
+            if (last.has(batch.id))
+              expect(JSON.stringify([batch.recipeId, batch.swaps]), `${at}: due`).toBe(last.get(batch.id));
+        last = due;
+        hadOther = false;
+      };
+
+      const dispatched = async (on: Phone, change: object) => {
+        const opId = newId();
+        await on.port.dispatch({ opId, ...change } as Parameters<Port['dispatch']>[0]);
+        done.get(on)!.push(opId);
+      };
+      const steps: [number, (on: Phone) => Promise<void>][] = [
+        [
+          4,
+          (on) =>
+            dispatched(on, {
+              kind: 'savePerson',
+              id: pick([personA, personB])!,
+              patch: { lactoseFree: random() < 0.6 ? { fine: [] } : undefined },
+            }),
+        ],
+        [
+          1,
+          (on) => {
+            const what = { ingredientId: 'yoghurt-3-5' };
+            const set = random() < 0.5 ? [{ what, when: 'always' }] : [];
+            return dispatched(on, {
+              kind: 'setAvoid',
+              personId: personA,
+              set,
+              clear: set.length ? [] : [what],
+            });
+          },
+        ],
+        [
+          3,
+          async (on) => {
+            hadOther = true;
+            const plan = planOf(on, id);
+            const pot = pick(plan.batches.filter((batch) => !batch.cooked));
+            if (!pot) return;
+            const recipeId = pick(DISHES)!;
+            const batches = plan.batches.map((batch) => {
+              if (batch !== pot) return batch;
+              const next = { ...batch, recipeId };
+              delete next.swaps;
+              return next;
+            });
+            await dispatched(on, { kind: 'savePlan', plan: { ...plan, batches }, chains: [] });
+          },
+        ],
+        [
+          3,
+          async (on) => {
+            const of = done.get(on)!.pop();
+            if (!of) return;
+            hadOther = true;
+            await dispatch(on, { kind: 'undo', of }).catch((error: unknown) => {
+              if (!(error instanceof UndoRefused)) throw error;
+            });
+          },
+        ],
+        [
+          1,
+          async (on) => {
+            const pot = pick(
+              planOf(on, id).batches.filter((batch) => !batch.cooked && batch.cookDate <= today),
+            );
+            if (!pot) return;
+            hadOther = true;
+            await cook(on, id, pot.id, 1500);
+          },
+        ],
+        [
+          2,
+          async () => {
+            hadOther = true;
+            const pot = pick(
+              old.engine
+                .snapshot()
+                .plans.find((p) => p.id === id)!
+                .batches.filter((x) => !x.cooked),
+            );
+            if (!pot) return;
+            const recipeId = pick(DISHES)!;
+            await old.engine.sync();
+            await (old.engine as unknown as Sync).edit(newId(), (tx) =>
+              tx.put('batches', pot.id, { recipeId }),
+            );
+          },
+        ],
+        [
+          3,
+          async (on) => {
+            on.online = !on.online;
+            if (on.online) await on.engine.sync();
+          },
+        ],
+        [
+          2,
+          async () => {
+            today = addDays(today, 1);
+            await a.port.renew();
+            await b.port.renew();
+          },
+        ],
+        [4, () => check()],
+      ];
+      const bag = steps.flatMap(([times, run]) => Array<typeof run>(times).fill(run));
+
+      expect(pots().length).toBeGreaterThan(3);
+      for (step = 1; step <= 40; step++) {
+        const on = random() < 0.5 ? a : b;
+        await pick(bag)!(on);
+        await written();
+        for (const one of [a, b]) if (one.online) await one.engine.sync();
       }
+      await check();
+      await closeServed();
     }
   });
 });
@@ -488,6 +721,7 @@ const CHECKED: Record<string, string> = {
   'avoids.when': 'the type',
   'batches.scale': 'solve, eatOut and buildWeek, tried below',
   'batches.swaps': '`swapsFor`, tried below',
+  'batches.swaps_for': '`swapsPrint`, tried below',
   'chains.reader': 'the type',
   'cook_logs.net_g': 'the scale reading must be above the pot',
   'exclusions.kind': 'the type',
@@ -633,6 +867,7 @@ describe('what the app writes', () => {
     for (const column of [
       'batches.scale',
       'batches.swaps',
+      'batches.swaps_for',
       'meals.share',
       'guest_meals.servings',
       'stock_lots.pack_grams',
