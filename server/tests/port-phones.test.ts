@@ -1296,7 +1296,8 @@ async function randomTap(
     await on.port.dispatch(change);
     mine.push(opId);
     if (packDate) {
-      known.packDate(line.parts[0]!.lotId, packDate, opId);
+      // Two packs with the same date are one line, and one answer counts for both.
+      for (const part of line.parts) known.packDate(part.lotId, packDate, opId);
       return { what: `pack date ${packDate}` };
     }
     if (line.kind === 'past') return { what: 'threw' };
