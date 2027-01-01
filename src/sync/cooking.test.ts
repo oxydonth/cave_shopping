@@ -81,8 +81,8 @@ describe('the record of a cooking', () => {
       cookDate: '2027-01-04',
       cooked: true,
       marked: Object.keys(cooking.meals),
-      // Planned for three servings each: the pot that was cooked does not hold that.
-      short: ['person-0|2027-01-04|dinner', 'person-1|2027-01-04|dinner', '2027-01-04|dinner'],
+      // One guest was cooked for and three are entered. The meal rows are of another dish.
+      short: ['2027-01-04|dinner'],
       invited: { '2027-01-04|dinner': 3 },
     });
     expect(shares(later)).toEqual([0.3, 0.4]);
@@ -144,6 +144,16 @@ describe('the record of a cooking', () => {
       'person-0|2027-01-04|dinner',
       'person-1|2027-01-04|dinner',
     ]);
+  });
+
+  it('does not hold what was planned of another dish against the pot that was cooked', () => {
+    const cooking = recorded(plan([0.3, 0.4]));
+    // Without knowing of the cooking, another dish of more servings each was planned for them.
+    const swapped = plan([0.4, 0.5], 0, 3);
+    swapped.batches[0] = { ...swapped.batches[0]!, recipeId: 'soup' };
+    expect(shown(swapped, cooking).batches[0]).not.toHaveProperty('short');
+    // Of the same dish that is more than they were cooked.
+    expect(shown(plan([0.4, 0.5], 0, 3), cooking).batches[0]!.short).toHaveLength(2);
   });
 
   it('says it too where the cooking itself had to cut', () => {

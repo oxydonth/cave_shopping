@@ -84,9 +84,14 @@ export function withCooking(plan: WeekPlan, batchId: Id, cooking: Cooking): Week
   const mealShare = (meal: Meal) => (known(meal) ? cooking.meals[mealKey(meal)]! : (meal.share ?? 0) * ofNew);
   const guestServings = (g: GuestMeal) => recorded(g) ?? g.servings * ofNew;
   // What the rows ask is what was planned; both counted in servings, each of its own size of pot.
-  const rowHolds = plan.batches.find((b) => b.id === batchId)!.scale * SERVINGS_AT_SCALE_1;
+  const row = plan.batches.find((b) => b.id === batchId)!;
+  const rowHolds = row.scale * SERVINGS_AT_SCALE_1;
+  // Servings of another dish, planned without knowing of the cooking, say nothing about this one:
+  // whom it was cooked for has what was planned for them.
+  const planned = (meal: Meal) =>
+    row.recipeId !== cooking.recipe && known(meal) ? mealShare(meal) * holds : (meal.share ?? 0) * rowHolds;
   const eaters = [
-    ...meals.map((m) => [mealKey(m), (m.share ?? 0) * rowHolds, mealShare(m) * holds] as const),
+    ...meals.map((m) => [mealKey(m), planned(m), mealShare(m) * holds] as const),
     ...guests.map((g) => [sittingOf(g), g.servings, guestServings(g)] as const),
   ];
   // What nobody takes, such as the part of somebody who eats out after all, can make up for it.

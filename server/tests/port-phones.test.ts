@@ -1724,6 +1724,8 @@ describe('two phones and one pot that both cook offline', () => {
   });
 
   it('keeps the dish and the products of the cooking that stands, whatever the other phone did', async () => {
+    // The ids pick the pot. With these it is one that is then swapped for a dish of more servings.
+    seededIds(1);
     const of = await cooking(false);
     const { a, b, id, pot } = of;
     a.online = b.online = false;
