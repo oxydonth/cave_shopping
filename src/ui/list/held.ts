@@ -8,9 +8,12 @@ import { usePort, useSnapshot } from '../port.ts';
 export type Held = ReadonlyMap<Id, ListItem | null>;
 const NOTHING: Held = new Map();
 
+/** Packs by what they say: the server hands them back with their names in another order. */
+export const amounts = (packs: ListItem['packs']) => JSON.stringify(packs.map((p) => [p.grams, p.count]));
+
 /** What waits is what is not a tick. */
 const look = (row: ListItem) =>
-  JSON.stringify([row.text, row.packs, row.chain, row.neededGrams, row.finished !== null]);
+  JSON.stringify([row.text, amounts(row.packs), row.chain, row.neededGrams, row.finished !== null]);
 
 export function hold(held: Held, before: readonly ListItem[], now: readonly ListItem[]): Held {
   const old = new Map(held);

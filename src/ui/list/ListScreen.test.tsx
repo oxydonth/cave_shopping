@@ -11,6 +11,7 @@ import { boughtActions } from '../model/inventory.ts';
 import { hideBar } from '../base/index.ts';
 import { newId, PortProvider } from '../port.ts';
 import { GUARD_MS } from './guard.ts';
+import { hold } from './held.ts';
 import { ListScreen } from './ListScreen.tsx';
 // The port derives the list after each change, as in the app.
 import './routes.tsx';
@@ -417,6 +418,16 @@ describe('both phones shopping at once', () => {
     await user.click(screen.getByRole('button', { name: '1 change · Show' }));
     expect(screen.getAllByRole('checkbox', { name: /Eier/ })).toHaveLength(2);
     expect(trolley()).toBeNull();
+  });
+
+  // The server keeps packs as JSON and hands them back with "count" before "grams".
+  it('takes a row as unchanged that comes back with its packs written the other way round', () => {
+    const { port } = open();
+    const row = rowOf(port, 'carrot');
+    const back = { ...row, packs: row.packs.map(({ grams, count }) => ({ count, grams })) };
+    expect(hold(new Map(), [row], [back]).size).toBe(0);
+    const more = { ...row, packs: row.packs.map(({ grams, count }) => ({ count: count + 1, grams })) };
+    expect(hold(new Map(), [row], [more]).size).toBe(1);
   });
 
   it('holds everything else back until "Show"', async () => {

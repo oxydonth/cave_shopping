@@ -35,7 +35,7 @@ import { unknownMeals } from '../model/unknown.ts';
 import { FixCards } from '../week/index.ts';
 import { SyncStatus, UnknownDishes, useStatusLine } from '../status/index.ts';
 import { AddSheet } from './AddSheet.tsx';
-import { useHeldList } from './held.ts';
+import { amounts, useHeldList } from './held.ts';
 import { plainName } from './ItemName.tsx';
 import { useTapGuard } from './guard.ts';
 import { ListRow } from './ListRow.tsx';
@@ -419,7 +419,7 @@ export function ListScreen() {
             // What is left of it is a row of its own, and may show.
             keep(restOf(opened));
             const name = plainName(opened, ingredientOf(opened));
-            const changed = JSON.stringify(packs) !== JSON.stringify(packsOf(opened));
+            const changed = amounts(packs) !== amounts(packsOf(opened));
             tick(opened, packs, changed ? t('ui.list.amountChanged', { name }) : undefined);
           }}
           onText={(text) => {
