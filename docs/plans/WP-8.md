@@ -59,6 +59,10 @@ interface LexiconEntry { id: Id; heads: string[]; prefixes: string[]; phrases?: 
   needs?: string[]; complements?: string[]; loose?: true; alsoWith?: { hint: string; ids: Id[] }[];
   state: 'fresh' | 'chilled' | 'frozen' | 'preserved' | 'dry'; sold: ('g' | 'ml' | 'piece')[]; pieceGrams?: Record<string, number> }
 ```
+### What a reader delivers
+
+`brand` apart from `title`: a brand left in the title is a neighbour of the food, so the offer is only asked about. A reader whose shop writes the brand in capitals in one line with the product uses `splitBrand` (`src/prices/brand.ts`). `pack` is `null` where the shop states no size; such an offer can price nothing.
+
 ### Matching rules
 German compounds carry their meaning at the end: "Rispentomaten" are tomatoes, "Tomatenketchup" is ketchup. So only the **end** of a word can name the ingredient, which settles most exclusions without a list. First rule that decides wins.
 
