@@ -540,6 +540,41 @@ describe('marked on the other phone first', () => {
   });
 });
 
+describe('after midnight, with the page still open', () => {
+  function running() {
+    const port = createFakePort('week');
+    const router = createMemoryRouter(routes, { initialEntries: ['/week'] });
+    const page = (day: string) => (
+      <PortProvider port={port} today={day}>
+        <RouterProvider router={router} />
+      </PortProvider>
+    );
+    const view = render(page(FAKE_TODAY));
+    const on = (day: string) => view.rerender(page(day));
+    const open = (date: string) => within(section(date)).queryAllByRole('listitem').length > 0;
+    return { user: userEvent.setup(), on, open };
+  }
+
+  it('opens the new day, and leaves the days opened by hand open', async () => {
+    const { user, on, open } = running();
+    await user.click(heading(/Friday/));
+    expect(open('2027-01-07')).toBe(false);
+    on('2027-01-07');
+    expect(open('2027-01-07')).toBe(true);
+    expect(open('2027-01-08')).toBe(true);
+  });
+
+  it('shows "This week" once the next week has begun, not before', async () => {
+    const { user, on } = running();
+    const chosen = () => screen.getByRole<HTMLInputElement>('radio', { name: 'Next week' }).checked;
+    await user.click(screen.getByRole('radio', { name: 'Next week' }));
+    on('2027-01-07');
+    expect(chosen()).toBe(true);
+    on('2027-01-10');
+    expect(chosen()).toBe(false);
+  });
+});
+
 describe('a cooked dish in its sheet', () => {
   it('says so, also when opened again, and has the way back', async () => {
     const { port, user } = open();
