@@ -25,15 +25,20 @@ const has = (repo: string, ref: string): boolean => {
 /**
  * The migrations that are no longer as main held them where this work left it, removed ones
  * included. On main itself: as main held them `before` the push, or without that as the commit
- * before does. The files count, committed or not.
+ * before does. A `before` that is not here, as after a forced push, is an error. The files count,
+ * committed or not.
  */
 function changedSinceMain(repo: string, before?: string): string[] {
   const mains = ['origin/main', 'main'].filter((ref) => has(repo, ref));
   if (mains.length === 0) throw new Error('main is not here: this check needs the whole history');
   let base = git(repo, 'merge-base', 'HEAD', ...mains);
-  if (base === git(repo, 'rev-parse', 'HEAD'))
-    // A new branch and a forced push name a commit that may not be here.
-    base = before && has(repo, `${before}^{commit}`) ? before : 'HEAD^';
+  if (base === git(repo, 'rev-parse', 'HEAD')) {
+    // All zeros: the push made the branch, so there was no commit before it.
+    const pushed = before && !/^0+$/.test(before) ? before : undefined;
+    if (pushed && !has(repo, `${pushed}^{commit}`))
+      throw new Error(`the commit before the push is not here, as after a forced push: ${pushed}`);
+    base = pushed ?? 'HEAD^';
+  }
   // Without rename detection a renamed file is a removed one. `a`: all but added ones.
   const files = git(repo, 'diff', '--name-only', '--no-renames', '--diff-filter=a', base, '--', '*.sql');
   return files.split('\n').filter((file) => /^server\/migrations\/\d{12}_[^/]+\.sql$/.test(file));
@@ -95,6 +100,8 @@ describe.skipIf(!existsSync(join(here, '.git')) && !process.env.CI)('migrations 
       expect(changedSinceMain(repo)).toEqual([]);
       expect(changedSinceMain(repo, before)).toEqual([file(0)]);
       expect(changedSinceMain(repo, '0'.repeat(40))).toEqual([]);
+      // A forced push took that commit away: nothing says what main held.
+      expect(() => changedSinceMain(repo, '1'.repeat(40))).toThrow('forced push');
     } finally {
       rmSync(repo, { recursive: true, force: true });
     }
