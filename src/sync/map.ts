@@ -225,6 +225,7 @@ const OWN_COOKING = /^by\|([^|]*)\|/;
  */
 export const notCooked = (opId: Id, meal: string): string => `no|${opId}|${meal}`;
 const NOT_COOKED = /^no\|[^|]*\|/;
+export const isNotCooked = (group: unknown): boolean => NOT_COOKED.test(String(group ?? ''));
 
 interface CookRecord {
   op: Id;

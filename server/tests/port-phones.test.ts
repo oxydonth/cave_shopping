@@ -1639,7 +1639,7 @@ describe('two phones and one pot that both cook offline', () => {
         .cookLogs.filter((log) => log.batchId === pot.id)
         .map((log) => `${log.cookedOn} ${log.netGrams}`),
     });
-    return { a, b, id, food, pot: pot.id, seen };
+    return { s, a, b, id, food, pot: pot.id, seen };
   }
 
   it.each([
@@ -1960,6 +1960,40 @@ describe('two phones and one pot that both cook offline', () => {
       await both(before, '"Not quite" taken back too');
       await closeServed();
     }
+  });
+
+  // "Yesterday as planned?" asks about all pots at once: one step both cooks and says "Not quite".
+  it.each([
+    ['who said "Not quite" takes back first', true],
+    ['who said "Yes" takes back first', false],
+  ])('gives back no "Not quite" that its author has taken back, %s', async (_, authorFirst) => {
+    const { s, a, b, id } = await cooking(false);
+    const c = await phone(s, 'person-a');
+    const phones = [a, b, c];
+    today = addDays(START, 3);
+    for (const on of phones) await on.port.renew();
+    await settle(...phones);
+    const asked = () => unmarked(a.port.getSnapshot(), today).map((u) => u.batch.id);
+    expect(asked().length).toBeGreaterThan(1);
+    const pot = asked().at(-1)!;
+    const all = (on: Phone) => ({
+      plan: planOf(on, id),
+      asks: unmarked(on.port.getSnapshot(), today).map((u) => u.batch.id),
+    });
+    const before = all(a);
+    const card = (await answer(a, (batch) => batch.id === pot))!;
+    await settle(...phones);
+    const yes: [Phone, Id][] = [
+      [b, await mark(b, id, pot)],
+      [c, await mark(c, id, pot)],
+    ];
+    await settle(...phones);
+    const takes: [Phone, Id][] = authorFirst ? [[a, card], ...yes] : [...yes, [a, card]];
+    for (const [on, step] of takes) {
+      await take(on, step);
+      await settle(...phones);
+    }
+    for (const on of phones) expect(all(on)).toEqual(before);
   });
 
   it('lets a pot be cooked after all, by who saw "Not quite", with everybody eating of it', async () => {
