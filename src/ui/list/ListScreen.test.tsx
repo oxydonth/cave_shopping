@@ -92,6 +92,15 @@ const typed = (text: string): ListItem => ({
 });
 
 describe('the list', () => {
+  it('warns about a pot that somebody must not eat, behind “Show” like other news', async () => {
+    const name = 'These dishes no longer fit';
+    const { port, user } = open();
+    await other(port, { opId: 'g', kind: 'setLabel', personId: 'person-a', label: 'gluten', on: true });
+    expect(screen.queryByRole('list', { name })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /Show/ }));
+    expect(within(screen.getByRole('list', { name })).getAllByRole('link').length).toBeGreaterThan(0);
+  });
+
   it('goes through the shop aisle by aisle, German names first', () => {
     open();
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);

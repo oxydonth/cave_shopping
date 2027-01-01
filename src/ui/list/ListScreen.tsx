@@ -11,6 +11,7 @@ import { getLang } from '../../i18n/lang.ts';
 import type { Aisle, Id, ListItem } from '../../domain/types.ts';
 import {
   Button,
+  Card,
   hideBar,
   LinkButton,
   Rows,
@@ -22,6 +23,8 @@ import {
 } from '../base/index.ts';
 import { useBar } from '../base/bar.ts';
 import { useKeepPlace } from '../base/keepPlace.ts';
+import { AffectedDishes } from '../foods/index.ts';
+import { useAffected } from '../model/affected.ts';
 import { currentPlans, packsOf, openPlans, takenAlong, toFreeze } from '../model/deriveList.ts';
 import { boughtActions } from '../model/inventory.ts';
 import { weekStartOf } from '../model/logic.ts';
@@ -79,9 +82,11 @@ export function ListScreen() {
   // tick brings along. `mine`: rows added here, and food taken less of here.
   const [seen, setSeen] = useState(() => new Set(port.getSnapshot().list.map((r) => r.id)));
   const [mine, setMine] = useState<ReadonlySet<string>>(new Set());
-  // Dishes whose food may be missing, and meals without one: news of them waits as well, as their
-  // cards stand above the rows.
+  // Dishes that somebody must not eat or whose food may be missing, and meals without one: news of
+  // them waits as well, as their cards stand above the rows.
+  const affected = useAffected();
   const cardsNow = {
+    affected,
     unknown: unknownMeals(snapshot, openPlans(snapshot, today), today),
     gaps: openPlans(snapshot, today).flatMap((plan) => gapsOf(snapshot, plan, today)),
   };
@@ -329,6 +334,11 @@ export function ListScreen() {
         </>
       }
     >
+      {cards.affected.length > 0 && (
+        <Card title={t('ui.foods.affected')}>
+          <AffectedDishes affected={cards.affected} />
+        </Card>
+      )}
       <UnknownDishes meals={cards.unknown} />
       <FixCards gaps={cards.gaps} onStart={showAll} onDone={() => setCards(null)} />
       <SlotPanels place="ListHeader" props={{ weekStart: firstPlan?.weekStart ?? thisWeek }} />
