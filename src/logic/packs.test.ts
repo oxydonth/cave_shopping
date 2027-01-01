@@ -36,7 +36,7 @@ describe('choosePacks', () => {
     expect(choosePacks(grams, sizes(...from)).map((pack) => [pack.grams, pack.count])).toEqual(expected);
   });
 
-  it('equals a full search: least grams, then fewest packs', () => {
+  it('equals a full search: least grams, then fewest packs', async () => {
     const reference = (grams: number, from: number[]) => {
       // Fewest packs for every reachable total.
       const packs = new Map([[0, 0]]);
@@ -47,7 +47,7 @@ describe('choosePacks', () => {
       }
       return null;
     };
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 1200 }),
         fc.uniqueArray(fc.integer({ min: 15, max: 600 }), { minLength: 1, maxLength: 3 }),
