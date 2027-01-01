@@ -11,6 +11,7 @@ import type {
   Label,
   ListItem,
   Lot,
+  Meal,
   Move,
   Offer,
   OfferCoverage,
@@ -29,8 +30,10 @@ import type {
   WeightEntry,
 } from '../domain/types.ts';
 import { milkRules } from '../domain/milk.ts';
+import { mealKey } from '../logic/nutrition.ts';
+import { asSkipped, withCooking, type Cooking } from './cooking.ts';
 import type { StoredRow } from './merge.ts';
-import { parseStamp } from './stamp.ts';
+import { newer, parseStamp } from './stamp.ts';
 import { columnsOf, type Row, type TableName } from './tables.ts';
 
 export interface SyncData {
@@ -211,20 +214,79 @@ function settings(tables: StoredTables): Settings {
 }
 
 /**
- * Each cooking also writes its logs as rows of its own, never shared: two phones that cook one
- * pot offline write the same pot and the same logs, so an Undo of one takes both back. The pot
- * is cooked as long as one of these rows stands.
+ * Each cooking writes rows of its own, never shared: its record. Two phones that cook one pot
+ * offline leave two, and an Undo takes back only its own. The pot is cooked while one stands.
  */
 export const ownCooking = (opId: Id, group: string | null): string => `by|${opId}|${group ?? ''}`;
-const OWN_COOKING = /^by\|[^|]*\|/;
+const OWN_COOKING = /^by\|([^|]*)\|/;
 
+interface CookRecord {
+  op: Id;
+  rows: Row<'cook_logs'>[];
+  cooking: Cooking | null;
+  weighed: boolean;
+  /** When it was written. */
+  at: string;
+}
+
+interface Records {
+  /** Every step that cooked the pot, taken back or not. */
+  ops: Set<Id>;
+  /** The one the pot is shown from: a weighed one before an unweighed one, then the latest. */
+  standing?: CookRecord;
+  /** When the oldest that stands was written. */
+  since?: string;
+}
+
+/** By batch; a pot without an entry has no record and never had one. */
+function recordsOf(tables: StoredTables): Map<Id, Records> {
+  const found = new Map<Id, Records>();
+  const standing = new Map<string, { batchId: Id; record: CookRecord }>();
+  for (const stored of tables.get('cook_logs')?.values() ?? []) {
+    const row = columns('cook_logs', stored);
+    const op = OWN_COOKING.exec(row.group ?? '')?.[1];
+    if (!op) continue;
+    const of = found.get(row.batchId) ?? { ops: new Set<Id>() };
+    found.set(row.batchId, of);
+    of.ops.add(op);
+    if (stored.deleted) continue;
+    const key = `${row.batchId}|${op}`;
+    const record = standing.get(key)?.record ?? { op, rows: [], cooking: null, weighed: false, at: '' };
+    standing.set(key, { batchId: row.batchId, record });
+    record.rows.push(row);
+    record.cooking ??= row.cooking;
+    record.weighed ||= row.netG !== null;
+    if (newer(stored.stamps.log, record.at)) record.at = stored.stamps.log!;
+  }
+  const beats = (a: CookRecord, b: CookRecord) => (a.weighed === b.weighed ? newer(a.at, b.at) : a.weighed);
+  for (const { batchId, record } of standing.values()) {
+    const of = found.get(batchId)!;
+    if (!of.standing || beats(record, of.standing)) of.standing = record;
+    if (of.since === undefined || newer(of.since, record.at)) of.since = record.at;
+  }
+  return found;
+}
+
+/**
+ * The weights of the standing record, and over them what was weighed into the shared rows after
+ * the oldest record that stands. A pot without any record has its shared rows only.
+ */
 function cookLogs(tables: StoredTables): CookLog[] {
-  const rows = live(tables, 'cook_logs');
-  const own = (group: string | null) => group !== null && OWN_COOKING.test(group);
-  const found = rows.filter((l) => !own(l.group));
-  for (const row of rows.filter((l) => own(l.group))) {
-    const group = row.group!.replace(OWN_COOKING, '') || null;
-    if (!found.some((l) => l.batchId === row.batchId && l.group === group)) found.push({ ...row, group });
+  const records = recordsOf(tables);
+  const shared = live(tables, 'cook_logs').filter((l) => !OWN_COOKING.test(l.group ?? ''));
+  const found = shared.filter((l) => !records.has(l.batchId));
+  for (const [batchId, { standing, since }] of records) {
+    if (!standing) continue;
+    const weights = new Map(
+      standing.rows.map((row) => {
+        const group = row.group!.replace(OWN_COOKING, '') || null;
+        return [group, { ...row, group }];
+      }),
+    );
+    for (const row of shared.filter((l) => l.batchId === batchId && l.netG !== null)) {
+      if (newer(tables.get('cook_logs')!.get(row.id)!.stamps.log, since)) weights.set(row.group, row);
+    }
+    found.push(...weights.values());
   }
   return found.map(({ batchId, group, cookedOn, netG, potId }) => ({
     batchId,
@@ -239,8 +301,8 @@ function plans(tables: StoredTables): WeekPlan[] {
   const batches = live(tables, 'batches');
   const meals = live(tables, 'meals');
   const guests = live(tables, 'guest_meals');
-  const own = live(tables, 'cook_logs').filter((l) => l.group !== null && OWN_COOKING.test(l.group));
-  const cooked = new Set(own.map((l) => l.batchId));
+  const records = recordsOf(tables);
+  const skipped = new Set([...records.values()].flatMap((of) => of.standing?.cooking?.skipped ?? []));
   return live(tables, 'week_plans')
     .map((plan) => ({
       id: plan.id,
@@ -253,7 +315,8 @@ function plans(tables: StoredTables): WeekPlan[] {
           recipeId: b.recipeId,
           scale: b.scale,
           cookDate: b.cookDate,
-          ...(b.cookedOn || cooked.has(b.id) ? { cooked: true } : {}),
+          // `cookedOn` alone says it of a pot that an older app cooked.
+          ...((records.has(b.id) ? records.get(b.id)!.standing : b.cookedOn) ? { cooked: true } : {}),
           ...(b.swaps && Object.keys(b.swaps).length > 0 ? { swaps: b.swaps } : {}),
           ...(b.swapsFor ? { swapsFor: b.swapsFor } : {}),
         })),
@@ -275,6 +338,17 @@ function plans(tables: StoredTables): WeekPlan[] {
         .filter((g) => g.planId === plan.id)
         .map((g) => ({ date: g.date, slot: g.slot, batchId: g.batchId, servings: g.servings })),
     }))
+    .map((plan) => {
+      const left = (m: Meal) => skipped.has(`${plan.id}|${mealKey(m)}`);
+      const meals = plan.meals.map((m) => (left(m) ? asSkipped(m) : m));
+      return plan.batches.reduce<WeekPlan>(
+        (shown, { id }) => {
+          const cooking = records.get(id)?.standing?.cooking;
+          return cooking ? withCooking(shown, id, cooking) : shown;
+        },
+        { ...plan, meals },
+      );
+    })
     .sort((a, b) => (a.weekStart < b.weekStart ? -1 : a.weekStart > b.weekStart ? 1 : byId(a, b)));
 }
 
@@ -292,7 +366,15 @@ function planInfo(tables: StoredTables): SyncData['planInfo'] {
 }
 
 function moves(tables: StoredTables): Move[] {
-  return [...(tables.get('stock_moves')?.values() ?? [])].sort(byId).map((row) => {
+  const records = recordsOf(tables);
+  // Of a pot only the food of the standing record counts, also where two phones cooked it. Where
+  // none stands, a use of one that was taken back does not count either.
+  const rows = [...(tables.get('stock_moves')?.values() ?? [])].filter((row) => {
+    const { kind, ref, op } = columns('stock_moves', row);
+    const of = kind === 'use' ? records.get(ref) : undefined;
+    return !of || (of.standing ? of.standing.op === op : !of.ops.has(op));
+  });
+  return rows.sort(byId).map((row) => {
     const m = columns('stock_moves', row);
     const text = row.stamps.amount ?? row.stamps.life ?? '';
     const stamp = parseStamp(text);
@@ -502,7 +584,7 @@ export const SYNC_FIELDS: { [K in keyof SyncData]: Field<K> } = {
         useByFor: l.useByFor,
       })),
   },
-  moves: { from: ['stock_moves'], build: moves },
+  moves: { from: ['stock_moves', 'cook_logs'], build: moves },
   householdItems: {
     from: ['household_items'],
     build: (tables) =>

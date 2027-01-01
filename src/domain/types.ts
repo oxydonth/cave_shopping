@@ -103,6 +103,8 @@ export interface Batch {
   swaps?: Swaps;
   // What the swaps were worked out from, a fingerprint (lactose-free.md, "The rule")
   swapsFor?: string;
+  // The meals (`mealKey`) whose share the record of the cooking gives. It is kept like `scale`
+  marked?: readonly string[];
 } // recipeId, cooked and swaps merge together, cooked wins
 /** Foods, by the recipe's ids, whose version would be new in a pot due today or earlier: "Which did you use?" */
 export interface Ask {

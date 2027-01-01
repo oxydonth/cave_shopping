@@ -295,7 +295,8 @@ function checkGuests(plan: WeekPlan, known: ReadonlyMap<Id, Known>): Problem[] {
     if (!eats) problems.push({ code: 'guestsAlone', severity: 'warning', date, slot });
     else if (!plan.batches.some((batch) => batch.id === batchId))
       problems.push({ code: 'unknownId', severity: 'error', date, slot, batchId });
-    else if (!isGuests(servings)) problems.push({ code: 'badInput', severity: 'error', date, slot, batchId });
+    else if (!isGuests(servings) && !(servings === 0 && known.get(batchId)?.batch.marked))
+      problems.push({ code: 'badInput', severity: 'error', date, slot, batchId });
     else if (known.has(batchId)) {
       const { batch, recipe, meals } = known.get(batchId)!;
       // They eat with the household, so from a pot that is on the table then.
@@ -357,10 +358,17 @@ function checkBatch(
   for (const meal of meals) sum += meal.share ?? NaN;
   one.rest = sum < 1 ? 1 - sum : 0;
   const bad = meals.some((meal) => !((meal.share ?? NaN) >= 0));
-  const allFixed = fixed.batch(batch) && meals.length > 0 && meals.every(fixed.meal);
+  // Given by the mark of the pot: it stays, like what is past.
+  const isGiven = (meal: Meal) => fixed.meal(meal) || !!batch.marked?.includes(mealKey(meal));
+  const allFixed = fixed.batch(batch) && meals.length > 0 && meals.every(isGiven);
+  // Somebody eats of a marked pot and gets nothing: it was handed out.
+  const nothing =
+    !!batch.marked &&
+    (meals.some((meal) => meal.share === 0) ||
+      plan.guests.some((guest) => guest.batchId === batch.id && guest.servings === 0));
   // What is left of an amount that was fixed before is a fact.
   const tooLittle = !fixed.batch(batch) && sum < 1 - UNASSIGNED_MAX - EPSILON;
-  if (bad || sum > 1 + EPSILON || tooLittle)
+  if (bad || sum > 1 + EPSILON || tooLittle || nothing)
     problems.push({
       code: 'sharesWrong',
       severity: allFixed ? 'warning' : 'error',
@@ -371,7 +379,7 @@ function checkBatch(
 
   for (const meal of meals) {
     const at = { personId: meal.personId, date: meal.date, slot: meal.slot, ...about };
-    const severity = fixed.batch(batch) && fixed.meal(meal) ? 'warning' : 'error';
+    const severity = fixed.batch(batch) && isGiven(meal) ? 'warning' : 'error';
     const days = daysBetween(batch.cookDate, meal.date);
     if (days < 0) problems.push({ code: 'beforeCooking', severity, ...at });
     else if (days > recipe.leftovers.days)

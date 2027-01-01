@@ -114,7 +114,24 @@ const rows: Sampled = {
     row: { planId: ids.plan, date: '2027-01-04', slot: 'dinner', batchId: ids.batch, servings: 1 },
   },
   cook_logs: {
-    row: { batchId: ids.batch, group: null, cookedOn: '2027-01-04', netG: 1200, potId: ids.pot },
+    row: {
+      batchId: ids.batch,
+      group: null,
+      cookedOn: '2027-01-04',
+      netG: 1200,
+      potId: ids.pot,
+      cooking: {
+        recipe: 'lentil-stew',
+        date: '2027-01-04',
+        scale: 1.5,
+        swaps: null,
+        swapsFor: null,
+        meals: { 'somebody|2027-01-04|dinner': 0.5 },
+        without: {},
+        guests: { '2027-01-04|dinner': 2 },
+        skipped: [],
+      },
+    },
   },
   list_items: {
     id: ids.item,

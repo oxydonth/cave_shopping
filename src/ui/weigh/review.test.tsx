@@ -203,11 +203,11 @@ describe('plates', () => {
   it('shrinks every plate when more is planned than the pot holds', async () => {
     const port = createFakePort();
     // Cooked already: of a pot still to cook, more would be cooked instead.
+    // By an app from before records of cooking: such a pot is shown from its rows.
     await port.remote({
       opId: 'cooked',
-      kind: 'cookBatch',
-      batches: [{ batchId: BATCH, uses: [] }],
-      logs: [{ batchId: BATCH, group: '', cookedOn: FAKE_TODAY, netGrams: null, potId: null }],
+      kind: 'rows',
+      puts: [{ table: 'batches', id: BATCH, patch: { cookedOn: FAKE_TODAY } }],
     });
     // Both phones added guests: twice the pot is asked for.
     await guests(port, 1, [0.55, 0.45]);

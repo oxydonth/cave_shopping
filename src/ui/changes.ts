@@ -1,6 +1,6 @@
 // What a `Change` does to the store of WP5: the port runs it on whatever `Sync` it is given.
 import type { Batch, DateStr, Id, Label, Meal, WeekPlan, Write } from '../domain/types.ts';
-import { ownCooking, rowId, type Sync, type TableName, type Tx } from '../sync/index.ts';
+import { cookingOf, ownCooking, rowId, type Sync, type TableName, type Tx } from '../sync/index.ts';
 import type { SyncData } from './contract.ts';
 import type { Catalogue } from './real/afterChange.ts';
 import { toWrites } from './model/inventory.ts';
@@ -248,6 +248,15 @@ function edit(
       for (const pot of shown) savePot(tx, data, pot);
       const plans = data.plans;
       const done = new Set(plans.flatMap((p) => p.batches).flatMap((b) => (b.cooked ? [b.id] : [])));
+      // Before the pots: who did not eat of one has no part of it.
+      const skip = new Set(change.skip?.map(({ planId, meal }) => `${planId}|${meal}`));
+      for (const plan of plans) {
+        for (const { personId, date, slot } of plan.meals) {
+          if (!skip.has(`${plan.id}|${personId}|${date}|${slot}`)) continue;
+          const patch = { kind: 'skipped' as const, batchId: null, share: null, without: null };
+          tx.put('meals', { planId: plan.id, personId, date, slot }, patch);
+        }
+      }
       for (const { batchId, uses } of change.batches) {
         // Once only, also if asked twice.
         if (done.has(batchId)) continue;
@@ -265,21 +274,15 @@ function edit(
         );
         if ('refused' in writes) throw new Error(writes.refused);
         const logs = change.logs.filter((l) => l.batchId === batchId);
-        // This phone's own record of the cooking, beside what both phones write alike.
+        // All that belongs to this cooking: from now on the pot is shown from its record.
+        const plan = tx.view().plans.find((p) => p.batches.some((b) => b.id === batchId));
+        const cooking = plan ? cookingOf(plan, batchId, [...skip]) : null;
         const own = logs.map(({ group, cookedOn, netGrams, potId }): Write => {
           const row = { batchId, group: ownCooking(change.opId, group) };
-          const patch = { ...row, cookedOn, netG: netGrams, potId };
+          const patch = { ...row, cookedOn, netG: netGrams, potId, cooking };
           return { table: 'cook_logs', id: rowId('cook_logs', row), patch };
         });
         tx.cookBatch(batchId, logs, [...writes, ...own]);
-      }
-      const skip = new Set(change.skip?.map(({ planId, meal }) => `${planId}|${meal}`));
-      for (const plan of plans) {
-        for (const { personId, date, slot } of plan.meals) {
-          if (!skip.has(`${plan.id}|${personId}|${date}|${slot}`)) continue;
-          const patch = { kind: 'skipped' as const, batchId: null, share: null, without: null };
-          tx.put('meals', { planId: plan.id, personId, date, slot }, patch);
-        }
       }
       return;
     }

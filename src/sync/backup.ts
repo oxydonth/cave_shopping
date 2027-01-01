@@ -10,6 +10,14 @@ import { TABLE_NAMES, TABLES, type TableName } from './tables.ts';
  */
 const INTERNAL = new Set(['stamps', 'householdId', 'seq', 'updatedAt', 'swapsFor']);
 
+/** A row without `INTERNAL`, also inside the record of a cooking. */
+function visible(row: object): Record<string, unknown> {
+  const kept = Object.entries(row).filter(([column]) => !INTERNAL.has(column));
+  return Object.fromEntries(
+    kept.map(([column, value]) => [column, column === 'cooking' && value ? visible(value) : value]),
+  );
+}
+
 export type ExportKind = 'household' | 'weight';
 
 function chosen(table: TableName, kind: ExportKind): boolean {
@@ -23,7 +31,7 @@ export function buildExport(tables: StoredTables, kind: ExportKind, me: Id | nul
     let rows = [...(tables.get(table)?.values() ?? [])];
     if (kind === 'weight') rows = rows.filter((row) => me !== null && row.personId === me);
     out[table] = rows
-      .map((row) => Object.fromEntries(Object.entries(row).filter(([column]) => !INTERNAL.has(column))))
+      .map(visible)
       .map((row) => row as { id: string })
       .sort((a, b) => (a.id < b.id ? -1 : 1));
   }

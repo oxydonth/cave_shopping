@@ -31,6 +31,7 @@ import {
   edibleGramsPerPiece,
   getIngredient,
   isScale,
+  mealKey,
   outKcal,
   rowIsLeftOut,
   wholePieces,
@@ -621,6 +622,10 @@ export function createPortioner(
       }
     }
 
+    /** A portion that stays: fixed by the change, or given by the mark of its pot. */
+    const isGiven = ({ meal, pot }: Portion) =>
+      fixed.meal(meal) || !!pot.batch.marked?.includes(mealKey(meal));
+
     const all = [...pots.values()].filter((pot) => pot.portions.length > 0);
     for (const pot of all) {
       if (!pot.isFixed) {
@@ -631,7 +636,7 @@ export function createPortioner(
       pot.total = whole.kcal;
       pot.rest = whole.kcal * withoutGuests(pot, pot.scale);
       for (const one of pot.portions) {
-        if (!fixed.meal(one.meal)) continue;
+        if (!isGiven(one)) continue;
         one.isSet = true;
         one.kcal = one.factor > 0 ? ((one.meal.share ?? 0) * whole.kcal) / one.factor : 0;
         pot.rest -= (one.meal.share ?? 0) * whole.kcal;
@@ -666,7 +671,7 @@ export function createPortioner(
     for (const pot of free) {
       if (pot.isFixed) {
         for (const one of pot.portions)
-          if (!fixed.meal(one.meal)) one.meal.share = pot.total > 0 ? (one.kcal * one.factor) / pot.total : 0;
+          if (!isGiven(one)) one.meal.share = pot.total > 0 ? (one.kcal * one.factor) / pot.total : 0;
         continue;
       }
       if (pot.recipe.pieceRows.length === 0)

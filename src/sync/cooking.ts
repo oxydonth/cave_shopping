@@ -1,0 +1,104 @@
+// The record of one cooking of a pot: all that belongs to it (WP-6.md, "Pots marked as cooked").
+// It is written once, on the cooking's own rows, and the pot is shown from it.
+import type { Batch, DateStr, GuestMeal, Id, Meal, Swaps, WeekPlan } from '../domain/types.ts';
+import { SERVINGS_AT_SCALE_1 } from '../logic/limits.ts';
+import { guestShare, mealKey } from '../logic/nutrition.ts';
+
+export interface Cooking {
+  recipe: Id;
+  /** The day of the pot in the plan. */
+  date: DateStr;
+  scale: number;
+  swaps: Swaps | null;
+  swapsFor: string | null;
+  /** Share of the pot by `mealKey`. */
+  meals: Record<string, number>;
+  /** What a meal of `meals` left off its plate, where it left off something. */
+  without: Record<string, Id[]>;
+  /** Number of guests by `date|slot`. */
+  guests: Record<string, number>;
+  /** Meals (`planId|mealKey`) that the same step said were not eaten. */
+  skipped: string[];
+}
+
+const sittingOf = ({ date, slot }: Pick<GuestMeal, 'date' | 'slot'>) => `${date}|${slot}`;
+const sum = (values: number[]) => values.reduce((all, one) => all + one, 0);
+/** By how much each must shrink so that together they are not more than `left`. */
+const fit = (asked: number, left: number) => (asked > left + 1e-9 ? left / asked : 1);
+
+const eatersOf = (plan: WeekPlan, batchId: Id) => ({
+  meals: plan.meals.filter((m) => m.kind === 'batch' && m.batchId === batchId),
+  guests: plan.guests.filter((g) => g.batchId === batchId),
+});
+
+/** The pot as the plan shows it, handing out no more than it holds: guests first. */
+export function cookingOf(plan: WeekPlan, batchId: Id, skipped: string[] = []): Cooking | null {
+  const batch = plan.batches.find((b) => b.id === batchId);
+  if (!batch || !(batch.scale > 0)) return null;
+  const { meals, guests } = eatersOf(plan, batchId);
+  const forGuests = sum(guests.map((g) => guestShare(g, batch.scale)));
+  const ofGuests = fit(forGuests, 1);
+  const ofUs = fit(sum(meals.map((m) => m.share ?? 0)), Math.max(0, 1 - forGuests));
+  return {
+    recipe: batch.recipeId,
+    date: batch.cookDate,
+    scale: batch.scale,
+    swaps: batch.swaps ?? null,
+    swapsFor: batch.swapsFor ?? null,
+    meals: Object.fromEntries(meals.map((m) => [mealKey(m), (m.share ?? 0) * ofUs])),
+    without: Object.fromEntries(meals.flatMap((m) => (m.without?.length ? [[mealKey(m), m.without]] : []))),
+    guests: Object.fromEntries(guests.map((g) => [sittingOf(g), g.servings * ofGuests])),
+    skipped,
+  };
+}
+
+/** A meal that a cooking said was not eaten. */
+export function asSkipped(meal: Meal): Meal {
+  const skipped: Meal = { ...meal, kind: 'skipped' };
+  delete skipped.batchId;
+  delete skipped.share;
+  delete skipped.without;
+  return skipped;
+}
+
+/**
+ * The plan with this pot as it was cooked. The meal row says who eats, the record how much. Who the
+ * record does not know gets what is left, at most what the row asks.
+ */
+export function withCooking(plan: WeekPlan, batchId: Id, cooking: Cooking): WeekPlan {
+  const { meals, guests } = eatersOf(plan, batchId);
+  const holds = cooking.scale * SERVINGS_AT_SCALE_1; // in servings
+  const known = (meal: Meal) => mealKey(meal) in cooking.meals;
+  const taken =
+    sum(meals.map((m) => cooking.meals[mealKey(m)] ?? 0)) +
+    sum(guests.map((g) => cooking.guests[sittingOf(g)] ?? 0)) / holds;
+  const asked =
+    sum(meals.map((m) => (known(m) ? 0 : (m.share ?? 0)))) +
+    sum(guests.map((g) => (sittingOf(g) in cooking.guests ? 0 : g.servings))) / holds;
+  const ofNew = fit(asked, Math.max(0, 1 - taken));
+  return {
+    ...plan,
+    batches: plan.batches.map((batch) => {
+      if (batch.id !== batchId) return batch;
+      const { recipe: recipeId, date: cookDate, scale, swaps, swapsFor } = cooking;
+      const marked = Object.keys(cooking.meals);
+      const cooked: Batch = { ...batch, recipeId, cookDate, scale, cooked: true, marked };
+      delete cooked.swaps;
+      delete cooked.swapsFor;
+      return { ...cooked, ...(swaps && { swaps }), ...(swapsFor && { swapsFor }) };
+    }),
+    meals: plan.meals.map((meal) => {
+      if (meal.kind !== 'batch' || meal.batchId !== batchId) return meal;
+      if (!known(meal)) return { ...meal, share: (meal.share ?? 0) * ofNew };
+      const recorded: Meal = { ...meal, share: cooking.meals[mealKey(meal)]! };
+      delete recorded.without;
+      const without = cooking.without[mealKey(meal)];
+      return without ? { ...recorded, without } : recorded;
+    }),
+    guests: plan.guests.map((guest) =>
+      guest.batchId === batchId
+        ? { ...guest, servings: cooking.guests[sittingOf(guest)] ?? guest.servings * ofNew }
+        : guest,
+    ),
+  };
+}

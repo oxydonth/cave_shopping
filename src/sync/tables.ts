@@ -21,6 +21,7 @@ import type {
   TripPrediction,
 } from '../domain/types.ts';
 import type { MilkAnswer } from '../domain/milk.ts';
+import type { Cooking } from './cooking.ts';
 import type { SyncData } from './map.ts';
 
 type PackCount = { grams: number; count: number }[];
@@ -95,7 +96,14 @@ export interface Rows {
     kcalAssumed: number | null;
   };
   guest_meals: { planId: Id; date: DateStr; slot: Slot; batchId: Id; servings: number };
-  cook_logs: { batchId: Id; group: string | null; cookedOn: DateStr; netG: number | null; potId: Id | null };
+  cook_logs: {
+    batchId: Id;
+    group: string | null;
+    cookedOn: DateStr;
+    netG: number | null;
+    potId: Id | null;
+    cooking: Cooking | null;
+  };
   list_items: {
     planId: Id | null;
     source: 'plan' | 'manual';
@@ -414,7 +422,10 @@ export const TABLES: { [T in TableName]: TableDef<T> } = {
     'slot',
     'batchId',
   ]),
-  cook_logs: table(34, ['batchId', 'group'], { log: ['cookedOn', 'netG', 'potId'] }, ['batchId', 'group']),
+  cook_logs: table(34, ['batchId', 'group'], { log: ['cookedOn', 'netG', 'potId', 'cooking'] }, [
+    'batchId',
+    'group',
+  ]),
   list_items: table(
     35,
     ['planId', 'source', 'list', 'part'],

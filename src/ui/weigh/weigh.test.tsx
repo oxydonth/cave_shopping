@@ -146,11 +146,11 @@ describe('weighing', () => {
     const port = createFakePort();
     await withGuests(port);
     // Cooked already: of a pot still to cook, more would be cooked for the guests.
+    // By an app from before records of cooking: such a pot is shown from its rows.
     await port.remote({
       opId: 'cooked',
-      kind: 'cookBatch',
-      batches: [{ batchId: BATCH, uses: [] }],
-      logs: [{ batchId: BATCH, group: '', cookedOn: FAKE_TODAY, netGrams: null, potId: null }],
+      kind: 'rows',
+      puts: [{ table: 'batches', id: BATCH, patch: { cookedOn: FAKE_TODAY } }],
     });
     show(port);
     expect(text()).toContain('+ Berberitzen –, without');

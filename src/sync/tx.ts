@@ -38,6 +38,7 @@ export interface Tx {
   saveWeek(plan: WeekPlan, chains: string[]): void;
   choosePlan(planId: Id): void;
   finishShopping(items: { id: Id; chain: string | null; trip: number }[], on: DateStr, writes: Write[]): void;
+  /** Undo of a step that cooks is never refused: what somebody changed since stays. */
   cookBatch(batchId: Id, logs: CookLog[], writes: Write[]): void;
   undoMoves(writes: Write[]): void;
 }
@@ -90,6 +91,7 @@ export function runEdit(store: RowReader, clock: Clock, fn: (tx: Tx) => void): C
   const changes = new Map<string, Change>();
   let automatic = false;
   let following = false;
+  let cooking = false;
   let time: number | null = null;
   // One time for the whole edit.
   const now = () => (time ??= clock.tick());
@@ -347,11 +349,14 @@ export function runEdit(store: RowReader, clock: Clock, fn: (tx: Tx) => void): C
         );
       }
       apply(writes);
+      cooking = true;
     },
     undoMoves: apply,
   };
   fn(tx);
-  return [...changes.values()];
+  const made = [...changes.values()];
+  // As worked out: Undo puts back what is as the step left it, and leaves the rest.
+  return cooking ? made.map((change) => ({ ...change, derived: change.groups })) : made;
 }
 
 /**
@@ -387,7 +392,7 @@ export function undoChanges(
     // What only the app worked out is no reason to refuse: it stays as it is now.
     if (changed.some((group) => !derived.includes(group))) return null;
     // A later edit of another group also restamps `life`: only its value counts.
-    if (groups.includes('life') && now.deleted !== after.deleted) return null;
+    if (groups.includes('life') && !derived.includes('life') && now.deleted !== after.deleted) return null;
 
     const row: StoredRow = { ...now, stamps: { ...now.stamps } };
     let stamped: string[];
