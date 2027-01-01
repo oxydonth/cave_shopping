@@ -1,0 +1,25 @@
+import { entry as e } from './entry.ts';
+
+export const speciality = [
+  e('saffron', 'dry', 'g', 'safran safranfäden'),
+  e('dried-lime', 'dry', 'g piece', 'trockenlimetten', { phrases: 'limu amani|getrocknete limetten' }),
+  e('barberries', 'dry', 'g', 'berberitzen'),
+  e('sumac', 'dry', 'g', 'sumach sumak'),
+  e('pomegranate-molasses', 'preserved', 'ml g', 'granatapfelsirup granatapfelmelasse'),
+  e('verjuice', 'preserved', 'ml g', 'verjus agrest'),
+  e('rose-water', 'preserved', 'ml g', 'rosenwasser'),
+  e('golpar', 'dry', 'g', 'golpar'),
+  e('advieh', 'dry', 'g', 'advieh'),
+  e('cardamom', 'dry', 'g', 'kardamom'),
+  e('dried-mint', 'dry', 'g', 'trockenminze', { phrases: 'getrocknete minze|minze getrocknet' }),
+  e('dried-fenugreek-leaf', 'dry', 'g', 'bockshornkleeblätter bockshornklee'),
+  e('dried-dill', 'dry', 'g', 'dillspitzen', { phrases: 'getrockneter dill|dill getrocknet' }),
+  e('ghormeh-herbs-dry', 'dry', 'g', 'ghormehsabzi', { phrases: 'ghormeh sabzi' }),
+  e('kashk', 'preserved', 'ml g', 'kaschk kashk'),
+  e('reshteh', 'dry', 'g', 'reschteh reshteh'),
+  e('pistachio-slivers', 'dry', 'g', 'pistazienstifte', { phrases: 'gehackte pistazien' }),
+  e('almond-slivers', 'dry', 'g', 'mandelstifte mandelstäbchen'),
+  e('orange-peel-slivers', 'dry', 'g', 'orangenschalenstreifen'),
+  e('broad-beans-dry', 'dry', 'g', 'saubohnen', { needs: 'getrocknet', phrases: 'dicke bohnen' }),
+  e('tamarind-paste', 'preserved', 'g ml', 'tamarindenpaste tamarinde'),
+];
