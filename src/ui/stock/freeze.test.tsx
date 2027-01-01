@@ -774,7 +774,14 @@ describe('a date typed from a pack', () => {
       await act(async () => tapYes());
       paint();
       paint();
-      time += TAP_MS - 1;
+      // A busy phone gets to a tap late: it counts from when it was made.
+      const drawn = time;
+      time += 10 * TAP_MS;
+      const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+      Object.defineProperty(click, 'timeStamp', { value: drawn + TAP_MS - 1 });
+      await act(async () => void fireEvent(screen.getByRole('button', { name: 'Yes, save it' }), click));
+      expect(mince(under).useBy).toBe(WEEK);
+      time = drawn + TAP_MS - 1;
       await act(async () => tapYes());
       expect(mince(under).useBy).toBe(WEEK);
       time += 1;
