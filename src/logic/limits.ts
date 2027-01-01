@@ -67,8 +67,8 @@ export const THAWED_DAYS = 2;
  * that reaches it counts.
  */
 export const PACK_DATE_DAYS = [
-  { closed: 1, ask: 10, refuse: 45 }, // mince and fresh fish
-  { closed: 2, ask: 12, refuse: 45 }, // poultry
+  { closed: 1, ask: 10, refuse: 24 }, // mince and fresh fish: from 25 days on never
+  { closed: 2, ask: 12, refuse: 24 }, // poultry: the same
   { closed: 3, ask: 21, refuse: 90 }, // red meat in one piece: a vacuum pack keeps for weeks
   { closed: Infinity, ask: 28, refuse: 120 }, // cured, not smoked
 ] as const;
