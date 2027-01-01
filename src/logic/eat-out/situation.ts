@@ -3,6 +3,7 @@ import type { Batch, DateStr, GuestMeal, Id, Meal, Slot, WeekInput, WeekPlan } f
 import { isKnown, isUsual } from '../fixed.ts';
 import { SLOTS } from '../limits.ts';
 import { guestShare, isAmount, mealKey, nutrition } from '../nutrition.ts';
+import { potOf } from '../pot.ts';
 
 /** `SLOTS` has the order of a day. */
 const orderOf = (slot: Slot): number => SLOTS.indexOf(slot);
@@ -91,7 +92,7 @@ export function look(plan: WeekPlan, out: MealOut, input: WeekInput, excluded: r
   );
 
   const unknown = new Set(
-    batches.filter((batch) => !isKnown({ recipes, ingredients }, batch.recipeId)).map((batch) => batch.id),
+    batches.filter((batch) => !isKnown({ recipes, ingredients }, batch)).map((batch) => batch.id),
   );
   /** Of an unknown dish that somebody no longer eats less is cooked, and the others get as much as before. */
   for (const batch of batches) {
@@ -111,10 +112,10 @@ export function look(plan: WeekPlan, out: MealOut, input: WeekInput, excluded: r
   let main: Batch | null = null;
   let most = 0;
   for (const batch of batches) {
-    if (!isKnown({ recipes, ingredients }, batch.recipeId)) continue;
+    if (!isKnown({ recipes, ingredients }, batch)) continue;
     const share = lost.reduce((sum, meal) => sum + (meal.batchId === batch.id ? (meal.share ?? 0) : 0), 0);
     if (share === 0) continue;
-    const { kcal } = nutrition(recipes.get(batch.recipeId)!, batch.scale, ingredients);
+    const { kcal } = nutrition(potOf(recipes, batch)!, batch.scale, ingredients);
     if (main && kcal * share <= most) continue;
     main = batch;
     most = kcal * share;

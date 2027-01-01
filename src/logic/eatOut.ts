@@ -10,6 +10,7 @@ import { batchItems, guestShare, mealKey, rowIsLeftOut } from './nutrition.ts';
 import { freezerSpace, isFrozenGoods } from './place.ts';
 import { createPortioner } from './portions.ts';
 import { allocate, type Allocation } from './stock.ts';
+import { isDue, withSwaps } from './swaps.ts';
 import { checkOptions, checkPeople } from './validate.ts';
 import { withTastes } from './week/tastes.ts';
 
@@ -49,7 +50,7 @@ interface Rated extends Refilled {
 
 /** Repairs a week after meals were moved out of the house; best option first, always at least one. */
 export function eatOut(
-  plan: WeekPlan,
+  given: WeekPlan,
   who: Id[],
   date: DateStr,
   slots: Slot[],
@@ -57,11 +58,18 @@ export function eatOut(
   kcalAssumed: Record<string, number>,
   ctx: EatOutContext,
 ): { options: EatOutOption[] } {
+  const cooked = new Set(ctx.keep.batches.filter((batch) => batch.cooked).map((batch) => batch.id));
+  const plan = withSwaps(
+    given,
+    ctx.people,
+    ctx.recipes,
+    ctx.ingredients,
+    (batch) => cooked.has(batch.id) || isDue(batch, ctx.today),
+  );
   const { id, weekStart, shoppingDay } = plan;
   const out: MealOut = { who, date, slots, as, kcalAssumed };
   // The plan as it is, with today's tastes; `keep` goes on telling what is cooked and chosen.
   const { batches, meals } = plan;
-  const cooked = new Set(ctx.keep.batches.filter((batch) => batch.cooked).map((batch) => batch.id));
   const marked = batches.map((batch) => (cooked.has(batch.id) ? { ...batch, cooked: true } : batch));
   const whole = { ...ctx, id, weekStart, shoppingDay, keep: { batches: marked, meals } };
   const { input: now, refused } = withTastes(whole);
@@ -199,8 +207,8 @@ export function eatOut(
   function sparePortions({ plan: next }: Refilled): NonNullable<EatOutOption['portions']> {
     const { recipes, ingredients } = input;
     return situation.batches.flatMap((batch) => {
-      if (!situation.isSettled(batch) || !isKnown({ recipes, ingredients }, batch.recipeId)) return [];
-      const items = batchItems(recipes.get(batch.recipeId)!, batch.scale, ingredients);
+      if (!situation.isSettled(batch) || !isKnown({ recipes, ingredients }, batch)) return [];
+      const items = batchItems(recipes.get(batch.recipeId)!, batch.scale, ingredients, batch.swaps);
       // Food added on the plate has left the stock too.
       const weightFor = (without?: readonly Id[]) =>
         items.reduce((sum, item) => {

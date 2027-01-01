@@ -4,7 +4,7 @@ import { addDays, weekday } from '../../domain/dates.ts';
 import type { Batch, GuestMeal, Id, Ingredient, Meal, Recipe, Slot, WeekInput } from '../../domain/types.ts';
 import { keeping } from '../allocation.ts';
 import { daysBetween, weekDates } from '../days.ts';
-import { fitFor } from '../fit.ts';
+import { canEatFrom, fitFor, withoutFrom } from '../fit.ts';
 import { isKnown } from '../fixed.ts';
 import {
   BUY_ON_DAY_MAX,
@@ -27,7 +27,9 @@ import {
   type BatchItem,
 } from '../nutrition.ts';
 import { freezerSpace, isFrozenGoods } from '../place.ts';
+import { potOf, potRecipe, recipeFood } from '../pot.ts';
 import { allocate } from '../stock.ts';
+import { isDue, swapsFor } from '../swaps.ts';
 import { isSound } from '../validate.ts';
 
 /** One serving of a dish as one person eats it, without what they leave out. */
@@ -42,6 +44,7 @@ export interface Serving {
   max: Record<Slot, number>;
 }
 export interface Dish {
+  /** As the pot is made for its eaters, `Batch.swaps` applied. */
   recipe: Recipe;
   /** The same for all versions of an own recipe. */
   id: Id;
@@ -117,6 +120,21 @@ export function openKitchen(input: WeekInput, homeFirst = false, gone: Id | null
     people.flatMap((_, person) => (isOpen(person, day, slot) ? [person] : []));
 
   const isKeptBatch = (batch: Batch) => batchById.has(batch.id);
+  /** A kept pot that is due may be cooked already: what is in it stays. A new one is still to be made. */
+  const isMade = (batch: Batch) => isKeptBatch(batch) && isDue(batch, input.today);
+  const needsVersions = people.some((person) => person.lactoseFree);
+  /** The dish with the products that these people need. */
+  const madeFor = (recipe: Recipe, eaters: readonly number[]): Recipe =>
+    needsVersions
+      ? potRecipe(
+          recipe,
+          swapsFor(
+            recipe,
+            eaters.map((person) => people[person]!),
+            ingredients,
+          ),
+        )
+      : recipe;
   const guestsAt = (day: number, slot: Slot): GuestMeal[] =>
     guests.filter((guest) => guest.date === dates[day] && guest.slot === slot);
 
@@ -127,8 +145,8 @@ export function openKitchen(input: WeekInput, homeFirst = false, gone: Id | null
     if (meal.kind === 'eatenOut') return { kcal: outKcal(meal, people[person]!), protein: 0 };
     const batch = batchById.get(meal.batchId ?? '');
     if (!batch || meal.share === undefined || !(batch.scale > 0)) return null;
-    if (!isKnown({ recipes, ingredients }, batch.recipeId)) return null;
-    const all = nutrition(recipes.get(batch.recipeId)!, batch.scale, ingredients);
+    if (!isKnown({ recipes, ingredients }, batch)) return null;
+    const all = nutrition(potOf(recipes, batch)!, batch.scale, ingredients);
     return { kcal: all.kcal * meal.share, protein: all.protein * meal.share };
   };
   // ---------------------------------------------------------------- the food at home
@@ -138,7 +156,7 @@ export function openKitchen(input: WeekInput, homeFirst = false, gone: Id | null
       weekStart: input.weekStart,
       shoppingDay: input.shoppingDay,
       batches: keep.batches.filter(
-        (batch) => batch.scale > 0 && isReserved(batch) && isKnown({ recipes, ingredients }, batch.recipeId),
+        (batch) => batch.scale > 0 && isReserved(batch) && isKnown({ recipes, ingredients }, batch),
       ),
       meals: keep.meals,
       guests: [],
@@ -182,7 +200,7 @@ export function openKitchen(input: WeekInput, homeFirst = false, gone: Id | null
           usual &&
           ([...recipes.values()].findLast((one) => dishId(one) === usual.recipeId && !one.retired) ??
             recipes.get(usual.recipeId));
-        if (!recipe || !(usual.servings > 0) || !isKnown({ recipes, ingredients }, recipe.id))
+        if (!recipe || !(usual.servings > 0) || !isKnown({ recipes, ingredients }, { recipeId: recipe.id }))
           return [slot, null];
         if (!isSound(recipe, ingredients)) return [slot, null];
         const fit = fitFor(recipe, person, ingredients);
@@ -197,6 +215,15 @@ export function openKitchen(input: WeekInput, homeFirst = false, gone: Id | null
   ) as Record<Slot, Usual | null>[];
   const wantedAt = (person: number, day: number, slot: Slot): Usual | null =>
     isOpen(person, day, slot) && guestsAt(day, slot).length === 0 ? usualOf[person]![slot] : null;
+  /** One pot for all who have this dish then, so one product. */
+  const productIn = (recipe: Recipe, ingredientId: Id, day: number, slot: Slot): Id => {
+    if (!needsVersions) return ingredientId;
+    const eaters = people.flatMap((_, person) =>
+      wantedAt(person, day, slot)?.recipe.id === recipe.id ? [person] : [],
+    );
+    const row = madeFor(recipe, eaters).items.find((one) => recipeFood(one) === ingredientId);
+    return row?.ingredientId ?? ingredientId;
+  };
   /** While the shops are closed the dish of every day has to be at home, for all who eat it on all such days. */
   const covered = new Set<string>();
   let taken = new Map<Id, number>();
@@ -205,7 +232,10 @@ export function openKitchen(input: WeekInput, homeFirst = false, gone: Id | null
     for (const slot of SLOTS)
       people.forEach((_, person) => {
         const next = new Map(taken);
-        const isThere = wantedAt(person, day, slot)?.eaten.every(({ ingredientId, grams, raw }) => {
+        const usual = wantedAt(person, day, slot);
+        const isThere = usual?.eaten.every((item) => {
+          const { grams, raw } = item;
+          const ingredientId = productIn(usual.recipe, item.ingredientId, day, slot);
           const food = ingredients.get(ingredientId)!;
           const all = (next.get(ingredientId) ?? 0) + grams / food.edibleShare;
           next.set(ingredientId, all);
@@ -237,13 +267,16 @@ export function openKitchen(input: WeekInput, homeFirst = false, gone: Id | null
   const targetOf = (person: number, day: number, slot: Slot): number => targets[person]![day]![slot];
 
   // ---------------------------------------------------------------- the dishes
-  const servingOf = (recipe: Recipe, person: number): Serving => {
-    const fit = fitFor(recipe, people[person]!, ingredients);
+  const servingOf = (recipe: Recipe, at: number, isReady: boolean): Serving => {
+    const person = people[at]!;
+    const fit = fitFor(recipe, person, ingredients);
+    const isStrict = isReady && !!person.lactoseFree;
+    const without = isStrict ? withoutFrom(recipe, person, ingredients, true, fit) : fit.without;
     let kcal = 0;
     let protein = 0;
     let weight = 0;
     for (const row of recipe.items) {
-      if (row.plate && fit.without.includes(row.ingredientId)) continue;
+      if (row.plate && without.includes(recipeFood(row))) continue;
       const { per100g, cookedFactor = 1 } = ingredients.get(row.ingredientId)!;
       const grams = row.grams / SERVINGS_AT_SCALE_1;
       kcal += (per100g.kcal * grams) / 100;
@@ -256,7 +289,8 @@ export function openKitchen(input: WeekInput, homeFirst = false, gone: Id | null
       min[slot] = PORTION[slot].min * kcal;
       max[slot] = kcal * Math.min(PORTION[slot].max, weight > 0 ? PLATE_GRAMS[slot] / weight : Infinity);
     }
-    return { fits: fit.fits, leftOut: fit.without.length, kcal, protein, min, max };
+    const fits = isStrict ? canEatFrom(recipe, person, ingredients) : fit.fits;
+    return { fits, leftOut: without.length, kcal, protein, min, max };
   };
   const usual = new Set(
     people.flatMap((person) => Object.values(person.usual).map(({ recipeId }) => recipeId)),
@@ -278,7 +312,7 @@ export function openKitchen(input: WeekInput, homeFirst = false, gone: Id | null
     const mains = [protein && !EVERYDAY_AISLES.has(protein.aisle) ? protein : null, fresh];
     return [...new Set(mains.flatMap((food) => (food ? [food.family ?? food.id] : [])))];
   };
-  const dishOf = (recipe: Recipe): Dish => {
+  const dishOf = (recipe: Recipe, isReady = false): Dish => {
     const slack = { kcal: 0, protein: 0 };
     let lacksSpeciality = false;
     for (const { ingredientId } of recipe.items) {
@@ -288,26 +322,44 @@ export function openKitchen(input: WeekInput, homeFirst = false, gone: Id | null
       slack.protein += (ingredient.per100g.protein * grams) / 100;
       if (ingredient.stockUp && !homeLater.has(ingredientId)) lacksSpeciality = true;
     }
-    const servings = people.map((_, person) => servingOf(recipe, person));
+    const servings = people.map((_, person) => servingOf(recipe, person, isReady));
     return { recipe, id: dishId(recipe), servings, mains: mainsOf(recipe), slack, lacksSpeciality };
   };
   const mayServe = (recipe: Recipe): boolean =>
     !recipe.retired &&
     dishId(recipe) !== gone &&
     !recipe.items.some((row) => ingredients.get(row.ingredientId)?.retired) &&
-    isKnown({ recipes, ingredients }, recipe.id) &&
+    isKnown({ recipes, ingredients }, { recipeId: recipe.id }) &&
     isSound(recipe, ingredients);
   const isUsualDish = (recipe: Recipe): boolean => usual.has(dishId(recipe)) || usual.has(recipe.id);
   const dishes = [...recipes.values()]
     .filter((recipe) => !isUsualDish(recipe) && mayServe(recipe))
-    .map(dishOf);
-  const dishById = new Map(dishes.map((dish) => [dish.recipe.id, dish]));
+    .map((recipe) => dishOf(recipe));
+  /** By what is in the pot: the same dish with other products is another entry. */
+  const dishByPot = new Map(dishes.map((dish) => [dish.recipe, dish]));
+  const dishMadeOf = (pot: Recipe): Dish => {
+    let dish = dishByPot.get(pot);
+    if (!dish) dishByPot.set(pot, (dish = dishOf(pot)));
+    return dish;
+  };
+  const dishFor = (dish: Dish, eaters: readonly number[]): Dish =>
+    needsVersions ? dishMadeOf(madeFor(dish.recipe, eaters)) : dish;
+  /** Every way in which the dish may be made for some of the people. */
+  const waysOf = (dish: Dish): readonly Dish[] => {
+    if (!needsVersions) return [dish];
+    const all = people.map((_, person) => person);
+    return [...new Set([dish, dishFor(dish, all), ...all.map((person) => dishFor(dish, [person]))])];
+  };
+  const readyDishes = new Map<Recipe, Dish>();
   /** Kept batches may hold a dish that is never chosen, such as a retired one. */
   const dishOfBatch = (batch: Batch): Dish | null => {
-    let dish = dishById.get(batch.recipeId);
-    if (!dish && isKnown({ recipes, ingredients }, batch.recipeId))
-      dishById.set(batch.recipeId, (dish = dishOf(recipes.get(batch.recipeId)!)));
-    return dish ?? null;
+    const pot = potOf(recipes, batch);
+    if (!pot || !(dishByPot.has(pot) || isKnown({ recipes, ingredients }, batch))) return null;
+    // Only for somebody who needs other products it matters that this pot has got its own.
+    if (!needsVersions || !isMade(batch)) return dishMadeOf(pot);
+    let dish = readyDishes.get(pot);
+    if (!dish) readyDishes.set(pot, (dish = dishOf(pot, true)));
+    return dish;
   };
 
   // ---------------------------------------------------------------- freshness
@@ -373,7 +425,7 @@ export function openKitchen(input: WeekInput, homeFirst = false, gone: Id | null
     const key = `${slot}|${day}|${anyTime}|${eaters.join()}`;
     const known = chosen.get(key);
     if (known) return known;
-    const found = dishes.filter(
+    const found = (needsVersions ? dishes.map((dish) => dishFor(dish, eaters)) : dishes).filter(
       (dish) =>
         dish.recipe.slots.includes(slot) &&
         (anyTime || dish.recipe.minutes.total <= limitOn(day)) &&
@@ -390,14 +442,13 @@ export function openKitchen(input: WeekInput, homeFirst = false, gone: Id | null
    */
   const fromHome = (slot: Slot, eaters: readonly number[], day: number, kcal: readonly number[]): Dish[] => {
     const all = [...recipes.values()].filter((recipe) => recipe.slots.includes(slot));
-    return all.flatMap((recipe) => {
+    return all.flatMap((ordinary) => {
       // Looked at first, since hardly any dish is at home.
-      if (!recipe.items.every((row) => ingredients.has(row.ingredientId))) return [];
+      if (!ordinary.items.every((row) => ingredients.has(row.ingredientId))) return [];
+      const recipe = madeFor(ordinary, eaters);
       if (!recipe.items.every((row) => atHome(ingredients.get(row.ingredientId)!, day, !!row.raw) > 0))
         return [];
-      const dish = mayServe(recipe)
-        ? dishOfBatch({ id: '', recipeId: recipe.id, scale: 0, cookDate: '' })
-        : null;
+      const dish = mayServe(recipe) ? dishMadeOf(recipe) : null;
       if (!dish || !eaters.every((person) => dish.servings[person]!.fits)) return [];
       let servings = 0;
       eaters.forEach((person, at) => {
@@ -420,7 +471,7 @@ export function openKitchen(input: WeekInput, homeFirst = false, gone: Id | null
         dish.recipe.slots.includes(slot) &&
         dish.recipe.minutes.total <= limitOn(day) &&
         dish.servings[person]!.fits &&
-        supplyOf(dish, day, slot).isTooMuchToFreeze,
+        supplyOf(dishFor(dish, [person]), day, slot).isTooMuchToFreeze,
     );
   // Days before today are over, unless a meal of theirs is still to be planned.
   const isUnsettled = (day: number) =>
@@ -445,6 +496,8 @@ export function openKitchen(input: WeekInput, homeFirst = false, gone: Id | null
     keptMealAt: (person: number, day: number, slot: Slot) => keptMeals.get(keyOf(person, day, slot)),
     targetOf,
     isKeptBatch,
+    isMade,
+    waysOf,
     guestsAt,
     dishOfBatch,
     supplyAt,

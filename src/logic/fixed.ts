@@ -11,6 +11,7 @@ import type {
   WeekPlan,
 } from '../domain/types.ts';
 import { dishId, mealKey } from './nutrition.ts';
+import { potOf } from './pot.ts';
 
 export interface Fixed {
   /** Before the day of the change: eaten already. */
@@ -119,11 +120,14 @@ export const unknownDishes = (
   plans.flatMap((plan) =>
     plan.batches
       .filter((batch) => !batch.cooked && batch.cookDate >= today)
-      .filter((batch) => !isKnown({ recipes, ingredients }, batch.recipeId))
+      .filter((batch) => !isKnown({ recipes, ingredients }, batch))
       .map(({ id, recipeId, cookDate }) => ({ planId: plan.id, batchId: id, recipeId, cookDate })),
   );
-/** Whether a batch can be calculated at all. */
-export function isKnown({ recipes, ingredients }: Catalogue, recipeId: Id): boolean {
-  const recipe = recipes.get(recipeId);
+/** Whether a batch can be calculated at all: its dish, and what the pot holds instead. */
+export function isKnown(
+  { recipes, ingredients }: Catalogue,
+  batch: Pick<Batch, 'recipeId' | 'swaps'>,
+): boolean {
+  const recipe = potOf(recipes, batch);
   return !!recipe && recipe.items.every((row) => ingredients.has(row.ingredientId));
 }

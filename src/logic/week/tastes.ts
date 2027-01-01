@@ -1,15 +1,20 @@
 // What people eat can change while a week runs. Kept meals that are still to come follow them.
 import type { Batch, Meal, WeekInput } from '../../domain/types.ts';
-import { fitFor, isExcluded, leftOffPlate } from '../fit.ts';
+import { canEatFrom, fitFor, isExcluded, withoutFrom } from '../fit.ts';
 import { fixedParts, isKnown } from '../fixed.ts';
+import { potOf } from '../pot.ts';
+import { isDue, withSwaps } from '../swaps.ts';
 
 /**
  * The input with kept meals as the people can have them now, unless they are known to be eaten: without
- * what they leave off the plate. `refused` are the meals of an excluded dish; they are no longer kept, so
- * that another dish is found, also when the pot is ready.
+ * what they leave off the plate, from pots made for them. `refused` are the meals of an excluded dish, or
+ * from a pot that has got ordinary milk products by now for somebody who needs lactose-free ones; they
+ * are no longer kept, so that another dish is found, also when the pot is ready.
  */
 export function withTastes(input: WeekInput): { input: WeekInput; refused: Meal[] } {
-  const { people, recipes, ingredients, keep, today } = input;
+  const { people, recipes, ingredients, today } = input;
+  const isMade = (batch: Batch) => isDue(batch, today);
+  const keep = withSwaps(input.keep, people, recipes, ingredients, isMade);
   const fixed = fixedParts(keep, today, input.eaten);
   const batches = new Map(keep.batches.map((batch) => [batch.id, batch]));
   const personById = new Map(people.map((person) => [person.id, person]));
@@ -23,19 +28,20 @@ export function withTastes(input: WeekInput): { input: WeekInput; refused: Meal[
       !batch ||
       !person ||
       fixed.eaten(meal) ||
-      !isKnown({ recipes, ingredients }, batch.recipeId)
+      !isKnown({ recipes, ingredients }, batch)
     ) {
       meals.push(meal);
       continue;
     }
-    const recipe = recipes.get(batch.recipeId)!;
-    if (isExcluded(recipe, person, ingredients)) {
+    const pot = potOf(recipes, batch)!;
+    const fit = fitFor(pot, person, ingredients);
+    // Food that is only avoided cannot be left out of a pot; the check names it.
+    const isLactose = !!person.lactoseFree && fit.fits && !canEatFrom(pot, person, ingredients);
+    if (isLactose || isExcluded(pot, person, ingredients)) {
       refused.push(meal);
       continue;
     }
-    const fit = fitFor(recipe, person, ingredients);
-    // Avoided food in the pot cannot be left out; the check names it.
-    const without = fit.fits ? fit.without : leftOffPlate(recipe, person, ingredients);
+    const without = withoutFrom(pot, person, ingredients, true, fit);
     const next: Meal = { ...meal, without };
     if (without.length === 0) delete next.without;
     meals.push(next);

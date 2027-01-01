@@ -19,7 +19,7 @@ import type {
 import { rowId } from '../../sync/ids.ts';
 import { defaultPlace, freezerSpace } from '../../logic/place.ts';
 import type { CookUses } from '../contract.ts';
-import { allocate, dishId, fitFor, itemsForBatch } from './logic.ts';
+import { allocate, dishId, fitFor, itemsForBatch, swapsFor } from './logic.ts';
 
 type Recipes = ReadonlyMap<Id, Recipe>;
 type Ingredients = ReadonlyMap<Id, Ingredient>;
@@ -236,7 +236,13 @@ export function rankByStock(input: RankInput): CookOption[] {
   const options = [...input.recipes.values()].flatMap((recipe): CookOption[] => {
     const fits = eaters.map((p) => ({ personId: p.id, ...fitFor(recipe, p, input.ingredients) }));
     if (recipe.retired || fits.some((f) => !f.fits)) return [];
-    const batch = { id: 'trial', recipeId: recipe.id, scale: eaters.length / 2, cookDate: input.cookDate };
+    const batch = {
+      id: 'trial',
+      recipeId: recipe.id,
+      scale: eaters.length / 2,
+      cookDate: input.cookDate,
+      swaps: swapsFor(recipe, eaters, input.ingredients),
+    };
     const meals = fits.map((f) => ({
       personId: f.personId,
       date: input.cookDate,

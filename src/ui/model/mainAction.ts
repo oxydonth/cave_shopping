@@ -25,12 +25,12 @@ export function mainAction(s: Snapshot, plan: WeekPlan | undefined, today: DateS
     .flatMap((m) => batchById(plan, m.batchId) ?? []);
 
   const longest = plan.batches
-    .filter((b) => b.cookDate === today && !b.cooked && isKnown(s, b.recipeId))
+    .filter((b) => b.cookDate === today && !b.cooked && isKnown(s, b))
     .filter((b) => eatenToday.some((e) => e.id === b.id))
     .sort((a, b) => s.recipes.get(b.recipeId)!.minutes.total - s.recipes.get(a.recipeId)!.minutes.total)[0];
   if (longest) return { kind: 'cook', batchId: longest.id, recipeId: longest.recipeId };
 
-  const cooked = eatenToday.filter((b) => b.cooked && isKnown(s, b.recipeId));
+  const cooked = eatenToday.filter((b) => b.cooked && isKnown(s, b));
   // The dish eaten last in the day is the one that is still to be served.
   return cooked.length ? { kind: 'portions', batchId: cooked.at(-1)!.id } : null;
 }

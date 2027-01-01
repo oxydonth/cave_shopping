@@ -14,7 +14,7 @@ import type {
   WeekPlan,
 } from '../domain/types.ts';
 import { daysBetween } from './days.ts';
-import { fitFor, leftOffPlate, type Fit } from './fit.ts';
+import { fitFor, withoutFrom, type Fit } from './fit.ts';
 import { fixedParts, isKnown, withKept } from './fixed.ts';
 import {
   DAY_TOLERANCE,
@@ -35,6 +35,7 @@ import {
   rowIsLeftOut,
   wholePieces,
 } from './nutrition.ts';
+import { potOf, type PotRow } from './pot.ts';
 import { checkPeople, checkWeek, isGuests, isSound } from './validate.ts';
 
 export interface PortionOptions {
@@ -86,6 +87,7 @@ interface Amount {
 /** Values at scale 1, or for one piece if the food comes in pieces. */
 interface PreparedRow extends Amount {
   ingredientId: Id;
+  insteadOf?: Id;
   plate?: true;
   pieces: number;
   step: number;
@@ -102,7 +104,7 @@ interface Prepared {
 function prepare(recipe: Recipe, ingredients: ReadonlyMap<Id, Ingredient>): Prepared {
   const flat: Amount = { kcal: 0, protein: 0, weight: 0 };
   let nominalKcal = 0;
-  const rows = recipe.items.map((row): PreparedRow => {
+  const rows = recipe.items.map((row: PotRow): PreparedRow => {
     const ingredient = getIngredient(ingredients, row.ingredientId);
     const perPiece = edibleGramsPerPiece(ingredient);
     const grams = perPiece ?? row.grams;
@@ -120,6 +122,7 @@ function prepare(recipe: Recipe, ingredients: ReadonlyMap<Id, Ingredient>): Prep
     }
     return {
       ingredientId: row.ingredientId,
+      ...(row.insteadOf !== undefined && { insteadOf: row.insteadOf }),
       ...(row.plate && { plate: true as const }),
       ...amount,
       pieces,
@@ -472,7 +475,10 @@ function balanceWeek(days: readonly Day[]): void {
 
 // ---------------------------------------------------------------- the whole week
 
-/** For many weeks with the same people: recipes are prepared once. */
+/**
+ * For many weeks with the same people: recipes are prepared once, and once more for each set of swaps,
+ * since `potOf` gives the same object for the same dish made of the same food.
+ */
 export function createPortioner(
   people: Person[],
   recipes: ReadonlyMap<Id, Recipe>,
@@ -480,32 +486,34 @@ export function createPortioner(
 ): Portioner {
   const canPlan = checkPeople(people).every((problem) => problem.code !== 'badInput');
   const personById = new Map(people.map((person) => [person.id, person]));
-  const prepared = new Map<Id, Prepared>();
-  const fits = new Map<Id, Map<Id, Fit>>();
+  const prepared = new Map<Recipe, Prepared>();
+  const fits = new Map<Id, Map<Recipe, Fit>>();
 
-  const usable = new Map<Id, boolean>();
-  const canUse = (id: Id): boolean => {
-    let found = usable.get(id);
+  const usable = new Map<Recipe, boolean>();
+  const canUse = (batch: Pick<Batch, 'recipeId' | 'swaps'>): boolean => {
+    const pot = potOf(recipes, batch);
+    if (!pot) return false;
+    let found = usable.get(pot);
     if (found === undefined) {
-      found = isKnown({ recipes, ingredients }, id) && isSound(recipes.get(id)!, ingredients);
-      usable.set(id, found);
+      found = isKnown({ recipes, ingredients }, batch) && isSound(pot, ingredients);
+      usable.set(pot, found);
     }
     return found;
   };
   const preparedFor = (recipe: Recipe): Prepared => {
-    let found = prepared.get(recipe.id);
-    if (!found) prepared.set(recipe.id, (found = prepare(recipe, ingredients)));
+    let found = prepared.get(recipe);
+    if (!found) prepared.set(recipe, (found = prepare(recipe, ingredients)));
     return found;
   };
   const fitOf = (recipe: Recipe, person: Person): Fit => {
     let byRecipe = fits.get(person.id);
     if (!byRecipe) fits.set(person.id, (byRecipe = new Map()));
-    let found = byRecipe.get(recipe.id);
-    if (!found) byRecipe.set(recipe.id, (found = fitFor(recipe, person, ingredients)));
+    let found = byRecipe.get(recipe);
+    if (!found) byRecipe.set(recipe, (found = fitFor(recipe, person, ingredients)));
     return found;
   };
   for (const recipe of recipes.values())
-    if (!recipe.retired && canUse(recipe.id)) {
+    if (!recipe.retired && canUse({ recipeId: recipe.id })) {
       preparedFor(recipe);
       for (const person of people) fitOf(recipe, person);
     }
@@ -535,16 +543,16 @@ export function createPortioner(
     const pots = new Map<Id, Pot>();
     const unknown = new Set<Id>();
     for (const batch of plan.batches) {
-      if (!isKnown({ recipes, ingredients }, batch.recipeId)) unknown.add(batch.id);
+      if (!isKnown({ recipes, ingredients }, batch)) unknown.add(batch.id);
       // What cannot be calculated with is left as it is; the check names it.
-      if (!canUse(batch.recipeId) || (batch.scale !== 0 && !isScale(batch.scale))) continue;
+      if (!canUse(batch) || (batch.scale !== 0 && !isScale(batch.scale))) continue;
       const guests = plan.guests.reduce(
         (sum, guest) => sum + (guest.batchId === batch.id && isGuests(guest.servings) ? guest.servings : 0),
         0,
       );
       pots.set(batch.id, {
         batch,
-        recipe: preparedFor(recipes.get(batch.recipeId)!),
+        recipe: preparedFor(potOf(recipes, batch)!),
         portions: [],
         guests,
         isFixed: fixed.batch(batch) && batch.scale > 0,
@@ -576,10 +584,9 @@ export function createPortioner(
       }
       // Step 1.
       if (!fixed.kept(meal)) {
-        const recipe = recipes.get(pot.batch.recipeId)!;
-        const fit = fitOf(recipe, person);
-        const without =
-          fit.fits || !fixed.ready(pot.batch) ? fit.without : leftOffPlate(recipe, person, ingredients);
+        const recipe = potOf(recipes, pot.batch)!;
+        const isReady = fixed.ready(pot.batch);
+        const without = withoutFrom(recipe, person, ingredients, isReady, fitOf(recipe, person));
         if (without.length > 0) meal.without = [...without];
         else delete meal.without;
       }

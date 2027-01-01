@@ -83,7 +83,7 @@ export function dayRows(s: Snapshot, plan: WeekPlan, date: DateStr): DayRow[] {
       const meal: Meal = planned ?? { personId: member.id, date, slot, kind: 'batch' };
       const batch = meal.kind === 'batch' ? batchById(plan, meal.batchId) : undefined;
       const dish = batch && s.recipes.get(batch.recipeId);
-      const unknown = batch !== undefined && !isKnown(s, batch.recipeId);
+      const unknown = batch !== undefined && !isKnown(s, batch);
       const recipe = unknown ? undefined : dish;
       const group = `${slot}|${meal.kind}|${meal.batchId ?? ''}|${!planned}`;
       let row = rows.get(group);

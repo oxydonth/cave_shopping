@@ -112,7 +112,7 @@ export function SwapScreen() {
   );
 
   // Nobody here knows the calories of an unknown dish, so not what a swap changes either.
-  const unknown = all !== null && !all.open && !isKnown(s, all.batch.recipeId);
+  const unknown = all !== null && !all.open && !isKnown(s, all.batch);
 
   const colour = (id: Id) => (id === s.people[0]?.id ? styles.personA : styles.personB);
   const detail = (c: SwapCandidate) => (

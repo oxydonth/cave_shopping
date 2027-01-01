@@ -9,11 +9,13 @@ import {
   diffDays,
   dishId,
   fitFor,
+  isDue,
   isKnown,
   mealKey,
   itemsForBatch,
   mealNutrition,
   weekday,
+  withSwaps,
   type Fit,
 } from './logic.ts';
 
@@ -150,7 +152,8 @@ export function swapCandidates(input: SwapInput): Swaps {
   const days = Math.max(0, ...eating.map((m) => diffDays(batch.cookDate, m.date)));
   const fits = [...s.recipes.values()].flatMap((recipe) => {
     if (recipeId !== undefined && recipe.id !== recipeId) return [];
-    if (recipe.retired || !isKnown(s, recipe.id) || (now && dishId(recipe) === dishId(now))) return [];
+    if (recipe.retired || !isKnown(s, { recipeId: recipe.id }) || (now && dishId(recipe) === dishId(now)))
+      return [];
     // A breakfast is not offered for a dinner.
     if (!eating.every((m) => serves(recipe, m.slot, m.date > batch.cookDate))) return [];
     const by = eaters.map((p) => ({ personId: p.id, ...fitFor(recipe, p, s.ingredients) }));
@@ -187,7 +190,7 @@ export function swapCandidates(input: SwapInput): Swaps {
     today,
     cookDate: batch.cookDate,
   });
-  const unknown = new Set(plan.batches.filter((b) => !isKnown(s, b.recipeId)).map((b) => b.id));
+  const unknown = new Set(plan.batches.filter((b) => !isKnown(s, b)).map((b) => b.id));
   const day = (p: WeekPlan, personId: Id) =>
     p.meals
       .filter((m) => m.date === meal.date && m.personId === personId)
@@ -239,7 +242,10 @@ export function swapCandidates(input: SwapInput): Swaps {
         ...moved.filter((n) => !plan.meals.some((m) => mealKey(m) === mealKey(n))),
       ],
     };
-    const solved = portioner.solve(changed, { from: today });
+    // The products for whoever eats it now; a pot that may be cooked by now keeps what it holds.
+    const isMade = (b: Batch) => plan.batches.includes(b) && isDue(b, today);
+    const made = withSwaps(changed, s.planningPeople, s.recipes, s.ingredients, isMade);
+    const solved = portioner.solve(made, { from: today });
     const off = solved.problems.filter(isNew);
     const hard = off.find((p) => !SOFT.includes(p.code));
     if (hard) {

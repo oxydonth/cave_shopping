@@ -5,6 +5,7 @@ import { fixedParts } from '../fixed.ts';
 import { PORTION, SERVINGS_AT_SCALE_1 } from '../limits.ts';
 import { mealKey } from '../nutrition.ts';
 import type { Portioner } from '../portions.ts';
+import { withSwaps } from '../swaps.ts';
 import { checkFreshness } from '../validate.ts';
 import { mainSlot, mayReplace, soFarWithout } from './choose.ts';
 import type { Dish, Kitchen } from './kitchen.ts';
@@ -22,6 +23,7 @@ const HARD: ReadonlySet<string> = new Set([
   'beforeCooking',
   'avoided',
   'excluded',
+  'lactose',
   'sharesWrong',
 ]);
 const WEIGHT = { missingMeal: 10, hard: 8, overTime: 3, other: 1 } as const;
@@ -60,7 +62,9 @@ export function createJudge(kitchen: Kitchen, portioner: Portioner) {
   /** Everything but freshness and the freezer. */
   const portion = (draft: WeekPlan, keep: Keep): Checked => {
     solves++;
-    const { plan, problems } = portioner.solve(draft, {
+    // Who eats from a pot decides which products it gets.
+    const made = withSwaps(draft, people, recipes, ingredients, kitchen.isMade);
+    const { plan, problems } = portioner.solve(made, {
       keep,
       from: kitchen.from,
       eaten: kitchen.input.eaten,
@@ -130,7 +134,7 @@ export function repairWeek(draft: WeekPlan, options: Repair): Repaired {
     const dish = replacement(kitchen, now.plan, batch, random);
     if (!dish) continue;
     const batches = now.plan.batches.map((one) =>
-      one === batch ? { ...one, recipeId: dish.recipe.id, scale: 0 } : one,
+      one === batch ? { id: one.id, recipeId: dish.recipe.id, scale: 0, cookDate: one.cookDate } : one,
     );
     const next = judge.judge({ ...now.plan, batches }, keep, now.weight);
     if (next.weight <= now.weight) now = next;

@@ -82,7 +82,7 @@ export function collectUses(
       const cookedNow = own && batch.id === batchId;
       if (!cookedNow && (batch.cooked || batch.cookDate < today)) continue;
       // `unknownDishes` names it.
-      if (!isKnown({ recipes, ingredients }, batch.recipeId)) continue;
+      if (!isKnown({ recipes, ingredients }, batch)) continue;
       const meals = mealsOf.get(batch.id)!;
       const guests = plan.guests.filter((guest) => guest.batchId === batch.id);
       const lastDinner =

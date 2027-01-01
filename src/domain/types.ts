@@ -101,7 +101,7 @@ export interface Batch {
   // versions are derived afterwards by deriveSwaps. Fixed once cooked
   swaps?: Swaps;
 } // recipeId, cooked and swaps merge together, cooked wins
-/** Foods whose version would be new in a pot due today or earlier: "Which did you use?" */
+/** Foods, by the recipe's ids, whose version would be new in a pot due today or earlier: "Which did you use?" */
 export interface Ask {
   batchId: Id;
   foods: Id[];

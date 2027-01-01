@@ -11,7 +11,7 @@ export function useDish(recipeId: Id | null, batchId: Id | null) {
   // A link to a batch that has another dish by now does not borrow its amounts.
   const planned = found && (recipeId === null || found.batch.recipeId === recipeId) ? found : null;
   const id = planned?.batch.recipeId ?? recipeId ?? '';
-  const recipe = isKnown(s, id) ? s.recipes.get(id) : undefined;
+  const recipe = isKnown(s, planned?.batch ?? { recipeId: id }) ? s.recipes.get(id) : undefined;
   const items: CookItem[] = !recipe
     ? []
     : planned

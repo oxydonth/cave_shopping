@@ -23,7 +23,7 @@ export function useWeighing(batchId: Id, typed: Readonly<Record<string, PotDraft
   const s = useSnapshot((snapshot) => snapshot);
   const found = findBatch(s.plans, batchId);
   const recipe = found && s.recipes.get(found.batch.recipeId);
-  if (!found || !recipe || !isKnown(s, recipe.id)) return null;
+  if (!found || !recipe || !isKnown(s, found.batch)) return null;
   const { plan, batch } = found;
   const stored = readCooking(batchId, recipe.id).pots ?? {};
   const items = itemsForBatch(plan, batchId, s.recipes, s.ingredients);

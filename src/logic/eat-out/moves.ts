@@ -1,8 +1,10 @@
 // The ways to use a dish that lost its eaters. Each one is a week with gaps; refill.ts closes them.
-import type { Batch, GuestMeal, Id, Meal } from '../../domain/types.ts';
+import type { Batch, GuestMeal, Id, Meal, WeekInput } from '../../domain/types.ts';
 import { daysBetween } from '../days.ts';
-import { fitFor } from '../fit.ts';
+import { canEatFrom, fitFor, withoutFrom } from '../fit.ts';
 import { dishId, mealKey } from '../nutrition.ts';
+import { potOf } from '../pot.ts';
+import { isDue } from '../swaps.ts';
 import type { Situation } from './situation.ts';
 
 export type Move = 'later' | 'freeze' | 'drop' | 'smaller';
@@ -125,7 +127,7 @@ function tidy(situation: Situation, variant: Variant): Variant {
 /** The whole dish takes the place of each later one for the same meal; that one leaves the week. */
 function dishLater(situation: Situation, main: Batch, lost: readonly Meal[]): Variant[] {
   const { input, isAfter } = situation;
-  const { recipes, ingredients, people } = input;
+  const { recipes } = input;
   const recipe = recipes.get(main.recipeId)!;
   const slots = new Set(lost.filter((meal) => meal.batchId === main.id).map((meal) => meal.slot));
   const variants: Variant[] = [];
@@ -135,16 +137,13 @@ function dishLater(situation: Situation, main: Batch, lost: readonly Meal[]): Va
     const then = own.filter((meal) => meal.date === other.cookDate);
     if (!then.some((meal) => slots.has(meal.slot) && isAfter(meal))) continue;
     if (!then.every((meal) => recipe.slots.includes(meal.slot))) continue;
+    const moved = { ...main, cookDate: other.cookDate };
     const takes = own.filter(
       ({ date, slot, personId }) =>
         daysBetween(other.cookDate, date) <= recipe.leftovers.days &&
         (recipe.slots.includes(slot) ||
           (slot === 'lunch' && date > other.cookDate && recipe.slots.includes('dinner'))) &&
-        fitFor(
-          recipe,
-          people.find((person) => person.id === personId)!,
-          ingredients,
-        ).fits,
+        canHave(moved, personId, input),
     );
     if (then.some((meal) => !takes.includes(meal))) continue;
     const old = situation.meals.filter((meal) => meal.batchId === main.id);
@@ -152,10 +151,10 @@ function dishLater(situation: Situation, main: Batch, lost: readonly Meal[]): Va
       move: 'later',
       batches: situation.batches
         .filter((batch) => batch !== other)
-        .map((batch) => (batch === main ? { ...main, cookDate: other.cookDate } : batch)),
+        .map((batch) => (batch === main ? moved : batch)),
       meals: situation.meals
         .filter((meal) => !old.includes(meal) && (takes.includes(meal) || !own.includes(meal)))
-        .map((meal) => (takes.includes(meal) ? fromPot(meal, main, situation) : meal)),
+        .map((meal) => (takes.includes(meal) ? fromPot(meal, moved, situation) : meal)),
       gaps: [...situation.refused, ...old, ...own.filter((meal) => !takes.includes(meal))],
       guests: situation.guests.map((guest) =>
         guest.batchId === other.id ? { ...guest, batchId: main.id } : guest,
@@ -173,18 +172,19 @@ function spareLater(situation: Situation, main: Batch): Variant[] {
   const losers = new Set(
     situation.lost.filter((meal) => meal.batchId === main.id).map((meal) => meal.personId),
   );
-  const canEat = (personId: Id) =>
-    fitFor(
-      recipe,
-      input.people.find((person) => person.id === personId)!,
-      input.ingredients,
-    ).fits;
   const others = new Map(situation.batches.map((batch) => [batch.id, batch]));
   const byPlace = new Map<string, Meal[]>();
   for (const meal of situation.meals) {
     const { slot, date, personId, batchId = '' } = meal;
     const other = others.get(batchId);
-    if (!losers.has(personId) || !canEat(personId) || !other || other === main || !isAfter(meal)) continue;
+    if (
+      !losers.has(personId) ||
+      !canHave(main, personId, input) ||
+      !other ||
+      other === main ||
+      !isAfter(meal)
+    )
+      continue;
     if (slot !== 'lunch' && slot !== 'dinner') continue;
     if (situation.isSettled(other) || situation.isChosen(other)) continue;
     const days = daysBetween(main.cookDate, date);
@@ -209,12 +209,20 @@ function spareLater(situation: Situation, main: Batch): Variant[] {
   }));
 }
 
+/** Whether a pot suits somebody; one that may be ready by now as it is, a later one as it will be made. */
+function canHave(batch: Batch, personId: Id, { people, recipes, ingredients, today }: WeekInput): boolean {
+  const person = people.find((one) => one.id === personId)!;
+  const pot = potOf(recipes, batch)!;
+  return isDue(batch, today) ? canEatFrom(pot, person, ingredients) : fitFor(pot, person, ingredients).fits;
+}
+
 /** The meal with another dish on the plate, its portion open, and without what this person avoids. */
-function fromPot(meal: Meal, { id, recipeId }: Batch, { input }: Situation): Meal {
+function fromPot(meal: Meal, batch: Batch, { input }: Situation): Meal {
   const { personId, date, slot } = meal;
   const person = input.people.find((one) => one.id === personId)!;
-  const { without } = fitFor(input.recipes.get(recipeId)!, person, input.ingredients);
-  return { personId, date, slot, kind: 'batch', batchId: id, ...(without.length > 0 && { without }) };
+  const pot = potOf(input.recipes, batch)!;
+  const without = withoutFrom(pot, person, input.ingredients, false);
+  return { personId, date, slot, kind: 'batch', batchId: batch.id, ...(without.length > 0 && { without }) };
 }
 
 export const keysOf = (meals: readonly Meal[]): ReadonlySet<string> => new Set(meals.map(mealKey));

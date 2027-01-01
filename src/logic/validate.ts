@@ -17,7 +17,7 @@ import type {
 } from '../domain/types.ts';
 import { decide, keeping, waitsForNextTrip, type Decision, type Use } from './allocation.ts';
 import { daysBetween, weekDates } from './days.ts';
-import { fitFor, isExcluded, leftOffPlate, type Fit } from './fit.ts';
+import { fitFor, isExcluded, lactoseRows, leftOffPlate, type Fit } from './fit.ts';
 import { fixedParts, isKnown, isUsual, unknownDishes, type Fixed } from './fixed.ts';
 import {
   BUFFER_MAX,
@@ -50,6 +50,7 @@ import {
   type BatchItem,
 } from './nutrition.ts';
 import { isFrozenGoods } from './place.ts';
+import { potOf, recipeFood, type PotRow } from './pot.ts';
 
 type Recipes = ReadonlyMap<Id, Recipe>;
 type Ingredients = ReadonlyMap<Id, Ingredient>;
@@ -193,6 +194,7 @@ export function validateWeek(
 
 interface Known {
   batch: Batch;
+  /** As the pot is cooked, `Batch.swaps` applied. */
   recipe: Recipe;
   items: BatchItem[];
   whole: Sums;
@@ -204,7 +206,7 @@ type FitOf = (recipe: Recipe, person: Person) => Fit;
 
 /**
  * Everything that depends on plan, people and recipes only. For many weeks with the same recipes,
- * `fitOf` can be a cached `fitFor`, and `isChecked` tells which recipes are known to be sound.
+ * `fitOf` can be a cached `fitFor`, and `isChecked` tells which pots are known to be sound.
  */
 export function checkWeek(
   plan: WeekPlan,
@@ -213,7 +215,7 @@ export function checkWeek(
   ingredients: Ingredients,
   opts: Pick<ValidateOptions, 'keep' | 'from' | 'eaten' | 'timeLimits' | 'cookDays'> = {},
   fitOf: FitOf = (recipe, person) => fitFor(recipe, person, ingredients),
-  isChecked: (recipeId: Id) => boolean = () => false,
+  isChecked: (batch: Batch) => boolean = () => false,
 ): Problem[] {
   const problems = checkPeople(people);
   const fixed = fixedParts(opts.keep, opts.from, opts.eaten);
@@ -224,8 +226,8 @@ export function checkWeek(
 
   for (const batch of plan.batches) {
     const isBad = known.has(batch.id) || !isScale(batch.scale);
-    const isGood = isChecked(batch.recipeId);
-    if (!isGood && !isKnown({ recipes, ingredients }, batch.recipeId)) {
+    const isGood = isChecked(batch);
+    if (!isGood && !isKnown({ recipes, ingredients }, batch)) {
       const { id: batchId, recipeId } = batch;
       // Nothing to choose here: whoever knows the dish has given it its amount.
       const severity = fixed.dish(batch) && !isBad ? 'warning' : 'error';
@@ -237,7 +239,7 @@ export function checkWeek(
       problems.push({ code: 'badInput', severity: 'error', batchId: batch.id, actual: batch.scale });
       continue;
     }
-    const recipe = recipes.get(batch.recipeId)!;
+    const recipe = potOf(recipes, batch)!;
     if (!isGood && !isSound(recipe, ingredients)) {
       problems.push({ code: 'badInput', severity: 'error', batchId: batch.id, recipeId: recipe.id });
       continue;
@@ -383,26 +385,35 @@ function checkBatch(
     const person = personById.get(meal.personId)!;
     const fit = fitOf(recipe, person);
     const isPast = fixed.eaten(meal);
-    if (!isPast) problems.push(...checkWithout(meal, recipe, fit, at));
+    const lactose = lactoseRows(recipe, person, ingredients);
+    if (!isPast) problems.push(...checkWithout(meal, recipe, fit, lactose, at));
     // A label may be an allergy: softened only for what is known to be eaten. Avoided food must not reach
     // the plate, but what is in a pot that is ready can only be told.
     const forTaste = isPast ? 'warning' : 'error';
+    // Lactose is a matter of health too, also in a pot that is ready.
+    if (lactose.length > 0) {
+      const served = lactose.filter((row) => !rowIsLeftOut(recipe.items, row, meal.without));
+      for (const ingredientId of new Set(served.map((row) => row.ingredientId)))
+        problems.push({ code: 'lactose', severity: forTaste, ...at, ingredientId });
+    }
+    const isNamed = (id: Id) => lactose.some((row) => row.ingredientId === id || recipeFood(row) === id);
     if (!fit.fits) {
       if (isExcluded(recipe, person, ingredients))
         problems.push({ code: 'excluded', severity: forTaste, ...at });
       const isReady = fixed.ready(batch);
       const off = isReady ? leftOffPlate(recipe, person, ingredients) : [];
       for (const { ingredientId } of fit.because) {
-        const isInPot = recipe.items.some((row) => row.ingredientId === ingredientId && !row.plate);
-        if (ingredientId === undefined || (off.includes(ingredientId) && !isInPot)) continue;
+        if (ingredientId === undefined || isNamed(ingredientId)) continue;
+        const rows = recipe.items.filter((row) => row.ingredientId === ingredientId);
+        if (rows.every((row) => row.plate && off.includes(recipeFood(row)))) continue;
         problems.push({ code: 'avoided', severity: isReady ? 'warning' : forTaste, ...at, ingredientId });
       }
       for (const ingredientId of off)
-        if (!meal.without?.includes(ingredientId))
+        if (!meal.without?.includes(ingredientId) && !isNamed(ingredientId))
           problems.push({ code: 'avoided', severity: forTaste, ...at, ingredientId });
     } else
       for (const ingredientId of fit.without)
-        if (!meal.without?.includes(ingredientId))
+        if (!meal.without?.includes(ingredientId) && !isNamed(ingredientId))
           problems.push({ code: 'avoided', severity: forTaste, ...at, ingredientId });
   }
 
@@ -422,12 +433,22 @@ function checkBatch(
 }
 
 /** `without` must name food that is added on the plate; what is in the pot would be eaten all the same. */
-function checkWithout(meal: Meal, recipe: Recipe, fit: Fit, at: Partial<Problem>): Problem[] {
+function checkWithout(
+  meal: Meal,
+  recipe: Recipe,
+  fit: Fit,
+  lactose: readonly PotRow[],
+  at: Partial<Problem>,
+): Problem[] {
   const problems: Problem[] = [];
   for (const ingredientId of new Set(meal.without)) {
-    const onPlate = recipe.items.some((row) => row.plate && row.ingredientId === ingredientId);
+    const onPlate = recipe.items.some((row) => row.plate && recipeFood(row) === ingredientId);
     if (!onPlate) problems.push({ code: 'badInput', severity: 'error', ...at, ingredientId });
-    else if (fit.fits && !fit.without.includes(ingredientId))
+    else if (
+      fit.fits &&
+      !fit.without.includes(ingredientId) &&
+      !lactose.some((row) => recipeFood(row) === ingredientId)
+    )
       problems.push({ code: 'needlessWithout', severity: 'warning', ...at, ingredientId });
   }
   return problems;
@@ -869,8 +890,8 @@ export function checkFreshness(
     batches: one.batches.filter(
       (batch) =>
         isScale(batch.scale) &&
-        isKnown({ recipes, ingredients }, batch.recipeId) &&
-        isSound(recipes.get(batch.recipeId)!, ingredients),
+        isKnown({ recipes, ingredients }, batch) &&
+        isSound(potOf(recipes, batch)!, ingredients),
     ),
     guests: one.guests.filter((guest) => isGuests(guest.servings)),
   });
@@ -980,10 +1001,7 @@ export function checkFreshness(
   }
   for (const use of garnishes) {
     const batch = batchOf.get(use.batchId)!;
-    const { kcal: whole } = sumsOf(
-      batchItems(recipes.get(batch.recipeId)!, batch.scale, ingredients),
-      ingredients,
-    );
+    const { kcal: whole } = sumsOf(batchItems(potOf(recipes, batch)!, batch.scale, ingredients), ingredients);
     const isMost = garnishKcal.get(use.batchId)! > BUY_ON_DAY_MAX * whole;
     if (isMost && !isUsualBatch(use.batchId)) problems.push(stale(use));
     else onDay.push(use);
@@ -999,7 +1017,7 @@ export function checkFreshness(
       recipeId: batch.recipeId,
       ingredientId: use.ingredientId,
     };
-    const items = batchItems(recipes.get(batch.recipeId)!, batch.scale, ingredients);
+    const items = batchItems(potOf(recipes, batch)!, batch.scale, ingredients);
     const byPerson = new Map<Id, Problem>();
     for (const meal of meals) {
       const eaten = versionFor(items, meal).filter(

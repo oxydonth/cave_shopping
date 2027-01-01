@@ -3,7 +3,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import type { Batch, DateStr, Id, Meal, Recipe } from '../../domain/types.ts';
 import { usePort, useSnapshot, useToday, type Snapshot } from '../port.ts';
-import { fitFor, isKnown, mealKey, SLOTS, type Fit } from './logic.ts';
+import { fitFor, isKnown, lactoseRows, mealKey, potOf, SLOTS, withoutFrom, type Fit } from './logic.ts';
 import { planAt } from './plans.ts';
 import { batchById } from './weekView.ts';
 
@@ -14,7 +14,7 @@ export interface AffectedMeal {
   batch: Batch;
   recipe: Recipe;
   because: Fit['because'];
-  /** The dish fits if these are left off the plate, which the plan does not do yet. */
+  /** The dish fits if these are left off the plate, which the plan does not do yet; as in the recipe. */
   leaveOut: Id[];
 }
 
@@ -30,15 +30,17 @@ export function affectedMeals(
       const recipe = batch && s.recipes.get(batch.recipeId);
       const person = s.people.find((p) => p.id === meal.personId);
       // What an unknown dish holds nobody here can say: the pages say that instead.
-      if (!recipe || !isKnown(s, recipe.id) || !person || planAt(s, meal.date) !== plan) return [];
+      if (!recipe || !isKnown(s, batch) || !person || planAt(s, meal.date) !== plan) return [];
       if (meal.date < today && !(late && !batch.cooked)) return [];
       // As the pot is cooked: lactose-free yoghurt instead of yoghurt.
-      const inPot = (id: Id) => batch.swaps?.[id] ?? id;
-      const items = recipe.items.map((row) => ({ ...row, ingredientId: inPot(row.ingredientId) }));
-      const { fits, because, without } = fitFor({ ...recipe, items }, person, s.ingredients);
-      const left = new Set(meal.without?.map(inPot));
-      const leaveOut = without.filter((id) => !left.has(id));
-      if (fits && leaveOut.length === 0) return [];
+      const pot = potOf(s.recipes, batch)!;
+      const fit = fitFor(pot, person, s.ingredients);
+      const cookedIn = lactoseRows(pot, person, s.ingredients).filter((row) => !row.plate);
+      const lactose = new Set(cookedIn.map((row) => row.ingredientId));
+      const because = [...fit.because, ...[...lactose].map((ingredientId) => ({ ingredientId }))];
+      const without = because.length ? [] : withoutFrom(pot, person, s.ingredients, false, fit);
+      const leaveOut = without.filter((id) => !meal.without?.includes(id));
+      if (fit.fits && lactose.size === 0 && leaveOut.length === 0) return [];
       return [{ key: mealKey(meal), planId: plan.id, meal, batch, recipe, because, leaveOut }];
     }),
   );

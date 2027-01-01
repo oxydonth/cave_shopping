@@ -142,7 +142,10 @@ export function draftWeek(
           (batch) =>
             batch.cookDate === dates[day] &&
             kitchen.dishOfBatch(batch)?.id === dish.id &&
-            (batch.scale > 0 || batch.recipeId !== dish.recipe.id),
+            (batch.scale > 0 ||
+              batch.recipeId !== dish.recipe.id ||
+              // A pot that is made already, of food that this person must not get.
+              !kitchen.dishOfBatch(batch)!.servings[person]!.fits),
         );
       const share = [...cooked.values()].find(
         (batch) => slot === 'dinner' && canServe(batch, [person], day, slot),

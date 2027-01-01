@@ -88,7 +88,7 @@ describe('the affected meals', () => {
     expect(after.filter((a) => a.leaveOut.length > 0)).toEqual([]);
   });
 
-  it('follow what the pot is really cooked with', () => {
+  it('include the lactose-free version of what somebody avoids', () => {
     const port = createFakePort('lactoseFree');
     const s = port.getSnapshot();
     const people = s.people.map((p) => ({
@@ -98,7 +98,7 @@ describe('the affected meals', () => {
     const swapped = s.plans[0]!.batches.filter((b) => b.swaps?.['yoghurt']).map((b) => b.id);
     expect(swapped.length).toBeGreaterThan(0);
     const hit = affectedMeals({ ...s, people }, FAKE_TODAY).map((a) => a.batch.id);
-    expect(hit.filter((id) => swapped.includes(id))).toEqual([]);
+    expect(hit.filter((id) => swapped.includes(id)).length).toBeGreaterThan(0);
   });
 });
 

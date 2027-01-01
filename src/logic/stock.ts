@@ -139,7 +139,13 @@ const cookedOn = (plan: WeekPlan, batchId: Id, date: DateStr): WeekPlan => ({
   ...plan,
   batches: plan.batches.map((batch) =>
     batch.id === batchId
-      ? { id: batchId, recipeId: batch.recipeId, scale: batch.scale, cookDate: date }
+      ? {
+          id: batchId,
+          recipeId: batch.recipeId,
+          scale: batch.scale,
+          cookDate: date,
+          ...(batch.swaps && { swaps: batch.swaps }),
+        }
       : batch,
   ),
 });

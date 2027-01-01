@@ -25,10 +25,11 @@ export function proveImpossible(kitchen: Kitchen): Problem[] {
   const possible = new Map<Dish, boolean[]>();
   const canCook = (dish: Dish, day: number, slot: Slot): boolean => {
     if (dish.recipe.minutes.total > kitchen.limitOn(day)) return false;
-    if (kitchen.supplyOf(dish, day, slot).isFresh) return true;
+    const ways = kitchen.waysOf(dish);
+    if (ways.some((way) => kitchen.supplyOf(way, day, slot).isFresh)) return true;
     let byDay = possible.get(dish);
     if (!byDay) possible.set(dish, (byDay = []));
-    return (byDay[day] ??= kitchen.supplyAt(dish, day, SMALLEST_SCALE).isFresh);
+    return (byDay[day] ??= ways.some((way) => kitchen.supplyAt(way, day, SMALLEST_SCALE).isFresh));
   };
   const canEat = (dish: Dish, person: number, day: number, slot: Slot): boolean => {
     if (!dish.servings[person]!.fits) return false;
