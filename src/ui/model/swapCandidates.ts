@@ -190,14 +190,15 @@ export function swapCandidates(input: SwapInput): Swaps {
     today,
     cookDate: batch.cookDate,
   });
-  const unknown = new Set(plan.batches.filter((b) => !isKnown(s, b)).map((b) => b.id));
+  // A meal whose pot is gone, as after both phones changed a week, or whose dish nobody here
+  // knows, has no calories to count.
+  const counted = (p: WeekPlan) => (m: Meal) =>
+    m.kind !== 'batch' || p.batches.some((b) => b.id === m.batchId && isKnown(s, b));
   const day = (p: WeekPlan, personId: Id) =>
     p.meals
       .filter((m) => m.date === meal.date && m.personId === personId)
       // An unknown dish stays as it is, so it is no part of the change.
-      .filter((m) => !unknown.has(m.batchId ?? ''))
-      // Nor is a meal whose pot is gone.
-      .filter((m) => m.kind !== 'batch' || p.batches.some((b) => b.id === m.batchId))
+      .filter(counted(p))
       .reduce((a, m) => a + mealNutrition(p, mealKey(m), s.recipes, s.ingredients, s.people).kcal, 0);
   const own = only ? potId(batch.id, only) : batch.id;
   const portioner = createPortioner(s.planningPeople, s.recipes, s.ingredients);
@@ -264,6 +265,8 @@ export function swapCandidates(input: SwapInput): Swaps {
         next.meals
           .filter((m) => m.date === meal.date && m.slot === meal.slot)
           .filter((m) => eaters.some((p) => p.id === m.personId))
+          // Somebody who shares the dish on another day may have lost their pot at this meal.
+          .filter(counted(next))
           .map((m) => [m.personId, mealNutrition(next, mealKey(m), s.recipes, s.ingredients, s.people).kcal]),
       ),
       minutes: recipe.minutes.total,
