@@ -45,6 +45,27 @@ describe('lactose-free food on the pages', () => {
     for (const { batch } of hit) expect(batch.cookDate <= FAKE_TODAY).toBe(true);
   });
 
+  it('says so at a pot that holds a product for a food its recipe does not have', () => {
+    const s = open();
+    const plan = s.plans[0]!;
+    const pot = plan.batches.find(
+      (batch) =>
+        batch.cookDate > FAKE_TODAY &&
+        !s.recipes.get(batch.recipeId)!.items.some((row) => row.ingredientId === 'mustard'),
+    )!;
+    const eaten = plan.meals.filter((meal) => meal.kind === 'batch' && meal.batchId === pot.id);
+    const told = (batch: Batch) => {
+      const batches = plan.batches.map((one) => (one.id === pot.id ? batch : one));
+      return affectedMeals({ ...s, plans: [{ ...plan, batches }] }, FAKE_TODAY)
+        .filter((one) => one.batch.id === pot.id && one.otherRecipe)
+        .map((one) => one.key);
+    };
+    const swaps = { ...pot.swaps, mustard: 'capers' };
+    expect(told(pot)).toEqual([]);
+    expect(told({ ...pot, swaps }).sort()).toEqual(eaten.map(mealKey).sort());
+    expect(told({ ...pot, swaps, cooked: true })).toEqual([]);
+  });
+
   it('offers other dishes made with the products for whoever eats them', () => {
     const s = open();
     const plan = s.plans[0]!;

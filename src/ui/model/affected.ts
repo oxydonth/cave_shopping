@@ -16,6 +16,11 @@ export interface AffectedMeal {
   because: Fit['because'];
   /** The dish fits if these are left off the plate, which the plan does not do yet; as in the recipe. */
   leaveOut: Id[];
+  /**
+   * The pot holds a product for a food that this phone's recipe does not have: it was planned with
+   * another version of the dish, and what this phone shows may not be what was bought.
+   */
+  otherRecipe: boolean;
 }
 
 /** `late`: also those of past days whose pot is not cooked yet, as somebody can still cook it. */
@@ -40,8 +45,11 @@ export function affectedMeals(
       const because = [...fit.because, ...[...lactose].map((ingredientId) => ({ ingredientId }))];
       const without = because.length ? [] : withoutFrom(pot, person, s.ingredients, false, fit);
       const leaveOut = without.filter((id) => !meal.without?.includes(id));
-      if (fit.fits && lactose.size === 0 && leaveOut.length === 0) return [];
-      return [{ key: mealKey(meal), planId: plan.id, meal, batch, recipe, because, leaveOut }];
+      const otherRecipe =
+        !batch.cooked &&
+        Object.keys(batch.swaps ?? {}).some((id) => !recipe.items.some((row) => row.ingredientId === id));
+      if (fit.fits && lactose.size === 0 && leaveOut.length === 0 && !otherRecipe) return [];
+      return [{ key: mealKey(meal), planId: plan.id, meal, batch, recipe, because, leaveOut, otherRecipe }];
     }),
   );
   return found.sort(

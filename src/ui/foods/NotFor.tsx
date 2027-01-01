@@ -13,18 +13,19 @@ import { useSnapshot, useToday, type Snapshot } from '../port.ts';
 import styles from './foods.module.css';
 import { labelName } from './rules.ts';
 
-function sentence(s: Snapshot, { meal, because, leaveOut }: AffectedMeal): string {
+function sentencesFor(s: Snapshot, { meal, because, leaveOut, otherRecipe }: AffectedMeal): string[] {
   const name = personName(s.profiles, meal.personId);
   const food = (id: Id) => s.ingredients.get(id)?.name[getLang() === 'de' ? 'de' : 'en'] ?? id;
-  if (leaveOut.length) return t('ui.foods.leaveOut', { name, what: leaveOut.map(food).join(', ') });
+  const other = otherRecipe ? [t('ui.foods.otherRecipe')] : [];
+  if (leaveOut.length)
+    return [...other, t('ui.foods.leaveOut', { name, what: leaveOut.map(food).join(', ') })];
   const what = because.map((b) => (b.label ? labelName(b.label) : food(b.ingredientId!)));
-  return what.length
-    ? t('ui.foods.notFor', { name, what: [...new Set(what)].join(', ') })
-    : t('ui.foods.hiddenBy', { name });
+  if (what.length) return [...other, t('ui.foods.notFor', { name, what: [...new Set(what)].join(', ') })];
+  return otherRecipe ? other : [t('ui.foods.hiddenBy', { name })];
 }
 
 const sentences = (s: Snapshot, affected: AffectedMeal[]) => [
-  ...new Set(affected.map((a) => sentence(s, a))),
+  ...new Set(affected.flatMap((a) => sentencesFor(s, a))),
 ];
 
 /** For one pot, or for the meals of one row. Nothing while everybody may eat it. */
