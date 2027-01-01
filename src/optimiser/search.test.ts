@@ -14,7 +14,7 @@ function modelOf(seed: number, setting: Setting = {}): Model {
   const world = openWorld(invented(seed, setting).input);
   const built = buildWeek(world.week);
   if (!('plan' in built)) throw new Error(`No week for seed ${seed}`);
-  return createModel(world, patternOf(world, built.plan, true));
+  return createModel(world, patternOf(world, built.plan));
 }
 const pick = <T>(from: readonly T[], count: number, random: () => number): T[] => {
   const rest = [...from];

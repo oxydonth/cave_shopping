@@ -12,7 +12,7 @@ function open(seed: number, setting: Setting = {}) {
   const world = openWorld(invented(seed, setting).input);
   const built = buildWeek(world.week);
   if (!('plan' in built)) throw new Error(`No week for seed ${seed}`);
-  const pattern = patternOf(world, built.plan, true);
+  const pattern = patternOf(world, built.plan);
   return { world, pattern, model: createModel(world, pattern) };
 }
 
@@ -142,7 +142,7 @@ describe('a pattern', () => {
       const world = openWorld({ ...input, recipes: new Map([...input.recipes, [own.id, own]]) });
       const built = buildWeek(world.week);
       if (!('plan' in built)) throw new Error('No week');
-      const pattern = patternOf(world, built.plan, true);
+      const pattern = patternOf(world, built.plan);
       const state = createState(createModel(world, pattern), [0]);
       const at = (place: number, wanted: string) =>
         pattern.places[place]!.candidates.findIndex(({ dish }) => dish.recipe.id === wanted);

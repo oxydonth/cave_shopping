@@ -224,47 +224,77 @@ export function bestFor(units: readonly Unit[], goods: Goods, grams: number): Pu
 
 // ---------------------------------------------------------------- packs that are opened one after another
 
-/** What could not be served, and grams of the packs that were never opened. */
-interface Played {
-  short: number[];
-  isShort: boolean;
-  closed: number;
-}
-/** Opens the packs in the given order; what is left of one is gone `span` days after its first use. */
-function play(days: Days, span: number, sizes: readonly number[]): Played {
-  const short = days.at.map(() => 0);
-  let isShort = false;
-  let next = 0;
+/**
+ * Opens `firstCount` packs of one size, then those of the other; what is left of one is gone `span` days
+ * after its first use. Returns the grams of packs that were never opened, or -1 if the packs are not
+ * enough. `short`, if given, takes what could not be served.
+ */
+function play(
+  { at, grams }: Days,
+  span: number,
+  first: number,
+  firstCount: number,
+  second: number,
+  secondCount: number,
+  short?: number[],
+): number {
+  let firstLeft = firstCount;
+  let secondLeft = secondCount;
   let rest = 0;
   let openedOn = 0;
-  for (let n = 0; n < days.at.length; n++) {
-    let missing = days.grams[n]!;
-    if (rest > 0 && days.at[n]! - openedOn > span) rest = 0;
+  let isShort = false;
+  for (let n = 0; n < at.length; n++) {
+    let missing = grams[n]!;
+    if (rest > 0 && at[n]! - openedOn > span) rest = 0;
     while (missing > EPSILON) {
       if (rest <= EPSILON) {
-        if (next >= sizes.length) break;
-        rest = sizes[next++]!;
-        openedOn = days.at[n]!;
+        if (firstLeft > 0) {
+          firstLeft--;
+          rest = first;
+        } else if (secondLeft > 0) {
+          secondLeft--;
+          rest = second;
+        } else break;
+        openedOn = at[n]!;
       }
-      const taken = Math.min(rest, missing);
+      const taken = rest < missing ? rest : missing;
       rest -= taken;
       missing -= taken;
     }
     if (missing > EPSILON) {
+      if (!short) return -1;
       short[n] = missing;
       isShort = true;
     }
   }
-  let closed = 0;
-  for (; next < sizes.length; next++) closed += sizes[next]!;
-  return { short, isShort, closed };
+  return isShort ? -1 : firstLeft * first + secondLeft * second;
 }
 /** Largest packs first; if that fails, smallest first. */
-function playBoth(days: Days, span: number, a: Unit, countA: number, b: Unit | null, countB: number): Played {
-  const of = (unit: Unit, count: number) => Array.from({ length: count }, () => unit.pack);
-  const all = [...of(a, countA), ...(b ? of(b, countB) : [])].sort((x, y) => y - x);
-  const found = play(days, span, all);
-  return found.isShort && b ? play(days, span, all.reverse()) : found;
+function playBoth(days: Days, span: number, a: Unit, countA: number, b: Unit, countB: number): number {
+  const [large, many, small, few] = a.pack >= b.pack ? [a, countA, b, countB] : [b, countB, a, countA];
+  const closed = play(days, span, large.pack, many, small.pack, few);
+  return closed >= 0 ? closed : play(days, span, small.pack, few, large.pack, many);
+}
+/** How many packs of one size are opened in all. */
+function countOpened({ at, grams }: Days, span: number, size: number): number {
+  let count = 0;
+  let rest = 0;
+  let openedOn = 0;
+  for (let n = 0; n < at.length; n++) {
+    let missing = grams[n]!;
+    if (missing <= EPSILON) continue;
+    if (rest > 0 && at[n]! - openedOn > span) rest = 0;
+    if (rest >= missing - EPSILON && rest > EPSILON) {
+      rest -= missing;
+      continue;
+    }
+    if (rest > EPSILON) missing -= rest;
+    const more = stepsFor(missing, size);
+    count += more;
+    rest = more * size - missing;
+    openedOn = at[n]!;
+  }
+  return count;
 }
 
 /** Goods by weight for a food that does not last once it is opened: a portion for every `span` days. */
@@ -295,37 +325,43 @@ export function bestThrough(units: readonly Unit[], goods: Goods, days: Days): P
   const consider = (found: Purchase) => {
     if (found.weight <= goods.most && isBetter(found, best)) best = found;
   };
-  const closedOf = (played: Played) => (goods.packKeeps ? played.closed : 0);
-  for (let i = 0; i < units.length; i++) {
-    const a = units[i]!;
+  /** Whether it is dearer whatever its rest is worth. */
+  const isTooDear = (till: number, a: Unit, b: Unit): boolean =>
+    best !== null && till - valueOf(goods, goods.cap, a, b) > best.cost + EPSILON;
+  const closedOf = (closed: number) => (goods.packKeeps ? closed : 0);
+  const alone = units.map((a) => {
     if (a.quote.loose) {
       consider(purchase(goods, a, looseTimes(a, portions(days.at, days.grams, span)), null, 0, needed, 0));
-      continue;
+      return 0;
     }
-    const most = stepsFor(needed, a.step) + days.at.length;
     const { packCount } = a.quote;
-    let alone = 1;
-    for (; alone <= most; alone++) {
-      const played = playBoth(days, span, a, alone * packCount, null, 0);
-      if (played.isShort) continue;
-      consider(purchase(goods, a, alone, null, 0, needed, closedOf(played)));
-      break;
-    }
+    const opened = countOpened(days, span, a.pack);
+    const times = Math.max(1, Math.ceil(opened / packCount));
+    consider(purchase(goods, a, times, null, 0, needed, closedOf((times * packCount - opened) * a.pack)));
+    return times;
+  });
+  for (let i = 0; i < units.length; i++) {
+    const a = units[i]!;
+    if (a.quote.loose) continue;
+    const { packCount } = a.quote;
     for (let j = 0; j < units.length; j++) {
       const b = units[j]!;
       if (j === i || (!b.quote.loose && j < i)) continue;
-      for (let times = 1; times < alone; times++) {
+      const mostB = b.quote.loose ? 0 : stepsFor(needed, b.step) + days.at.length;
+      for (let times = 1; times < alone[i]!; times++) {
+        if (isTooDear(times * a.cents, a, b)) break;
         if (b.quote.loose) {
-          const { short } = playBoth(days, span, a, times * packCount, null, 0);
+          const short = days.at.map(() => 0);
+          play(days, span, a.pack, times * packCount, 0, 0, short);
           const more = looseTimes(b, portions(days.at, short, span));
           consider(purchase(goods, a, times, b, more, needed, 0));
           continue;
         }
-        const mostB = stepsFor(needed, b.step) + days.at.length;
         for (let more = Math.max(1, stepsFor(needed - times * a.step, b.step)); more <= mostB; more++) {
-          const played = playBoth(days, span, a, times * packCount, b, more * b.quote.packCount);
-          if (played.isShort) continue;
-          consider(purchase(goods, a, times, b, more, needed, closedOf(played)));
+          if (isTooDear(times * a.cents + more * b.cents, a, b)) break;
+          const closed = playBoth(days, span, a, times * packCount, b, more * b.quote.packCount);
+          if (closed < 0) continue;
+          consider(purchase(goods, a, times, b, more, needed, closedOf(closed)));
           break;
         }
       }
@@ -510,14 +546,12 @@ export function coverOf(bought: Purchase, goods: Goods, days: Days): Cover {
       pay(unit, amount, amount * unit.quote.priceCents);
       continue;
     }
-    const isPart = unit === second;
-    const grams = isPart
-      ? play(
-          days,
-          goods.span,
-          Array.from({ length: times * first.quote.packCount }, () => first.pack),
-        ).short
-      : days.grams;
+    let { grams } = days;
+    if (unit === second) {
+      const short = days.at.map(() => 0);
+      play(days, goods.span, first.pack, times * first.quote.packCount, 0, 0, short);
+      grams = short;
+    }
     let weight = 0;
     for (const portion of portions(days.at, grams, goods.span)) {
       const whole = unit.step > 0 ? stepsFor(portion, unit.step) * unit.step : Math.ceil(portion - EPSILON);

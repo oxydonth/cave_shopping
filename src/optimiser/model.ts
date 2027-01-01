@@ -61,9 +61,8 @@ export interface Candidate {
   cookDays: number[];
 }
 export interface Pattern {
-  /** The valid or closest week it was taken from. */
+  /** The valid week it was taken from. */
   plan: WeekPlan;
-  isValid: boolean;
   /** What is not exchanged: kept, cooked and eaten meals, dishes of every day, meals before the trip. */
   fixed: { batches: Batch[]; meals: Meal[]; guests: GuestMeal[] };
   keep: Keep;
@@ -73,7 +72,7 @@ export interface Pattern {
 /** Days that share a breakfast or a snack. */
 const PAIRS: readonly (readonly number[])[] = [[0, 1], [2, 3], [4, 5], [6]];
 
-export function patternOf(world: World, plan: WeekPlan, isValid: boolean): Pattern {
+export function patternOf(world: World, plan: WeekPlan): Pattern {
   const { week, kitchen, dayOf, tripAt, todayAt } = world;
   const { people, recipes, keep } = week;
   const keptBatches = new Map(keep.batches.map((batch) => [batch.id, batch]));
@@ -178,7 +177,6 @@ export function patternOf(world: World, plan: WeekPlan, isValid: boolean): Patte
   // The dishes of every day have their amounts; so has what is cooked before the trip.
   return {
     plan,
-    isValid,
     fixed,
     keep: {
       batches: [...keep.batches, ...fixedBatches.filter((batch) => !keptBatches.has(batch.id))],
@@ -277,6 +275,8 @@ interface Numbers {
    * Then the dearest, so that a dish that is too dear is soon found out. */
   foods: number[];
   amounts: { at: number; grams: number }[][];
+  /** So many of them are at home. */
+  atHome: number;
   /** Where its answers are kept, see `createState`. */
   offset: number;
   /** By meal of the place: protein, and the calories of the smallest and the largest portion. */
@@ -332,12 +332,12 @@ export function createModel(world: World, pattern: Pattern) {
     );
 
   // ---------------------------------------------------------------- which foods, and when
-  const rowsOf = (uses: readonly Use[]): Row[] =>
+  const rowsOf = (uses: readonly Use[], isKept = false): Row[] =>
     uses.map((use) => {
       const food = foodOf(use.ingredientId);
       return {
         food: food.at,
-        place: placeFor(food, tripAt, { ...use, day: use.day + todayAt }),
+        place: placeFor(food, tripAt, { ...use, day: use.day + todayAt }, isKept),
         grams: use.grams,
       };
     });
@@ -403,11 +403,15 @@ export function createModel(world: World, pattern: Pattern) {
     });
   });
   const fixedRows = [
-    ...rowsOf(usesOf(pattern.fixed)),
+    ...rowsOf(usesOf(pattern.fixed), true),
     ...[...world.fromOpen, ...world.carried].map(({ ingredientId, grams, date }): Row => {
       const food = foodOf(ingredientId);
       const use = { raw: false, garnish: false, lastDinner: false, nextTrip: false };
-      return { food: food.at, place: placeFor(food, tripAt, { ...use, day: world.dayOf(date) }), grams };
+      return {
+        food: food.at,
+        place: placeFor(food, tripAt, { ...use, day: world.dayOf(date) }, true),
+        grams,
+      };
     }),
   ];
   // Food that no dish uses can still spoil.
@@ -454,6 +458,7 @@ export function createModel(world: World, pattern: Pattern) {
       pots: cookDays.length,
       foods,
       amounts: foods.map((food) => [...taken.get(food)!].map(([at, grams]) => ({ at, grams }))),
+      atHome: foods.filter((food) => world.foods[food]!.lots.length > 0).length,
       offset: (kept += foods.length) - foods.length,
       protein: one.servings.map((servings, at) => exact(servings * serving(at).protein)),
       least: place.meals.map((meal, at) => exact(serving(at).min[meal.slot])),
@@ -688,17 +693,20 @@ export function createState(model: Model, shops: readonly number[]) {
         dayCost(person, at, one.protein[n]!, exact(kcal), one.least[n]!, one.most[n]!) -
         dayCost(person, at, 0, 0, 0, 0);
     }
+    const { foods: own, offset, atHome } = one;
+    // Only food at home can make a dish cheaper, and never by more than that food costs now.
+    let savable = overfull(room);
+    for (let n = 0; n < atHome; n++) savable += cents[own[n]!]!;
+    if (sum - savable >= best) return Infinity;
     let more = 0;
-    const { foods: own, offset } = one;
     for (let n = 0; n < own.length; n++) {
       const food = own[n]!;
       const at = offset + n;
       if (keptFor[at] !== marks[food]) answer(one, n);
       sum += keptCents[at]! - cents[food]!;
       more += keptRoom[at]! - rooms[food]!;
-      // Only what is at home can make it cheaper, and that has come first.
-      if (foods[food]!.lots.length === 0 && sum + overfull(room + more) - overfull(room) >= best)
-        return Infinity;
+      if (n < atHome) savable -= cents[food]!;
+      if (sum - savable + overfull(room + more) >= best) return Infinity;
     }
     return sum + overfull(room + more) - overfull(room);
   };

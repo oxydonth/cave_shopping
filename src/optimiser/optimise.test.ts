@@ -1,0 +1,57 @@
+// privacy: sample-data
+// Whole comparisons on invented weeks: no rule is ever broken for a cheaper price, and the money is right.
+import { describe, expect, it } from 'vitest';
+import type { OptimiseInput, ShopOption } from '../domain/types.ts';
+import { randomInput, type Setting as Household } from '../logic/test/households.ts';
+import { runs } from '../logic/test/random-week.ts';
+import { TIERS } from './limits.ts';
+import { compare, mostEvaluations } from './shops.ts';
+import { wrongBasket, wrongMoney, wrongRules } from './test/checks.ts';
+import { invented, type Setting } from './test/data.ts';
+
+/** An invented household with meals out, guests, limits and avoided food, and invented shops. */
+function week(seed: number, household: Household = {}, setting: Setting = {}): OptimiseInput {
+  const { people, timeLimits, guests, keep, cookDays, freezerGrams } = randomInput(seed, household);
+  const more = { people, timeLimits, guests, keep, cookDays, freezerGrams, ...setting.more };
+  return invented(seed, { ...setting, more }).input;
+}
+const all = (input: OptimiseInput): { options: ShopOption[]; found: ReturnType<typeof compare> } => {
+  const found = compare(input, { tier: TIERS.small });
+  return {
+    found,
+    options: [...found.result.ranked, ...(found.result.pair ? [found.result.pair.option] : [])],
+  };
+};
+
+const HOUSEHOLDS: [string, Household, Setting][] = [
+  ['nobody avoids anything', {}, {}],
+  ['each avoids five foods, no freezer', { avoided: 5, freezerGrams: 0 }, {}],
+  ['a full freezer, little at home', { avoided: 2, freezerGrams: 3000 }, { home: 0.05 }],
+  ['a small freezer, much at home', { freezerGrams: 1000 }, { home: 0.7 }],
+  ['one without lactose', { labels: [['lactose'], []], freezerGrams: 1000 }, { shops: 2 }],
+  ['short evenings', { weekdayMinutes: 35, avoided: 3 }, { speciality: 0.3 }],
+];
+
+describe('every week that comes back', () => {
+  it.each(HOUSEHOLDS)(
+    'keeps every rule, and its basket lasts: %s',
+    { timeout: 120_000 },
+    (_, household, setting) => {
+      let count = 0;
+      for (let n = 0; n < runs(15); n++) {
+        const seed = 3001 + n;
+        const input = week(seed, household, setting);
+        const { options, found } = all(input);
+        expect(found.evaluations).toBeLessThanOrEqual(mostEvaluations(TIERS.small, input.chains.length));
+        for (const option of options) {
+          count++;
+          const at = `seed ${seed}, ${option.chains.join(' and ')}`;
+          expect(wrongRules(input, option), at).toEqual([]);
+          expect(wrongMoney(input, option), at).toEqual([]);
+          expect(wrongBasket(input, option), at).toEqual([]);
+        }
+      }
+      expect(count).toBeGreaterThan(runs(15));
+    },
+  );
+});

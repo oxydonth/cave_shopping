@@ -52,15 +52,16 @@ export const ENOUGH_TO_SHARE = 4;
 export const SHAKE = { least: 2, most: 4 } as const;
 /** A week this much worse may still be gone on with, times a random number. */
 export const ACCEPT_WORSE = 60;
-/** Different weeks that are remembered for the exact check. */
-export const REMEMBERED = 20;
-/** Cooking patterns that are tried, each from `buildWeek` with its own seed. */
-export const PATTERNS = 6;
+/** Different weeks that are remembered for the exact check, and how many of them it takes at first. */
+export const REMEMBERED = 60;
+export const FIRST_LOOK = 20;
 /** Failures in a row without any plan, after which no further seed is tried. */
 export const PATTERN_FAILURES = 2;
 
 /** Work in evaluations, never in seconds, so that both phones find the same week. */
 export interface Tier {
+  /** Cooking patterns that are tried, each from `buildWeek` with its own seed. */
+  patterns: number;
   athome: number;
   /** Each pattern in each shop, and then the best one. */
   pattern: number;
@@ -74,6 +75,7 @@ export interface Tier {
 }
 export const TIERS = {
   large: {
+    patterns: 6,
     athome: 80_000,
     pattern: 5_000,
     shop: 20_000,
@@ -83,6 +85,7 @@ export const TIERS = {
     again: 20_000,
   },
   medium: {
+    patterns: 6,
     athome: 40_000,
     pattern: 3_000,
     shop: 10_000,
@@ -92,6 +95,7 @@ export const TIERS = {
     again: 10_000,
   },
   small: {
+    patterns: 6,
     athome: 20_000,
     pattern: 1_500,
     shop: 5_000,
@@ -104,8 +108,8 @@ export const TIERS = {
 /** One for all phones, never chosen while running. Not measured on a phone yet. */
 export const TIER: Tier = TIERS.medium;
 
-/** Weeks that get their real portions, for a leading shop and for the others. */
-export const SOLVES = { leading: 200, other: 20 } as const;
+/** Weeks that get their real portions, for a leading shop and for the others. More found next to nothing. */
+export const SOLVES = { leading: 60, other: 10 } as const;
 /** Other dishes that the exact check tries for each slot. */
 export const ALTERNATIVES = 5;
 

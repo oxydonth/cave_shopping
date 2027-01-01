@@ -17,12 +17,15 @@ export interface Place {
   nextTrip: boolean;
   /** How food from the trip gets there. */
   how: 'fresh' | 'freeze' | 'later' | 'never';
+  /** A dish that nobody chooses here: what it lacks of a speciality item goes on that item's own list. */
+  isKept: boolean;
 }
 
 export function placeFor(
   food: Food,
   tripAt: number,
   use: { day: number; raw: boolean; garnish: boolean; lastDinner: boolean; nextTrip: boolean },
+  isKept = false,
 ): Place {
   const { day, raw, garnish, lastDinner, nextTrip } = use;
   const found = keeping(food.ingredient, raw, garnish, day - tripAt);
@@ -34,7 +37,7 @@ export function placeFor(
         : found === 'freeze'
           ? found
           : 'fresh';
-  return { day, raw, garnish, lastDinner, nextTrip, how };
+  return { day, raw, garnish, lastDinner, nextTrip, how, isKept: isKept && food.special !== null };
 }
 /** As `allocate` serves them: what the next trip can bring last, then by day, raw before cooked. */
 export const comparePlaces = (a: Place, b: Place): number =>
@@ -42,7 +45,8 @@ export const comparePlaces = (a: Place, b: Place): number =>
   a.day - b.day ||
   Number(b.raw) - Number(a.raw) ||
   Number(b.garnish) - Number(a.garnish) ||
-  Number(a.lastDinner) - Number(b.lastDinner);
+  Number(a.lastDinner) - Number(b.lastDinner) ||
+  Number(a.isKept) - Number(b.isKept);
 
 /** Whether only the sum of all uses matters. */
 export const isSimple = (food: Food, places: readonly Place[]): boolean => {
@@ -180,7 +184,12 @@ export function createFoodCost(world: World, shops: readonly number[], mostPlace
   function full(food: Food, places: readonly Place[], amounts: ArrayLike<number>): number {
     for (let n = 0; n < places.length; n++) rest[n] = amounts[n]!;
     let cents = food.lots.length > 0 ? spoilWeight * fromHome(food, places) : 0;
-    if (food.special === 'agreed') return cents;
+    if (food.special !== null) {
+      if (food.special === 'agreed') return cents;
+      for (let n = 0; n < places.length; n++)
+        if (rest[n]! > EPSILON && !places[n]!.isKept) cents += broken(rest[n]!);
+      return cents;
+    }
     at.length = 0;
     grams.length = 0;
     // Packs of frozen goods that only the dinner on the next shopping day uses wait for that trip.
@@ -208,7 +217,6 @@ export function createFoodCost(world: World, shops: readonly number[], mostPlace
       else if (how === 'fresh') buy(day, amount);
     }
     if (at.length === 0) return cents;
-    if (food.special === 'refused') return cents + broken(sumOf(grams));
     if (at.at(-1)! - at[0]! <= food.goods.span) return cents + simple(food, sumOf(grams));
     let best = Infinity;
     for (const shop of shops) {
