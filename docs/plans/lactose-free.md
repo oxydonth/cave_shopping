@@ -65,15 +65,17 @@ A food id is a slug or a UUID of the household's own food. It is not checked aga
    | Stored | A phone that sees it |
    |---|---|
    | The fingerprint of what people entered now | Writes nothing, also if its food data would give other swaps |
-   | Another one of a version it knows, or `null` (an older app cleared it, or an old row) | Works the swaps out and writes once |
-   | A version it does not know | Never writes, only warns (6) |
+   | Another one of its own or a lower version, or `null` (an older app cleared it, or an old row) | Works the swaps out and writes once |
+   | A higher version | Never writes, only warns (6) |
 
    Two phones that write at the same time write the same from the same input and food data; with different food data the later stamp wins and both then rest. Such a write wins over nothing a person changed (`Tx.follow`). So food data alone never writes.
+
+   **Two brakes** stop two phones that read the same rows differently. A pot is never worked out on a phone while the server refuses the person or the avoided food of somebody who eats from it: only that phone has them. And after a sync a phone writes the same fingerprint over the same other one only once until the app is opened again; a `null` is always written, as only a person's edit on an older app clears it.
 4. Undo restores dish, swaps and fingerprint together with what was changed. If the fingerprint then fits, they stay; else the same edit works them out anew. What somebody has changed at the pot since, such as marking it cooked, stays.
 5. A pot that is due (its day is today or past) and not marked as cooked may be cooked already: it keeps its swaps whatever is answered, and Undo only restores them. Only picking its dish anew works them out. A cooked pot is never touched.
-6. If by a phone's data a stored pot does not suit somebody who eats from it, or holds a product that this phone does not know, it says so at that pot, on the week, on the list and when cooking. It never changes it silently and never stays silent.
+6. If by a phone's data a stored pot does not suit somebody who eats from it, holds a product that this phone does not know, or holds a product for a food that this phone's recipe does not have (it was planned with another version of the dish), it says so at that pot, on the week, on the list and when cooking. It never changes it silently and never stays silent.
 
-**The fingerprint** is `1:` and 16 hex digits: FNV-1a, 64 bit, over the UTF-8 bytes of the JSON `[recipeId, eaters]`. `eaters` holds one text for each of those eating from the pot who take lactose-free: the JSON `[fine, avoids]`, with `fine` sorted and `avoids` the sorted texts of the JSON `["family" or "ingredient", its id, when]`. These texts are sorted, each there once. Nothing else changes a swap: guests have no rules, so they are not part, and who takes everything asks for no product. The swaps themselves, a chosen product among them, are not part either: they travel with the fingerprint in one merge group, and an app without the column clears it. Another form needs another number in front.
+**The fingerprint** is `1:` and 16 hex digits: FNV-1a, 64 bit, over the UTF-8 bytes of the JSON `[recipeId, eaters]`. `eaters` holds one text for each of those eating from the pot who take lactose-free: the JSON `[fine, avoids]`, with `fine` sorted and `avoids` the sorted texts of the JSON `["family" or "ingredient", its id, when]`. These texts are sorted, each there once. Nothing else changes a swap: guests have no rules, so they are not part, and who takes everything asks for no product. The swaps themselves, a chosen product among them, are not part either: they travel with the fingerprint in one merge group, and an app without the column clears it. Another form needs another number in front, and so does **every new input and every new word** in `MILK_ANSWERS`, `LACTOSE_GROUPS` or `Avoid`: a phone that does not know it would work the pot out otherwise, for ever. A test holds the words to the number. An export leaves the fingerprint out, as answers can be guessed from it; without it a pot is only worked out anew, and a due one keeps its swaps.
 
 **Due pots.** If a version would be new in a pot due today or earlier, the app asks "Which yoghurt did you use?": Ordinary / Lactose-free. Marking any pot as cooked asks too if the version is missing from its stored swaps or from the stock. **No answer is stored as ordinary.** A dish or meat picked today brings its version with the pick.
 
@@ -101,7 +103,7 @@ Without a batch, the recipe page calls `swapsFor` for everyone; WP11's trial pla
 - **Cooking.** "Use the ordinary one" names the meals affected, then stores `swaps` together with "cooked". `validateWeek` reports `lactose` for each: swap that meal, or leave the food out if it is `plate`.
 - **Cooked pots and kept portions.** `notFor` decides who may eat. Portions keep recipe and swaps (`HouseholdItem.madeOf`): "Not for A: ordinary yoghurt", never offered to that person, whenever the setting came. Typed notes say "contents unknown".
 - **Own and scanned products.** Milk contained, in traces or unconfirmed: does not fit, until a tap "The pack says lactose-free".
-- **Old app.** Step L4 raises `private.meta.min_client`; older apps get `upgrade` and keep their entries. A pot it changes loses swaps and fingerprint, and a newer phone works them out, unless the pot is due or cooked: one cooked there counts as ordinary.
+- **Old app.** It keeps the columns it does not know and sends them back. So **a pot that it cooks with ordinary food stays stored as lactose-free, and nothing warns**; so does one cooked there before it was updated. A pot whose dish it changes has another fingerprint and is worked out anew, unless it is due. Only `private.meta.min_client` protects: older apps get `upgrade` and keep their entries.
 
 ## 5. Steps
 
@@ -111,6 +113,8 @@ Without a batch, the recipe page calls `swapsFor` for everyone; WP11's trial pla
 | L2 | WP7, WP8 | Hint `lactoseFree` (`fits` in `hints.ts` refuses words ending in "frei"). A version's entry needs it, the ordinary one refuses it. First estimate: ordinary non-offer price × 1.5 (assumed) |
 | L3 | WP6, 11, 12, 15 | Notes, menu, kept portions, form and scan question |
 | L4 | WP6 | After L1 and L3, in one release: `MILK_CHOICE` on, minimum raised |
+
+**Before L4 switches the question on,** apps from before must not be able to write: the same release raises `CLIENT` (`src/sync/engine.ts`) to 2, and a new migration sets `private.meta.min_client` to 2. A test fails if `MILK_CHOICE` is true without that.
 
 **L1 is large.**
 - WP1: types, `milk.ts`.
