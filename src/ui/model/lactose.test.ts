@@ -2,9 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import { ingredients } from '../../data/ingredients/index.ts';
 import { recipes } from '../../data/recipes/index.ts';
-import type { Batch } from '../../domain/types.ts';
+import type { Batch, Recipe, WeekPlan } from '../../domain/types.ts';
 import { buildWeek } from '../../logic/build.ts';
 import { createFakePort, FAKE_TODAY } from '../fake/index.tsx';
+import type { Snapshot } from '../port.ts';
 import { portioned } from '../real/afterChange.ts';
 import { affectedMeals } from './affected.ts';
 import { fixInput, fixWeek, gapsOf } from './fixWeek.ts';
@@ -124,6 +125,51 @@ describe('lactose-free food on the pages', () => {
       }
     }
     expect(offered).toBeGreaterThan(0);
+  });
+
+  it('gives the same dish made anew another id than a pot that may be on the stove', () => {
+    const s = open();
+    const people = s.people.map((person) => {
+      const before = { ...person };
+      delete before.lactoseFree;
+      return before;
+    });
+    const before = {
+      ...s,
+      people,
+      planningPeople: people.map((person) => ({ ...person, planningOnly: true as const })),
+    };
+    const fixed = (of: Snapshot, plan: WeekPlan) => {
+      const input = fixInput(of, plan, FAKE_TODAY);
+      const result = buildWeek(input);
+      return fixWeek(of, plan, FAKE_TODAY, input, 'plan' in result ? result.plan : result.closest).plan;
+    };
+    const plan = s.plans[0]!;
+    const todays = plan.meals.filter((one) => one.personId === B && one.date === FAKE_TODAY);
+    const used = new Set(plan.batches.map((batch) => batch.recipeId));
+    // One new dish to choose from, all of it cooked together: then the second answer is the same dish.
+    let again = 0;
+    for (const meal of todays)
+      for (const recipe of s.recipes.values()) {
+        const items = recipe.items.map(({ ingredientId, grams }) => ({ ingredientId, grams }));
+        const only = new Map<string, Recipe>(
+          [...s.recipes].filter(([id]) => used.has(id)).map(([id, one]) => [id, { ...one, slots: [] }]),
+        );
+        only.set(recipe.id, { ...recipe, items, slots: [meal.slot] });
+        const gap = { ...plan, meals: plan.meals.filter((one) => one !== meal) };
+        const first = fixed({ ...before, recipes: only }, gap);
+        const second = fixed({ ...s, recipes: only }, first);
+        const potOn = (of: WeekPlan) => {
+          const found = of.meals.find((one) => mealKey(one) === mealKey(meal));
+          return of.batches.find((one) => one.id === found?.batchId);
+        };
+        const [old, now] = [potOn(first), potOn(second)];
+        if (!old || !now || old.recipeId !== now.recipeId) continue;
+        if (JSON.stringify(old.swaps ?? {}) === JSON.stringify(now.swaps ?? {})) continue;
+        again++;
+        expect(now.id, recipe.id).not.toBe(old.id);
+      }
+    expect(again).toBeGreaterThan(0);
   });
 
   it('fixes a week with other dishes, and with products for whoever joins a pot', () => {
