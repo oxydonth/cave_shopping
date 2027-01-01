@@ -56,4 +56,4 @@ export {
   swapsPrint,
   withSwaps,
 } from '../../logic/swaps.ts';
-export { checkPeople, validateWeek, type ValidateOptions } from '../../logic/validate.ts';
+export { checkPeople, checkWeek, validateWeek, type ValidateOptions } from '../../logic/validate.ts';

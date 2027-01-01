@@ -78,6 +78,19 @@ describe('the week', () => {
     expect(screen.queryByRole('heading', { name: 'Something in the week does not fit' })).toBeNull();
   });
 
+  it('says nothing of a target that no amounts were found to meet', async () => {
+    const port = createFakePort('week');
+    await port.dispatch({ opId: 'more', kind: 'savePerson', id: 'person-a', patch: { dailyKcal: 12_000 } });
+    open('week', '/week', port);
+    const miss = { severity: 'error' as const, personId: 'person-a' };
+    const problems = [
+      { ...miss, code: 'weekUnder' as const },
+      { ...miss, code: 'dayUnder' as const, date: FAKE_TODAY, actual: 2400 },
+    ];
+    act(() => port.set({ problems: { [thisWeek(port).id]: problems } }));
+    expect(screen.queryByRole('heading', { name: 'Something in the week does not fit' })).toBeNull();
+  });
+
   it('keeps past days folded away and locked', async () => {
     const { user } = open();
     expect(section('2027-01-05')).toBeNull();
