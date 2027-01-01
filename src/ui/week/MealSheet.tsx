@@ -16,7 +16,7 @@ import { recipePath, swapPath } from '../paths.ts';
 import { usePort, useSnapshot, useToday, type AppPort } from '../port.ts';
 import { MarkCooked } from '../recipe/index.ts';
 import { UnknownNote } from '../status/index.ts';
-import { dishOrState, useColour } from './Day.tsx';
+import { dishOrState, potShortWords, useColour } from './Day.tsx';
 import { EveryDay } from './EveryDay.tsx';
 import { foodNames, inSentence } from './names.ts';
 import { savePlan } from './savePlan.ts';
@@ -120,6 +120,8 @@ export function MealSheet({ mealKey: key, onClose }: { mealKey: string | null; o
           {open && <LinkButton to={swapPath({ mealKey: row.key })}>{t('ui.week.swap')}</LinkButton>}
         </div>
       )}
+      {/* Said here too: this is where the guests can be made fewer. */}
+      {row.short && !past && <p>{potShortWords(row)}</p>}
       {guestsOpen && recipe && (
         <div className={styles.narrow}>
           <Stepper label={t('ui.week.guests')} value={guests} max={12} onChange={addGuests} />

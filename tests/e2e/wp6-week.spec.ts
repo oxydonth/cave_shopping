@@ -159,7 +159,10 @@ for (const phone of [...PHONES, { name: '320-large-text', width: 320, height: 56
       // The whole page too: at 200% the sentence is taller than what is left of a small phone.
       await shot(page, `short-${phone.name}-${lang}-1-week`);
       await tap(row);
-      await expect(page.getByRole('dialog').getByRole('button', { name: /^(Less|Weniger): / })).toBeVisible();
+      const sheet = page.getByRole('dialog');
+      await expect(sheet.getByRole('button', { name: /^(Less|Weniger): / })).toBeVisible();
+      await sheet.getByText(SHORT[lang]).scrollIntoViewIfNeeded();
+      await expect(sheet.getByText(SHORT[lang])).toBeInViewport();
       await check(page, `short-${phone.name}-${lang}-2-meal`);
     });
   }

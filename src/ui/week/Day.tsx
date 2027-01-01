@@ -47,6 +47,10 @@ export function dishOrState(row: DayRow) {
   return t(row.kind === 'skipped' ? 'ui.week.skipped' : 'ui.week.noDish');
 }
 
+/** What is said where a cooked pot is too small for a meal. */
+export const potShortWords = (row: DayRow) =>
+  t(row.guests > 0 ? 'ui.week.potShortGuests' : 'ui.week.potShort');
+
 /** `coming`: its day is not over, so something can still be done where a pot is short. */
 function MealRow({ row, coming, onClick }: { row: DayRow; coming: boolean; onClick: () => void }) {
   const ingredients = useSnapshot((s) => s.ingredients);
@@ -85,11 +89,7 @@ function MealRow({ row, coming, onClick }: { row: DayRow; coming: boolean; onCli
                 </span>
               ))}
             </span>
-            {row.short && coming && (
-              <span className={styles.line}>
-                {t(row.guests > 0 ? 'ui.week.potShortGuests' : 'ui.week.potShort')}
-              </span>
-            )}
+            {row.short && coming && <span className={styles.line}>{potShortWords(row)}</span>}
             {without.map((p) => (
               <span key={p.id} className={styles.line}>
                 {t(row.all ? 'ui.week.personWithout' : 'ui.week.without', {

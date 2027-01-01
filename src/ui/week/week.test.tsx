@@ -149,6 +149,8 @@ describe('the week', () => {
     await later.click(section(FAKE_TODAY).querySelector('button')!);
     expect(dinner().textContent).toContain('6 guests');
     expect(dinner().textContent).not.toMatch(sentence);
+    await later.click(dinner());
+    expect(screen.getByRole('dialog').textContent).not.toMatch(sentence);
     cleanup();
     const { user } = open('week', '/week', port);
     expect(dinner().textContent).toMatch(sentence);
@@ -158,6 +160,8 @@ describe('the week', () => {
 
     await user.click(dinner());
     const sheet = within(screen.getByRole('dialog'));
+    // Said again where the number is changed.
+    expect(sheet.getByText(sentence).textContent).toContain('have fewer guests');
     const fewer = () => sheet.getByRole('button', { name: /Less: .*Guests/ });
     const entered = () => planAt(port.getSnapshot(), FAKE_TODAY)!.guests.find((g) => g.date === date);
     await user.click(fewer());
@@ -170,6 +174,7 @@ describe('the week', () => {
     }
     await waitFor(() => expect(dinner().textContent).toContain('1 guest'));
     expect(dinner().textContent).not.toMatch(sentence);
+    expect(sheet.queryByText(sentence)).toBeNull();
     // The stepper stays, now that the pot is enough for them.
     await user.click(fewer());
     await waitFor(() => expect(entered()).toBeUndefined());
