@@ -67,7 +67,7 @@ A food id is a slug or a UUID of the household's own food. It is not checked aga
 - A pot with a swap that this phone does not know counts as an unknown dish.
 - Food that the person leaves off the plate anyway asks for no version.
 - Full lactose without a version (feta, kashk) counts as avoided; on the plate it is left off.
-- The port stores no derived swap by itself: saving a week does, and "cooked" stores what is passed in `swaps`. Without it, also for a pot marked before its day, the pot counts as ordinary.
+- The port stores the swaps of later pots with a week that is saved, and again after every change, Undo and sync (`storeSwaps`): what is stored, listed, shown and cooked is the same. Such a write wins over nothing a person changed (`Tx.follow`). "Cooked" without `swaps` keeps what the pot had; `{}` means the ordinary food.
 - `ask.foods` and `Meal.without` hold the recipe's ids; `notFor`, `because` and `checkPack` what is in the pot.
 
 Without a batch, the recipe page calls `swapsFor` for everyone; WP11's trial plan ("Cook with this") for its eaters.

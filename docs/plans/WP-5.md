@@ -177,6 +177,7 @@ interface Sync {
   settleWipe(password, keep: 'deleted' | 'old'): Promise<Reply>;                 // answers `wipeUnknown`
   lookupBarcode(code): Promise<LookupReply | { status: 'offline' }> }            // sends unsent changes first
 interface Tx { put(table, idOrFixed, patch): Id; remove(table, id): void; auto(fn: (tx: Tx) => void): void;   // rank 0; its remove = dropped, list rows only
+  follow(table, id, patch): void;   // worked out from other rows: the smallest stamp above the group's own, no `life`, so any change wins
   saveWeek(plan: WeekPlan, chains: string[]): void; choosePlan(planId): void;
   finishShopping(items: { id: Id; chain: string | null; trip: number }[], on: DateStr, writes: Write[]): void;   // chain null: no shop set up yet
                                                                                  // sets `finished` and the shop; writes from WP11's toWrites

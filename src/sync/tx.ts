@@ -14,6 +14,12 @@ export interface Tx {
     patch: Partial<Rows[T]> & { deleted?: boolean },
   ): Id;
   remove(table: TableName, id: Id): void;
+  /**
+   * A value the app works out from other rows, such as the products of a pot, in a row that is
+   * there. Its group gets the smallest stamp above the one it has, and the row is not marked as
+   * there: whatever a person changes meanwhile, here or on the other phone, wins over it.
+   */
+  follow<T extends TableName>(table: T, id: Id, patch: Partial<Rows[T]>): void;
   /** Changes the app makes by itself: they never beat a person's. */
   auto(fn: (tx: Tx) => void): void;
   saveWeek(plan: WeekPlan, chains: string[]): void;
@@ -68,6 +74,7 @@ interface Options {
 export function runEdit(store: RowReader, clock: Clock, fn: (tx: Tx) => void): Change[] {
   const changes = new Map<string, Change>();
   let automatic = false;
+  let following = false;
   let time: number | null = null;
   // One time for the whole edit.
   const now = () => (time ??= clock.tick());
@@ -115,7 +122,8 @@ export function runEdit(store: RowReader, clock: Clock, fn: (tx: Tx) => void): C
       const before = row.stamps[group];
       const own = automatic ? 0 : (Math.max(rank, rankOf(before)) as Rank);
       let stamp = lowest ? zeroStamp(clock.device) : makeStamp(own, now(), clock.device);
-      if (before !== undefined && stamp <= before) {
+      if (following) stamp = after(before ?? zeroStamp(clock.device), rankOf(before));
+      else if (before !== undefined && stamp <= before) {
         // An automatic write over a person's.
         if (own < rankOf(before)) continue;
         // Written earlier in this edit, or the stored time is ahead of this
@@ -194,7 +202,7 @@ export function runEdit(store: RowReader, clock: Clock, fn: (tx: Tx) => void): C
     const reviving = old.deleted && !removing;
     // Every edit of a person also marks the row as there, so a later edit beats a
     // removal. The app's own changes never decide that.
-    const life = !automatic && (groups.length > 0 || reviving || (removing && !old.deleted));
+    const life = !automatic && !following && (groups.length > 0 || reviving || (removing && !old.deleted));
     if (life) groups.push('life');
     stampRow(table, id, old, values, groups, rank);
     return id;
@@ -242,6 +250,16 @@ export function runEdit(store: RowReader, clock: Clock, fn: (tx: Tx) => void): C
   const tx: Tx = {
     put: (table, idOrFixed, patch) => write(table, idOrFixed, patch),
     remove,
+    follow(table, id, patch) {
+      const row = current(table, id);
+      if (!row || row.deleted) return;
+      following = true;
+      try {
+        write(table, id, patch);
+      } finally {
+        following = false;
+      }
+    },
     auto(run) {
       const before = automatic;
       automatic = true;

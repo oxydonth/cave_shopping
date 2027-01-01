@@ -30,6 +30,7 @@ function watch(sync: MemorySync, tables: Set<TableName>): MemorySync {
   const spy = (tx: Tx): Tx => ({
     put: (table, id, patch) => (tables.add(table), tx.put(table, id, patch)),
     remove: (table, id) => (tables.add(table), tx.remove(table, id)),
+    follow: (table, id, patch) => (tables.add(table), tx.follow(table, id, patch)),
     auto: (fn) => tx.auto((inner) => fn(spy(inner))),
     saveWeek: (plan, chains) => {
       for (const t of ['week_plans', 'batches', 'meals', 'guest_meals'] as const) tables.add(t);

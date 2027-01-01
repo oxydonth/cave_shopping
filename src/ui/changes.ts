@@ -1,5 +1,5 @@
 // What a `Change` does to the store of WP5: the port runs it on whatever `Sync` it is given.
-import type { Batch, DateStr, Id, Label, Meal, WeekPlan, Write } from '../domain/types.ts';
+import type { Batch, DateStr, Id, Label, Meal, Swaps, WeekPlan, Write } from '../domain/types.ts';
 import { rowId, type Sync, type TableName, type Tx } from '../sync/index.ts';
 import type { SyncData } from './contract.ts';
 import { toWrites } from './model/inventory.ts';
@@ -295,6 +295,39 @@ export async function applyChange(
     silent ? { silent } : undefined,
   );
 }
+
+/**
+ * Stores the products the later pots are shown and listed with (`deriveSwaps`), so that on its
+ * day a pot has what was bought for it: after a change of an answer about milk or of who eats,
+ * after an Undo, and after a sync that merged two edits. A write of its own and no Undo step:
+ * Undo takes the change back, and this follows again. `false`: it threw and wrote nothing.
+ */
+export async function storeSwaps(sync: Sync, snapshot: () => Snapshot): Promise<boolean> {
+  const differing = () => {
+    const stored = new Map(
+      sync
+        .snapshot()
+        .plans.flatMap((p) => p.batches)
+        .map((b) => [b.id, b]),
+    );
+    const shown = snapshot().plans.flatMap((p) => p.batches);
+    return shown.filter((b) => stored.has(b.id) && !sameSwaps(b.swaps, stored.get(b.id)!.swaps));
+  };
+  if (sync.state().account === 'out' || differing().length === 0) return true;
+  try {
+    const write = (tx: Tx) => {
+      for (const { id, swaps } of differing()) tx.follow('batches', id, { swaps: swaps ?? null });
+    };
+    await sync.edit(newId(), write, { silent: true });
+    return true;
+  } catch (error) {
+    console.error(error);
+    return false;
+  }
+}
+
+const sameSwaps = (a: Swaps = {}, b: Swaps = {}): boolean =>
+  Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([food, to]) => b[food] === to);
 
 /**
  * Every port calls this after each change, an undo and what the other phone sent

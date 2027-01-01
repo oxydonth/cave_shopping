@@ -6,11 +6,11 @@ import { ingredients } from '../../data/ingredients/index.ts';
 import { recipes } from '../../data/recipes/index.ts';
 import type { DateStr, WeekInput } from '../../domain/types.ts';
 import type { Sync, TableName } from '../../sync/index.ts';
-import { applyChange, writeFollowing, type ShownPot } from '../changes.ts';
+import { applyChange, storeSwaps, writeFollowing, type ShownPot } from '../changes.ts';
 import type { BuildResult } from '../contract.ts';
 import { currentPlans } from '../model/deriveList.ts';
 import { stockItems } from '../model/inventory.ts';
-import { allocate } from '../model/logic.ts';
+import { allocate, deriveSwaps } from '../model/logic.ts';
 import { planWeek } from '../planner/client.ts';
 import type { AppPort, Change, PlanningPerson, Snapshot } from '../port.ts';
 import { listInputs, portioned, problemsOf, swapped, type Catalogue } from './afterChange.ts';
@@ -137,9 +137,11 @@ export function createRealPort(sync: Sync, options: PortOptions = {}): Port {
   let derivedOn: DateStr | null = null;
   async function follow(fromSync: boolean): Promise<void> {
     const day = today();
+    // First the pots: what is listed for them is stored with them.
+    const stored = await storeSwaps(sync, getSnapshot);
     const inputs = listInputs(getSnapshot(), day);
-    if (fromSync && !listOutOfDate && inputs === derivedFrom) return;
-    const failed = !(await writeFollowing(sync, getSnapshot, day));
+    if (fromSync && !listOutOfDate && stored && inputs === derivedFrom) return;
+    const failed = !(await writeFollowing(sync, getSnapshot, day)) || !stored;
     derivedFrom = failed ? null : inputs;
     derivedOn = failed ? null : day;
     if (failed === listOutOfDate) return;
@@ -184,7 +186,7 @@ export function createRealPort(sync: Sync, options: PortOptions = {}): Port {
       return () => void afterSync.delete(cb);
     },
     async dispatch(change) {
-      await applyChange(sync, change, today(), shownInstead(change));
+      await applyChange(sync, withProducts(change), today(), shownInstead(change));
       await follow(false);
     },
     build: (input, signal) => build(input, signal),
@@ -200,6 +202,17 @@ export function createRealPort(sync: Sync, options: PortOptions = {}): Port {
     settleWipe: (password, keep) => sync.settleWipe(password, keep),
     lookupBarcode: (code) => sync.lookupBarcode(code),
   };
+
+  /**
+   * A week is saved with the products its later pots need, in the same step: one Undo takes
+   * both back, and nothing of the week is written again afterwards.
+   */
+  function withProducts(change: Change): Change {
+    if ((change.kind !== 'savePlan' && change.kind !== 'rows') || !change.plan) return change;
+    const { planningPeople, recipes, ingredients } = getSnapshot();
+    const { plan } = deriveSwaps(change.plan, planningPeople, recipes, ingredients, today());
+    return { ...change, plan };
+  }
 
   /**
    * The pots cooked now that are shown in other amounts than stored: what was cooked is what was

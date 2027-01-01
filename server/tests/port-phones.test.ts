@@ -333,7 +333,7 @@ describe('lactose-free on two phones', () => {
     await settle(a, b);
     for (const on of [a, b]) {
       expect(Object.keys(pot(planOf(on, id)).swaps!)).toEqual(['yoghurt-3-5']);
-      expect(pot(storedPlan(on, id)).swaps).toBeUndefined();
+      expect(pot(storedPlan(on, id)).swaps).toEqual(pot(planOf(on, id)).swaps);
     }
     expect(planOf(b, id).batches).toEqual(planOf(a, id).batches);
 
@@ -349,6 +349,59 @@ describe('lactose-free on two phones', () => {
     for (const on of [a, b]) {
       expect(pot(planOf(on, id))).toMatchObject({ cooked: true });
       expect(pot(planOf(on, id)).swaps).toBeUndefined();
+    }
+  });
+});
+
+describe('lactose-free on two phones that did not hear of each other', () => {
+  it('keeps the dish that one phone chose while the other was giving the answer', async () => {
+    const s = await serve();
+    const { a, b, id } = await household(s);
+    const { id: potId } = shared(planOf(a, id))[0]!;
+    const pot = (of: WeekPlan) => of.batches.find((batch) => batch.id === potId)!;
+    const dish = async (on: Phone, recipeId: string) => {
+      const plan = planOf(on, id);
+      const batches = plan.batches.map((batch) => (batch.id === potId ? { ...batch, recipeId } : batch));
+      await dispatch(on, { kind: 'savePlan', plan: { ...plan, batches }, chains: [] });
+    };
+    await dispatch(a, { kind: 'savePerson', id: personA, patch: { lactoseFree: undefined } });
+    await dish(a, 'mirza-ghasemi');
+    await settle(a, b);
+
+    // First the dish, then the answer: the phone that gives it still holds the old dish.
+    a.online = false;
+    await dish(a, 'kuku-sabzi');
+    await dispatch(b, { kind: 'savePerson', id: personA, patch: { lactoseFree: { fine: [] } } });
+    await b.engine.sync();
+    await settle(a, b);
+    for (const on of [a, b]) {
+      expect(pot(planOf(on, id)).recipeId).toBe('kuku-sabzi');
+      expect(Object.keys(pot(planOf(on, id)).swaps!)).toEqual(['yoghurt-3-5']);
+      expect(pot(storedPlan(on, id)).swaps).toEqual(pot(planOf(on, id)).swaps);
+    }
+  });
+
+  it('stores "no milk at all" with nothing left of what was fine before', async () => {
+    const s = await serve();
+    const { a, b } = await household(s);
+    const milk = async () => {
+      const { people } = (await contents(s.w.db, s.w.home)) as {
+        people: { id: Id; milk: string | null; milk_fine: string[] | null }[];
+      };
+      const row = people.find((person) => person.id === personA)!;
+      return [row.milk, row.milk_fine];
+    };
+    const save = (patch: object) => dispatch(a, { kind: 'savePerson', id: personA, patch });
+    for (const none of [
+      () => dispatch(a, { kind: 'setLabel', personId: personA, label: 'lactose', on: true }),
+      () => save({ excludedLabels: ['lactose'] }),
+    ]) {
+      await save({ lactoseFree: { fine: ['butter'] } });
+      await settle(a, b);
+      expect(await milk()).toEqual(['lactoseFree', ['butter']]);
+      await none();
+      await settle(a, b);
+      expect(await milk()).toEqual(['none', null]);
     }
   });
 });

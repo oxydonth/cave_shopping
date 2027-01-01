@@ -405,39 +405,112 @@ describe('the real port alone', () => {
     plan(s).batches.filter((b) =>
       s.recipes.get(b.recipeId)!.items.some((row) => row.ingredientId === 'yoghurt'),
     );
-  const storedSwaps = (store: MemorySync) =>
-    store.snapshot().plans.flatMap((p) => p.batches.flatMap((b) => (b.swaps ? [b.swaps] : [])));
   const lactoseFree = (on: boolean): Change => ({
     opId: op(),
     kind: 'savePerson',
     id: 'person-a',
     patch: { lactoseFree: on ? { fine: [] } : undefined },
   });
+  const later = (s: Snapshot) => withYoghurt(s).filter((b) => !b.cooked && b.cookDate > today);
+  const storedPot = (store: MemorySync, id: string) =>
+    store.snapshot().plans[0]!.batches.find((b) => b.id === id)!;
+  /** Every pot is stored with what it is shown with. */
+  const alike = ({ port, store }: Under) => {
+    for (const batch of plan(port.getSnapshot()).batches)
+      expect(storedPot(store, batch.id).swaps, batch.id).toEqual(batch.swaps);
+  };
+  const toBuy = (s: Snapshot) =>
+    s.list.filter((row) => row.source === 'plan' && !row.checked && !row.finished).map((r) => r.ingredientId);
+  const saveWeek = (s: Snapshot): Change => ({ opId: op(), kind: 'savePlan', plan: plan(s), chains: [] });
 
-  it('gives every later pot what its eaters need, without storing it', async () => {
-    const { port, store } = real();
+  it('stores every later pot as it is shown and listed, when the answer is given and taken back', async () => {
+    const under = real();
+    const { port } = under;
+    await port.dispatch(lactoseFree(true));
+    expect(later(port.getSnapshot()).length).toBeGreaterThan(0);
+    for (const batch of later(port.getSnapshot())) expect(batch.swaps).toEqual({ yoghurt: LATER });
+    expect(toBuy(port.getSnapshot())).toContain(LATER);
+    for (const batch of withYoghurt(port.getSnapshot()).filter((b) => b.cooked))
+      expect(batch.swaps).toBeUndefined();
+    alike(under);
+
+    await port.dispatch(lactoseFree(false));
+    expect(under.store.snapshot().profiles.find((p) => p.personId === 'person-a')!.milk).toBe('all');
+    for (const batch of later(port.getSnapshot())) expect(batch.swaps).toBeUndefined();
+    expect(toBuy(port.getSnapshot())).not.toContain(LATER);
+    expect(port.getSnapshot().ask).toEqual([]);
+    alike(under);
+  });
+
+  it.each(['switched off again', 'undone'])(
+    'gives a pot on its day what was listed last: the answer %s after the week was saved',
+    async (how) => {
+      const under = real();
+      const { port, store } = under;
+      const given = lactoseFree(true);
+      await port.dispatch(given);
+      await port.dispatch(saveWeek(port.getSnapshot()));
+      const { id, cookDate } = later(port.getSnapshot())[0]!;
+      await port.dispatch(
+        how === 'undone' ? { opId: op(), kind: 'undo', of: given.opId } : lactoseFree(false),
+      );
+
+      const then = createRealPort(store, { today: () => cookDate, catalogue: invented });
+      const pot = () => plan(then.getSnapshot()).batches.find((b) => b.id === id)!;
+      expect(pot().swaps).toBeUndefined();
+      expect(then.getSnapshot().ask).toEqual([]);
+      // Given again on that day: the pot may hold ordinary yoghurt by now, so it is asked about.
+      await then.dispatch(lactoseFree(true));
+      expect(pot().swaps).toBeUndefined();
+      expect(then.getSnapshot().ask).toContainEqual({ batchId: id, foods: ['yoghurt'] });
+      expect(then.getSnapshot().problems[plan(then.getSnapshot()).id]!.map((p) => p.code)).toContain(
+        'lactose',
+      );
+    },
+  );
+
+  it('saves a week with what its pots need then, so that one Undo takes both back', async () => {
+    const under = real();
+    const { port, store } = under;
     await port.dispatch(lactoseFree(true));
     const s = port.getSnapshot();
-    const later = withYoghurt(s).filter((b) => b.cookDate > today);
-    expect(later.length).toBeGreaterThan(0);
-    for (const batch of later) expect(batch.swaps).toEqual({ yoghurt: LATER });
-    expect(s.list.map((row) => row.ingredientId)).toContain(LATER);
-    for (const batch of withYoghurt(s).filter((b) => b.cooked)) expect(batch.swaps).toBeUndefined();
-    // On the day of such a pot, marked by nobody: it keeps what is stored, and is asked about by
-    // the recipe's food.
-    const { id, cookDate } = later[0]!;
-    const then = createRealPort(store, { today: () => cookDate, catalogue: invented }).getSnapshot();
-    expect(withYoghurt(then).find((b) => b.id === id)!.swaps).toBeUndefined();
-    expect(then.ask).toContainEqual({ batchId: id, foods: ['yoghurt'] });
-    expect(storedSwaps(store)).toEqual([]);
+    const { id } = later(s)[0]!;
+    // Person A eats out of that pot no more, and it is made smaller; it is passed as shown before.
+    const batches = plan(s).batches.map((b) => (b.id === id ? { ...b, scale: b.scale / 2 } : b));
+    const meals = plan(s).meals.map(({ personId, date, slot, ...meal }) =>
+      personId === 'person-a' && meal.batchId === id
+        ? { personId, date, slot, kind: 'eatenOut' as const }
+        : { personId, date, slot, ...meal },
+    );
+    const change: Change = { opId: op(), kind: 'savePlan', plan: { ...plan(s), batches, meals }, chains: [] };
+    await port.dispatch(change);
+    expect(storedPot(store, id).swaps).toBeUndefined();
+    alike(under);
+    await port.dispatch({ opId: op(), kind: 'undo', of: change.opId });
+    expect(storedPot(store, id).swaps).toEqual({ yoghurt: LATER });
+    alike(under);
+  });
 
-    // Saving the week stores what is shown; back to everything, the later pots are as before.
-    await port.dispatch({ opId: op(), kind: 'savePlan', plan: plan(s), chains: [] });
-    expect(storedSwaps(store)).toHaveLength(later.length);
-    await port.dispatch(lactoseFree(false));
-    expect(store.snapshot().profiles.find((p) => p.personId === 'person-a')!.milk).toBe('all');
-    for (const batch of withYoghurt(port.getSnapshot())) expect(batch.swaps).toBeUndefined();
-    expect(port.getSnapshot().ask).toEqual([]);
+  it('stores what a pot cooked before its day used: as listed, or the ordinary food if said so', async () => {
+    const under = real();
+    const { port, store } = under;
+    await port.dispatch(lactoseFree(true));
+    const [first, second] = later(port.getSnapshot());
+    const cook = (batchId: string, swaps?: Record<string, Record<string, string>>): Change => {
+      const logs = [{ batchId, group: '', netGrams: 1, potId: null, cookedOn: today }];
+      return {
+        opId: op(),
+        kind: 'cookBatch',
+        batches: [{ batchId, uses: [] }],
+        logs,
+        ...(swaps && { swaps }),
+      };
+    };
+    await port.dispatch(cook(first!.id));
+    expect(storedPot(store, first!.id).swaps).toEqual({ yoghurt: LATER });
+    await port.dispatch(cook(second!.id, { [second!.id]: {} }));
+    expect(storedPot(store, second!.id).swaps).toBeUndefined();
+    alike(under);
   });
 
   it('stores "no milk at all" as the answer about milk, and leaves it where something else is saved', async () => {
