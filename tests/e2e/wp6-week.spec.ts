@@ -69,7 +69,9 @@ async function check(page: Page, name: string) {
 
 /** A click as a person follows the one before: a quicker one in the same place is not counted. */
 async function tap(target: Locator) {
-  await target.page().waitForTimeout(TAP_MS);
+  // First there, then calm: a week that took long to build is guarded from when it shows.
+  await target.waitFor();
+  await target.page().waitForTimeout(TAP_MS + 50);
   await target.click();
 }
 

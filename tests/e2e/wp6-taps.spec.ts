@@ -13,6 +13,8 @@ const today = (page: Page) => page.locator('section[data-date="2027-01-06"]');
 
 /** A click that has nothing to do with the one before. */
 async function tap(target: Locator) {
+  // First there, then calm: a week that took long to build is guarded from when it shows.
+  await target.waitFor();
   await target.page().waitForTimeout(TAP_MS + 100);
   await target.click();
 }
@@ -77,6 +79,7 @@ async function after(page: Page, { scenario = 'week', to }: Case, taps: 1 | 2): 
   await expect(page.locator('html[data-app-ready]')).toBeAttached();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   const target = await to(page);
+  await target.waitFor();
   await page.waitForTimeout(TAP_MS + 100);
   await target.scrollIntoViewIfNeeded();
   const box = (await target.boundingBox())!;
