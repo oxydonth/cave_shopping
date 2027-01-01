@@ -26,7 +26,15 @@ Health-related, readable by both people ([PRIVACY.md](../PRIVACY.md)). The first
 | Food | Ticked | Not ticked |
 |---|---|---|
 | Butter | Ordinary | Lactose-free butter |
-| Ghee, ripened cheese, hidden | Used without a note | Planned with "Check the pack: no lactose" **on dish, cooking page and list** |
+| Ghee, ripened cheese, hidden | Used without a note | Planned with "Parmesan: check what the pack says about lactose" **on dish, cooking page and list** |
+
+**The words ask, they do not answer.** "Check the pack: no lactose" was read as "checked, there is none". It is now one request for each food, the food first, on the list without it; German: "Auf der Packung nachsehen, was zur Laktose steht". It asks what the pack says and not for the word "laktosefrei", which many packs that hold hardly any lactose do not carry. The app names no amount as safe: how much somebody tolerates differs, and no limit here has a source.
+
+| Kind of food | What to look for on the pack |
+|---|---|
+| Ripened and hard cheese (`ripened`) | The word "laktosefrei", or a note on how much lactose it holds, often as "less than … g". With neither, the pack does not say, and the person decides |
+| Ghee, and butter | The same two, and for ghee the list of ingredients: anything besides the butterfat |
+| Bread, ham, sausage, broth powder, frozen vegetables and other `hidden` foods | The list of ingredients: Milch, Laktose, Milchzucker, Molke, Sahne, Butter. Milk is printed there in a way that stands out |
 
 Stored in `people` as **one** merge group: `milk` (`all`, `lactoseFree`, `none`) and `milk_fine`. "No milk at all" comes only from here: `map.ts` turns `none` into the excluded label, and `exclusions` refuses `lactose`.
 

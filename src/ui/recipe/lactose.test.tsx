@@ -27,7 +27,8 @@ function show(port: FakePort, path: string) {
   );
 }
 const text = () => (document.body.textContent ?? '').replace(/[\u2066-\u2069]/g, '');
-const CHECK = 'Check the pack: no lactose';
+const CHECK = 'Check what the pack says about lactose';
+const NAMED = 'Mountain cheese: check what the pack says about lactose';
 
 /** The other person of the fake household takes lactose-free; `fine`: what they have ticked. */
 const household = (fine: 'ripened'[] = []) => {
@@ -115,7 +116,7 @@ describe('check the pack', () => {
       '/recipe/barley-risotto',
     ]) {
       show(port, path);
-      expect(text(), path).toContain(`${CHECK} (Mountain cheese)`);
+      expect(text(), path).toContain(NAMED);
     }
     show(port, '/list');
     const row = screen.getByRole('checkbox', { name: /Bergkäse/ }).closest('li')!;
@@ -130,7 +131,7 @@ describe('check the pack', () => {
     for (const on of [port, createFakePort()]) {
       for (const path of [`/recipe/barley-risotto?batch=${pot.id}`, `/cook/${pot.id}`, '/list']) {
         show(on, path);
-        expect(text(), path).not.toContain(CHECK);
+        expect(text(), path).not.toContain('pack says about lactose');
       }
     }
   });

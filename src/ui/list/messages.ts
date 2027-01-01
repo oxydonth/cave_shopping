@@ -21,7 +21,7 @@ export default {
   'ui.list.own': 'Your own entries',
   'ui.list.needs': 'needs {amount}',
   'ui.list.freeze': 'Freeze some at home',
-  'ui.list.checkPack': 'Check the pack: no lactose',
+  'ui.list.checkPack': 'Check what the pack says about lactose',
   'ui.list.more': 'More for {name}',
   'ui.list.waiting.one': '{count} change · Show',
   'ui.list.waiting.other': '{count} changes · Show',

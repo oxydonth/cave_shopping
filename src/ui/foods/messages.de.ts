@@ -16,7 +16,7 @@ export default {
   'ui.foods.leaveOut': 'Achtung: für {name} weglassen: {what}',
   'ui.foods.hiddenBy': '{name} hat dieses Gericht ausgeblendet',
   'ui.foods.otherRecipe': 'Achtung: mit einer anderen Fassung dieses Rezepts geplant. Prüfe die Produkte.',
-  'ui.foods.checkPack': 'Packung prüfen: ohne Laktose ({what})',
+  'ui.foods.checkPack': '{what}: auf der Packung nachsehen, was zur Laktose steht',
   'ui.foods.affected': 'Diese Gerichte passen nicht mehr',
   'ui.foods.affectedSwap': 'Tauschen',
   'ui.foods.affectedCooked': 'Schon gekocht',

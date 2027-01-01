@@ -3,7 +3,10 @@
 import { expect, test } from './fixtures.ts';
 import { faults, open, shot, type Lang } from './looks.ts';
 
-const CHECK: Record<Lang, RegExp> = { en: /Check the pack: no lactose/, de: /Packung prüfen: ohne Laktose/ };
+const CHECK: Record<Lang, RegExp> = {
+  en: /check what the pack says about lactose/i,
+  de: /auf der Packung nachsehen, was zur Laktose steht/i,
+};
 
 for (const lang of ['en', 'de'] as const) {
   for (const text of [100, 200]) {
