@@ -2,6 +2,8 @@
 // The app's port on two phones: the real engine and store against the real service and SQL.
 import 'fake-indexeddb/auto';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { ingredients } from '../../src/data/ingredients/index.ts';
+import { recipes } from '../../src/data/recipes/index.ts';
 import { rng } from '../../src/domain/random.ts';
 import type { Batch, DateStr, Id, Meal, Person, WeekPlan } from '../../src/domain/types.ts';
 import { buildWeek } from '../../src/logic/build.ts';
@@ -18,6 +20,7 @@ import '../../src/ui/list/routes.tsx';
 import { boughtActions, cookUses } from '../../src/ui/model/inventory.ts';
 import { addDays, createPortioner, eatOut, guestShare } from '../../src/ui/model/logic.ts';
 import { newId, type Snapshot } from '../../src/ui/port.ts';
+import type { Catalogue } from '../../src/ui/real/afterChange.ts';
 import { createRealPort, type Port } from '../../src/ui/real/port.ts';
 import { weekInput } from '../../src/ui/week/weekInput.ts';
 import { asOwner, rows } from './harness.ts';
@@ -44,20 +47,23 @@ interface Phone {
   online: boolean;
   /** Rows that the server did not take. */
   refused: unknown[];
+  /** How many rows it has sent. */
+  sent: number;
 }
 
 /** What both phones take for today. */
 let today: DateStr;
 let devices = 0;
 
-async function phone(s: Served, name: 'person-a' | 'person-b'): Promise<Phone> {
+async function phone(s: Served, name: 'person-a' | 'person-b', catalogue?: Catalogue): Promise<Phone> {
   const from = networkPhone(`login of ${name}`);
-  const made = { online: true, refused: [] as unknown[] };
+  const made = { online: true, refused: [] as unknown[], sent: 0 };
   const send: Send = async (path, body) => {
     if (!made.online) throw new Error('offline');
     const reply = await call(s, from, path, body ? { body } : {});
     if (path === '/api/push' && reply.status === 200) {
       const sent = (body as { rows: { table: string; row: object }[] }).rows;
+      made.sent += sent.length;
       for (const { index, code } of reply.body.rejected as { index: number; code: string }[])
         made.refused.push({ code, ...sent[index] });
     }
@@ -70,7 +76,7 @@ async function phone(s: Served, name: 'person-a' | 'person-b'): Promise<Phone> {
   expect((await call(s, from, '/api/signin', { body })).body).toEqual({ result: 'ok' });
   await engine.signedIn(name);
   await engine.sync();
-  const port = createRealPort(engine as unknown as Sync, { today: () => today });
+  const port = createRealPort(engine as unknown as Sync, { today: () => today, catalogue });
   return Object.assign(made, { port, engine });
 }
 
@@ -120,10 +126,10 @@ async function build(on: Phone, seed = 1): Promise<Id> {
   return id;
 }
 
-async function household(s: Served) {
+async function household(s: Served, catalogueOfB?: Catalogue) {
   today = addDays(START, -1);
   const a = await phone(s, 'person-a');
-  const b = await phone(s, 'person-b');
+  const b = await phone(s, 'person-b', catalogueOfB);
   await dispatch(a, target(personA, 2400));
   await dispatch(a, target(personB, 1900));
   await settle(a, b);
@@ -402,6 +408,74 @@ describe('lactose-free on two phones that did not hear of each other', () => {
       await none();
       await settle(a, b);
       expect(await milk()).toEqual(['none', null]);
+    }
+  });
+});
+
+describe('lactose-free on two phones with different food data', () => {
+  it('stops writing, and leaves Undo and cooking on both', async () => {
+    // One phone has the newer app, in which the dish takes no yoghurt any more.
+    const dish = recipes.get('mirza-ghasemi')!;
+    const items = dish.items.filter((row) => row.ingredientId !== 'yoghurt-3-5');
+    const newer = new Map(recipes).set(dish.id, { ...dish, items });
+    const s = await serve();
+    const { a, b, id } = await household(s, { ingredients, recipes: newer });
+    const [first, second] = shared(planOf(a, id));
+    const pot = (of: WeekPlan, potId: Id) => of.batches.find((batch) => batch.id === potId)!;
+    const dishes = async (on: Phone, recipeId: string) => {
+      const plan = planOf(on, id);
+      const batches = plan.batches.map((batch) =>
+        batch.id === first!.id || batch.id === second!.id ? { ...batch, recipeId } : batch,
+      );
+      const opId = newId();
+      await on.port.dispatch({ opId, kind: 'savePlan', plan: { ...plan, batches }, chains: [] });
+      return opId;
+    };
+    /** Both have taken all, and then neither sends anything more. */
+    const quiet = async () => {
+      await settle(a, b);
+      await settle(a, b);
+      const sent = a.sent + b.sent;
+      await settle(a, b);
+      expect(a.sent + b.sent).toBe(sent);
+    };
+    await dishes(a, 'kuku-sabzi');
+    await dispatch(a, { kind: 'savePerson', id: personA, patch: { lactoseFree: { fine: [] } } });
+    await quiet();
+
+    const saved = await dishes(a, 'mirza-ghasemi');
+    const shown = pot(planOf(a, id), first!.id).swaps!;
+    expect(Object.keys(shown)).toEqual(['yoghurt-3-5']);
+    const listed = () => a.port.getSnapshot().list.map((row) => row.ingredientId);
+    expect(listed()).toContain(shown['yoghurt-3-5']);
+    await quiet();
+    expect(pot(planOf(a, id), first!.id).swaps).toEqual(shown);
+    expect(pot(planOf(b, id), first!.id).swaps).toBeUndefined();
+
+    // The other phone stored its products over the week, which can still be undone.
+    await dispatch(a, { kind: 'undo', of: saved });
+    await quiet();
+    for (const on of [a, b]) expect(pot(planOf(on, id), first!.id).recipeId).toBe('kuku-sabzi');
+
+    await dishes(a, 'mirza-ghasemi');
+    await quiet();
+    // Stored is what the other phone worked out; this one still shows its own.
+    expect(pot(storedPlan(a, id), first!.id).swaps ?? {}).toEqual({});
+    expect(pot(planOf(a, id), first!.id).swaps).toEqual(shown);
+    // Each cooks with what it shows: this one a day early, the other on the day.
+    for (const [on, potId, day, products] of [
+      [a, first!.id, today, shown],
+      [b, second!.id, second!.cookDate, {}],
+    ] as const) {
+      today = day;
+      await on.port.renew();
+      expect(pot(planOf(on, id), potId).swaps ?? {}).toEqual(products);
+      await cook(on, id, potId, 1500);
+      await quiet();
+      for (const other of [a, b]) {
+        expect(pot(storedPlan(other, id), potId)).toMatchObject({ cooked: true });
+        expect(pot(storedPlan(other, id), potId).swaps ?? {}).toEqual(products);
+      }
     }
   });
 });

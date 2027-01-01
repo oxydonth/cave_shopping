@@ -13,7 +13,7 @@ import { stockItems } from '../model/inventory.ts';
 import { allocate, deriveSwaps } from '../model/logic.ts';
 import { planWeek } from '../planner/client.ts';
 import type { AppPort, Change, PlanningPerson, Snapshot } from '../port.ts';
-import { listInputs, portioned, problemsOf, swapped, type Catalogue } from './afterChange.ts';
+import { listInputs, portioned, potInputs, problemsOf, swapped, type Catalogue } from './afterChange.ts';
 
 export interface PortOptions {
   today?: () => DateStr;
@@ -132,13 +132,18 @@ export function createRealPort(sync: Sync, options: PortOptions = {}): Port {
     return snapshot;
   };
 
+  /** What the swaps of the pots were last stored for. */
+  let storedFor: string | null = null;
   /** What the list was last derived from, and on which day. */
   let derivedFrom: string | null = null;
   let derivedOn: DateStr | null = null;
   async function follow(fromSync: boolean): Promise<void> {
     const day = today();
     // First the pots: what is listed for them is stored with them.
-    const stored = await storeSwaps(sync, getSnapshot);
+    const pots = potInputs(sync.snapshot());
+    const stored = pots === storedFor || (await storeSwaps(sync, getSnapshot));
+    // Signed out nothing is written, so there is nothing that it was stored for.
+    storedFor = stored && sync.state().account !== 'out' ? pots : null;
     const inputs = listInputs(getSnapshot(), day);
     if (fromSync && !listOutOfDate && stored && inputs === derivedFrom) return;
     const failed = !(await writeFollowing(sync, getSnapshot, day)) || !stored;

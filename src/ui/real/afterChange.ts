@@ -166,6 +166,23 @@ export const problemsOf = (
   );
 
 /**
+ * What the stored swaps follow from, as far as people entered it: the answers about milk and the
+ * avoided food, which dish a pot is and who eats from it. They are stored again only if this
+ * differs from the last time, so that two phones with different food data, such as two versions of
+ * the app, do not write over each other for ever.
+ */
+export function potInputs(s: Pick<Snapshot, 'plans' | 'planInfo' | 'people'>): string {
+  return JSON.stringify([
+    s.people.map((p) => [p.id, p.lactoseFree, p.avoids]),
+    currentPlans(s).map((plan) => [
+      plan.id,
+      plan.batches.map((b) => [b.id, b.recipeId, b.cookDate, !!b.cooked]),
+      plan.meals.map((m) => [m.personId, m.kind === 'batch' ? m.batchId : null]),
+    ]),
+  ]);
+}
+
+/**
  * What the list depends on: what people entered, not what the app itself wrote. After a sync the
  * list is derived only if this differs from the last time, so that two phones that calculate
  * differently, such as two versions of the app, do not rewrite each other's rows for ever.

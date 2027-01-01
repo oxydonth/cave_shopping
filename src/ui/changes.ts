@@ -123,14 +123,14 @@ export interface ShownPot {
 }
 
 /**
- * The amounts of a pot and nothing else: a whole week saved here would take back what the other
- * phone did to it meanwhile. Nothing is written if the pot has another dish by now, or is cooked.
+ * The amounts and products of a pot and nothing else: a whole week saved here would take back what
+ * the other phone did to it meanwhile. Nothing is written if the pot has another dish by now, or is cooked.
  */
 function savePot(tx: Tx, data: SyncData, { planId, batch, meals }: ShownPot) {
   const plan = data.plans.find((p) => p.id === planId);
   const now = plan?.batches.find((b) => b.id === batch.id);
   if (!plan || !now || now.cooked || now.recipeId !== batch.recipeId) return;
-  tx.put('batches', batch.id, { scale: batch.scale });
+  tx.put('batches', batch.id, { scale: batch.scale, swaps: batch.swaps ?? null });
   for (const { personId, date, slot, share, without } of meals) {
     const eats = plan.meals.some(
       (m) => m.personId === personId && m.date === date && m.slot === slot && m.batchId === batch.id,
@@ -298,9 +298,9 @@ export async function applyChange(
 
 /**
  * Stores the products the later pots are shown and listed with (`deriveSwaps`), so that on its
- * day a pot has what was bought for it: after a change of an answer about milk or of who eats,
- * after an Undo, and after a sync that merged two edits. A write of its own and no Undo step:
- * Undo takes the change back, and this follows again. `false`: it threw and wrote nothing.
+ * day a pot has what was bought for it. The port calls it when what they follow from has changed
+ * (`potInputs`): by a change here, an Undo or a sync. A write of its own and no Undo step: Undo
+ * takes the change back, and this follows again. `false`: it threw and wrote nothing.
  */
 export async function storeSwaps(sync: Sync, snapshot: () => Snapshot): Promise<boolean> {
   const differing = () => {
