@@ -4,11 +4,19 @@
 import type { DateStr, Id, StockAction, StockItem } from '../../domain/types.ts';
 import { freezerSpace, isFrozenGoods } from '../../logic/place.ts';
 import { openPlans } from '../model/deriveList.ts';
-import { canFreeze, frozenThisWeek, lotDates, toWrites, type LotDates } from '../model/inventory.ts';
+import {
+  canFreeze,
+  frozenThisWeek,
+  lotDates,
+  toWrites,
+  dateIfThawed,
+  type LotDates,
+} from '../model/inventory.ts';
 import { addDays, allocate } from '../model/logic.ts';
 import type { Change, Snapshot } from '../port.ts';
 
-export type LineKind = 'freeze' | 'spare' | 'thaw' | 'useToday' | 'noRoom' | 'past';
+/** `dated`: no alarm, only the date of a pack that gives more time than we would. */
+export type LineKind = 'freeze' | 'spare' | 'thaw' | 'useToday' | 'noRoom' | 'past' | 'dated';
 
 export interface Line {
   kind: LineKind;
@@ -18,8 +26,8 @@ export interface Line {
   day?: DateStr;
   /** Its time in the fridge ends today. */
   lastDay?: true;
-  /** past: which day is over, and what set it. */
-  past?: Pick<LotDates, 'by' | 'pack'> & { since: DateStr; until: DateStr };
+  /** past, dated: the last day of the pack, and what set it. */
+  dates?: Pick<LotDates, 'by' | 'pack' | 'boughtOn'> & { since: DateStr; until: DateStr };
   /** `for`: the dish that takes this part. */
   parts: { lotId: Id; grams: number; for?: Id }[];
 }
@@ -51,12 +59,12 @@ function calculate(s: Snapshot, today: DateStr): Line[] {
     kind: LineKind,
     item: StockItem,
     grams: number,
-    { day, past, dish }: { day?: DateStr; past?: Line['past']; dish?: Id } = {},
+    { day, dates, dish }: { day?: DateStr; dates?: Line['dates']; dish?: Id } = {},
   ) => {
-    // Each pack has its own date: what is past it gets a line of its own.
-    const key = past ? `${kind}|${past.pack}|${past.until}` : `${kind}|${item.ingredientId}`;
+    // Each pack has its own date: what is about a date gets a line of its own.
+    const key = dates ? `${kind}|${dates.pack}|${dates.until}` : `${kind}|${item.ingredientId}`;
     const line = lines.get(key) ?? { kind, ingredientId: item.ingredientId, grams: 0, parts: [] };
-    if (past) line.past = past;
+    if (dates) line.dates = dates;
     lines.set(key, line);
     line.grams += grams;
     line.parts.push({ lotId: item.id, grams, ...(dish && { for: dish }) });
@@ -106,20 +114,22 @@ function calculate(s: Snapshot, today: DateStr): Line[] {
     const isRaw = ingredient.rawAnimal;
     // No date: nobody knows how old it is. Nothing is said, and it is never frozen.
     if (item.useBy === null) continue;
-    if ((isRaw || item.thawed) && item.useBy < today) {
-      if (item.grams < NEARLY) continue;
-      const { by, pack, boughtOn, openedOn, thawedOn } = dates.get(item.id)!;
-      const movedOn = s.lots.find((lot) => lot.id === item.id)!.movedOn;
-      const since = {
-        bought: boughtOn,
-        pack: boughtOn,
-        opened: openedOn,
-        thawed: thawedOn,
-        freezer: movedOn,
-      }[by];
-      add('past', item, item.grams, { past: { by, pack, since: since ?? boughtOn, until: item.useBy } });
+    const past = (isRaw || item.thawed) && item.useBy < today;
+    if (past && item.grams < NEARLY) continue;
+    const { by, pack, boughtOn, openedOn, thawedOn } = dates.get(item.id)!;
+    const movedOn = s.lots.find((lot) => lot.id === item.id)!.movedOn;
+    const since = { bought: boughtOn, pack: boughtOn, opened: openedOn, thawed: thawedOn, freezer: movedOn }[
+      by
+    ];
+    const of = { by, pack, boughtOn, since: since ?? boughtOn, until: item.useBy };
+    if (past) {
+      add('past', item, item.grams, { dates: of });
       continue;
     }
+    // A date from the pack that gives more time than we would can still be a typing mistake.
+    const longer = by === 'pack' && item.useBy > addDays(boughtOn, ingredient.keepsDays.closed);
+    if (isRaw && longer && item.place !== 'freezer' && item.grams >= NEARLY)
+      add('dated', item, item.grams, { dates: of });
     if (!isRaw || item.place === 'freezer' || item.useBy !== today) continue;
     // What no dish takes: its last day.
     const spare = item.grams - (taken.get(item.id) ?? 0);
@@ -134,10 +144,15 @@ function calculate(s: Snapshot, today: DateStr): Line[] {
     const item = items.get(use.stockId)!;
     const ingredient = s.ingredients.get(item.ingredientId)!;
     if (use.freeze || use.date > tomorrow || item.place !== 'freezer' || isFrozenGoods(ingredient)) continue;
+    // Put in today it has not frozen, so out again it has only its days in the fridge: wait
+    // until it is then still good for its dish.
+    const after = dateIfThawed(item.id, s.lots, s.moves, s.ingredients, today);
+    if (after !== null && after < use.date) continue;
     add('thaw', item, use.grams, { day: use.date, dish: use.batchId });
   }
 
-  const order: LineKind[] = ['past', 'thaw', 'freeze', 'spare', 'useToday', 'noRoom'];
+  // The quiet lines last: what comes and goes with them moves no other line.
+  const order: LineKind[] = ['past', 'thaw', 'freeze', 'spare', 'useToday', 'noRoom', 'dated'];
   return [...lines.values()].sort(
     (a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || a.ingredientId.localeCompare(b.ingredientId),
   );
@@ -165,7 +180,9 @@ function actionsFor(line: Line, stock: StockItem[]): StockAction[] {
       return { lotId, grams: of.reduce((sum, part) => sum + part.grams, 0), for: dishes };
     });
   }
-  return parts.map(({ lotId, grams, for: dish }) => {
+  return parts.map(({ lotId, grams, for: of }) => {
+    // What no dish takes is one rest, whatever amount each phone makes of it.
+    const dish = of ?? (line.kind === 'spare' ? 'spare' : undefined);
     const there = left.get(lotId)!;
     left.set(lotId, there - grams);
     if (grams >= there - NEARLY) return { do: 'move', lotId, place };
@@ -174,17 +191,17 @@ function actionsFor(line: Line, stock: StockItem[]): StockAction[] {
 }
 
 /** Which line was tapped. */
-export type Tapped = Pick<Line, 'kind' | 'ingredientId' | 'past'>;
+export type Tapped = Pick<Line, 'kind' | 'ingredientId' | 'dates'>;
 
 /**
  * What the tap on a line stores, as one step. `s` is the newest data, not what the card
  * showed: what the other phone did first stays. `gone` if there is nothing left to store.
- * With `packDate` the tap is "Wrong date": the pack says another day than we reckoned.
+ * With `packDate` the tap is "Wrong date" or "Change date": what the pack says.
  */
 export function storeLine(
   s: Snapshot,
   today: DateStr,
-  { kind, ingredientId, past }: Tapped,
+  { kind, ingredientId, dates }: Tapped,
   opId: Id,
   packDate?: DateStr,
 ): Change | 'gone' | 'refused' {
@@ -192,8 +209,8 @@ export function storeLine(
     (l) =>
       l.kind === kind &&
       l.ingredientId === ingredientId &&
-      l.past?.pack === past?.pack &&
-      l.past?.until === past?.until,
+      l.dates?.pack === dates?.pack &&
+      l.dates?.until === dates?.until,
   );
   if (!line) return 'gone';
   const actions: StockAction[] = packDate

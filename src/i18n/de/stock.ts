@@ -19,6 +19,13 @@ export default {
   'stock.freeze.packDate': 'Datum auf der Packung',
   'stock.freeze.saveDate': 'Datum speichern',
   'stock.freeze.dateBar': 'Datum gespeichert.',
+  'stock.freeze.dated': '{what}: bis {day}, wie auf der Packung',
+  'stock.freeze.changeDate': 'Datum ändern',
+  'stock.date.late': 'Das sind {count} Tage nach dem Kauf. Steht auf der Packung wirklich {date}?',
+  'stock.date.early': 'Das ist vor dem Kauf. Steht auf der Packung wirklich {date}?',
+  'stock.date.yes': 'Ja, speichern',
+  'stock.date.refused':
+    'Das kann nicht stimmen: {date} ist {count} Tage nach dem Kauf. Bitte noch einmal auf die Packung schauen.',
   'stock.freeze.frozen': 'Eingefroren',
   'stock.freeze.thawed': 'Im Kühlschrank',
   'stock.freeze.threw': 'Weggeworfen',

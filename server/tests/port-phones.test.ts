@@ -826,7 +826,7 @@ describe('two phones and the freezer', () => {
   it.each([
     ['the same portion once', [0.2, 'x'], [0.2, 'x'], 0.2],
     ['equal portions for two dishes each', [0.2, 'x'], [0.2, 'y'], 0.4],
-    ['two amounts for one dish each', [0.2, 'x'], [0.3, 'x'], 0.5],
+    ['two amounts for one dish once, the first tap', [0.2, 'x'], [0.3, 'x'], 0.2],
     ['no more than the pack holds', [0.7, 'x'], [0.7, 'y'], 1],
   ] as const)('count %s, frozen offline', async (_, first, second, together) => {
     const s = await serve();
@@ -1033,11 +1033,16 @@ async function randomTap(
     return { what: 'done' };
   }
   if (roll < 0.5) {
-    const lines = freezeLines(s, today).filter((l) => ['freeze', 'spare', 'thaw', 'past'].includes(l.kind));
+    const lines = freezeLines(s, today).filter((l) =>
+      ['freeze', 'spare', 'thaw', 'past', 'dated'].includes(l.kind),
+    );
     if (!lines.length) return { what: 'nothing' };
     const line = pick(lines);
-    const dated = line.past?.by === 'bought' || line.past?.by === 'pack';
-    const packDate = dated && random() < 0.6 ? addDays(today, Math.floor(random() * 4) - 1) : undefined;
+    // A quiet line has only "Change date".
+    const quiet = line.kind === 'dated';
+    const dated = quiet || line.dates?.by === 'bought' || line.dates?.by === 'pack';
+    const packDate =
+      dated && (quiet || random() < 0.6) ? addDays(today, Math.floor(random() * 4) - 1) : undefined;
     const change = storeLine(s, today, line, opId, packDate);
     if (typeof change === 'string') return { what: change };
     await on.port.dispatch(change);

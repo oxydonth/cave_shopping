@@ -49,3 +49,12 @@
 .date input {
   padding-inline: 0.25rem;
 }
+
+/* A question about the date stands on a line of its own. */
+.date p {
+  flex: 1 1 100%;
+}
+
+.quiet p {
+  color: var(--muted);
+}

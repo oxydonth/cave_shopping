@@ -17,11 +17,11 @@ import type {
 } from '../../domain/types.ts';
 // Not from the index: that would put the whole sync engine into the release.
 import { rowId } from '../../sync/ids.ts';
-import { THAWED_DAYS } from '../../logic/limits.ts';
+import { FROZEN_PACK_DATE_DAYS, PACK_DATE_DAYS, THAWED_DAYS } from '../../logic/limits.ts';
 import { defaultPlace, freezerSpace, isFrozenGoods } from '../../logic/place.ts';
 import type { CookUses } from '../contract.ts';
 import { isLoose } from '../../logic/packs.ts';
-import { addDays, allocate, dishId, fitFor, itemsForBatch, swapsFor } from './logic.ts';
+import { addDays, allocate, diffDays, dishId, fitFor, itemsForBatch, swapsFor } from './logic.ts';
 
 type Recipes = ReadonlyMap<Id, Recipe>;
 type Ingredients = ReadonlyMap<Id, Ingredient>;
@@ -127,6 +127,40 @@ export function lotDates(lots: Lot[], moves: Move[], ingredients: Ingredients): 
   return result;
 }
 
+/** The last day a lot in the freezer would be good, if it were taken out today. */
+export function dateIfThawed(
+  lotId: Id,
+  lots: Lot[],
+  moves: Move[],
+  ingredients: Ingredients,
+  today: DateStr,
+): DateStr | null {
+  const ref = markRef('thawed', today, lotId);
+  const thawing: Move = {
+    ...{ id: ref, lotId, kind: 'use', ref, op: ref, toLot: null, grams: 0, rough: false },
+    ...{ deleted: false, stamp: '', on: today, device: '' },
+  };
+  return lotDates(lots, [...moves, thawing], ingredients).get(lotId)?.useBy ?? null;
+}
+
+/**
+ * What the app makes of a date typed from a pack: `early` and `late` are asked back once,
+ * `refused` is no date such food can have.
+ */
+export function judgePackDate(
+  ingredient: Ingredient,
+  boughtOn: DateStr,
+  date: DateStr,
+): 'ok' | 'early' | 'late' | 'refused' {
+  const days = diffDays(boughtOn, date);
+  const limit = isFrozenGoods(ingredient)
+    ? FROZEN_PACK_DATE_DAYS
+    : PACK_DATE_DAYS.find((kind) => ingredient.keepsDays.closed <= kind.closed)!;
+  if (days < 0) return 'early';
+  if (days > limit.refuse) return 'refused';
+  return days > limit.ask ? 'late' : 'ok';
+}
+
 export function stockItems(
   lots: Lot[],
   moves: Move[],
@@ -190,7 +224,7 @@ export function canFreeze(
   return item.useBy < today ? 'pastDate' : true;
 }
 
-/** `enter`, `cook`, `move`, `split`, `waste` and `date`; the other actions come with WP11. */
+/** `enter`, `cook`, `open`, `move`, `split`, `waste` and `date`; the other actions come with WP11. */
 export function toWrites(
   actions: StockAction[],
   lots: Lot[],
@@ -228,6 +262,10 @@ export function toWrites(
   };
   /** Opened or thawed on `today`, unless the lot says an earlier day already. */
   const since = (was: DateStr | null) => earliest(was, today)!;
+  const openPack = (lot: Lot) => {
+    if (since(lot.openedOn) !== lot.openedOn) put(lot.id, { openedOn: today });
+    mark(lot.id, 'opened', today);
+  };
   for (const action of actions) {
     if (action.do === 'cook') {
       for (const use of action.uses) {
@@ -238,16 +276,20 @@ export function toWrites(
         if (lot.place === 'freezer') {
           put(lot.id, { place: 'fridge', movedOn: today, thawedOn: since(lot.thawedOn) });
           mark(lot.id, 'thawed', today);
-        } else {
-          if (since(lot.openedOn) !== lot.openedOn) put(lot.id, { openedOn: today });
-          mark(lot.id, 'opened', today);
-        }
+        } else openPack(lot);
       }
+    } else if (action.do === 'open') {
+      const lot = lotOf(action.lotId);
+      if (!lot) return { refused: 'gone', lotId: action.lotId };
+      openPack(lot);
     } else if (action.do === 'date') {
       // The date on the pack, for all that was divided from it.
       let root = lotOf(action.lotId);
       while (root?.fromLot) root = lotOf(root.fromLot);
       if (!root) return { refused: 'gone', lotId: action.lotId };
+      const food = ingredients.get(root.ingredientId);
+      if (action.useBy && food?.rawAnimal && judgePackDate(food, root.gotOn, action.useBy) === 'refused')
+        return { refused: 'date', lotId: action.lotId };
       put(root.id, { useBy: action.useBy, useByFor: action.useBy ? 'closed' : null });
     } else if (action.do === 'waste') {
       move(action.lotId, 'waste', opId, action.grams, false);
@@ -273,9 +315,9 @@ export function toWrites(
         continue;
       }
       // "Source lot + action + how many of those this phone knows", undone ones included.
-      // Two phones that freeze this portion make the same ref, and it counts once. Other
-      // amounts or other dishes are other portions.
-      const start = `${lot.id}|split|${action.for ?? ''}|${Math.round(action.grams)}|`;
+      // Two phones that freeze the portion of one dish make the same ref, and it counts once,
+      // also if their amounts differ. Without a dish the amount tells portions apart.
+      const start = `${lot.id}|split|${action.for ?? Math.round(action.grams)}|`;
       const number = divided.get(start) ?? 0;
       divided.set(start, number + 1);
       const ref = `${start}${moves.filter((m) => m.kind === 'split' && m.ref.startsWith(start)).length + number}`;

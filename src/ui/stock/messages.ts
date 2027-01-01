@@ -15,6 +15,13 @@ export default {
   'stock.freeze.packDate': 'Date on the pack',
   'stock.freeze.saveDate': 'Save date',
   'stock.freeze.dateBar': 'Date saved.',
+  'stock.freeze.dated': '{what}: until {day}, as on the pack',
+  'stock.freeze.changeDate': 'Change date',
+  'stock.date.late': 'That is {count} days after you bought it. Does the pack really say {date}?',
+  'stock.date.early': 'That is before you bought it. Does the pack really say {date}?',
+  'stock.date.yes': 'Yes, save it',
+  'stock.date.refused':
+    'That cannot be right: {date} is {count} days after you bought it. Please look at the pack again.',
   'stock.freeze.frozen': 'Frozen',
   'stock.freeze.thawed': 'In the fridge',
   'stock.freeze.threw': 'Threw away',

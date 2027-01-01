@@ -12,7 +12,8 @@ import { BarOutlet } from '../base/BarOutlet.tsx';
 import { hideBar } from '../base/index.ts';
 import { openStore, setupOf } from '../fake/scenarios.ts';
 import '../list/routes.tsx';
-import { boughtActions, canFreeze, cookUses, toWrites } from '../model/inventory.ts';
+import { ingredients } from '../../data/ingredients/index.ts';
+import { boughtActions, canFreeze, cookUses, judgePackDate, toWrites } from '../model/inventory.ts';
 import { addDays, allocate, itemsForBatch } from '../model/logic.ts';
 import { PortProvider, type AppPort, type Snapshot } from '../port.ts';
 import { MarkCooked } from '../recipe/MarkCooked.tsx';
@@ -580,7 +581,8 @@ describe('past its date is our estimate', () => {
     await ask();
     await type('2027-01-06');
     screen.getByText('Date saved.');
-    expect(screen.queryByText(/Beef mince/)?.textContent ?? '').not.toMatch(/Throw|pack/);
+    // Only a quiet line is left: until when, and why.
+    expect(screen.getByText(/Beef mince/).textContent).toMatch(/, as on the pack$/);
     expect(lotsOf(under, 'beef-mince')[0]!.useBy).toBe('2027-01-06');
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     expect(under.port.getSnapshot().stock).toEqual(was);
@@ -623,5 +625,160 @@ describe('the date on the pack', () => {
     expect(rest.useBy).toBe(WEEK);
     await act1(under, { do: 'date', lotId: part.id, useBy: SHOPPING });
     expect(lotsOf(under, 'beef-mince').find((i) => i.place === 'fridge')!.useBy).toBe(SHOPPING);
+  });
+});
+
+describe('a date typed from a pack', () => {
+  const ask = () =>
+    userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: /^(Wrong|Change) date$/, description: /mince/i }));
+  const type = async (date: string) => {
+    const user = userEvent.setup();
+    const field = screen.getByLabelText('Date on the pack');
+    await user.clear(field);
+    await user.type(field, date);
+    await user.click(screen.getByRole('button', { name: 'Save date' }));
+  };
+  const card = (under: Under, place: 'WeekCard' | 'ListHeader' = 'WeekCard') =>
+    render(
+      <PortProvider port={under.port} today={under.day}>
+        <SlotsContext value={[stockSlot]}>
+          <SlotPanels place={place} props={{ weekStart: WEEK }} />
+        </SlotsContext>
+        <BarOutlet />
+      </PortProvider>,
+    );
+  /** Minced beef on the day after its estimate says it was good. */
+  const pastMince = async () => {
+    const under = await built(LATE_MINCE);
+    await shop(under);
+    under.day = '2027-01-04';
+    return under;
+  };
+  const mince = (under: Under) => lotsOf(under, 'beef-mince')[0]!;
+
+  it('is not taken where the food cannot keep that long', async () => {
+    const under = await pastMince();
+    card(under);
+    const was = under.port.getSnapshot().stock;
+    await ask();
+    await type('2028-01-05');
+    expect(screen.getByRole('alert').textContent).toMatch(
+      /^That cannot be right: .Wednesday, 5 January 2028. is 368 days after you bought it\./,
+    );
+    expect(screen.getByRole('button', { name: 'Save date' })).toHaveProperty('disabled', true);
+    expect(under.port.getSnapshot().stock).toEqual(was);
+    // Another date can be typed.
+    await type('2027-01-06');
+    expect(mince(under).useBy).toBe('2027-01-06');
+    const s = under.port.getSnapshot();
+    const date = { do: 'date' as const, lotId: mince(under).id, useBy: '2028-01-05' };
+    const writes = toWrites([date], s.lots, s.moves, s.ingredients, op(), under.day);
+    expect(writes).toEqual({ refused: 'date', lotId: mince(under).id });
+  });
+
+  it('is asked back once where it is unusually late, and can be changed later', async () => {
+    const under = await pastMince();
+    card(under);
+    await ask();
+    await type('2027-02-05');
+    expect(screen.getByText(/^That is /).textContent).toMatch(
+      /^That is 34 days after you bought it\. Does the pack really say .Friday, 5 February 2027.\?$/,
+    );
+    expect(mince(under).useBy).toBe(WEEK);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Yes, save it' }));
+    expect(mince(under).useBy).toBe('2027-02-05');
+    // No alarm: one quiet line says until when, and why.
+    screen.getByText(/^.Beef mince.*: until .Friday, 5 February., as on the pack$/);
+    expect(screen.queryByRole('button', { name: 'Threw away', description: /mince/i })).toBeNull();
+    await ask();
+    await type('2027-01-06');
+    expect(mince(under).useBy).toBe('2027-01-06');
+    screen.getByText(/^.Beef mince.*: until .Wednesday, 6 January., as on the pack$/);
+    // Not above the list, where it would move the rows.
+    cleanup();
+    card(under, 'ListHeader');
+    expect(screen.queryByText(/as on the pack/)).toBeNull();
+  });
+
+  it('is asked back where it lies before the purchase', async () => {
+    const under = await pastMince();
+    card(under);
+    await ask();
+    await type('2026-12-31');
+    screen.getByText(/^That is before you bought it\./);
+    expect(mince(under).useBy).toBe(WEEK);
+  });
+
+  it('is judged by the kind of food, counted from the purchase', () => {
+    const judge = (id: string, days: number) =>
+      judgePackDate(ingredients.get(id)!, '2027-01-02', addDays('2027-01-02', days));
+    for (const [id, ask, refuse] of [
+      ['beef-mince', 10, 45],
+      ['salmon-fillet', 10, 45],
+      ['chicken-breast', 12, 45],
+      ['beef-stewing', 21, 90],
+      ['kassler', 28, 120],
+      ['saithe-frozen', 730, 1095],
+    ] as const) {
+      expect([judge(id, -1), judge(id, 0), judge(id, ask)], id).toEqual(['early', 'ok', 'ok']);
+      expect([judge(id, ask + 1), judge(id, refuse), judge(id, refuse + 1)], id).toEqual([
+        'late',
+        'late',
+        'refused',
+      ]);
+    }
+  });
+
+  it('never gives opened or thawed food more time', async () => {
+    const far = '2027-01-09';
+    for (const order of ['opened first', 'dated first'] as const) {
+      const under = await built(LATE_MINCE);
+      await shop(under);
+      const open = () => act1(under, { do: 'open', lotId: mince(under).id });
+      const date = () => act1(under, { do: 'date', lotId: mince(under).id, useBy: far });
+      if (order === 'opened first') await open();
+      await date();
+      if (order === 'dated first') {
+        expect(mince(under).useBy).toBe(far);
+        await open();
+      }
+      expect(mince(under), order).toMatchObject({ opened: true, useBy: WEEK });
+      card(under);
+      expect(screen.queryByText(/mince.*as on the pack/i)).toBeNull();
+      cleanup();
+    }
+    const under = await built(LATE_MINCE);
+    await shop(under);
+    await act1(under, { do: 'move', lotId: mince(under).id, place: 'freezer' });
+    under.day = '2027-01-05';
+    await act1(under, { do: 'move', lotId: mince(under).id, place: 'fridge' });
+    await act1(under, { do: 'date', lotId: mince(under).id, useBy: '2027-01-12' });
+    expect(mince(under)).toMatchObject({ thawed: true, useBy: '2027-01-06' });
+  });
+});
+
+describe('frozen on its last day', () => {
+  it('is said to be taken out for tomorrow only once it is then still good', async () => {
+    const under = await built(LATE_MINCE);
+    await shop(under);
+    const [mince] = lotsOf(under, 'beef-mince');
+    // The pack gives until the day before the dish.
+    await act1(under, { do: 'date', lotId: mince!.id, useBy: '2027-01-06' });
+    under.day = '2027-01-06';
+    const [line] = kinds(under, 'freeze').filter((l) => l.ingredientId === 'beef-mince');
+    expect(line).toMatchObject({ lastDay: true, day: '2027-01-07' });
+    await tap(under, line!);
+    // Out again today it would only be good until today.
+    expect(kinds(under, 'thaw')).toEqual([]);
+    expect(rawRows(under.port.getSnapshot())).toEqual([]);
+
+    under.day = '2027-01-07';
+    const [out] = kinds(under, 'thaw');
+    expect(out).toMatchObject({ ingredientId: 'beef-mince' });
+    await tap(under, out!);
+    expect(rawRows(under.port.getSnapshot())).toEqual([]);
+    expect(await cook(under)).toEqual([]);
   });
 });
