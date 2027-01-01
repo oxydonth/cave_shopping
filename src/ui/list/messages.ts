@@ -27,7 +27,7 @@ export default {
   'ui.list.thenHas': '“{dish}” on {day} has {food} with lactose in it.',
   'ui.list.thenNotFor': 'Not for {names}.',
   'ui.list.thenLeftOff': 'Leave it off the plate for {names}.',
-  'ui.list.thenAll': 'This changes every pot with it at once, also if one pack is lactose-free.',
+  'ui.list.thenAll': 'This changes every pot with it at once, even if one pack is lactose-free.',
   'ui.list.lookElsewhere': 'Leave it open and look elsewhere',
   'ui.list.otherDish': 'Another dish on {day} instead of “{dish}”',
   'ui.list.otherForOne': '{name} eats something else on {day}',
