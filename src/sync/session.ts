@@ -182,7 +182,22 @@ export async function openSync(cfg: SyncConfig, env: SyncEnv = {}): Promise<Open
   }
 
   const page = env.page ?? globalThis.window;
-  const retry = () => void endSession();
+  /** Whether the server is there, asked without the cookie: asking must not renew a session. */
+  const reach = () =>
+    void engine
+      .reach(() =>
+        request(`${cfg.baseUrl}/api/me`, {
+          credentials: 'omit',
+          cache: 'no-store',
+          keepalive: false,
+          signal: AbortSignal.timeout(SEND_LIMIT),
+        }),
+      )
+      .catch(() => {});
+  const retry = () => {
+    void endSession();
+    reach();
+  };
   if (page) {
     engine.start(page);
     page.addEventListener('online', retry);
@@ -220,8 +235,11 @@ export async function openSync(cfg: SyncConfig, env: SyncEnv = {}): Promise<Open
         try {
           reply = await send('/api/signin', { name, password, confirm });
         } catch {
+          reach();
           return 'offline';
         }
+        // What the page says about the server is as old as its last question.
+        reach();
         if (reply.status === 400) return 'wrong';
         if (reply.status !== 200) return 'offline';
         const { result, waitSeconds } = reply.body as { result: string; waitSeconds: number };

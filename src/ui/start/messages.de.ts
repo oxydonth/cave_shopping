@@ -4,6 +4,9 @@ export default {
   'ui.start.title': 'Willkommen',
   'ui.start.signInText':
     'Melde dich mit dem Namen und dem Passwort an, die du bekommen hast. Dafür ist der Server zu Hause nötig.',
+  'ui.start.signInOffline': 'Kein Internet. Zum Anmelden ist der Server zu Hause nötig.',
+  'ui.start.signInUnreachable':
+    'Der Server zu Hause ist nicht erreichbar. Prüfe, ob die App für das private Netz an ist.',
   'ui.start.name': 'Name zum Anmelden',
   'ui.start.signIn': 'Anmelden',
   'ui.start.wrong': 'Name oder Passwort stimmt nicht.',

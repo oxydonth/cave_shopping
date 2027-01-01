@@ -42,6 +42,10 @@ const fake: AppSlot = {
 };
 const real = slots.map((slot) => ({ ...slot, Provider: provider(slot.id) }));
 const withFake = real.map((slot) => (slot.id === 'progress' ? { ...fake, Provider: slot.Provider } : slot));
+/** The release's pages without its store, which needs a browser: those of `ui` show their titles. */
+const storeless = slots.map((slot) =>
+  slot.id === 'ui' ? { id: slot.id, routes: slot.routes!, nav: slot.nav! } : slot,
+);
 
 async function open(hash: string, registry: AppSlot[] = withFake) {
   location.hash = hash;
@@ -117,7 +121,7 @@ describe('slots', () => {
   it.each(['account', 'offers/trial', 'stock/enter/fridge', 'progress/budget', 'offer-entry', 'own-recipes'])(
     'have a page at %s',
     async (route) => {
-      await open(`#/${route}`, slots);
+      await open(`#/${route}`, storeless);
       expect(location.hash).toBe(`#/${route}`);
       expect(screen.getByRole('heading')).toBeTruthy();
     },
@@ -127,7 +131,7 @@ describe('slots', () => {
     const Broken = () => {
       throw new Error('planted');
     };
-    const broken = slots.map((slot) =>
+    const broken = storeless.map((slot) =>
       slot.id === 'ui' ? { ...slot, routes: [{ path: 'week', element: <Broken /> }] } : slot,
     );
     const { error } = console;
@@ -142,8 +146,10 @@ describe('slots', () => {
     expect([document.documentElement.lang, document.documentElement.dir]).toEqual(['en', 'ltr']);
   });
 
-  it('use the fake port, and no sync, in the e2e registry', () => {
+  it('have the real port in the release registry, and the fake one, with no sync, in the e2e one', () => {
     const of = (id: SlotId) => e2eSlots.find((slot) => slot.id === id)!;
+    const released = slots.find((slot) => slot.id === 'ui')!.Provider;
+    expect(released?.name).toBe('RealProvider');
     expect(of('ui').Provider).toBe(FakeProvider);
     expect(of('sync').Provider).toBeUndefined();
     expect(e2eSlots.map((slot) => slot.id)).toEqual(slots.map((slot) => slot.id));

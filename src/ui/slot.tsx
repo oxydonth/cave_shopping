@@ -15,8 +15,7 @@ import { routes as weigh } from './weigh/routes.tsx';
 
 const slot: AppSlot = {
   id: 'ui',
-  // The release has no port until `real/open.ts` says where the data is.
-  ...(open && { Provider: realProvider(open) }),
+  Provider: realProvider(open),
   routes: [...week, ...list, ...recipe, ...weigh, ...settings, ...foods, ...start, ...status],
   nav: [
     { to: '/week', labelKey: 'ui.week', icon: weekIcon, order: 10, place: 'tab' },

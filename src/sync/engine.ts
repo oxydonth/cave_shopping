@@ -206,6 +206,8 @@ export async function createEngine(options: EngineOptions) {
   // What the screens read -------------------------------------------------------
 
   let server: SyncState['server'] = full ? 'storageFull' : 'ok';
+  /** Of the server, while nobody is signed in and no round asks it anything. */
+  let reached: SyncState['server'] = 'ok';
   let notices: SyncState['notices'] = [];
   let wrongPerson = false;
   const overruled = new Set<Id>();
@@ -236,7 +238,13 @@ export async function createEngine(options: EngineOptions) {
       overruled: here ? [...overruled] : [],
       // Before anything else: the app must be loaded again.
       // A phone too full to store who signs in says so, also while signed out.
-      server: store.outdated ? 'upgrade' : here || server === 'storageFull' ? server : 'ok',
+      server: store.outdated
+        ? 'upgrade'
+        : here || server === 'storageFull'
+          ? server
+          : meta().account === 'out'
+            ? reached
+            : 'ok',
     };
   };
   let state = readState();
@@ -805,6 +813,27 @@ export async function createEngine(options: EngineOptions) {
   }
 
   /**
+   * Signed out, no round asks the server anything: so whether it is there is asked on its
+   * own, and the sign-in page can say so before anyone has typed a password.
+   */
+  async function reach(knock: () => Promise<{ status: number }>): Promise<void> {
+    if (!seen() || store.outdated || meta().account !== 'out') return;
+    let found: SyncState['server'];
+    try {
+      const { status } = await waited(knock);
+      // 401: there, and it does not know who asks.
+      found = status === 200 || status === 401 ? 'ok' : 'unreachable';
+    } catch (error) {
+      // No state: somebody signs in or out meanwhile, and says more than this.
+      const { server: why } = error as Stop;
+      if (why === null) return;
+      found = why;
+    }
+    reached = found;
+    refresh(new Set());
+  }
+
+  /**
    * "Try again": asks once more for what has had no answer, or starts a round. Settles when
    * that request, or that round, has ended, however it ended.
    */
@@ -937,6 +966,7 @@ export async function createEngine(options: EngineOptions) {
     onSynced: (cb: (tables: ReadonlySet<TableName>) => void) => listen(syncListeners, cb),
     sync,
     retry: askAnew,
+    reach,
     start,
 
     async edit(opId: Id, fn: (tx: Tx) => void, o?: { silent?: true }): Promise<void> {

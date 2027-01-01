@@ -30,7 +30,7 @@ function Started({ children }: { children: ReactNode }) {
   );
 }
 
-/** Every route is wrapped in this: the release build has no port yet. */
+/** Every route is wrapped in this: without a port there is nothing to show but the title. */
 export function PortGate({
   titleKey,
   without,

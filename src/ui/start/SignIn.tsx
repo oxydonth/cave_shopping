@@ -11,6 +11,7 @@ import styles from '../settings/settings.module.css';
 export function SignIn({ onDone }: { onDone: () => void }) {
   const port = usePort();
   const again = useSnapshot(({ sync }) => sync.account !== 'out');
+  const server = useSnapshot(({ sync }) => sync.server);
   const form = useId();
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
@@ -75,6 +76,15 @@ export function SignIn({ onDone }: { onDone: () => void }) {
             options={LANGUAGES}
           />
           <p>{t(again ? 'ui.start.signInAgainText' : 'ui.start.signInText')}</p>
+          {(server === 'offline' || server === 'unreachable') && (
+            <p role="status" className={styles.notice}>
+              {t(
+                server === 'offline' && !navigator.onLine
+                  ? 'ui.start.signInOffline'
+                  : 'ui.start.signInUnreachable',
+              )}
+            </p>
+          )}
           <Field
             label={t('ui.start.name')}
             autoComplete="username"

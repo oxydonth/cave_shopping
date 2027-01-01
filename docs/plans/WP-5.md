@@ -282,10 +282,8 @@ Service `server/app`, taken over from WP1 (files, headers and `/config.json` sta
 | 6 | `session`, `map`, `offers`, `backup`, `slot`, live stream | 4, 5 |
 | 7 | Run against `postgres:17-alpine`; then on WP16's virtual machine | 6, WP16 |
 
-**Next: the screens on the real store.** Signing in and the account screens too run on the stand-in (the fake port over `openMemorySync`), and the release has no port. To do:
-1. `createRealPort` (`src/ui/real`, WP-6) over the `Sync` of `openSync`, and its `PortProvider` in the release's slot. It passes the release of `config.json`, so that rows an older app had refused are tried again. `session.test.ts` runs the same steps against `openSync` and the stand-in; what only the real one does: it syncs, it knows the time of the last sync, and it answers `offline`, or rejects, where the server is not reached.
-2. The states of WP-6 section 4 that no screen shows yet: `upgrade` (also signed out; "Update now" lets the waiting app in, as `UpdateBanner` does), `reset`, `wipeUnknown`, `full`, `noHousehold`, entries not saved or overruled, a wrong "I am …", server notices; and `storageFull`. A sign-out that throws means that entries are still on the phone: `SignOutScreen` now says that it is offline. Where `openSync` rejects with `NoStorage`, the app cannot start and has to say why.
-3. Before the first real database: L1 of `lactose-free.md`, the columns that the fake port keeps beside the store.
+**The screens are on the real store** (`src/ui/real/open.ts`): the release opens `openSync` and passes it the release of `config.json`, so that rows an older app had refused are tried again; the `e2e` build keeps the stand-in (the fake port over `openMemorySync`). `session.test.ts` runs the same steps against both; what only the real one does: it syncs, it knows the time of the last sync, and it says `offline` or `unreachable` where the server is not reached, also while nobody is signed in, when it asks `/api/me` on its own. Still to do:
+1. Before the first real database: L1 of `lactose-free.md`, the columns that the fake port keeps beside the store.
 
 Joining a typed and an automatic offer into one waits for WP15's `matchOffer`; until then both stay.
 

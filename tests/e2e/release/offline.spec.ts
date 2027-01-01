@@ -15,5 +15,7 @@ test('opens without a connection', async ({ page }) => {
   await page.goto(`${server.url}/#/list`);
   await page.reload();
   await ready(page);
-  await expect(page).toHaveURL(/#\/list$/);
+  // Nobody is signed in here: the store sends every page to the sign-in.
+  await expect(page).toHaveURL(/#\/start$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Welcome');
 });

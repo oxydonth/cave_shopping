@@ -1,6 +1,8 @@
 export default {
   'ui.start.title': 'Welcome',
   'ui.start.signInText': 'Sign in with the name and password you were given. This needs the home server.',
+  'ui.start.signInOffline': 'No internet. Signing in needs the home server.',
+  'ui.start.signInUnreachable': 'The home server is not reachable. Check that the private network app is on.',
   'ui.start.name': 'Name for signing in',
   'ui.start.signIn': 'Sign in',
   'ui.start.wrong': 'Name or password is not right.',

@@ -91,7 +91,7 @@ async function app(s: Served, name = 'person-a', like: Partial<Rig> & { live?: t
     const status = net.status?.(url);
     if (status) return new Response('{}', { status });
     // As a browser: the cookie is taken along, and changes when the answer is here.
-    const jar = { ...from };
+    const jar = init?.credentials === 'omit' ? { ...from, cookie: null } : { ...from };
     const reply = await call(s, jar, url, { method: init?.method ?? 'GET', raw: body });
     await net.late?.(url);
     if (reply.headers['set-cookie']) from.cookie = jar.cookie;
@@ -109,6 +109,9 @@ async function app(s: Served, name = 'person-a', like: Partial<Rig> & { live?: t
   open.push(async () => sync.close());
   return { sync, net, from, database, page };
 }
+
+/** What was sent, but for a signed-out phone asking whether the server is there. */
+const told = (net: Net) => net.asked.filter((r) => r.url !== '/api/me');
 
 const signIn = (rig: Rig, name: string, password = passwordOf(name)) => rig.sync.signIn(name, password, true);
 
@@ -381,7 +384,7 @@ describe('a phone without its server', () => {
     expect(await a.sync.signOut({ discardUnsent: false })).toBe('ok');
     a.page.dispatchEvent(new Event('online'));
     await new Promise((done) => setTimeout(done, 200));
-    expect(a.net.asked).toEqual([]);
+    expect(told(a.net)).toEqual([]);
     a.net.online = true;
     expect(await signIn(a, 'person-a')).toBe('ok');
     await a.sync.sync();
@@ -723,7 +726,7 @@ describe('a sign-out that did not reach the server', () => {
     a.net.asked.length = 0;
     a.page.dispatchEvent(new Event(event));
     await new Promise((done) => setTimeout(done, 200));
-    expect(a.net.asked).toEqual([]);
+    expect(told(a.net)).toEqual([]);
   });
 
   it('is not sent by an app that was closed', async () => {
@@ -830,7 +833,7 @@ describe('a sign-out that did not reach the server', () => {
     a.net.asked.length = 0;
     a.page.dispatchEvent(new Event('online'));
     await new Promise((done) => setTimeout(done, 200));
-    expect(a.net.asked).toEqual([]);
+    expect(told(a.net)).toEqual([]);
   });
 
   it('is sent later from memory where there is no room and no server', async () => {
@@ -864,7 +867,7 @@ describe('a sign-out that did not reach the server', () => {
     a.net.asked.length = 0;
     a.page.dispatchEvent(new Event('online'));
     await new Promise((done) => setTimeout(done, 200));
-    expect(a.net.asked).toEqual([]);
+    expect(told(a.net)).toEqual([]);
   });
 });
 
@@ -1333,6 +1336,38 @@ describe('what a phone writes into logs and addresses', () => {
     const written = JSON.stringify([said, s.logs, a.net.asked.map((r) => r.url)]);
     for (const secret of secrets) expect(written).not.toContain(secret);
     expect(a.net.asked.map((r) => r.url).filter((url) => url.includes('?'))).toEqual([]);
+  });
+});
+
+describe('a phone nobody is signed in on', () => {
+  it('says whether the home server is there, without being asked to sign in', async () => {
+    const s = await serve();
+    const net: Net = { online: false, hold: null, asked: [], made: new Map() };
+    const a = await app(s, 'person-a', { net });
+    await vi.waitFor(() => expect(a.sync.state().server).toBe('offline'));
+    net.online = true;
+    net.status = () => 404;
+    a.page.dispatchEvent(new Event('online'));
+    await vi.waitFor(() => expect(a.sync.state().server).toBe('unreachable'));
+    delete net.status;
+    a.page.dispatchEvent(new Event('visibilitychange'));
+    await vi.waitFor(() => expect(a.sync.state()).toMatchObject({ account: 'out', server: 'ok' }));
+    expect(net.asked.map((r) => r.url)).toEqual(['/api/me', '/api/me', '/api/me']);
+    // Without a cookie, which asking would renew.
+    expect(net.made!.get('/api/me')!.credentials).toBe('omit');
+    // A sign-in that does not arrive says it anew.
+    net.online = false;
+    expect(await signIn(a, 'person-a')).toBe('offline');
+    await vi.waitFor(() => expect(a.sync.state().server).toBe('offline'));
+    net.online = true;
+    expect(await signIn(a, 'person-a')).toBe('ok');
+    await a.sync.sync();
+    expect(a.sync.state()).toMatchObject({ account: 'in', server: 'ok' });
+    // And after signing out it asks once more.
+    net.asked.length = 0;
+    await a.sync.signOut({ discardUnsent: false });
+    await vi.waitFor(() => expect(net.asked.map((r) => r.url)).toContain('/api/me'));
+    await vi.waitFor(() => expect(a.sync.state()).toMatchObject({ account: 'out', server: 'ok' }));
   });
 });
 

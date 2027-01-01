@@ -279,6 +279,24 @@ describe('signing in', () => {
     expect(port.getSnapshot().sync.account).toBe('out');
   });
 
+  it.each([
+    ['unreachable', true, 'The home server is not reachable.'],
+    ['offline', true, 'The home server is not reachable.'],
+    ['offline', false, 'No internet.'],
+  ] as const)('says before anything is typed that the server is %s', async (server, connected, sentence) => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(connected);
+    const port = createFakePort('firstStart');
+    show(port);
+    await onPage('Welcome');
+    const note = () => screen.queryByText(/No internet|not reachable/);
+    expect(note()).toBeNull();
+    act(() => port.set({ sync: { server } }));
+    expect(note()!.textContent).toContain(sentence);
+    expect(note()!.getAttribute('role')).toBe('status');
+    act(() => port.set({ sync: { server: 'ok' } }));
+    expect(note()).toBeNull();
+  });
+
   it('links a new phone only after a question', async () => {
     const port = createFakePort('firstStart');
     port.replies.signIn = 'confirmPhone';
