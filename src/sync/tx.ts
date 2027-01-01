@@ -362,6 +362,9 @@ export function runEdit(store: RowReader, clock: Clock, fn: (tx: Tx) => void): C
       if (!cookedOn) throw new Error('Cooking needs the day');
       write('batches', batchId, { cookedOn }, { rank: 2, force: true });
       for (const log of logs) {
+        // A shared row is there for a weight. Without one it would take away what the other phone
+        // weighed.
+        if (log.netGrams === null) continue;
         write(
           'cook_logs',
           { batchId, group: log.group },
