@@ -11,6 +11,8 @@ const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core'), 'ut
 const calm = (page: Page) => page.waitForTimeout(550);
 /** A click by somebody who has seen what there is to click. */
 const click = async (target: Locator) => {
+  // First there, then calm: a week that took long to build is guarded from when it shows.
+  await target.waitFor();
   await calm(target.page());
   await target.click();
 };

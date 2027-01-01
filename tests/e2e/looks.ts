@@ -10,6 +10,8 @@ export type Lang = 'en' | 'de';
 
 /** A click by somebody who has read what is new on the page: see src/ui/base/tapGuard.ts. */
 export const click = async (target: Locator) => {
+  // First there, then calm: a week that took long to build is guarded from when it shows.
+  await target.waitFor();
   await target.page().waitForTimeout(550);
   await target.click();
 };
