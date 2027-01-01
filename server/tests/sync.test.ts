@@ -1,7 +1,13 @@
 // push and pull: the merge rule, one bad row, the status of a reply, and new columns.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { moveBack, parseStamp } from '../../src/sync/stamp.ts';
-import { asUser, heardBy, rows } from './harness.ts';
+import { create } from './db.ts';
+import { asUser, createHousehold, heardBy, migrate, rows, signIn } from './harness.ts';
+import { fromServer } from '../../src/sync/engine.ts';
+import { toSyncData } from '../../src/sync/map.ts';
+import type { StoredRow } from '../../src/sync/merge.ts';
+import { SAMPLE_IDS } from '../../src/sync/sample.ts';
+import type { TableName } from '../../src/sync/tables.ts';
 import {
   breakFunction,
   contents,
@@ -330,6 +336,35 @@ async function newColumn(w: World): Promise<void> {
   );
 }
 
+/** An app from before the columns of lactose-free.md, which knows none of them. */
+async function oldAppBesideMilk(w: World): Promise<void> {
+  let at = soon();
+  const both = async (table: string, id: string, columns: Columns, group: string) => {
+    const reply = await push(w.db, w.b, [sent(table, id, columns, [group], stamp(++at))]);
+    expect(reply.rejected).toEqual([]);
+    return stored(w, table, id);
+  };
+  const { batch, plan, note } = SAMPLE_IDS;
+  expect(await both('people', personA, { position: 1, display_name: 'Old' }, 'name')).toMatchObject({
+    display_name: 'Old',
+    milk: 'lactoseFree',
+    milk_fine: ['ripened'],
+  });
+  const swaps = { yoghurt: 'yoghurt-lactose-free' };
+  expect(await both('batches', batch, { plan_id: plan, cook_date: '2027-01-05' }, 'when')).toMatchObject({
+    swaps,
+  });
+  // With the dish go its swaps: a pot the old app cooks counts as ordinary.
+  expect(await both('batches', batch, { plan_id: plan, recipe_id: 'ash', scale: 1 }, 'what')).toMatchObject({
+    recipe_id: 'ash',
+    swaps: null,
+  });
+  expect(await both('household_items', note, { text: 'Old foil' }, 'text')).toMatchObject({
+    text: 'Old foil',
+    made_of: { recipeId: 'lentil-stew', swaps: {} },
+  });
+}
+
 async function registerRefuses(w: World): Promise<void> {
   const register = async (columns: string, fixed: string, groups: string, rest = '') => {
     await own(w.db, `create table public.t_new (${columns})`);
@@ -386,8 +421,49 @@ const CASES = {
   pages,
   statuses,
   'a new column': newColumn,
+  'an app without the columns of lactose-free': oldAppBesideMilk,
   'register_table refuses': registerRefuses,
 };
+
+// As an update finds a database of an earlier release.
+it('leaves rows from before lactose-free with nothing answered', async () => {
+  const before = (name: string) => name < '202612310905';
+  const db = await create();
+  try {
+    await migrate(db, before);
+    await createHousehold(db, ['person-a']);
+    const device = (await signIn(db, 'person-a')).device;
+    const plan = newId();
+    const items = [
+      sent('people', personA, { position: 1, display_name: 'A' }, ['name']),
+      sent('week_plans', plan, { week_start: '2027-01-03' }, []),
+      sent('batches', newId(), { plan_id: plan, recipe_id: 'ash', scale: 1 }, ['what']),
+      sent('household_items', newId(), { text: 'Foil' }, ['text']),
+    ];
+    expect((await push(db, device, items)).rejected).toEqual([]);
+
+    await migrate(db, (name) => !before(name));
+    const found = (await pull(db, device)).rows;
+    const tables = new Map<string, Map<string, StoredRow>>();
+    for (const { table, row } of found) {
+      const name = table as TableName;
+      const held = tables.get(name) ?? new Map<string, StoredRow>();
+      tables.set(name, held.set(row.id, fromServer(row)));
+    }
+    const data = toSyncData(tables, { me: null, keepsWeight: true });
+    expect(data.people[0]!.excludedLabels).toEqual([]);
+    expect(data.people[0]).not.toHaveProperty('lactoseFree');
+    expect(data.profiles[0]).not.toHaveProperty('milk');
+    expect(data.plans[0]!.batches[0]).not.toHaveProperty('swaps');
+    expect(data.householdItems[0]).not.toHaveProperty('madeOf');
+    expect(found.find((r) => r.table === 'people')!.row).toMatchObject({ milk: null, milk_fine: null });
+    // And an update of such a row goes through the checks of the new columns.
+    const renamed = sent('people', personA, { position: 1, display_name: 'B' }, ['name']);
+    expect((await push(db, device, [renamed])).rejected).toEqual([]);
+  } finally {
+    await db.close();
+  }
+}, 60_000);
 
 describe('push and pull', () => {
   it.each(Object.entries(CASES))(

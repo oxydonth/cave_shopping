@@ -2,6 +2,7 @@
 // Who may do what. The checks return what they found wrong, so that the same
 // checks can be run against deliberately broken versions, which they must catch.
 import { beforeAll, describe, expect, it } from 'vitest';
+import { SAMPLE_IDS } from '../../src/sync/sample.ts';
 import { snake, TABLE_NAMES, TABLES } from '../../src/sync/tables.ts';
 import type { Db } from './db.ts';
 import { asService, asUser, heardBy, networkOf, newToken, rows } from './harness.ts';
@@ -172,6 +173,8 @@ const FUNCTIONS: Record<string, string[]> = {
     'private.claim_person',
     'private.context',
     'private.current_user_id',
+    'private.is_made_of',
+    'private.is_swaps',
     'private.lock_household',
     'private.my_household',
     'private.my_person',
@@ -543,6 +546,10 @@ describe('access', () => {
     await withWorld(async (w) => expect(await catalogue(w.db)).toEqual([]));
   });
 
+  it('takes what lactose-free adds, and refuses the rest', async () => {
+    await withWorld(async (w) => expect(await lactoseColumns(w)).toEqual([]));
+  }, 60_000);
+
   it('lets no limited role make temporary objects', async () => {
     await withWorld(async (w) => expect(await temporaryObjects(w)).toEqual([]));
   });
@@ -584,6 +591,70 @@ describe('access', () => {
     await withWorld(async (w) => expect(await ratingsBelongToOne(w)).toEqual([]));
   });
 });
+
+// Lactose-free --------------------------------------------------------------------
+
+/** What the four columns of lactose-free.md take, and what they refuse. */
+async function lactoseColumns(w: World): Promise<string[]> {
+  const wrong: string[] = [];
+  let at = Date.now() - 100_000;
+  const answers = async (
+    table: string,
+    id: string,
+    columns: Record<string, unknown>,
+    group: string[],
+    taken: boolean,
+  ) => {
+    const reply = await push(w.db, w.a, [sent(table, id, columns, group, stamp(++at))]);
+    if ((reply.rejected.length === 0) !== taken) wrong.push(`${table} ${JSON.stringify(columns)}`);
+  };
+
+  const person = (milk: string | null, fine: unknown, taken: boolean) =>
+    answers('people', personA, { position: 1, milk, milk_fine: fine }, ['milk'], taken);
+  for (const milk of [null, 'all', 'none']) await person(milk, null, true);
+  await person('lactoseFree', [], true);
+  await person('lactoseFree', ['hidden', 'butter', 'ripened'], true);
+  await person('some', null, false);
+  await person('lactoseFree', null, false);
+  await person('all', [], false);
+  await person(null, ['butter'], false);
+  await person('lactoseFree', ['cheese'], false);
+  await person('lactoseFree', ['butter', 'butter'], false);
+  await person('lactoseFree', ['butter', null], false);
+  await person('lactoseFree', [['butter']], false);
+
+  const pot = (swaps: unknown, taken: boolean) =>
+    answers('batches', SAMPLE_IDS.batch, { plan_id: SAMPLE_IDS.plan, swaps }, ['what'], taken);
+  for (const swaps of [null, {}, { yoghurt: 'yoghurt-lactose-free' }]) await pot(swaps, true);
+  for (const swaps of [[], 'a', { a: 'a' }, { a: '' }, { '': 'b' }, { a: 1 }, { a: null }, { a: ['b'] }]) {
+    await pot(swaps, false);
+  }
+
+  const kept = (made: unknown, taken: boolean) =>
+    answers('household_items', SAMPLE_IDS.note, { made_of: made }, ['madeOf'], taken);
+  for (const made of [null, { recipeId: 'ash', swaps: {} }, { recipeId: 'ash', swaps: { a: 'b' } }]) {
+    await kept(made, true);
+  }
+  for (const made of [
+    'ash',
+    { recipeId: 'ash' },
+    { swaps: {} },
+    { recipeId: '', swaps: {} },
+    { recipeId: 1, swaps: {} },
+    { recipeId: 'ash', swaps: null },
+    { recipeId: 'ash', swaps: { a: 'a' } },
+    { recipeId: 'ash', swaps: {}, more: 1 },
+  ]) {
+    await kept(made, false);
+  }
+
+  const excluded = (kind: string, ref: string, taken: boolean) =>
+    answers('exclusions', newId(), { person_id: personA, kind, ref }, [], taken);
+  await excluded('label', 'lactose', false);
+  await excluded('label', 'gluten', true);
+  await excluded('recipe', 'lactose', true);
+  return wrong;
+}
 
 // Broken on purpose ---------------------------------------------------------------
 
@@ -724,6 +795,22 @@ const BROKEN: Broken[] = [
     what: 'sharing without sending the old rows again',
     check: weightStaysPrivate,
     break: (db) => breakFunction(db, 'private.set_share(text,boolean)', 'if turned_on then', 'if false then'),
+  },
+  ...[
+    ['any word about milk', 'alter table public.people drop constraint people_milk_check'],
+    ['any list about milk', 'alter table public.people drop constraint people_milk_fine_check'],
+    ['a list that does not fit the answer', 'alter table public.people drop constraint people_check'],
+    ['swaps of any shape', 'alter table public.batches drop constraint batches_swaps_check'],
+    [
+      'anything as a kept portion',
+      'alter table public.household_items drop constraint household_items_made_of_check',
+    ],
+    ['lactose as an excluded label', 'alter table public.exclusions drop constraint exclusions_check'],
+  ].map(([what, statement]) => ({ what: what!, check: lactoseColumns, break: sql(statement!) })),
+  {
+    what: 'a food swapped for itself',
+    check: lactoseColumns,
+    break: (db) => breakFunction(db, 'private.is_swaps(jsonb)', "s.value #>> '{}' in ('', s.key)", 'false'),
   },
   {
     what: 'ratings writable by both',

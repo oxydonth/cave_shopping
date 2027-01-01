@@ -1,11 +1,22 @@
 // What the port works out again after every change and every sync (WP-6, "People for
 // planning" and "After a sync that merged two edits"): amounts that no longer fit, the
 // problems of each week and, through `writeFollowing`, the shopping list.
-import type { Batch, DateStr, Id, Ingredient, Meal, Problem, Recipe, WeekPlan } from '../../domain/types.ts';
+import type {
+  Ask,
+  Batch,
+  DateStr,
+  Id,
+  Ingredient,
+  Meal,
+  Problem,
+  Recipe,
+  WeekPlan,
+} from '../../domain/types.ts';
 import { currentPlans, openPlans } from '../model/deriveList.ts';
 import {
   addDays,
   createPortioner,
+  deriveSwaps,
   guestShare,
   mealKey,
   shopOpen,
@@ -75,6 +86,28 @@ function solveAround(plan: WeekPlan, batch: Batch, portioner: Portioner): WeekPl
 
 const inCookingOrder = (a: Batch, b: Batch): number =>
   a.cookDate.localeCompare(b.cookDate) || a.id.localeCompare(b.id);
+
+/**
+ * The plans with every pot after today as its eaters need it (lactose-free.md), and what is to be
+ * asked about pots that are due. Before amounts and list are worked out. It follows from the stored
+ * rows and the day alone, so both phones show the same; saving a week stores it.
+ */
+export function swapped(
+  data: Pick<Snapshot, 'plans' | 'planInfo'>,
+  people: PlanningPerson[],
+  { recipes, ingredients }: Catalogue,
+  today: DateStr,
+): { plans: WeekPlan[]; ask: Ask[] } {
+  const ask: Ask[] = [];
+  const changed = new Map<Id, WeekPlan>();
+  for (const stored of currentPlans(data)) {
+    const made = deriveSwaps(stored, people, recipes, ingredients, today);
+    ask.push(...made.ask);
+    if (made.plan !== stored) changed.set(stored.id, made.plan);
+  }
+  const plans = changed.size === 0 ? data.plans : data.plans.map((plan) => changed.get(plan.id) ?? plan);
+  return { plans, ask };
+}
 
 /**
  * The plans as they are shown and cooked. A pot that is not cooked and of which more is asked than

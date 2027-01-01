@@ -308,6 +308,51 @@ describe('two phones', () => {
   });
 });
 
+describe('lactose-free on two phones', () => {
+  it('shows the later pots alike, and keeps what a pot cooked without the news used', async () => {
+    const s = await serve();
+    const { a, b, id } = await household(s);
+    const milk = (lactoseFree: object | undefined) =>
+      dispatch(a, { kind: 'savePerson', id: personA, patch: { lactoseFree } });
+    await milk(undefined);
+    await settle(a, b);
+    // A dish with yoghurt in a later pot, eaten by both.
+    const { id: potId } = shared(planOf(a, id))[0]!;
+    const plan = planOf(a, id);
+    const batches = plan.batches.map((batch) => {
+      const next = { ...batch, recipeId: 'mirza-ghasemi' };
+      delete next.swaps;
+      return batch.id === potId ? next : batch;
+    });
+    await dispatch(a, { kind: 'savePlan', plan: { ...plan, batches }, chains: [] });
+    await settle(a, b);
+    const pot = (of: WeekPlan) => of.batches.find((batch) => batch.id === potId)!;
+    expect(pot(planOf(a, id)).swaps).toBeUndefined();
+
+    await milk({ fine: [] });
+    await settle(a, b);
+    for (const on of [a, b]) {
+      expect(Object.keys(pot(planOf(on, id)).swaps!)).toEqual(['yoghurt-3-5']);
+      expect(pot(storedPlan(on, id)).swaps).toBeUndefined();
+    }
+    expect(planOf(b, id).batches).toEqual(planOf(a, id).batches);
+
+    // Switched off and on again while the other phone is offline; that one cooks meanwhile.
+    await milk(undefined);
+    await settle(a, b);
+    b.online = false;
+    await milk({ fine: [] });
+    await a.engine.sync();
+    today = pot(planOf(b, id)).cookDate;
+    await cook(b, id, potId, 1500);
+    await settle(a, b);
+    for (const on of [a, b]) {
+      expect(pot(planOf(on, id))).toMatchObject({ cooked: true });
+      expect(pot(planOf(on, id)).swaps).toBeUndefined();
+    }
+  });
+});
+
 // Every value the server checks ------------------------------------------------
 
 /** Every column a migration checks, and what keeps what the app writes within. */
@@ -315,12 +360,15 @@ const CHECKED: Record<string, string> = {
   'avoids.kind': 'the type',
   'avoids.when': 'the type',
   'batches.scale': 'solve, eatOut and buildWeek, tried below',
+  'batches.swaps': '`swapsFor`, tried below',
   'chains.reader': 'the type',
   'cook_logs.net_g': 'the scale reading must be above the pot',
   'exclusions.kind': 'the type',
+  'exclusions.ref': '`lactose` is written as the answer about milk',
   'guest_meals.servings': 'the steppers start at 0',
   'household_items.grams': 'not written yet',
   'household_items.level': 'not written yet',
+  'household_items.made_of': 'not written yet',
   'household_items.place': 'not written yet',
   'list_items.list': 'the type',
   'list_items.source': 'the type',
@@ -336,6 +384,8 @@ const CHECKED: Record<string, string> = {
   'offer_sources.state': 'the server',
   'offers.condition': 'the server',
   'people.language': 'the type',
+  'people.milk': 'the type',
+  'people.milk_fine': 'the type, ticked once each',
   'people.position': 'set up by the server’s owner and the first start',
   'pots.empty_g': 'the forms ask for more than 0',
   'price_points.source': 'not written yet',
@@ -380,14 +430,17 @@ describe('what the app writes', () => {
       const random = rng(seed);
       const pick = <T>(all: readonly T[]): T | undefined => all[Math.floor(random() * all.length)];
       const input = randomInput(seed);
-      const people = input.people.map((p): Person => ({ ...p, id: ids[p.id]! }));
+      // Every third household has somebody lactose-free, so that saved swaps reach the server too.
+      const milk = seed % 3 === 0 ? { lactoseFree: { fine: [] } } : {};
+      const people = input.people.map((p, at): Person => ({ ...p, id: ids[p.id]!, ...(at === 0 && milk) }));
       const meals = input.keep.meals.map((m) => ({ ...m, personId: ids[m.personId]! }));
       today = input.today;
-      for (const { id, dailyKcal, proteinMinG, bufferKcal, slotShares } of people)
+      for (const { id, dailyKcal, proteinMinG, bufferKcal, slotShares, lactoseFree } of people)
         await dispatch(a, {
           kind: 'savePerson',
           id,
-          patch: { dailyKcal, proteinMinG, bufferKcal, slotShares },
+          // Given even when empty: the sample's first person is lactose-free.
+          patch: { dailyKcal, proteinMinG, bufferKcal, slotShares, lactoseFree },
         });
       // What a screen wrote itself is not taken for more than a pot holds. Not asked after eating
       // out: `eatOut` may move guests to a pot without sizing it anew, which the port then does.
@@ -452,6 +505,7 @@ describe('what the app writes', () => {
       server[table]!.filter((row) => row[column] !== null).length;
     for (const column of [
       'batches.scale',
+      'batches.swaps',
       'meals.share',
       'guest_meals.servings',
       'stock_lots.pack_grams',

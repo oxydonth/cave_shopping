@@ -59,6 +59,8 @@ const rows: Sampled = {
       slotShares: { breakfast: 0.25, lunch: 0.3, dinner: 0.35, snack: 0.1 },
       bufferKcal: 111,
       rulesAnswered: true,
+      milk: 'lactoseFree',
+      milkFine: ['ripened'],
     },
   },
   person_shares: { row: { personId: ids.personB, tableName: 'weight_entries', shared: true } },
@@ -91,6 +93,7 @@ const rows: Sampled = {
       scale: 2,
       cookedOn: '2027-01-04',
       cookDate: '2027-01-04',
+      swaps: { yoghurt: 'yoghurt-lactose-free' },
     },
   },
   meals: {
@@ -153,7 +156,15 @@ const rows: Sampled = {
   },
   household_items: {
     id: ids.note,
-    row: { text: 'Foil', place: 'cupboard', level: 'some', useBy: null, grams: null, thrownOn: null },
+    row: {
+      text: 'Foil',
+      place: 'cupboard',
+      level: 'some',
+      useBy: null,
+      grams: null,
+      thrownOn: null,
+      madeOf: { recipeId: 'lentil-stew', swaps: {} },
+    },
   },
   receipts: {
     id: ids.receipt,
@@ -325,6 +336,8 @@ const personB: Rows['people'] = {
   position: 2,
   displayName: 'person-b',
   language: 'de',
+  milk: 'all',
+  milkFine: null,
 };
 
 /** The sample rows, parents first. */

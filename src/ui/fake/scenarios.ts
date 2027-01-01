@@ -11,7 +11,7 @@ import type {
   WeekPlan,
 } from '../../domain/types.ts';
 import { openMemorySync, rowId, type MemorySync, type SampleRow } from '../../sync/index.ts';
-import type { Ask, Reply, Swaps, SyncState } from '../contract.ts';
+import type { Reply, Swaps, SyncState } from '../contract.ts';
 import { addDays, weekStartOf } from '../model/logic.ts';
 import { recipes } from './data.ts';
 import { householdRows, listRows, lotRows, peopleRows, planRows } from './rows.ts';
@@ -28,11 +28,9 @@ export interface FakeSetup {
   /** What the connection adds to the state of the memory store. */
   sync: Partial<SyncState>;
   problems: Record<Id, Problem[]>;
-  // What the store has no columns for yet (docs/plans/lactose-free.md).
+  /** Who takes lactose-free, and what went into kept portions (docs/plans/lactose-free.md). */
   lactoseFree: Record<Id, NonNullable<Person['lactoseFree']>>;
-  swaps: Record<Id, Swaps>;
   madeOf: Record<Id, NonNullable<HouseholdItem['madeOf']>>;
-  ask: Ask[];
 }
 
 export const NOTICE_CODES = [
@@ -60,9 +58,7 @@ function week(today: DateStr): FakeSetup {
     sync: { lastSync: `${today}T12:10:00Z` },
     problems: {},
     lactoseFree: {},
-    swaps: {},
     madeOf: {},
-    ask: [],
   };
 }
 
@@ -184,10 +180,8 @@ const SCENARIOS = {
       recipes.get(batch.recipeId)!.items.some((i) => i.ingredientId === 'yoghurt');
     const withYoghurt = plan.batches.filter(uses);
     s.lactoseFree = { 'person-b': { fine: ['ripened'] } };
-    s.swaps = Object.fromEntries(withYoghurt.filter((b) => b.cookDate > today).map((b) => [b.id, swaps]));
-    // A pot due by today keeps what it had: the app asks.
-    const due = withYoghurt.find((b) => b.cookDate <= today);
-    if (due) s.ask = [{ batchId: due.id, foods: ['yoghurt-lactose-free'] }];
+    // The later pots are stored as the app shows them; one due by today keeps what it had, and the app asks.
+    for (const batch of withYoghurt) if (batch.cookDate > today) batch.swaps = swaps;
     s.madeOf = { 'kept-1': { recipeId: withYoghurt[0]!.recipeId, swaps } };
   },
   notices: sync((today) => ({
@@ -205,17 +199,12 @@ export function setupOf(scenario: Scenario, today: DateStr): FakeSetup {
   return setup;
 }
 
-export const withSwaps = (plan: WeekPlan, swaps: Record<Id, Swaps>): WeekPlan => ({
-  ...plan,
-  batches: plan.batches.map((b) => (swaps[b.id] ? { ...b, swaps: swaps[b.id]! } : b)),
-});
-
 /** The list the app has calculated for these plans. */
 export function plannedList(s: FakeSetup, today: DateStr): ListItem[] {
   const [first] = s.plans;
   if (!first) return [];
   const items = [
-    ...makeList(withSwaps(first, s.swaps), s.stock, today, s.chains),
+    ...makeList(first, s.stock, today, s.chains),
     // A later week has its own rows; a second plan of the same week has none.
     ...s.plans
       .filter((p) => p.weekStart !== first.weekStart)
@@ -255,13 +244,13 @@ export function openStore(s: FakeSetup, today: DateStr, now?: () => number): Mem
 
 export function rowsOf(s: FakeSetup, today: DateStr): SampleRow[] {
   return [
-    ...(s.people === 'none' ? [] : peopleRows(s.people === 'set')),
+    ...(s.people === 'none' ? [] : peopleRows(s.people === 'set', s.lactoseFree)),
     ...(s.household ? householdRows() : []),
     ...s.plans.flatMap((plan) => planRows(plan)),
-    ...Object.keys(s.madeOf).map((id): SampleRow => ({
+    ...Object.entries(s.madeOf).map(([id, madeOf]): SampleRow => ({
       table: 'household_items',
       id,
-      patch: { text: 'Kept portion', place: 'fridge', level: 'exact', grams: 350 },
+      patch: { text: 'Kept portion', place: 'fridge', level: 'exact', grams: 350, madeOf },
     })),
     ...lotRows(s.stock, today),
   ];

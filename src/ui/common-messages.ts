@@ -11,7 +11,6 @@ export default {
   'ui.common.loading': 'Loading',
   'ui.common.again': 'Try again',
   'ui.common.openFailed': 'The app could not open its data on this phone.',
-  'ui.common.notYet': 'This cannot be saved yet.',
   'ui.common.notNumber': 'Please enter a number.',
   'ui.common.whichNumber': 'Which do you mean?',
   'ui.common.offline': 'No internet',

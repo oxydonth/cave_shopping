@@ -12,19 +12,14 @@ import { currentPlans } from '../model/deriveList.ts';
 import { stockItems } from '../model/inventory.ts';
 import { allocate } from '../model/logic.ts';
 import { planWeek } from '../planner/client.ts';
-import { NotStored, type AppPort, type Change, type PlanningPerson, type Snapshot } from '../port.ts';
-import { listInputs, portioned, problemsOf, type Catalogue } from './afterChange.ts';
-import { missingColumns } from './missing.ts';
+import type { AppPort, Change, PlanningPerson, Snapshot } from '../port.ts';
+import { listInputs, portioned, problemsOf, swapped, type Catalogue } from './afterChange.ts';
 
 export interface PortOptions {
   today?: () => DateStr;
   /** WP12's `createCatalogue` joins the own foods and recipes to these. */
   catalogue?: Catalogue;
   build?: AppPort['build'];
-  /** The columns a change would need that the store does not have; `null` = it can be stored. */
-  refuse?: (change: Change) => string | null;
-  /** After a change is stored, before the list is derived. */
-  stored?: (change: Change) => void;
   /** The last word on each new snapshot. */
   finish?: (snapshot: Snapshot) => Snapshot;
 }
@@ -58,12 +53,7 @@ function kept<A extends unknown[], R>(make: (...args: A) => R): (...args: A) => 
 }
 
 export function createRealPort(sync: Sync, options: PortOptions = {}): Port {
-  const {
-    today = () => todayBerlin(),
-    catalogue = { ingredients, recipes },
-    build = inWorker,
-    refuse = missingColumns,
-  } = options;
+  const { today = () => todayBerlin(), catalogue = { ingredients, recipes }, build = inWorker } = options;
 
   const planning = kept((people: Snapshot['people']) =>
     people.map((p): PlanningPerson => ({ ...p, planningOnly: true })),
@@ -80,9 +70,10 @@ export function createRealPort(sync: Sync, options: PortOptions = {}): Port {
       people: PlanningPerson[],
       day: DateStr,
     ) => {
-      const shown = portioned({ plans, planInfo }, people, catalogue);
+      const made = swapped({ plans, planInfo }, people, catalogue, day);
+      const shown = portioned({ plans: made.plans, planInfo }, people, catalogue);
       const data = { plans: shown, planInfo, settings, stock };
-      return { plans: shown, problems: problemsOf(data, people, catalogue, day) };
+      return { plans: shown, ask: made.ask, problems: problemsOf(data, people, catalogue, day) };
     },
   );
   /** For the newest week: that is what the next trip is for. */
@@ -111,10 +102,18 @@ export function createRealPort(sync: Sync, options: PortOptions = {}): Port {
     const data = sync.snapshot();
     const planningPeople = planning(data.people);
     const stock = stockOf(data.lots, data.moves, day);
-    const { plans, problems } = plansOf(data.plans, data.planInfo, data.settings, stock, planningPeople, day);
+    const { plans, ask, problems } = plansOf(
+      data.plans,
+      data.planInfo,
+      data.settings,
+      stock,
+      planningPeople,
+      day,
+    );
     const made: Snapshot = {
       ...data,
       plans,
+      ask,
       listOutOfDate,
       planningPeople,
       recipes: catalogue.recipes,
@@ -185,10 +184,7 @@ export function createRealPort(sync: Sync, options: PortOptions = {}): Port {
       return () => void afterSync.delete(cb);
     },
     async dispatch(change) {
-      const missing = refuse(change);
-      if (missing) throw new NotStored(missing);
       await applyChange(sync, change, today(), shownInstead(change));
-      options.stored?.(change);
       await follow(false);
     },
     build: (input, signal) => build(input, signal),

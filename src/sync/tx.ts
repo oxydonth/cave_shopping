@@ -257,7 +257,9 @@ export function runEdit(store: RowReader, clock: Clock, fn: (tx: Tx) => void): C
       const kept = new Set<Id>();
       for (const batch of plan.batches) {
         const { id, recipeId, scale, cookDate } = batch;
-        kept.add(write('batches', id, { planId: plan.id, recipeId, scale, cookDate }));
+        // "As in the recipe" is stored as null, whichever way it was said.
+        const swaps = batch.swaps && Object.keys(batch.swaps).length > 0 ? batch.swaps : null;
+        kept.add(write('batches', id, { planId: plan.id, recipeId, scale, cookDate, swaps }));
       }
       for (const meal of plan.meals) {
         const { personId, date, slot, kind } = meal;

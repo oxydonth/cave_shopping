@@ -11,7 +11,7 @@ import { openStore, setupOf, type Scenario } from '../fake/scenarios.ts';
 import '../list/routes.tsx';
 import { boughtActions, cookUses } from '../model/inventory.ts';
 import { validateWeek, weekStartOf } from '../model/logic.ts';
-import { NotStored, UndoRefused, type AppPort, type Change, type Snapshot } from '../port.ts';
+import { UndoRefused, type AppPort, type Change, type Snapshot } from '../port.ts';
 import { weekInput } from '../week/weekInput.ts';
 import { createRealPort } from './port.ts';
 
@@ -178,8 +178,53 @@ const CASES: Record<Exclude<Change['kind'], 'undo'>, Case> = {
   },
 };
 
+/** What lactose-free adds to the store. */
+const MILK: Record<string, Case> = {
+  'lactose-free': {
+    change: () => ({
+      opId: op(),
+      kind: 'savePerson',
+      id: 'person-a',
+      patch: { lactoseFree: { fine: ['butter'] } },
+    }),
+    look: (s) => personA(s).lactoseFree,
+  },
+  'no milk at all, ticked as a label': {
+    change: () => ({ opId: op(), kind: 'setLabel', personId: 'person-a', label: 'lactose', on: true }),
+    look: (s) => personA(s).excludedLabels,
+  },
+  'what a cooked pot really used': {
+    change: (s) => {
+      const { id } = uncooked(s);
+      const logs = [{ batchId: id, group: '', netGrams: 1500, potId: null, cookedOn: today }];
+      const swaps = { [id]: { yoghurt: 'yoghurt-lactose-free' } };
+      return { opId: op(), kind: 'cookBatch', batches: [{ batchId: id, uses: [] }], logs, swaps };
+    },
+    look: (s) => plan(s).batches.map((b) => b.swaps),
+  },
+  'a chosen swap of a saved week': {
+    change: (s) => {
+      const batch = plan(s).batches.find((b) => b.cookDate > today)!;
+      const food = s.recipes.get(batch.recipeId)!.items[0]!.ingredientId;
+      const batches = plan(s).batches.map((b) =>
+        b.id === batch.id ? { ...b, swaps: { [food]: 'rice' } } : b,
+      );
+      return { opId: op(), kind: 'savePlan', plan: { ...plan(s), batches }, chains: [] };
+    },
+    look: (s) => plan(s).batches.map((b) => b.swaps),
+  },
+  'what went into a kept portion': {
+    change: () => ({
+      opId: op(),
+      kind: 'rows',
+      puts: [{ table: 'household_items', id: 'kept', patch: { madeOf: { recipeId: 'ash', swaps: {} } } }],
+    }),
+    look: (s) => s.householdItems.flatMap((item) => item.madeOf ?? []),
+  },
+};
+
 describe.each(Object.entries(ports))('%s', (_, open) => {
-  it.each(Object.entries(CASES))('stores %s, and Undo takes it back', async (_kind, one) => {
+  it.each(Object.entries({ ...CASES, ...MILK }))('stores %s, and Undo takes it back', async (_kind, one) => {
     const { port } = open(one.scenario);
     for (const change of one.before?.(port.getSnapshot()) ?? []) await port.dispatch(change);
     const was = one.look(port.getSnapshot());
@@ -355,43 +400,84 @@ describe('the real port alone', () => {
     expect(s.problems[plan(s).id]!.map((p) => p.code)).toContain('unknownId');
   });
 
-  it.each<[string, (s: Snapshot) => Change]>([
-    [
-      'people.milk, people.milk_fine',
-      () => ({ opId: op(), kind: 'savePerson', id: 'person-a', patch: { lactoseFree: { fine: [] } } }),
-    ],
-    [
-      'batches.swaps',
-      (s) => ({
-        opId: op(),
-        kind: 'cookBatch',
-        batches: [{ batchId: uncooked(s).id, uses: [] }],
-        logs: [{ batchId: uncooked(s).id, group: '', netGrams: 1, potId: null, cookedOn: today }],
-        swaps: { [uncooked(s).id]: { yoghurt: 'yoghurt-lactose-free' } },
-      }),
-    ],
-    [
-      'batches.swaps',
-      (s) => {
-        const batches = plan(s).batches.map((b) => ({ ...b, swaps: { yoghurt: 'other' } }));
-        return { opId: op(), kind: 'savePlan', plan: { ...plan(s), batches }, chains: [] };
-      },
-    ],
-    [
-      'household_items.made_of',
-      () => ({
-        opId: op(),
-        kind: 'rows',
-        puts: [{ table: 'household_items', id: 'kept', patch: { madeOf: { recipeId: 'a', swaps: {} } } }],
-      }),
-    ],
-  ])('refuses with a message what has no column yet: %s', async (columns, change) => {
+  const LATER = 'yoghurt-lactose-free';
+  const withYoghurt = (s: Snapshot) =>
+    plan(s).batches.filter((b) =>
+      s.recipes.get(b.recipeId)!.items.some((row) => row.ingredientId === 'yoghurt'),
+    );
+  const storedSwaps = (store: MemorySync) =>
+    store.snapshot().plans.flatMap((p) => p.batches.flatMap((b) => (b.swaps ? [b.swaps] : [])));
+  const lactoseFree = (on: boolean): Change => ({
+    opId: op(),
+    kind: 'savePerson',
+    id: 'person-a',
+    patch: { lactoseFree: on ? { fine: [] } : undefined },
+  });
+
+  it('gives every later pot what its eaters need, without storing it', async () => {
     const { port, store } = real();
-    const was = store.snapshot();
-    const refused = port.dispatch(change(port.getSnapshot()));
-    await expect(refused).rejects.toThrow('This cannot be saved yet.');
-    await refused.catch((error: NotStored) => expect(error.columns).toBe(columns));
-    expect(store.snapshot()).toBe(was);
+    await port.dispatch(lactoseFree(true));
+    const s = port.getSnapshot();
+    const later = withYoghurt(s).filter((b) => b.cookDate > today);
+    expect(later.length).toBeGreaterThan(0);
+    for (const batch of later) expect(batch.swaps).toEqual({ yoghurt: LATER });
+    expect(s.list.map((row) => row.ingredientId)).toContain(LATER);
+    for (const batch of withYoghurt(s).filter((b) => b.cooked)) expect(batch.swaps).toBeUndefined();
+    // On the day of such a pot, marked by nobody: it keeps what is stored, and is asked about by
+    // the recipe's food.
+    const { id, cookDate } = later[0]!;
+    const then = createRealPort(store, { today: () => cookDate, catalogue: invented }).getSnapshot();
+    expect(withYoghurt(then).find((b) => b.id === id)!.swaps).toBeUndefined();
+    expect(then.ask).toContainEqual({ batchId: id, foods: ['yoghurt'] });
+    expect(storedSwaps(store)).toEqual([]);
+
+    // Saving the week stores what is shown; back to everything, the later pots are as before.
+    await port.dispatch({ opId: op(), kind: 'savePlan', plan: plan(s), chains: [] });
+    expect(storedSwaps(store)).toHaveLength(later.length);
+    await port.dispatch(lactoseFree(false));
+    expect(store.snapshot().profiles.find((p) => p.personId === 'person-a')!.milk).toBe('all');
+    for (const batch of withYoghurt(port.getSnapshot())) expect(batch.swaps).toBeUndefined();
+    expect(port.getSnapshot().ask).toEqual([]);
+  });
+
+  it('stores "no milk at all" as the answer about milk, and leaves it where something else is saved', async () => {
+    const { port, store } = real();
+    const answer = () => store.snapshot().profiles.find((p) => p.personId === 'person-a')!.milk;
+    const labels = () => personA(port.getSnapshot()).excludedLabels;
+    const save = (patch: Extract<Change, { kind: 'savePerson' }>['patch']) =>
+      port.dispatch({ opId: op(), kind: 'savePerson', id: 'person-a', patch });
+    await save({ excludedLabels: ['lactose', 'pork'] });
+    expect([answer(), labels()]).toEqual(['none', ['lactose', 'pork']]);
+    await save({ dailyKcal: 2100 });
+    await save({ excludedLabels: ['lactose'] });
+    expect([answer(), labels()]).toEqual(['none', ['lactose']]);
+    // Lactose-free instead: the label goes with it.
+    await save({ lactoseFree: { fine: ['butter'] } });
+    expect([answer(), labels(), personA(port.getSnapshot()).lactoseFree]).toEqual([
+      'lactoseFree',
+      [],
+      { fine: ['butter'] },
+    ]);
+    await save({ excludedLabels: ['lactose'] });
+    expect([answer(), personA(port.getSnapshot()).lactoseFree]).toEqual(['none', undefined]);
+    await save({ excludedLabels: [] });
+    expect([answer(), labels()]).toEqual([undefined, []]);
+    const off = { opId: op(), kind: 'setLabel', personId: 'person-a', label: 'lactose', on: false } as const;
+    await save({ lactoseFree: { fine: [] } });
+    // Nothing to take back where the label is not ticked.
+    await port.dispatch(off);
+    expect(answer()).toBe('lactoseFree');
+    await port.dispatch({
+      opId: op(),
+      kind: 'setAvoid',
+      personId: 'person-a',
+      set: [],
+      clear: [],
+      label: 'lactose',
+    });
+    expect([answer(), labels()]).toEqual(['none', ['lactose']]);
+    await port.dispatch({ ...off, opId: op() });
+    expect([answer(), labels()]).toEqual([undefined, []]);
   });
 
   it('does not write the list again when a sync brought nothing that people entered', async () => {

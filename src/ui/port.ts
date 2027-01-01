@@ -1,7 +1,6 @@
 // The only way screens see data. Real port: src/ui/real (later); fake: src/ui/fake.
 import { createContext, createElement, useContext, useSyncExternalStore, type ReactNode } from 'react';
 import { todayBerlin } from '../app/today.ts';
-import { t } from '../i18n/index.ts';
 import type { Tx } from '../sync/index.ts';
 import type {
   Avoid,
@@ -87,15 +86,6 @@ export type Change = { opId: Id } & (
   | { kind: 'rows'; puts: Write[]; plan?: WeekPlan; silent?: true }
   | { kind: 'undo'; of: Id }
 );
-
-/** `dispatch` rejects with this if the store has no column for part of the change (`columns`). */
-export class NotStored extends Error {
-  readonly columns: string;
-  constructor(columns: string) {
-    super(t('ui.common.notYet'));
-    this.columns = columns;
-  }
-}
 
 /** `dispatch` of an undo rejects with this if something changed since. */
 export class UndoRefused extends Error {

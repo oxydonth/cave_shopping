@@ -8,6 +8,7 @@ import type {
   Decision,
   HouseholdItem,
   Id,
+  Label,
   ListItem,
   Lot,
   Move,
@@ -27,6 +28,7 @@ import type {
   WeekPlan,
   WeightEntry,
 } from '../domain/types.ts';
+import { milkRules } from '../domain/milk.ts';
 import type { StoredRow } from './merge.ts';
 import { parseStamp } from './stamp.ts';
 import { columnsOf, type Row, type TableName } from './tables.ts';
@@ -145,6 +147,7 @@ function people(tables: StoredTables): Person[] {
   const avoids = live(tables, 'avoids');
   const usual = live(tables, 'usual_meals');
   return live(tables, 'people').map((row) => {
+    const milk = milkRules(row.milk, row.milkFine);
     const mine = <T extends { personId: Id }>(rows: T[]) => rows.filter((r) => r.personId === row.id);
     const slotShares: Record<Slot, number> = row.slotShares ?? {
       breakfast: 0,
@@ -158,10 +161,13 @@ function people(tables: StoredTables): Person[] {
       proteinMinG: row.proteinMinG ?? 0,
       bufferKcal: row.bufferKcal ?? 0,
       slotShares,
-      excludedLabels: mine(exclusions)
-        .filter((e) => e.kind === 'label')
-        .map((e) => e.ref as Person['excludedLabels'][number])
-        .sort(),
+      excludedLabels: [
+        ...mine(exclusions)
+          .filter((e) => e.kind === 'label')
+          .map((e) => e.ref as Label),
+        // "No milk at all" is the answer about milk, not a row of its own.
+        ...(milk.noMilk ? (['lactose'] as const) : []),
+      ].sort(),
       excludedRecipes: mine(exclusions)
         .filter((e) => e.kind === 'recipe')
         .map((e) => e.ref)
@@ -173,6 +179,7 @@ function people(tables: StoredTables): Person[] {
       usual: Object.fromEntries(
         mine(usual).map((u) => [u.slot, { recipeId: u.recipeId, servings: u.servings }]),
       ),
+      ...(milk.lactoseFree && { lactoseFree: milk.lactoseFree }),
     };
   });
 }
@@ -219,6 +226,7 @@ function plans(tables: StoredTables): WeekPlan[] {
           scale: b.scale,
           cookDate: b.cookDate,
           ...(b.cookedOn ? { cooked: true } : {}),
+          ...(b.swaps && Object.keys(b.swaps).length > 0 ? { swaps: b.swaps } : {}),
         })),
       meals: meals
         .filter((m) => m.planId === plan.id)
@@ -397,6 +405,7 @@ export const SYNC_FIELDS: { [K in keyof SyncData]: Field<K> } = {
         displayName: p.displayName ?? '',
         language: p.language ?? 'en',
         rulesAnswered: p.rulesAnswered ?? false,
+        ...(p.milk && { milk: p.milk }),
       })),
   },
   settings: { from: ['settings'], build: settings },
@@ -484,7 +493,11 @@ export const SYNC_FIELDS: { [K in keyof SyncData]: Field<K> } = {
         place: i.place ?? 'cupboard',
         level: i.level ?? 'exact',
         useBy: i.useBy,
-        ...defined({ grams: i.grams ?? undefined, thrownOn: i.thrownOn ?? undefined }),
+        ...defined({
+          grams: i.grams ?? undefined,
+          thrownOn: i.thrownOn ?? undefined,
+          madeOf: i.madeOf ?? undefined,
+        }),
       })),
   },
   offers: { from: ['offers', 'manual_offers'], build: offers },

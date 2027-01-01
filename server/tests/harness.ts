@@ -15,12 +15,16 @@ export const migrationNames = (): string[] =>
 
 const read = (name: string): string => readFileSync(new URL(name, MIGRATIONS), 'utf8');
 
-/** Roles as superuser, then every migration as the owner, each in its own transaction. */
-export async function migrate(db: Db): Promise<void> {
-  // Roles belong to the whole server, not to one database.
-  await oneAtATime(() => db.exec(read('roles.sql')));
+/**
+ * Roles as superuser, then every migration as the owner, each in its own transaction.
+ * `wanted`: only some of them, for a database that holds rows of an earlier release.
+ */
+export async function migrate(db: Db, wanted: (name: string) => boolean = () => true): Promise<void> {
+  // Once per database; the roles themselves belong to the whole server.
+  const [made] = await rows<{ done: boolean }>(db, "select to_regnamespace('private') is not null as done");
+  if (!made!.done) await oneAtATime(() => db.exec(read('roles.sql')));
   await db.become('caveshop_owner');
-  for (const name of migrationNames()) {
+  for (const name of migrationNames().filter(wanted)) {
     const sql = read(name);
     await db.exec(`begin; ${sql}; commit`);
     await db.query('insert into private.migrations (name, sha256) values ($1, $2)', [

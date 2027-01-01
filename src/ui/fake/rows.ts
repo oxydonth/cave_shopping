@@ -1,15 +1,23 @@
 // The invented data as rows of WP5's tables.
-import type { Id, ListItem, StockItem, WeekPlan } from '../../domain/types.ts';
+import type { Id, ListItem, Person, StockItem, WeekPlan } from '../../domain/types.ts';
 import { rowId, type SampleRow } from '../../sync/index.ts';
 import { toWrites } from '../model/inventory.ts';
 import { people, pots, profiles, shops } from './data.ts';
 
 /** `targets: false`: the two people exist, nothing is set up. */
-export function peopleRows(targets = true): SampleRow[] {
+export function peopleRows(
+  targets = true,
+  lactoseFree: Record<Id, NonNullable<Person['lactoseFree']>> = {},
+): SampleRow[] {
   return people.flatMap((p, n): SampleRow[] => {
     const { displayName, language, rulesAnswered } = profiles[n]!;
     const { dailyKcal, proteinMinG, bufferKcal, slotShares } = p;
-    const set = targets ? { dailyKcal, proteinMinG, bufferKcal, slotShares, rulesAnswered } : {};
+    const free = lactoseFree[p.id];
+    // "No milk at all" and lactose-free are the answer about milk, no rows of their own.
+    const milk = p.excludedLabels.includes('lactose')
+      ? { milk: 'none' as const }
+      : free && { milk: 'lactoseFree' as const, milkFine: free.fine };
+    const set = targets ? { dailyKcal, proteinMinG, bufferKcal, slotShares, rulesAnswered, ...milk } : {};
     return [
       { table: 'people', id: p.id, patch: { position: n + 1, displayName, language, ...set } },
       ...(targets ? p.avoids : []).map((a): SampleRow => ({
@@ -19,10 +27,12 @@ export function peopleRows(targets = true): SampleRow[] {
             ? { personId: p.id, kind: 'family', ref: a.what.family, when: a.when }
             : { personId: p.id, kind: 'ingredient', ref: a.what.ingredientId, when: a.when },
       })),
-      ...(targets ? p.excludedLabels : []).map((ref): SampleRow => ({
-        table: 'exclusions',
-        patch: { personId: p.id, kind: 'label', ref },
-      })),
+      ...(targets ? p.excludedLabels : [])
+        .filter((ref) => ref !== 'lactose')
+        .map((ref): SampleRow => ({
+          table: 'exclusions',
+          patch: { personId: p.id, kind: 'label', ref },
+        })),
     ];
   });
 }

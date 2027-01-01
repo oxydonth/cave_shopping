@@ -29,10 +29,40 @@ function exclusion(tx: Tx, personId: Id, kind: 'label' | 'recipe', ref: string, 
   else tx.remove('exclusions', rowId('exclusions', fixed));
 }
 
+/** "No milk at all" is no exclusion row but the answer about milk (lactose-free.md). */
+function setLabel(tx: Tx, data: SyncData, personId: Id, label: Label, on: boolean) {
+  if (label !== 'lactose') return exclusion(tx, personId, 'label', label, on);
+  const old = data.people.find((p) => p.id === personId);
+  if (on !== !!old?.excludedLabels.includes('lactose')) {
+    tx.put('people', personId, { milk: on ? 'none' : null, milkFine: null });
+  }
+}
+
+/**
+ * The one stored answer about milk, from the label and from `lactoseFree`: written only where one
+ * of the two is changed, so that saving something else leaves it as it is.
+ */
+function saveMilk(tx: Tx, data: SyncData, { id, patch }: Extract<Change, { kind: 'savePerson' }>) {
+  const old = data.people.find((p) => p.id === id);
+  const had = !!old?.excludedLabels.includes('lactose');
+  const none = patch.excludedLabels ? patch.excludedLabels.includes('lactose') : had && !patch.lactoseFree;
+  const free = 'lactoseFree' in patch;
+  if (none) {
+    if (!had) tx.put('people', id, { milk: 'none', milkFine: null });
+  } else if (patch.lactoseFree) {
+    tx.put('people', id, { milk: 'lactoseFree', milkFine: patch.lactoseFree.fine });
+  } else if (free && old?.lactoseFree) {
+    tx.put('people', id, { milk: 'all', milkFine: null });
+  } else if (had) {
+    tx.put('people', id, { milk: null, milkFine: null });
+  }
+}
+
 function savePerson(tx: Tx, data: SyncData, change: Extract<Change, { kind: 'savePerson' }>) {
   const { id, patch } = change;
   const own = columns(patch, same('dailyKcal proteinMinG bufferKcal slotShares'));
   if (Object.keys(own).length) put(tx, 'people', id, own);
+  saveMilk(tx, data, change);
   const old = data.people.find((p) => p.id === id);
   for (const [key, kind] of [
     ['excludedLabels', 'label'],
@@ -41,7 +71,7 @@ function savePerson(tx: Tx, data: SyncData, change: Extract<Change, { kind: 'sav
     const next = patch[key] as string[] | undefined;
     if (!next) continue;
     for (const ref of new Set([...(old?.[key] ?? []), ...next]))
-      exclusion(tx, id, kind, ref, next.includes(ref));
+      if (kind !== 'label' || ref !== 'lactose') exclusion(tx, id, kind, ref, next.includes(ref));
   }
   if (patch.avoids) {
     setAvoid(
@@ -146,10 +176,10 @@ function edit(
     case 'choosePlan':
       return tx.choosePlan(change.planId);
     case 'setAvoid':
-      if (change.label) exclusion(tx, change.personId, 'label', change.label, true);
+      if (change.label) setLabel(tx, data, change.personId, change.label, true);
       return setAvoid(tx, change.personId, change.set, change.clear, data);
     case 'setLabel':
-      return exclusion(tx, change.personId, 'label', change.label, change.on);
+      return setLabel(tx, data, change.personId, change.label, change.on);
     case 'checkItem':
       tx.put('list_items', change.itemId, { checked: change.packs !== null, checkedPacks: change.packs });
       return;
@@ -215,6 +245,9 @@ function edit(
       for (const { batchId, uses } of change.batches) {
         // Once only, also if asked twice.
         if (done.has(batchId)) continue;
+        // What the pot really used, in the same step as "cooked".
+        const used = change.swaps?.[batchId];
+        if (used) tx.put('batches', batchId, { swaps: Object.keys(used).length > 0 ? used : null });
         const writes = toWrites(
           [{ do: 'cook', batchId, uses }],
           data.lots,

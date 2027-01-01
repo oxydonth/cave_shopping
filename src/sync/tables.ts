@@ -9,6 +9,7 @@ import type {
   DateStr,
   Id,
   Label,
+  LactoseGroup,
   Offer,
   OfferCoverage,
   OfferSource,
@@ -16,8 +17,10 @@ import type {
   ReceiptLine,
   Slot,
   StockItem,
+  Swaps,
   TripPrediction,
 } from '../domain/types.ts';
+import type { MilkAnswer } from '../domain/milk.ts';
 import type { SyncData } from './map.ts';
 
 type PackCount = { grams: number; count: number }[];
@@ -51,6 +54,8 @@ export interface Rows {
     slotShares: Record<Slot, number>;
     bufferKcal: number;
     rulesAnswered: boolean;
+    milk: MilkAnswer | null;
+    milkFine: LactoseGroup[] | null;
   };
   person_shares: { personId: Id; tableName: string; shared: boolean };
   exclusions: { personId: Id; kind: 'label' | 'recipe'; ref: Label | Id };
@@ -75,6 +80,7 @@ export interface Rows {
     scale: number;
     cookedOn: DateStr | null;
     cookDate: DateStr;
+    swaps: Swaps | null;
   };
   meals: {
     planId: Id;
@@ -135,6 +141,7 @@ export interface Rows {
     useBy: DateStr | null;
     grams: number | null;
     thrownOn: DateStr | null;
+    madeOf: { recipeId: Id; swaps: Swaps } | null;
   };
   receipts: {
     chain: string;
@@ -359,6 +366,7 @@ export const TABLES: { [T in TableName]: TableDef<T> } = {
       target: ['dailyKcal', 'proteinMinG', 'slotShares'],
       buffer: ['bufferKcal'],
       rules: ['rulesAnswered'],
+      milk: ['milk', 'milkFine'],
     },
     ['position'],
   ),
@@ -387,7 +395,12 @@ export const TABLES: { [T in TableName]: TableDef<T> } = {
     { shoppingDay: ['shoppingDay'], chosen: ['chosen'], chains: ['chains'] },
     null,
   ),
-  batches: table(31, ['planId'], { what: ['recipeId', 'scale', 'cookedOn'], when: ['cookDate'] }, null),
+  batches: table(
+    31,
+    ['planId'],
+    { what: ['recipeId', 'scale', 'cookedOn', 'swaps'], when: ['cookDate'] },
+    null,
+  ),
   meals: table(
     32,
     ['planId', 'personId', 'date', 'slot'],
@@ -442,6 +455,7 @@ export const TABLES: { [T in TableName]: TableDef<T> } = {
       useBy: ['useBy'],
       grams: ['grams'],
       thrown: ['thrownOn'],
+      madeOf: ['madeOf'],
     },
     null,
   ),

@@ -7,15 +7,7 @@ import { newId, type AppPort, type Change, type Snapshot, type SyncState } from 
 import { createRealPort } from '../real/port.ts';
 import * as invented from './data.ts';
 import * as real from './real.ts';
-import type { FakeSetup } from './scenarios.ts';
-import {
-  closestProblems,
-  openStore,
-  setupOf,
-  withSwaps,
-  type FakeReplies,
-  type Scenario,
-} from './scenarios.ts';
+import { closestProblems, openStore, setupOf, type FakeReplies, type Scenario } from './scenarios.ts';
 import { makeWeek } from './week.ts';
 
 export interface FakePort extends AppPort {
@@ -79,46 +71,17 @@ export function createFakePort(
     deleteAll: 'ok',
     settleWipe: 'ok',
   };
-  // What the store has no columns for yet, one layer per change, so that undo takes it back.
-  type Layer = { opId: Id; swaps?: FakeSetup['swaps']; lactoseFree?: FakeSetup['lactoseFree'] };
-  let layers: Layer[] = [{ opId: '', swaps: setup.swaps, lactoseFree: setup.lactoseFree }];
-  const remember = (change: Change) => {
-    if (change.kind === 'undo') layers = layers.filter((l) => l.opId !== change.of);
-    else if (change.kind === 'cookBatch' && change.swaps)
-      layers.push({ opId: change.opId, swaps: change.swaps });
-    else if (change.kind === 'savePerson' && change.patch.lactoseFree)
-      layers.push({ opId: change.opId, lactoseFree: { [change.id]: change.patch.lactoseFree } });
-    else return;
-    port.invalidate();
-  };
-
   /** The scenario's states laid over what the port calculates. */
-  const finish = (snapshot: Snapshot): Snapshot => {
-    const swaps = Object.assign({}, ...layers.map((l) => l.swaps)) as FakeSetup['swaps'];
-    const free = Object.assign({}, ...layers.map((l) => l.lactoseFree)) as FakeSetup['lactoseFree'];
-    const people = snapshot.people.map((p) => (free[p.id] ? { ...p, lactoseFree: free[p.id]! } : p));
-    return {
-      ...snapshot,
-      people,
-      planningPeople: people.map((p) => ({ ...p, planningOnly: true })),
-      plans: snapshot.plans.map((p) => withSwaps(p, swaps)),
-      householdItems: snapshot.householdItems.map((i) =>
-        setup.madeOf[i.id] ? { ...i, madeOf: setup.madeOf[i.id]! } : i,
-      ),
-      ask: setup.ask.filter(
-        (a) => !snapshot.plans.some((p) => p.batches.some((b) => b.id === a.batchId && b.cooked)),
-      ),
-      problems,
-      sync: { ...snapshot.sync, ...override },
-    };
-  };
+  const finish = (snapshot: Snapshot): Snapshot => ({
+    ...snapshot,
+    problems,
+    sync: { ...snapshot.sync, ...override },
+  });
 
   const port = createRealPort(sync, {
     today: () => today,
     catalogue,
-    stored: remember,
     finish,
-    refuse: () => null,
     async build(input, signal) {
       signal.throwIfAborted();
       if (scenario === 'real') return real.build(input, signal);
@@ -143,7 +106,6 @@ export function createFakePort(
     async remote(change) {
       const tables = new Set<TableName>();
       await applyChange(watch(sync, tables), change, today);
-      remember(change);
       await port.synced(tables);
     },
     set(patch) {
