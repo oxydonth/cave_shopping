@@ -11,7 +11,7 @@ import type { Write } from '../../domain/types.ts';
 import { createFakePort, type FakePort } from '../fake/index.tsx';
 import { routes as list } from '../list/routes.tsx';
 import { currentPlans } from '../model/deriveList.ts';
-import { PortProvider } from '../port.ts';
+import { newId, PortProvider } from '../port.ts';
 import { routes as week } from '../week/routes.tsx';
 import { clearSearch } from './search.ts';
 import slot from './slot.tsx';
@@ -144,6 +144,43 @@ describe('comparing the shops', { timeout: 60_000 }, () => {
     await vi.waitFor(() => expect(plan(port)).toBeUndefined());
     expect(port.getSnapshot().list.filter((row) => row.weekPlanId === made.id)).toEqual([]);
     expect(port.getSnapshot().acceptedWeeks.size).toBe(0);
+  });
+
+  it("shows an offer in the shop's own words, and takes it back where it is another product", async () => {
+    const port = createFakePort('real', { today: TODAY });
+    // A size of egg box that no usual pack has: it shows whether the row follows the offer.
+    const eggs1740 = offer('aldi', 'o4', 'Eier', 199, 1740);
+    await put(port, [
+      ...OFFERS.filter((o) => 'id' in o && o.id !== 'o4'),
+      eggs1740,
+      checked('aldi'),
+      checked('kaufland'),
+    ]);
+    const personId = port.getSnapshot().me!;
+    await port.dispatch({ opId: newId(), kind: 'setLabel', personId, label: 'gluten', on: true });
+    const { user } = open(port);
+    const use = await compare(user);
+    expect(text()).toMatch(/Offers in this plan \(\d+\)/);
+    expect(text()).toContain('Offer: Eier, 1740 g');
+    expect(text()).toContain('Check the pack');
+    await act(() => new Promise((done) => setTimeout(done, 600)));
+    await user.click(use);
+    await vi.waitFor(() => expect(text()).toMatch(/Planned items:/));
+
+    const made = plan(port)!;
+    const eggs = () =>
+      port.getSnapshot().list.find((row) => row.ingredientId === 'egg' && row.weekPlanId === made.id)!;
+    expect(eggs().packs[0]!.grams).toBe(1740);
+    expect(text()).toContain('Offer: Eier, 1740 g');
+    await act(() => new Promise((done) => setTimeout(done, 600)));
+    await user.click(screen.getByRole('button', { name: /^More for \W?Ei,/ }));
+    await act(() => new Promise((done) => setTimeout(done, 600)));
+    await user.click(screen.getByRole('button', { name: 'Not this product' }));
+
+    // Priced anew: no offer on that row any more, and the usual pack instead of the offered one.
+    await vi.waitFor(() => expect(eggs().packs[0]!.grams).not.toBe(1740));
+    expect([...port.getSnapshot().decisions.values()]).toMatchObject([{ verdict: 'never' }]);
+    await vi.waitFor(() => expect(text()).not.toContain('Offer: Eier'));
   });
 
   it('does not accept an answer that the data has overtaken', async () => {

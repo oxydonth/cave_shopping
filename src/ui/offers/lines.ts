@@ -10,8 +10,11 @@ import type {
   PriceBook,
   PriceQuote,
   ShopOption,
+  Write,
 } from '../../domain/types.ts';
 import { coverWithQuotes } from '../../optimiser/packs.ts';
+import { titleKey } from '../../prices/match.ts';
+import { rowId } from '../../sync/ids.ts';
 import { packsOf } from '../model/deriveList.ts';
 import { toPacks } from '../model/logic.ts';
 import type { ShopChoice } from '../port.ts';
@@ -101,19 +104,46 @@ export function toAccepted(
 /** Less than this is the same amount, as in the list itself. */
 const NEARLY = 0.5;
 
+/** An offer that is known and is, by now, not this food: somebody has said "Not this product". */
+export function isDisowned(matches: PriceBook['matches'], offerId: Id, ingredientId: Id): boolean {
+  const match = matches.get(offerId);
+  return !!match && !(match.status === 'certain' && match.ingredientIds.includes(ingredientId));
+}
+
+/** Remembered for both phones: what this shop sells under this title is not one of our foods. */
+export function neverThisProduct(offer: Offer, me: Id | null): Write {
+  const fixed = { chain: offer.chain, titleKey: titleKey(offer) };
+  return {
+    table: 'match_decisions',
+    id: rowId('match_decisions', fixed),
+    patch: { ...fixed, ingredientIds: [], verdict: 'never', decidedBy: me, centsPerKg: null },
+  };
+}
+
+/** The shop's own words for what it offers. */
+export function productText({ title, brand, packText }: Pick<Offer, 'title' | 'brand' | 'packText'>) {
+  const name = brand && !title.toLowerCase().includes(brand.toLowerCase()) ? `${brand} ${title}` : title;
+  return packText ? `${name}, ${packText}` : name;
+}
+
 /**
  * Both phones read the same row, so they derive the same list. A food the comparison did not know of,
- * such as one of a swapped dish, gets its usual packs and the main shop.
+ * such as one of a swapped dish, gets its usual packs and the main shop; so does one whose offer
+ * turned out to be another product.
  */
 export function shopChoice(
   accepted: (planId: Id) => Accepted | null,
   ingredients: () => ReadonlyMap<Id, Ingredient>,
+  disowned: (offerId: Id, ingredientId: Id) => boolean = () => false,
 ): ShopChoice {
   return (planId, ingredientId, grams) => {
     const week = accepted(planId);
     if (!week) return null;
     const choice = week.choices[ingredientId];
-    if (choice) {
+    const isWrong = choice?.quotes.some(
+      ({ offerId }) => offerId !== undefined && disowned(offerId, ingredientId),
+    );
+    if (choice && !isWrong) {
       if (Math.abs(grams - choice.grams) < NEARLY) return { chain: choice.chain, packs: choice.packs };
       const cover = coverWithQuotes(choice.quotes, grams);
       if (cover) return { chain: choice.chain, packs: cover.packs };
@@ -133,6 +163,8 @@ export interface PricedLine {
   basis: PriceQuote['basis'];
   /** Part of the price is only estimated. */
   about: boolean;
+  /** The offer the price comes from. */
+  offerId: Id | null;
   /** What the offer asks for. */
   condition: Offer['condition'];
   /** Taken with an offer that does not count on that day any more. */
@@ -169,9 +201,12 @@ export function priceLines(
     const taken = choice?.chain === chain ? choice.quotes : [];
     const offered = taken.filter((quote) => quote.offerId !== undefined);
     const dead = offered.filter((quote) => !runs(offerOf.get(quote.offerId!)));
-    // An accepted offer counts only while it is there and runs on that day.
-    const quotes =
-      offered.length > 0 && dead.length === 0 ? taken : book.quotes(ingredientId, chain, day, cards);
+    // An accepted offer counts only while it is there, runs on that day and is this food.
+    const counts =
+      offered.length > 0 &&
+      dead.length === 0 &&
+      !offered.some((quote) => isDisowned(book.matches, quote.offerId!, ingredientId));
+    const quotes = counts ? taken : book.quotes(ingredientId, chain, day, cards);
     const sized = quotes.filter((quote) => quote.loose || packs.some((p) => p.grams === quote.packGrams));
     const cover = coverWithQuotes(sized.length ? sized : quotes, grams);
     if (!cover || cover.buys.length === 0) return [];
@@ -188,6 +223,7 @@ export function priceLines(
         cents: cover.cents,
         basis: offer ? 'offer' : used.some((q) => q.basis === 'estimate') ? 'estimate' : 'known',
         about: cover.estimatedCents > 0,
+        offerId: offer?.offerId ?? null,
         condition: (offer && offerOf.get(offer.offerId!)?.condition) || 'none',
         ended: dead.length > 0 && startsOn === null,
         startsOn,

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { todayBerlin } from '../../app/today.ts';
-import type { DateStr, Id, ShopOption, WeekInput, Write } from '../../domain/types.ts';
+import type { DateStr, Id, Offer, ShopOption, WeekInput, Write } from '../../domain/types.ts';
 import { formatDate, formatMoney, formatPercent } from '../../i18n/format.ts';
 import { t, tn } from '../../i18n/index.ts';
 import { getLang } from '../../i18n/lang.ts';
@@ -19,8 +19,15 @@ import { begin } from './begin.ts';
 import { newest, optimiseInput } from './input.ts';
 import { toAccepted } from './lines.ts';
 import styles from './offers.module.css';
+import { CheckPack, OfferProduct, useNotThisProduct } from './Product.tsx';
 import { clearSearch, useSearch, type Search } from './search.ts';
-import { inputKey, toRecommendation, type RecommendationView, type UsedFood } from './viewModel.ts';
+import {
+  inputKey,
+  offersUsed,
+  toRecommendation,
+  type RecommendationView,
+  type UsedFood,
+} from './viewModel.ts';
 
 /** The progress is shown only when the search takes a moment, and a word more when it takes long. */
 const SHOW_MS = 500;
@@ -174,6 +181,43 @@ function Facts({ view, onPair }: { view: RecommendationView; onPair: (option: Sh
   );
 }
 
+/** Each offer the week counts on, in the shop's own words beside our food. */
+function Offers({ option, onWrong }: { option: ShopOption; onWrong: (offer: Offer) => void }) {
+  const names = useNames();
+  const offers = useSnapshot((s) => s.offers);
+  const used = offersUsed(option, offers);
+  if (used.length === 0) return null;
+  return (
+    <details className={styles.fold}>
+      <summary>{t('offers.inPlan', { count: used.length })}</summary>
+      {used.map(({ ingredientId, offer }) => (
+        <div key={`${ingredientId}|${offer.id}`} className={styles.block}>
+          <p>
+            <strong className={styles.line}>{names.food(ingredientId)}</strong>
+            <OfferProduct offer={offer} />
+            <span className={styles.line}>
+              {[
+                names.shop(offer.chain),
+                formatMoney(offer.priceCents),
+                offer.condition !== 'none' && t(`offers.row.${offer.condition}`),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+            <CheckPack />
+          </p>
+          <Button
+            aria-label={t('offers.notThisFor', { food: names.food(ingredientId) })}
+            onClick={() => onWrong(offer)}
+          >
+            {t('offers.notThis')}
+          </Button>
+        </div>
+      ))}
+    </details>
+  );
+}
+
 /** What is not known, and what else there is to see. */
 function Doubts({ view }: { view: RecommendationView }) {
   const names = useNames();
@@ -232,6 +276,15 @@ function Answer({ search }: { search: Extract<Search, { state: 'done' }> }) {
   const again = (seed: number) => begin(port, today, { ...week, seed });
   const plan = planAt(s, week.weekStart > today ? week.weekStart : today);
   const names = useNames();
+  const notThis = useNotThisProduct();
+
+  /** The week is then searched again, at the prices that are left. */
+  const wrong = async (offer: Offer) => {
+    pending.current = true;
+    const ok = await notThis(offer);
+    pending.current = false;
+    if (ok) again(week.seed);
+  };
 
   const accept = async (option: ShopOption) => {
     if (pending.current || isStale()) return;
@@ -303,6 +356,7 @@ function Answer({ search }: { search: Extract<Search, { state: 'done' }> }) {
             {t(asking === best.option ? 'ui.week.replace' : 'offers.use')}
           </Button>
           <Facts view={view} onPair={(option) => void accept(option)} />
+          <Offers option={best.option} onWrong={(offer) => void wrong(offer)} />
         </>
       ) : (
         <>

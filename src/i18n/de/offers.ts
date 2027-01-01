@@ -75,6 +75,12 @@ export default {
   'offers.row.app': 'nur mit App',
   'offers.row.multiBuy': 'nur mehrere zusammen',
   'offers.row.fat': 'Das Angebot nennt keinen Fettgehalt. Nehmt {food}.',
+  'offers.product': 'Angebot: {product}',
+  'offers.checkPack': 'Packung prüfen',
+  'offers.notThis': 'Nicht dieses Produkt',
+  'offers.notThisFor': 'Nicht dieses Produkt: {food}',
+  'offers.notThisDone': 'Dieses Angebot zählt nicht mehr.',
+  'offers.inPlan': 'Angebote in diesem Plan ({count})',
   'offers.total': 'Geplantes: {amount}',
   'offers.totalAbout': 'Geplantes: etwa {amount}',
 } as const;

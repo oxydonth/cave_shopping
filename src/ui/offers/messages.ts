@@ -75,6 +75,12 @@ export default {
   'offers.row.app': 'app needed',
   'offers.row.multiBuy': 'only several together',
   'offers.row.fat': 'The offer does not state the fat. Take {food}.',
+  'offers.product': 'Offer: {product}',
+  'offers.checkPack': 'Check the pack',
+  'offers.notThis': 'Not this product',
+  'offers.notThisFor': 'Not this product: {food}',
+  'offers.notThisDone': 'That offer is not counted any more.',
+  'offers.inPlan': 'Offers in this plan ({count})',
   'offers.total': 'Planned items: {amount}',
   'offers.totalAbout': 'Planned items: about {amount}',
 } as const;

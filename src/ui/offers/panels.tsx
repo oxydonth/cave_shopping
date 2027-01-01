@@ -3,12 +3,13 @@
 import { formatDate, formatMoney } from '../../i18n/format.ts';
 import { t } from '../../i18n/index.ts';
 import type { Id, ListItem } from '../../domain/types.ts';
-import { LinkButton } from '../base/index.ts';
+import { Button, LinkButton } from '../base/index.ts';
 import { cardsOf, activeShops } from '../offer-entry/shops.ts';
 import { useSnapshot, useToday, type Snapshot } from '../port.ts';
 import { acceptedOf, priceDay, priceLines, type PricedLine } from './lines.ts';
 import styles from './offers.module.css';
 import { priceBook } from './prices.ts';
+import { CheckPack, OfferProduct, useNotThisProduct } from './Product.tsx';
 import { useSearch } from './search.ts';
 
 /** Nothing for a plan that was not taken from a comparison. */
@@ -46,6 +47,7 @@ export function RowPrice({ itemId }: { itemId: Id }) {
   const line = useRow(itemId);
   const ingredients = useSnapshot((s) => s.ingredients);
   const ingredientId = useSnapshot((s) => s.list.find((item) => item.id === itemId)?.ingredientId);
+  const offer = useSnapshot((s) => s.offers.find((one) => one.id === line?.offerId));
   if (!line) return null;
   const parts = [
     line.ended && t('offers.row.ended'),
@@ -54,10 +56,39 @@ export function RowPrice({ itemId }: { itemId: Id }) {
     line.condition !== 'none' && t(`offers.row.${line.condition}`),
     line.fatUnknown && t('offers.row.fat', { food: ingredients.get(ingredientId ?? '')?.name.de ?? '' }),
   ].filter(Boolean);
-  return <span className={styles.price}>{parts.join(' · ')}</span>;
+  return (
+    <span className={styles.price}>
+      {parts.join(' · ')}
+      {offer && (
+        <>
+          <OfferProduct offer={offer} />
+          <CheckPack />
+        </>
+      )}
+    </span>
+  );
 }
 
 export const useHasPrice = ({ itemId }: { itemId: Id }): boolean => useRow(itemId) !== undefined;
+
+/** In the row's "⋯": what the shop calls it, and the way to say that it is something else. */
+export function RowOffer({ item }: { item: ListItem }) {
+  const line = useRow(item.id);
+  const offer = useSnapshot((s) => s.offers.find((one) => one.id === line?.offerId));
+  const notThis = useNotThisProduct();
+  if (!offer) return null;
+  return (
+    <div className={styles.block}>
+      <p>
+        <OfferProduct offer={offer} />
+        <CheckPack />
+      </p>
+      <Button onClick={() => void notThis(offer)}>{t('offers.notThis')}</Button>
+    </div>
+  );
+}
+
+export const useHasOffer = ({ item }: { item: ListItem }): boolean => !!useRow(item.id)?.offerId;
 
 /** The open rows of the week's list, over all accepted plans. */
 function useTotal(): { cents: number; about: boolean } | null {

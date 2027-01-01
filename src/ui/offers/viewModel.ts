@@ -1,6 +1,6 @@
 // Turns the optimiser's answer into what the screen says (WP-10, "Recommendation"). Screens never
 // rank shops. Pure: `now` is passed in.
-import type { Id, OptimiseInput, OptimiseResult, ShopOption } from '../../domain/types.ts';
+import type { Id, Offer, OptimiseInput, OptimiseResult, ShopOption } from '../../domain/types.ts';
 import { explainShop, type ShopReasons } from '../../optimiser/explain.ts';
 import { freshness } from './freshness.ts';
 
@@ -56,6 +56,23 @@ export function usedFood(option: ShopOption): UsedFood[] {
   return [...found]
     .sort(([a, x], [b, y]) => (x.useBy === y.useBy ? (a < b ? -1 : 1) : x.useBy < y.useBy ? -1 : 1))
     .map(([ingredientId, { ifEnough }]) => ({ ingredientId, ifEnough }));
+}
+
+export interface UsedOffer {
+  ingredientId: Id;
+  offer: Offer;
+}
+
+/** The offers a week counts on, each once for each food: shown with the shop's own words. */
+export function offersUsed(option: ShopOption, offers: readonly Offer[]): UsedOffer[] {
+  const offerOf = new Map(offers.map((offer) => [offer.id, offer]));
+  const found = new Map<string, UsedOffer>();
+  for (const { ingredientId, buys } of option.lines)
+    for (const { quote } of buys) {
+      const offer = quote.offerId === undefined ? undefined : offerOf.get(quote.offerId);
+      if (offer) found.set(`${ingredientId}|${offer.id}`, { ingredientId, offer });
+    }
+  return [...found.values()];
 }
 
 /** Dishes of one day and slot count once, also where each person has their own pot. */

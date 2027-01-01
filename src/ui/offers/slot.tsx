@@ -5,8 +5,18 @@ import { activeShops } from '../offer-entry/shops.ts';
 import { PortGate } from '../PortGate.tsx';
 import { setBuilder, setShopChoice, useHasPort, usePort, useSnapshot, useToday } from '../port.ts';
 import { begin } from './begin.ts';
-import { acceptedOf, shopChoice } from './lines.ts';
-import { ListTotal, RowPrice, SearchCard, useHasPrice, useHasSearch, useHasTotal } from './panels.tsx';
+import { acceptedOf, isDisowned, shopChoice } from './lines.ts';
+import {
+  ListTotal,
+  RowOffer,
+  RowPrice,
+  SearchCard,
+  useHasOffer,
+  useHasPrice,
+  useHasSearch,
+  useHasTotal,
+} from './panels.tsx';
+import { priceBook } from './prices.ts';
 import { RecommendationScreen } from './RecommendationScreen.tsx';
 import { clearSearch } from './search.ts';
 
@@ -23,9 +33,11 @@ function Wired({ children }: { children: ReactNode }) {
       const row = port.getSnapshot().acceptedWeeks.get(planId);
       return row ? acceptedOf(row) : null;
     };
-    setShopChoice(shopChoice(accepted, () => port.getSnapshot().ingredients));
+    const disowned = (offerId: string, ingredientId: string) =>
+      isDisowned(priceBook(port.getSnapshot(), today).matches, offerId, ingredientId);
+    setShopChoice(shopChoice(accepted, () => port.getSnapshot().ingredients, disowned));
     return () => setShopChoice(null);
-  }, [port]);
+  }, [port, today]);
   // A household without shops plans as before.
   useLayoutEffect(() => {
     if (shops === 0) return;
@@ -65,6 +77,7 @@ const slot: AppSlot = {
     WeekCard: [{ Component: SearchCard, useHasContent: useHasSearch }],
     ListHeader: [{ Component: ListTotal, useHasContent: useHasTotal }],
     ListItemExtras: [{ Component: RowPrice, useHasContent: useHasPrice }],
+    ListItemMenu: [{ Component: RowOffer, useHasContent: useHasOffer }],
   },
 };
 

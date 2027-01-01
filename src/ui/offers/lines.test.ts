@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { ingredients } from '../../data/ingredients/index.ts';
 import type { ListItem, Offer, PriceQuote, ShopOption } from '../../domain/types.ts';
-import { acceptedOf, priceDay, priceLines, shopChoice, toAccepted, type Accepted } from './lines.ts';
+import {
+  acceptedOf,
+  priceDay,
+  priceLines,
+  productText,
+  shopChoice,
+  toAccepted,
+  type Accepted,
+} from './lines.ts';
 
 const quote = (patch: Partial<PriceQuote> = {}): PriceQuote => ({
   ingredientId: 'carrot',
@@ -93,10 +101,29 @@ describe('the price of a row', () => {
     expect(price('2027-01-03')).toMatchObject({ cents: 300, ended: false, startsOn: '2027-01-04' });
   });
 
+  it('leaves out an offer that is another product, without saying that it ended', () => {
+    const other = { ...book, matches: new Map([['o1', { status: 'none', ingredientIds: [] }]]) };
+    expect(priceLines([row], week(), other as never, [offer], '2027-01-09', [])[0]).toMatchObject({
+      cents: 300,
+      basis: 'estimate',
+      offerId: null,
+      ended: false,
+    });
+  });
+
   it('is for the shopping day until that has come or something is ticked', () => {
     expect(priceDay('2027-01-09', [row], '2027-01-07')).toBe('2027-01-09');
     expect(priceDay('2027-01-09', [row], '2027-01-10')).toBe('2027-01-10');
     expect(priceDay('2027-01-09', [{ ...row, checked: true }], '2027-01-07')).toBe('2027-01-07');
+  });
+});
+
+describe("the shop's own words", () => {
+  it('name the brand once, and the pack', () => {
+    expect(productText({ title: 'Mozzarella', brand: 'Marke', packText: '125 g' })).toBe(
+      'Marke Mozzarella, 125 g',
+    );
+    expect(productText({ title: 'Marke Mozzarella', brand: 'MARKE', packText: '' })).toBe('Marke Mozzarella');
   });
 });
 
@@ -111,6 +138,17 @@ describe('the shop and packs of a food', () => {
     // Less is needed by now: other packs from the same prices.
     expect(choice('plan', 'carrot', 900)).toEqual({ chain: 'shop-a', packs: [{ grams: 1000, count: 1 }] });
     expect(choice('other', 'carrot', 900)).toBeNull();
+  });
+
+  it('is the usual packs again where the offer is another product', () => {
+    const wrong = shopChoice(
+      () => week(),
+      () => ingredients,
+      (offerId) => offerId === 'o1',
+    );
+    const got = wrong('plan', 'carrot', 1730)!;
+    expect(got.chain).toBe('shop-a');
+    expect(got.packs).not.toEqual([{ grams: 1000, count: 2 }]);
   });
 
   it('is the main shop and the usual packs for a food the comparison did not know of', () => {
