@@ -134,7 +134,9 @@ describe('weeks with lactose-free food', () => {
       const isMade = (batch: Batch) => !!batch.cooked || batch.cookDate <= dayAt(2);
       const derived = deriveSwaps(plan, people, recipes, ingredients, dayAt(2)).plan;
       // The checker and the validator agree, for pots after today and for those that are ready.
-      expect(wrongFood(derived, person, (batch) => !isMade(batch))).toEqual([]);
+      const later = wrongFood(derived, person, (batch) => !isMade(batch));
+      // Feta has no version: the dish stays in the plan, and the validator names it.
+      expect(later.filter((one) => hasVersion.has(one.split(': ')[1]))).toEqual([]);
       const dates = new Set(wrongFood(derived, person).map((one) => one.slice(0, 10)));
       expect([...check(derived)].sort()).toEqual([...dates].filter((date) => date >= dayAt(2)).sort());
       if (check(derived).size === 0) continue;
