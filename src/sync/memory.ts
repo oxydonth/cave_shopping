@@ -134,6 +134,8 @@ export function openMemorySync(sample: Sample = {}): MemorySync {
     state: () => state,
     onState: (cb) => listen(stateListeners, cb),
     snapshot: () => data,
+    // No server refuses anything here.
+    refused: () => [],
     subscribe: (cb) => listen(dataListeners, cb),
     onSynced: (cb) => listen(syncListeners, cb),
 

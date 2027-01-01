@@ -2,7 +2,7 @@
 // before it is shown or sent, so that nothing is lost when the app is closed.
 import type { Id } from '../domain/types.ts';
 import { NotErased } from './errors.ts';
-import type { SyncState, Tx, Unsubscribe, UndoReply } from './index.ts';
+import type { Refused, SyncState, Tx, Unsubscribe, UndoReply } from './index.ts';
 import { createLive, type Listen } from './live.ts';
 import { isoTime, planConflicts, toSyncData, type SyncData } from './map.ts';
 import { mergeRow, type StoredRow } from './merge.ts';
@@ -843,6 +843,13 @@ export async function createEngine(options: EngineOptions) {
     state: () => state,
     onState: (cb: (state: SyncState) => void) => listen(stateListeners, cb),
     snapshot: () => data,
+    refused: (): Refused =>
+      showing()
+        ? [...contents.rejected.values()].flatMap(({ table, id }) => {
+            const record = contents.records.get(keyOf(table, id));
+            return record ? [{ table: table as TableName, row: record.row }] : [];
+          })
+        : [],
     subscribe: (cb: () => void) => listen(dataListeners, cb),
     onSynced: (cb: (tables: ReadonlySet<TableName>) => void) => listen(syncListeners, cb),
     sync,

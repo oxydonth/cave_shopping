@@ -178,6 +178,7 @@ export async function openSync(cfg: SyncConfig, env: SyncEnv = {}): Promise<Open
     state: engine.state,
     onState: engine.onState,
     snapshot: engine.snapshot,
+    refused: engine.refused,
     subscribe: engine.subscribe,
     onSynced: engine.onSynced,
     edit: engine.edit,

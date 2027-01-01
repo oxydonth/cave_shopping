@@ -90,6 +90,8 @@ export function createRealPort(sync: Sync, options: PortOptions = {}): Port {
   let snapshot: Snapshot | null = null;
   let madeFor: DateStr | null = null;
   let listOutOfDate = false;
+  /** See `workOutPots`. */
+  const potsWritten = new Set<string>();
   const listeners = new Set<() => void>();
   const afterSync = new Set<(tables: ReadonlySet<string>) => void>();
 
@@ -138,7 +140,7 @@ export function createRealPort(sync: Sync, options: PortOptions = {}): Port {
   async function follow(fromSync: boolean): Promise<void> {
     const day = today();
     // First the pots: what is listed is made from what they hold.
-    const stored = await workOutPots(sync, catalogue, day);
+    const stored = await workOutPots(sync, catalogue, day, potsWritten);
     const inputs = listInputs(getSnapshot(), day);
     if (fromSync && !listOutOfDate && stored && inputs === derivedFrom) return;
     const failed = !(await writeFollowing(sync, getSnapshot, day)) || !stored;

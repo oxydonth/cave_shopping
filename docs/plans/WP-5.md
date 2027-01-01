@@ -170,6 +170,7 @@ openSync(cfg: { baseUrl: string; release?: string }): Promise<OpenSync>;     // 
 interface Sync {
   state(): SyncState; onState(cb): Unsubscribe; snapshot(): SyncData; subscribe(cb): Unsubscribe;
   onSynced(cb: (tables: ReadonlySet<TableName>) => void): Unsubscribe;
+  refused(): { table: TableName; row: Record<string, unknown> & { id: Id } }[];   // what the server did not take, until it is changed
   edit(opId: Id, fn: (tx: Tx) => void, o?: { silent?: true }): Promise<void>;   // stored here, all or nothing, one undo step
   undo(opId: Id, then?: (tx: Tx) => void): Promise<{ ok: true } | { ok: false; reason: 'changedSince' | 'unknown' }>;   // `then`: in the same edit, after the undo
   signIn(name, password, confirm?: true): Promise<SignInReply>; changePassword(current, next): Promise<Reply>;   // `tooShort`: new password under 12

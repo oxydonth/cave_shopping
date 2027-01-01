@@ -3,6 +3,7 @@ import {
   AHEAD_MS,
   correctionFrom,
   createClock,
+  isFollowOf,
   makeStamp,
   moveBack,
   newer,
@@ -118,5 +119,18 @@ describe('unsent stamps that are too far ahead', () => {
     const moved = moveBack(rows, server).map((row) => time(row.stamps.name));
     expect(moved).toEqual([limit - 2, limit - 1, limit]);
     for (const ms of moved) expect(ms).toBeGreaterThan(taken);
+  });
+});
+
+describe('what counts as worked out from a value', () => {
+  const at = (rank: 0 | 1, ms: number, counter: number) => makeStamp(rank, ms, 'aaaaaaaa', counter);
+  const then = at(1, 5000, 3);
+
+  it('has its rank and time and a higher counter, and nothing else', () => {
+    expect(isFollowOf(at(1, 5000, 4), then)).toBe(true);
+    for (const other of [then, at(1, 5000, 2), at(1, 5001, 4), at(1, 4999, 4), at(0, 5000, 4)])
+      expect(isFollowOf(other, then), other).toBe(false);
+    expect(isFollowOf(undefined, then)).toBe(false);
+    expect(isFollowOf(then, undefined)).toBe(false);
   });
 });

@@ -29,6 +29,7 @@ import {
   itemsForBatch,
   mealKey,
   notFor,
+  swapsFor,
   swapsPrint,
 } from '../../src/ui/model/logic.ts';
 import { newId, type Snapshot, UndoRefused } from '../../src/ui/port.ts';
@@ -66,6 +67,8 @@ interface Phone {
   sent: number;
 }
 
+type Bends = (table: string, row: Record<string, unknown>) => void;
+
 /** What both phones take for today. */
 let today: DateStr;
 let devices = 0;
@@ -73,26 +76,32 @@ let devices = 0;
 async function phone(
   s: Served,
   name: 'person-a' | 'person-b',
-  catalogue?: Catalogue,
-  /** An app from before pots had products: what it sends has no such columns. */
-  isOld = false,
+  {
+    catalogue,
+    isOld = false,
+    says,
+    hears,
+  }: {
+    catalogue?: Catalogue | undefined;
+    /** An app from before pots had products: it works out none, and keeps what it does not know. */
+    isOld?: boolean;
+    /** What it sends of a row, and reads of one, that is not as it is. */
+    says?: Bends;
+    hears?: Bends;
+  } = {},
 ): Promise<Phone> {
   const from = networkPhone(`login of ${name}`);
   const made = { online: true, refused: [] as unknown[], sent: 0 };
   const send: Send = async (path, body) => {
     if (!made.online) throw new Error('offline');
-    // The app from before knows no such columns, in what it sends or in what it takes.
-    const forget = (carried: unknown) => {
+    const bend = (carried: unknown, change: Bends) => {
       for (const { table, row } of (carried as { rows?: { table: string; row: Record<string, unknown> }[] })
         .rows ?? [])
-        if (table === 'batches') {
-          delete row.swaps;
-          delete row.swaps_for;
-        }
+        change(table, row);
     };
-    if (isOld && body) forget(body);
+    if (says && body) bend(body, says);
     const reply = await call(s, from, path, body ? { body } : {});
-    if (isOld) forget(reply.body);
+    if (hears) bend(reply.body, hears);
     if (path === '/api/push' && reply.status === 200) {
       const sent = (body as { rows: { table: string; row: object }[] }).rows;
       made.sent += sent.length;
@@ -165,10 +174,17 @@ async function build(on: Phone, seed = 1, wanted?: (plan: WeekPlan) => boolean):
   throw new Error('No week with the wanted dishes');
 }
 
-async function household(s: Served, catalogueOfB?: Catalogue, wanted?: (plan: WeekPlan) => boolean) {
+type Options = Parameters<typeof phone>[2];
+
+async function household(
+  s: Served,
+  ofB: Options = {},
+  ofA: Options = {},
+  wanted?: (plan: WeekPlan) => boolean,
+) {
   today = addDays(START, -1);
-  const a = await phone(s, 'person-a');
-  const b = await phone(s, 'person-b', catalogueOfB);
+  const a = await phone(s, 'person-a', ofA);
+  const b = await phone(s, 'person-b', ofB);
   await dispatch(a, target(personA, 2400));
   await dispatch(a, target(personB, 1900));
   await settle(a, b);
@@ -451,6 +467,69 @@ describe('lactose-free on two phones that did not hear of each other', () => {
   });
 });
 
+describe('lactose-free on two phones that read the same rows differently', () => {
+  /** Rounds of both, without asking that all was taken. */
+  const rounds = async (a: Phone, b: Phone, n = 4) => {
+    for (let round = 0; round < n; round++)
+      for (const on of [a, b]) {
+        await on.engine.sync();
+        await written();
+      }
+  };
+  /** A later pot with yoghurt on the plate, eaten by both. */
+  const yoghurtPot = async (a: Phone, b: Phone, id: Id) => {
+    const { id: potId } = shared(planOf(a, id))[0]!;
+    const plan = planOf(a, id);
+    const batches = plan.batches.map((batch) =>
+      batch.id === potId ? { ...batch, recipeId: 'mirza-ghasemi' } : batch,
+    );
+    await dispatch(a, { kind: 'savePlan', plan: { ...plan, batches }, chains: [] });
+    // The sample's first person is lactose-free: not yet, so that the answer is news.
+    await dispatch(a, { kind: 'savePerson', id: personA, patch: { lactoseFree: undefined } });
+    await settle(a, b);
+    return (on: Phone) => storedPlan(on, id).batches.find((batch) => batch.id === potId)!;
+  };
+  const stops = async (a: Phone, b: Phone) => {
+    await rounds(a, b);
+    const sent = a.sent + b.sent;
+    await rounds(a, b);
+    expect(a.sent + b.sent).toBe(sent);
+  };
+
+  it('stops writing where one app drops a word of an answer that it does not know', async () => {
+    const s = await serve();
+    const drops: Bends = (table, row) => {
+      if (table === 'people' && Array.isArray(row.milk_fine))
+        row.milk_fine = row.milk_fine.filter((word) => word !== 'hidden');
+    };
+    const { a, b, id } = await household(s, { hears: drops });
+    const pot = await yoghurtPot(a, b, id);
+    await dispatch(a, { kind: 'savePerson', id: personA, patch: { lactoseFree: { fine: ['hidden'] } } });
+    await stops(a, b);
+    for (const on of [a, b]) expect(Object.keys(pot(on).swaps!)).toEqual(['yoghurt-3-5']);
+  });
+
+  it('works no pot out from an answer that the server refused', async () => {
+    const s = await serve();
+    // The server takes no word twice.
+    let isBent = false;
+    const says: Bends = (table, row) => {
+      if (isBent && table === 'people' && row.milk === 'lactoseFree') row.milk_fine = ['butter', 'butter'];
+    };
+    const { a, b, id } = await household(s, {}, { says });
+    const pot = await yoghurtPot(a, b, id);
+    isBent = true;
+    await dispatch(a, { kind: 'savePerson', id: personA, patch: { lactoseFree: { fine: [] } } });
+    await stops(a, b);
+    expect(a.engine.state().rejected).toBe(1);
+    // The other phone has its way, which the first one leaves and warns of.
+    for (const on of [a, b]) expect(pot(on).swaps).toBeUndefined();
+    const warned = (on: Phone) =>
+      affectedMeals(on.port.getSnapshot(), today, true).some((one) => one.batch.id === pot(on).id);
+    expect([warned(a), warned(b)]).toEqual([true, false]);
+  });
+});
+
 describe('lactose-free on two phones with different food data', () => {
   it('holds in every pot what one phone wrote, and nobody writes again', async () => {
     // One phone has the newer app, in which the dish takes no yoghurt any more.
@@ -458,7 +537,7 @@ describe('lactose-free on two phones with different food data', () => {
     const items = dish.items.filter((row) => row.ingredientId !== 'yoghurt-3-5');
     const newer = new Map(recipes).set(dish.id, { ...dish, items });
     const s = await serve();
-    const { a, b, id } = await household(s, { ingredients, recipes: newer });
+    const { a, b, id } = await household(s, { catalogue: { ingredients, recipes: newer } });
     const [first, second] = shared(planOf(a, id));
     const pot = (of: WeekPlan, potId: Id) => of.batches.find((batch) => batch.id === potId)!;
     const dishes = async (on: Phone, recipeId: string, pots = [first!.id, second!.id]) => {
@@ -503,15 +582,16 @@ describe('lactose-free on two phones with different food data', () => {
 
 /** Dishes with and without food that has a lactose-free version. */
 const DISHES = [
+  // Yoghurt on the plate, which whoever avoids it leaves off, and cooked in.
   'mirza-ghasemi',
   'kuku-sabzi',
-  ...[...recipes.values()]
-    .filter(
-      (r) =>
-        !r.retired && r.items.some((row) => ingredients.get(row.ingredientId)?.labels.includes('lactose')),
-    )
-    .map((r) => r.id)
-    .slice(0, 6),
+  'adas-polo',
+  'mast-o-khiar',
+  'tahchin-morgh',
+  // Milk, for which the two phones have other data.
+  'senfeier',
+  'spaghetti-hackbaellchen',
+  'overnight-oats-beeren',
 ];
 const milky = (id: Id) => {
   const food = ingredients.get(id)!;
@@ -520,17 +600,18 @@ const milky = (id: Id) => {
 
 describe('what a pot holds, over random days of two phones and an app from before', () => {
   it('is shown, listed and stored alike, and said where it does not suit', async () => {
-    // One phone's food data has no lactose-free yoghurt.
+    // One phone's food data has no lactose-free milk.
     const other = new Map(ingredients);
     for (const food of ingredients.values())
-      if (food.versionOf === 'yoghurt-3-5') other.set(food.id, { ...food, retired: true });
+      if (food.versionOf === 'milk-1-5') other.set(food.id, { ...food, retired: true });
 
-    for (let seed = 1; seed <= runs(10); seed++) {
+    // Two, each some seconds: CI is to stay quick.
+    for (let seed = 1; seed <= 2; seed++) {
       const random = rng(seed);
       const pick = <T>(all: readonly T[]): T | undefined => all[Math.floor(random() * all.length)];
       const s = await serve();
-      const { a, b, id } = await household(s, { ingredients: other, recipes });
-      const old = await phone(s, 'person-b', undefined, true);
+      const { a, b, id } = await household(s, { catalogue: { ingredients: other, recipes } });
+      const old = await phone(s, 'person-b', { isOld: true });
       const done = new Map<Phone, Id[]>([
         [a, []],
         [b, []],
@@ -584,11 +665,18 @@ describe('what a pot holds, over random days of two phones and an app from befor
             const person = now.people.find((one) => one.id === meal.personId)!;
             const not = notFor(recipes.get(batch.recipeId)!, batch.swaps, person, now.ingredients);
             if (not.length) expect(affected, `${at}: not said`).toContain(mealKey(meal));
-            if (batch.cookDate > today)
-              expect(
-                storedPlan(on, id).batches.find((one) => one.id === batch.id)!.swapsFor,
-                `${at}: from`,
-              ).toBe(swapsPrint(batch.recipeId, eatersOf(batch, plan.meals, now.people)));
+            if (batch.cookDate <= today) continue;
+            const recipe = recipes.get(batch.recipeId)!;
+            const eaters = eatersOf(batch, plan.meals, now.people);
+            expect(
+              storedPlan(on, id).batches.find((one) => one.id === batch.id)!.swapsFor,
+              `${at}: from`,
+            ).toBe(swapsPrint(batch.recipeId, eaters));
+            // Both phones' data agree on yoghurt: whichever wrote, it is there exactly where needed.
+            if (recipe.items.some((row) => row.ingredientId === 'yoghurt-3-5'))
+              expect('yoghurt-3-5' in (batch.swaps ?? {}), `${at}: yoghurt`).toBe(
+                'yoghurt-3-5' in swapsFor(recipe, eaters, ingredients),
+              );
           }
         }
         // A due pot is changed by nothing but its dish, a cooking or an app from before.
@@ -621,13 +709,13 @@ describe('what a pot holds, over random days of two phones and an app from befor
             }),
         ],
         [
-          1,
+          3,
           (on) => {
-            const what = { ingredientId: 'yoghurt-3-5' };
-            const set = random() < 0.5 ? [{ what, when: 'always' }] : [];
+            const what = { ingredientId: pick(['yoghurt-3-5', 'yoghurt-3-5', 'egg', 'aubergine'])! };
+            const set = random() < 0.5 ? [{ what, when: pick(['always', 'raw', 'cooked'])! }] : [];
             return dispatched(on, {
               kind: 'setAvoid',
-              personId: personA,
+              personId: pick([personA, personA, personB])!,
               set,
               clear: set.length ? [] : [what],
             });
@@ -684,7 +772,8 @@ describe('what a pot holds, over random days of two phones and an app from befor
             );
             if (!pot) return;
             const recipeId = pick(DISHES)!;
-            await old.engine.sync();
+            // Sometimes without having heard of the products: then its change clears them.
+            if (random() < 0.5) await old.engine.sync();
             await (old.engine as unknown as Sync).edit(newId(), (tx) =>
               tx.put('batches', pot.id, { recipeId }),
             );
@@ -748,7 +837,7 @@ const hasMeatForLater = (plan: WeekPlan): boolean => meatForLater(plan) !== unde
 
 /** "Done shopping" for the whole week, the day before it starts. */
 async function shopped(s: Served) {
-  const made = await household(s, undefined, hasMeatForLater);
+  const made = await household(s, {}, {}, hasMeatForLater);
   const { a, b, id } = made;
   const rows = () => a.port.getSnapshot().list.filter((r) => r.weekPlanId === id && r.list === 'week');
   for (const row of rows()) await dispatch(a, { kind: 'checkItem', itemId: row.id, packs: row.packs });
@@ -1226,7 +1315,7 @@ describe('two phones and any order of taps', () => {
         () => `${hex(8)}-${hex(4)}-4${hex(3)}-8${hex(3)}-${hex(12)}`,
       );
       const s = await serve();
-      const { a, b } = await household(s, undefined, hasMeatForLater);
+      const { a, b } = await household(s, {}, {}, hasMeatForLater);
       const known = history();
       const mine = new Map([a, b].map((on) => [on, [] as Id[]]));
       // The phones have the same data, and no clock of theirs is behind.

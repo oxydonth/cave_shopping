@@ -4,7 +4,7 @@ import { rowId, type Sync, type TableName, type Tx } from '../sync/index.ts';
 import type { SyncData } from './contract.ts';
 import type { Catalogue } from './real/afterChange.ts';
 import { toWrites } from './model/inventory.ts';
-import { potWrites, type PotWrite } from './model/potSwaps.ts';
+import { potWrites, type Pots, type PotWrite } from './model/potSwaps.ts';
 import { getListWriter, newId, UndoRefused, type Change, type Snapshot } from './port.ts';
 
 /** `tx.put` for a table known only at run time; the store checks table and columns. */
@@ -300,8 +300,12 @@ export async function applyChange(
   catalogue: Catalogue,
   shown: ShownPot[] = [],
 ): Promise<void> {
+  // As it was before: what this change writes anew is sent, and worked out from after the change.
+  const refused = sync.refused();
   if (change.kind === 'undo') {
-    const reply = await sync.undo(change.of, (tx) => storePots(tx, potWrites(tx.view(), catalogue, today)));
+    const reply = await sync.undo(change.of, (tx) =>
+      storePots(tx, potWrites(tx.view(), catalogue, today, undefined, refused)),
+    );
     if (!reply.ok) throw new UndoRefused(reply.reason);
     return;
   }
@@ -311,7 +315,7 @@ export async function applyChange(
     (tx) => {
       const before = sync.snapshot();
       edit(tx, before, change, today, shown);
-      storePots(tx, potWrites(tx.view(), catalogue, today, before));
+      storePots(tx, potWrites(tx.view(), catalogue, today, before, refused));
     },
     silent ? { silent } : undefined,
   );
@@ -320,15 +324,41 @@ export async function applyChange(
 /**
  * Works out the pots that were worked out for something else than what people entered now: after
  * a sync that joined two changes, or an older app cleared it. A write of its own and no Undo step.
- * `false`: it threw and wrote nothing.
+ * `written`: what this port has written over another fingerprint. It writes the same over the same
+ * only once: whatever made the other phone disagree, the two then rest. `false`: it threw and
+ * wrote nothing.
  */
-export async function workOutPots(sync: Sync, catalogue: Catalogue, today: DateStr): Promise<boolean> {
+export async function workOutPots(
+  sync: Sync,
+  catalogue: Catalogue,
+  today: DateStr,
+  written: Set<string>,
+): Promise<boolean> {
+  const refused = sync.refused();
+  const wanted = (pots: Pots) => {
+    const seen = new Map(
+      pots.plans.flatMap((plan) => plan.batches.map((batch) => [batch.id, batch.swapsFor] as const)),
+    );
+    return potWrites(pots, catalogue, today, undefined, refused).flatMap((write) => {
+      const over = seen.get(write.id);
+      // A cleared one is always written: only a person's edit on an older app clears it.
+      const key = over === undefined ? null : `${write.id}|${write.swapsFor}|${over}`;
+      return key !== null && written.has(key) ? [] : [{ write, key }];
+    });
+  };
   // Without a write where there is nothing to do: each write starts a sync.
-  if (sync.state().account === 'out' || potWrites(sync.snapshot(), catalogue, today).length === 0)
-    return true;
+  if (sync.state().account === 'out' || wanted(sync.snapshot()).length === 0) return true;
   try {
-    const write = (tx: Tx) => storePots(tx, potWrites(tx.view(), catalogue, today));
-    await sync.edit(newId(), write, { silent: true });
+    let made: ReturnType<typeof wanted> = [];
+    const edit = (tx: Tx) => {
+      made = wanted(tx.view());
+      storePots(
+        tx,
+        made.map(({ write }) => write),
+      );
+    };
+    await sync.edit(newId(), edit, { silent: true });
+    for (const { key } of made) if (key !== null) written.add(key);
     return true;
   } catch (error) {
     console.error(error);

@@ -5,7 +5,7 @@ import type { Id, Problem, WeekPlan } from '../domain/types.ts';
 export type { Ask, LactoseGroup, Swaps } from '../domain/types.ts';
 
 export type { Reply, SignInReply, SyncState, UndoReply } from '../sync/index.ts';
-export type { SyncData } from '../sync/index.ts';
+export type { Refused, SyncData } from '../sync/index.ts';
 export type { Allocation } from './model/logic.ts';
 
 export type BuildResult =

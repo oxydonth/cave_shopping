@@ -1,7 +1,8 @@
 // privacy: sample-data
 import { describe, expect, it } from 'vitest';
 import { rng } from '../domain/random.ts';
-import type { Id, Ingredient, Person, StockItem, WeekPlan } from '../domain/types.ts';
+import { LACTOSE_GROUPS, MILK_ANSWERS } from '../domain/milk.ts';
+import type { Avoid, Id, Ingredient, Person, StockItem, WeekPlan } from '../domain/types.ts';
 import { eatOut } from './eatOut.ts';
 import { fitFor, notFor, recipeLabels } from './fit.ts';
 import { isKnown, unknownDishes } from './fixed.ts';
@@ -9,7 +10,7 @@ import { itemsForBatch, mealKey, mealNutrition } from './nutrition.ts';
 import { potRecipe } from './pot.ts';
 import { createPortioner } from './portions.ts';
 import { allocate, stockAfterCooking } from './stock.ts';
-import { deriveSwaps, swapsFor, swapsPrint } from './swaps.ts';
+import { deriveSwaps, PRINT_VERSION, swapsFor, swapsPrint } from './swaps.ts';
 import { FOODS, batch, day, dish, food, meal, person, recipeMap, stockItem, week } from './test/mini.ts';
 import { weekInput } from './test/inputs.ts';
 import { openKitchen } from './week/kitchen.ts';
@@ -508,6 +509,25 @@ describe('what the swaps of a pot were worked out from', () => {
     // "1:" and FNV-1a, 64 bit, of the JSON of [dish, answers]: per eater who takes lactose-free
     // the JSON of [fine, avoided], both sorted, each avoided one the JSON of [kind, id, when].
     expect(print).toBe('1:495aacd6ffe3094f');
+  });
+
+  it('needs another number in front for a new word of an answer, or a new input', () => {
+    // A phone that does not know the new one would work every pot out otherwise, and write over
+    // the newer phone's for ever. So: raise PRINT_VERSION first, then change what stands here.
+    const answer = { fine: true } satisfies Record<keyof NonNullable<Person['lactoseFree']>, true>;
+    const when = { always: true, raw: true, cooked: true } satisfies Record<Avoid['when'], true>;
+    const what = { ingredientId: true, family: true } satisfies Record<
+      Avoid['what'] extends infer W ? (W extends unknown ? keyof W : never) : never,
+      true
+    >;
+    expect([PRINT_VERSION, MILK_ANSWERS, LACTOSE_GROUPS, ...[answer, when, what].map(Object.keys)]).toEqual([
+      '1',
+      ['all', 'lactoseFree', 'none'],
+      ['butter', 'ripened', 'hidden'],
+      ['fine'],
+      ['always', 'raw', 'cooked'],
+      ['ingredientId', 'family'],
+    ]);
   });
 
   it('is the same in any order, and for whoever changes no swap', () => {

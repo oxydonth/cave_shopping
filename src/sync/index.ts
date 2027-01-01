@@ -14,6 +14,8 @@ export type { Tx } from './tx.ts';
 
 export type Unsubscribe = () => void;
 
+export type Refused = readonly { table: TableName; row: Readonly<Record<string, unknown>> & { id: Id } }[];
+
 export interface SyncState {
   account: 'in' | 'out' | 'signInAgain';
   wrongPerson: boolean; // true: only the server's owner can correct "I am …"
@@ -48,6 +50,8 @@ export interface Sync {
   state(): SyncState;
   onState(cb: (state: SyncState) => void): Unsubscribe;
   snapshot(): SyncData;
+  /** Rows the server did not take; each waits until it is changed, and its refusal with it. */
+  refused(): Refused;
   subscribe(cb: () => void): Unsubscribe;
   /** Tables that changed on the other phone or the server. */
   onSynced(cb: (tables: ReadonlySet<TableName>) => void): Unsubscribe;

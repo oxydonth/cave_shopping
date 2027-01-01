@@ -65,8 +65,24 @@ describe('a pot that is seen', () => {
     expect(writes(week({ swapsFor: swapsPrint(dish, []) }))).toEqual([written]);
   });
 
-  it('is left to the phone that knows the version in front', () => {
+  it('is left to the phone that knows a higher version in front, and of a lower one worked out', () => {
     expect(writes(week({ swapsFor: '2:abc' }))).toEqual([]);
+    expect(writes(week({ swapsFor: '12:abc' }))).toEqual([]);
+    expect(writes(week({ swapsFor: '0:abc' }))).toEqual([written]);
+  });
+
+  it('is not worked out from entries that the server refused', () => {
+    const refused = (table: 'people' | 'avoids' | 'stock_lots', row: Record<string, string>) =>
+      potWrites(week(), { recipes, ingredients }, TODAY, undefined, [{ table, row: { id: 'x', ...row } }]);
+    expect(refused('people', { id: 'a' })).toEqual([]);
+    expect(refused('people', { id: 'b' })).toEqual([]);
+    expect(refused('avoids', { personId: 'a' })).toEqual([]);
+    expect(refused('people', { id: 'nobody' })).toEqual([written]);
+    expect(refused('stock_lots', { id: 'a' })).toEqual([written]);
+  });
+
+  it('keeps its products on its day where nothing says what they were worked out from', () => {
+    expect(writes(week({ cookDate: TODAY, swaps: written.swaps }, [other]))).toEqual([]);
   });
 
   it('keeps what it has when it is due or cooked', () => {
