@@ -50,5 +50,24 @@ select private.build_upsert('people'), private.build_upsert('batches');
 select private.add_column('household_items', 'made_of', 'jsonb', 'madeOf');
 alter table public.household_items add check (private.is_made_of(made_of));
 
--- "No milk at all" is `people.milk`, and comes only from there.
+-- "No milk at all" is `people.milk`, and comes only from there. An older database,
+-- also a restored one, may say it with a label: that becomes the answer first, as
+-- of when it was ticked. A label that was taken back just goes. The trigger knows
+-- of no household here, so the number for the phones is given by hand.
+alter table public.people disable trigger merge;
+update public.people p set
+  milk = 'none',
+  stamps = p.stamps || jsonb_build_object('milk', e.at),
+  seq = private.next_seq(p.household_id),
+  updated_at = now()
+from (
+  select household_id, person_id, max(stamps ->> 'life' collate "C") as at
+  from public.exclusions
+  where kind = 'label' and ref = 'lactose' and not deleted
+  group by household_id, person_id
+) e
+where p.household_id = e.household_id and p.id = e.person_id;
+alter table public.people enable trigger merge;
+
+delete from public.exclusions where kind = 'label' and ref = 'lactose';
 alter table public.exclusions add check (kind <> 'label' or ref <> 'lactose');

@@ -1,8 +1,9 @@
 // push and pull: the merge rule, one bad row, the status of a reply, and new columns.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { moveBack, parseStamp } from '../../src/sync/stamp.ts';
-import { create } from './db.ts';
-import { asUser, createHousehold, heardBy, migrate, rows, signIn } from './harness.ts';
+import { create, type Db } from './db.ts';
+import { asOwner, asUser, createHousehold, heardBy, migrate, rows, signIn, type Device } from './harness.ts';
+import { rowId } from '../../src/sync/ids.ts';
 import { fromServer } from '../../src/sync/engine.ts';
 import { toSyncData } from '../../src/sync/map.ts';
 import type { StoredRow } from '../../src/sync/merge.ts';
@@ -14,6 +15,7 @@ import {
   newId,
   own,
   personA,
+  personB,
   prepare,
   pull,
   push,
@@ -425,9 +427,78 @@ const CASES = {
   'register_table refuses': registerRefuses,
 };
 
+/** The migrations of a release before lactose-free. */
+const before = (name: string) => name < '202612310905';
+
+// "No milk at all" was a label like the others then: it is never lost.
+it('turns a lactose label into the answer about milk, in an update and in a restored backup', async () => {
+  const label = (person: string, ref: string, kind = 'label') =>
+    sent(
+      'exclusions',
+      rowId('exclusions', { personId: person, kind, ref }),
+      { person_id: person, kind, ref },
+      [],
+      ticked,
+    );
+  const ticked = stamp(Date.now() - 50_000);
+  const checked = async (db: Db, device: Device) => {
+    const found = (await pull(db, device)).rows;
+    const person = (id: string) => found.find((r) => r.table === 'people' && r.row.id === id)!.row;
+    expect(person(personA)).toMatchObject({ milk: 'none', milk_fine: null });
+    expect(person(personA).stamps).toMatchObject({ milk: ticked });
+    expect(person(personB)).toMatchObject({ milk: null, milk_fine: null });
+    const left = found.filter((r) => r.table === 'exclusions').map((r) => `${r.row.kind} ${r.row.ref}`);
+    expect(left.sort()).toEqual(['label gluten', 'recipe lactose']);
+
+    // A label sent again by a phone is refused, and an answer given later wins.
+    const again = await push(db, device, [label(personA, 'lactose')]);
+    expect(codes(again)).toEqual(['23514']);
+    const answer = sent('people', personA, { position: 1, milk: 'all', milk_fine: null }, ['milk']);
+    const [changed] = (await push(db, device, [answer])).rows;
+    expect(changed!.row).toMatchObject({ milk: 'all' });
+  };
+
+  const db = await create();
+  try {
+    await migrate(db, before);
+    await createHousehold(db, ['person-a', 'person-b']);
+    const device = (await signIn(db, 'person-a')).device;
+    const gone = label(personB, 'lactose');
+    gone.row.deleted = true;
+    const items = [
+      sent('people', personA, { position: 1, display_name: 'A' }, ['name']),
+      sent('people', personB, { position: 2, display_name: 'B' }, ['name']),
+      label(personA, 'lactose'),
+      gone,
+      label(personB, 'gluten'),
+      label(personA, 'lactose', 'recipe'),
+    ];
+    expect((await push(db, device, items)).rejected).toEqual([]);
+    const since = (await pull(db, device)).next;
+    const backup = await db.dump();
+
+    await migrate(db, (name) => !before(name));
+    // The phones hear of it with their next pull.
+    expect((await pull(db, device, since)).rows.map((r) => r.row.id)).toEqual([personA]);
+    await checked(db, device);
+
+    const restored = await backup.open();
+    try {
+      await migrate(restored, (name) => !before(name));
+      await asOwner(restored, async () => {
+        await restored.query('select private.after_restore()');
+      });
+      await checked(restored, (await signIn(restored, 'person-a')).device);
+    } finally {
+      await restored.close();
+    }
+  } finally {
+    await db.close();
+  }
+}, 60_000);
+
 // As an update finds a database of an earlier release.
 it('leaves rows from before lactose-free with nothing answered', async () => {
-  const before = (name: string) => name < '202612310905';
   const db = await create();
   try {
     await migrate(db, before);
