@@ -151,31 +151,21 @@ After each change a bar offers Undo for 8 seconds, longer while focused; ticking
 2. A meal points to a batch that no longer exists, or a dish no longer fits: a card "2 meals need a new dish" with **Fix**. This calls `buildWeek` with every valid meal in `keep`, so only the gaps are filled.
 3. In both cases the list is derived afterwards; until Fix is tapped it carries the same card.
 
-### Pots marked as cooked (design, not built)
+### Pots marked as cooked
 
-**Must hold,** on two phones in any order of offline days: (1) a pot's shares never add up to more than the pot, less is spare food; (2) what a mark showed as eaten never changes by itself; (3) both phones say the same after a sync; (4) stock and weighed leftovers follow from the same size and shares; (5) reading writes nothing.
+**Must hold,** on two phones in any order of offline days: a pot never hands out more than it holds; what was shown when it was cooked never changes by itself; both phones say the same after a sync; shown amounts, kcal, stock and weights follow from one record; whoever sees a pot cooked can take that back; reading writes nothing.
 
-**What may change in a pot of a past day:** only what somebody changes who has seen the mark, and Undo of the mark. Never its size, and never a share of a meal up to the marking day by a re-solve or by a phone that had not seen the mark.
+**One mechanism: records of cooking.** Each cooking writes its own rows in `cook_logs` (`group` = `by|op|group`), one record per `op`, complete: weights, and in `cooking` (same merge group as `cooked_on`) the dish, day, scale, swaps and their fingerprint, the share and left-off food of each meal, guests, and the meals left out in that step. Nobody else writes these rows.
+- **Standing record:** a weighed one before an unweighed one, then the one written last. The pot is shown from it, and of the stock uses of all cookings only its `op`'s count.
+- The meal row says who eats, the record how much: a meal that left the pot takes nothing. A meal or guest the record does not know gets what is left, at most what its row asks; with nothing, `sharesWrong`.
+- Marking caps at the pot: guests first, the household what is left.
+- The planner takes recorded meals as given, also on the marking day.
+- **Weighed later** (WeighScreen): the pot's shared rows. They count before the record's weight while a record older than them stands.
+- **Undo** takes the step's own record, uses and changes back and is never refused: what somebody changed since stays. **"Not cooked after all"** on the recipe page takes back every cooking this phone sees, whoever made it. A cooking it has not seen still stands.
 
-**Main today,** beside a trial of the step below. 200 random weeks of two phones with offline days, marks on the day and later, guests, meals out, swaps and Undo; 916 marked pots:
+**`batches.cooked_on`** is not the same thing and stays: it guards the dish against a swap by a phone that did not know (the phone says so) and tells older apps. It means "cooked" only for a pot without any record, which an older app cooked; such a pot is shown from its rows, as before.
 
-| Marked pots where | main | with the step |
-|---|---|---|
-| a past day's kcal changed | 10 | 0 |
-| the marking day's kcal changed | 59 | 25 |
-| more than the pot is handed out | 18 | 15 |
-| the phones differ, the pot needs other food, or reading wrote | 0 | 0 |
-
-Pots not yet cooked were over-shared in 12 of the 200 weeks, both ways (cause not looked into). Lot movements themselves were not compared.
-
-**Cause:** the size is in the batch row, the shares are in the meal rows. "Cooked" wins the size by its rank; the shares go by time, so a later edit from a phone that does not know of the mark puts its shares beside that size.
-
-**Smallest step,** about five lines in `cookBatch`, no migration: stamp the pot's meal rows up to today with rank 2, as "cooked" is. Past days then hold. Price: a phone that had not seen the mark loses, say, "ate out" for such a meal (whether it is told is not checked). Later meals stay open to it. Stamping all meals and guests of the pot gives 12 over-shared instead of 15, but takes later meals too.
-
-**It does not make all five hold:**
-- Guests and meals that the marking phone never saw are new rows, which no stamp can reach.
-- The planner counts the marking day as open, so any later solve that day shares its meals anew. It would have to keep them.
-- All five needs the mark to write who got what onto the batch, in the group of `cooked_on` (new column, migration), and planner and shown amounts to read it and give newcomers only what is left, or say that the pot is too small. Not tried.
+**Not covered:** kept and frozen portions of a cooked dish are stored nowhere yet. Whoever stores them must take their share from what is left.
 
 ```
 WEEK                          EATING OUT (sheet, tap 1)     AFTER TAP 2
