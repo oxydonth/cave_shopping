@@ -148,6 +148,12 @@ describe('what is never certain', () => {
     'Rindergulasch Dose',
     'Rindergulasch tafelfertig',
     'Delikatess Hähnchenbrust',
+    'Hackfleisch gemischt Lamm',
+    'Hackfleisch gemischt (Lamm)',
+    'Rindergulasch, Filet',
+    'Rindergulasch Lachs',
+    'Zwiebeln Rotwein',
+    'Couscous (enthält Nüsse)',
     'Basilikum getrocknet',
     'Hähnchenfilet, Hähnchen',
     'Linsen, Rote Linsen und Xylofon',
@@ -175,6 +181,16 @@ describe('what is never certain', () => {
     expect(offer(149).status).toBe('certain');
     expect(offer(900).reason).toBe('price');
     expect(offer(20).reason).toBe('price');
+  });
+});
+
+describe('what stands in the pack text', () => {
+  it.each([
+    ['Mozzarella', '(mit Lachs)'],
+    ['Couscous', '500 g (enthält Nüsse)'],
+    ['Hackfleisch gemischt', '(Lamm)'],
+  ])('%s %s', (title, packText) => {
+    expect(match(title, { packText }).status).not.toBe('certain');
   });
 });
 

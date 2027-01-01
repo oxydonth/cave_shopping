@@ -72,6 +72,9 @@ const EVERY = false;
 const places = (list: string[], turn: number): string[] =>
   EVERY ? list : [list[turn % list.length]!, list[(turn + 7) % list.length]!];
 
+const places2 = <T>(list: T[], turn: number): T[] =>
+  EVERY ? list : [list[turn % list.length]!, list[(turn + 5) % list.length]!];
+
 const DISHES = `Pizza Salat Suppe Eintopf Auflauf Pfanne Gratin Lasagne Kuchen Torte Sandwich Burger
   Sauce Soße Dip Aufstrich Creme Mus Saft Nektar Limonade Getränk Chips Riegel Pudding Dessert Eis
   Fertiggericht Menü Snack Spieß Bratling Knödel Pesto Dressing Likör Bonbons Futter`.split(/\s+/);
@@ -105,6 +108,13 @@ const KIND: Record<string, string> = {
   'chicken-breast': 'Hähnchen',
 };
 const shelves = Object.entries(KIND);
+const SAME: Record<string, readonly string[]> = {
+  'pork-loin': ['Schwein'],
+  kassler: ['Lachs', 'Schwein'],
+  tahini: ['Sesam'],
+  // "Hähnchen ... Filet" is the breast, which is certain rightly
+  'chicken-whole': ['Filet'],
+};
 
 function wrong(titles: [string, string[], string?][]): string[] {
   const bad = titles.flatMap(([title, right, packText]) => {
@@ -167,6 +177,68 @@ describe('a title with anything beside the food is never certain', () => {
         ),
     );
     expect(wrong(titles)).toEqual([]);
+  });
+
+  // where a reader or a matcher may be tempted to leave something out
+  const HIDING: ((other: string) => string)[] = [
+    (o) => `(${o})`,
+    (o) => `(mit ${o})`,
+    (o) => `(enthält ${o})`,
+    (o) => `500 g ${o}`,
+    (o) => `(500 g ${o})`,
+    (o) => `20% ${o}`,
+    (o) => `Klasse I ${o}`,
+    (o) => `Span. ${o}`,
+    (o) => `Deutschland ${o}`,
+    (o) => `je ${o}`,
+    (o) => `je 100 g ${o}`,
+    (o) => `${o} 1 kg`,
+  ];
+  const ALLERGENS = `Nüsse Erdnüsse Haselnüsse Walnüsse Sellerie Senf Soja Sesam Gluten Weizen Milch Ei Eier
+    Fisch Lachs Garnelen Krebstiere Weichtiere Muscheln Lupine Sulfite Laktose`.split(/\s+/);
+  const MEATS = `Rind Schwein Lamm Kalb Hähnchen Pute Ente Wild Filet Lachs Fleisch`.split(/\s+/);
+
+  it('hidden in brackets, behind sizes, origins and "je"', () => {
+    const others = [...ALLERGENS, ...DISHES, ...MEATS];
+    const titles = forms.flatMap((a, i) => {
+      // another food, and what is no food of ours
+      const more = [1, 31]
+        .map((step) => forms[(i + step) % forms.length]!)
+        .filter((b) => b.entry !== a.entry);
+      return [
+        ...more.map((b) => ({ word: b.name, right: [a.entry.id, b.entry.id] })),
+        ...places(others, i).map((word) => ({ word, right: [a.entry.id] })),
+        ...places(ALLERGENS, i).map((word) => ({ word, right: [a.entry.id] })),
+      ].flatMap(({ word, right }, j) =>
+        // "Knollensellerie (Sellerie)" and "Lachsfilet (Lachs)" name the food again
+        a.name.toLowerCase().includes(word.toLowerCase()) ||
+        // what the food is anyway: its animal, the loin of a Kasseler, sesame in tahini
+        SAME[a.entry.id]?.includes(word) ||
+        (word === 'Fleisch' && ctx.ingredients.get(a.entry.id)?.aisle === 'meat') ||
+        // "Hähnchenbrust (Filet)" and "Lachsfilet (Lachs)" name the piece or the fish again
+        (word === 'Filet' && /chicken-breast|turkey-breast|tenderloin|thigh|salmon/.test(a.entry.id))
+          ? []
+          : places2(HIDING, i + j).flatMap((hide): [string, string[], string?][] => [
+              [`${a.name} ${hide(word)}`, right],
+              [a.name, right, hide(word)],
+            ]),
+      );
+    });
+    // the kind of a food is no other thing: "Hähnchenbrust (Hähnchen)"
+    const kind = (title: string) => /^[^(|]+ \((Hähnchen|Pute|Rind|Schwein|Lamm)\)$/.test(title);
+    const bad = wrong(titles).filter((line) => !kind(line.split(' → ')[0]!));
+    expect(bad).toEqual([]);
+  });
+
+  it('with another meat or a food as the brand', () => {
+    const titles = forms.flatMap((a) =>
+      [...MEATS.filter((m) => m !== 'Wild' && m !== 'Fleisch'), 'Pizza', 'Salat'].map((brand) => ({
+        brand: brand.toUpperCase(),
+        title: a.name,
+      })),
+    );
+    const sure = titles.filter((t) => matchOffer({ ...t, source: 'auto' }, ctx).status === 'certain');
+    expect(sure).toEqual([]);
   });
 
   it('in the pack text', () => {
