@@ -20,17 +20,23 @@ export function UndoBar({
   return (
     <div
       className={styles.undo}
+      data-many={actions.length > 1 || undefined}
       onFocus={() => onHold?.(true)}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) onHold?.(false);
       }}
     >
       <p>{message}</p>
-      {actions.map((action) => (
-        <Button key={action.label} onClick={action.onClick}>
-          {action.label}
-        </Button>
-      ))}
+      {/* Together: the two never stand one beside the text and one under it. */}
+      {actions.length > 0 && (
+        <span className={styles.barActions}>
+          {actions.map((action) => (
+            <Button key={action.label} onClick={action.onClick}>
+              {action.label}
+            </Button>
+          ))}
+        </span>
+      )}
     </div>
   );
 }
