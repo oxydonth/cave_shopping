@@ -1526,3 +1526,111 @@ describe('what the app writes', () => {
     }
   });
 });
+
+// One pot cooked on both phones ------------------------------------------------
+
+describe('two phones and one pot that both cook offline', () => {
+  /** "Mark as cooked"; returns the id of the step. */
+  async function mark(on: Phone, id: Id, batchId: Id): Promise<Id> {
+    const s = on.port.getSnapshot();
+    const plan = planOf(on, id);
+    const { stock, recipes, ingredients, lots } = s;
+    const batches = cookUses(plan, [batchId], [], stock, recipes, ingredients, today, { lots });
+    const logs = [{ batchId, group: null, cookedOn: today, netGrams: 1000, potId: null }];
+    const opId = newId();
+    await on.port.dispatch({ opId, kind: 'cookBatch', batches, logs });
+    return opId;
+  }
+  const take = (on: Phone, of: Id) => on.port.dispatch({ opId: newId(), kind: 'undo', of });
+
+  /** The pot with the meat, on the day it is cooked; `frozen`: its meat waits in the freezer. */
+  async function cooking(frozen: boolean) {
+    const s = await serve();
+    const made = await shopped(s);
+    const { a, b, id, food } = made;
+    let day = START;
+    if (frozen) {
+      day = lineOf(a, food)!.day!;
+      // Whole packs, so that the cooking leaves some of one.
+      const { stock, lots, moves, ingredients } = a.port.getSnapshot();
+      const packs = stock.filter((item) => item.ingredientId === food && item.place === 'fridge');
+      const move = packs.map((item) => ({ do: 'move' as const, lotId: item.id, place: 'freezer' as const }));
+      const puts = toWrites(move, lots, moves, ingredients, newId(), today);
+      if ('refused' in puts) throw new Error(puts.refused);
+      await dispatch(a, { kind: 'rows', puts });
+      await settle(a, b);
+    }
+    today = day;
+    for (const on of [a, b]) await on.port.renew();
+    const plan = planOf(a, id);
+    const pot = plan.batches.find(
+      (batch) =>
+        batch.cookDate === day &&
+        itemsForBatch(plan, batch.id, a.port.getSnapshot().recipes, a.port.getSnapshot().ingredients).some(
+          (item) => item.ingredientId === food,
+        ),
+    )!;
+    /** What both show of the pot and of the food, which must be the same. */
+    const seen = (on: Phone) => ({
+      cooked: planOf(on, id).batches.find((batch) => batch.id === pot.id)!.cooked === true,
+      stock: on.port
+        .getSnapshot()
+        .stock.filter((item) => item.ingredientId === food)
+        .map((item) => `${Math.round(item.grams)} ${item.place}${item.thawed ? ' thawed' : ''} ${item.useBy}`)
+        .sort(),
+      logs: on.port
+        .getSnapshot()
+        .cookLogs.filter((log) => log.batchId === pot.id)
+        .map((log) => `${log.cookedOn} ${log.netGrams}`),
+    });
+    return { a, b, id, food, pot: pot.id, seen };
+  }
+
+  it.each([
+    ['from the fridge', false],
+    ['from the freezer', true],
+  ])('keeps it cooked and the food used once while one of the two stands, %s', async (_, frozen) => {
+    for (const undoer of [0, 1]) {
+      const { a, b, id, pot, seen } = await cooking(frozen);
+      const before = seen(a);
+      a.online = b.online = false;
+      const steps = [await mark(a, id, pot), await mark(b, id, pot)];
+      const cooked = seen(a);
+      expect(cooked).not.toEqual(before);
+      expect(seen(b)).toEqual(cooked);
+      await take([a, b][undoer]!, steps[undoer]!);
+      await settle(a, b);
+      for (const on of [a, b]) expect(seen(on), `phone ${undoer} undid`).toEqual(cooked);
+    }
+  });
+
+  it('stays cooked when one phone takes its cooking back after both have synced', async () => {
+    for (const undoer of [0, 1]) {
+      const { a, b, id, pot, seen } = await cooking(true);
+      a.online = b.online = false;
+      const steps = [await mark(a, id, pot), await mark(b, id, pot)];
+      const cooked = seen(a);
+      await settle(a, b);
+      // Refused where the other one's cooking has been written over this one: then both stand.
+      await take([a, b][undoer]!, steps[undoer]!).catch((error: unknown) => {
+        expect(error).toBeInstanceOf(UndoRefused);
+      });
+      await settle(a, b);
+      for (const on of [a, b]) expect(seen(on), `phone ${undoer} undid`).toEqual(cooked);
+    }
+  });
+
+  it.each([
+    ['from the fridge', false],
+    ['from the freezer', true],
+  ])('leaves it open and the food unused once both are undone, %s', async (_, frozen) => {
+    const { a, b, id, pot, seen } = await cooking(frozen);
+    const before = seen(a);
+    a.online = b.online = false;
+    const steps = [await mark(a, id, pot), await mark(b, id, pot)];
+    await take(a, steps[0]!);
+    await take(b, steps[1]!);
+    await settle(a, b);
+    for (const on of [a, b]) expect(seen(on)).toEqual(before);
+  });
+});

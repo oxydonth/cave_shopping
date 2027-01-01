@@ -53,7 +53,7 @@ Merge groups are separated by `;`. *Fixed* columns never change after insert. Ev
 | `batches` | `plan_id` | `recipe_id, scale, cooked_on`; `cook_date` | random |
 | `meals` | `plan_id, person_id, date, slot` | `kind, batch_id, share, without, kcal_assumed` | derived |
 | `guest_meals` | `plan_id, date, slot, batch_id` | `servings` | derived |
-| `cook_logs` | `batch_id, group` | `cooked_on, net_g, pot_id` | derived |
+| `cook_logs` | `batch_id, group` | `cooked_on, net_g, pot_id` | derived. Each cooking also writes rows of its own, `group` = `by\|op\|group`: a pot is cooked while one stands, so an Undo on one phone leaves the other's cooking |
 | `list_items` | `plan_id, source, list, part` | `ingredient_id, text, packs, needed_g, dropped`; `chain`; `checked, checked_packs`; `finished` (trip, on) | plan: from plan, list, ingredient, `part`; manual: random |
 | `stock_lots` | `ingredient_id, origin, ref, number, from_lot, got_on, pack_grams` | `place, moved_on`; `thawed_on`; `opened_on`; `use_by, use_by_for` | derived, WP-11 section 2 |
 | `stock_moves` | `lot_id, kind, ref, op, to_lot` | `grams, rough` | from `lot_id, kind, ref, op` |

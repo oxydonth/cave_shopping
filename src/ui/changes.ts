@@ -1,6 +1,6 @@
 // What a `Change` does to the store of WP5: the port runs it on whatever `Sync` it is given.
 import type { Batch, DateStr, Id, Label, Meal, WeekPlan, Write } from '../domain/types.ts';
-import { rowId, type Sync, type TableName, type Tx } from '../sync/index.ts';
+import { ownCooking, rowId, type Sync, type TableName, type Tx } from '../sync/index.ts';
 import type { SyncData } from './contract.ts';
 import type { Catalogue } from './real/afterChange.ts';
 import { toWrites } from './model/inventory.ts';
@@ -265,7 +265,13 @@ function edit(
         );
         if ('refused' in writes) throw new Error(writes.refused);
         const logs = change.logs.filter((l) => l.batchId === batchId);
-        tx.cookBatch(batchId, logs, writes);
+        // This phone's own record of the cooking, beside what both phones write alike.
+        const own = logs.map(({ group, cookedOn, netGrams, potId }): Write => {
+          const row = { batchId, group: ownCooking(change.opId, group) };
+          const patch = { ...row, cookedOn, netG: netGrams, potId };
+          return { table: 'cook_logs', id: rowId('cook_logs', row), patch };
+        });
+        tx.cookBatch(batchId, logs, [...writes, ...own]);
       }
       const skip = new Set(change.skip?.map(({ planId, meal }) => `${planId}|${meal}`));
       for (const plan of plans) {

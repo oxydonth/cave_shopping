@@ -32,7 +32,7 @@ type Ingredients = ReadonlyMap<Id, Ingredient>;
  * two phones the strictest day counts. Undo takes them back with the rest.
  */
 type Mark = 'opened' | 'frozen' | 'thawed' | 'divided';
-type Marks = Record<Mark, DateStr[]>;
+type Marks = Record<Mark, DateStr[]> & { out: boolean };
 const markRef = (mark: Mark, day: DateStr, lotId: Id) => `${mark}|${day}|${lotId}`;
 const MARK = /^(opened|frozen|thawed|divided)\|(\d{4}-\d{2}-\d{2})\|/;
 /**
@@ -68,6 +68,8 @@ export interface LotDates {
   boughtOn: DateStr;
   openedOn: DateStr | null;
   thawedOn: DateStr | null;
+  /** This lot itself was taken out of the freezer: it cannot be in there any more. */
+  out: boolean;
   /** The lot as bought, from which this one was divided: one pack, one printed date. */
   pack: Id;
 }
@@ -87,6 +89,7 @@ function datesOf(lot: Lot, root: Lot, ingredient: Ingredient, marks: Marks, type
     boughtOn: lot.gotOn,
     openedOn,
     thawedOn,
+    out: marks.out,
     pack: root.id,
   });
   // The date on the pack is one for all that was divided from it.
@@ -143,7 +146,8 @@ export function lotDates(lots: Lot[], moves: Move[], ingredients: Ingredients): 
       root = source;
       all.push(...(marked.get(from) ?? []).filter((m) => !divided || m.day <= divided));
     }
-    const marks: Marks = { opened: [], frozen: [], thawed: [], divided: [] };
+    const out = own.some((m) => m.mark === 'thawed');
+    const marks: Marks = { opened: [], frozen: [], thawed: [], divided: [], out };
     for (const { mark, day } of all) marks[mark].push(day);
     const date = earliest(...(typed.get(root.id) ?? []).map((one) => one.date));
     result.set(lot.id, datesOf(lot, root, ingredient, marks, date));
@@ -223,7 +227,10 @@ export function stockItems(
     const grams = amountOf(lot);
     const of = dates.get(lot.id);
     if (grams <= 1e-6 || !of) return [];
-    const { id, ingredientId, place } = lot;
+    const { id, ingredientId } = lot;
+    // Taken out for a cooking that stands: an Undo on the other phone puts the field back, not
+    // the food.
+    const place = lot.place === 'freezer' && of.out ? 'fridge' : lot.place;
     const item: StockItem = {
       id,
       ingredientId,
@@ -493,8 +500,11 @@ export function frozenThisWeek(
   ingredients: Ingredients,
   from: DateStr,
 ): number {
+  const out = new Set(moves.filter((m) => m.ref.startsWith('thawed|')).map((m) => m.lotId));
   const fresh = new Set(
-    lots.filter((l) => l.place === 'freezer' && (l.movedOn ?? l.gotOn) >= from).map((l) => l.id),
+    lots
+      .filter((l) => l.place === 'freezer' && !out.has(l.id) && (l.movedOn ?? l.gotOn) >= from)
+      .map((l) => l.id),
   );
   // All lots are counted: what was split off gets its grams from the one it came from.
   const food = stockItems(lots, moves, ingredients, from)
