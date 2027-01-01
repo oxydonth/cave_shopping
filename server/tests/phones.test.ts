@@ -87,7 +87,8 @@ async function appOn(
     const status = d.refuse?.(path, body);
     if (status) {
       await d.during?.(path);
-      return { status, body: {} };
+      // 503 as the service says it of one request too many.
+      return { status, body: status === 503 ? { error: 'busy' } : {} };
     }
     const lost = d.lose?.(path);
     if (lost) d.lose = null;
@@ -1178,6 +1179,62 @@ describe('signing out', () => {
     expect(a.calls.length).toBeGreaterThan(1);
     answer();
   }, 10_000);
+
+  /** A round whose first request waits for `answer`; the later ones are answered at once. */
+  async function held(a: Device) {
+    let answer: (() => void) | undefined;
+    a.during = () => new Promise<void>((done) => (answer = done));
+    a.calls.length = 0;
+    const round = a.engine.sync();
+    await vi.waitFor(() => expect(answer).toBeDefined());
+    a.during = null;
+    return { round, answer: () => answer!() };
+  }
+
+  it.each([
+    ['is lost', (a: Device) => (a.lose = () => 'request')],
+    [
+      'is one too many for the server',
+      (a: Device) =>
+        (a.refuse = () => {
+          a.refuse = null;
+          return 503;
+        }),
+    ],
+  ])('goes on waiting for the first request where the second %s', async (_, spoil) => {
+    const s = await serve();
+    const a = await device(s);
+    const first = await held(a);
+    spoil(a);
+    // The try is over, the round is not.
+    await a.engine.retry();
+    expect(a.calls.length).toBe(2);
+    expect(a.engine.state().server).toBe('syncing');
+    first.answer();
+    await first.round;
+    expect(a.engine.state().server).toBe('ok');
+  });
+
+  it('gives each try the whole time for an answer', async () => {
+    const s = await serve();
+    const limit = 2 * 1000;
+    const a = await device(s, 'person-a', { sendLimit: limit });
+    const answers: (() => void)[] = [];
+    a.during = () => new Promise<void>((done) => answers.push(done));
+    const round = a.engine.sync();
+    const wait = () => new Promise((done) => setTimeout(done, 0.6 * limit));
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    await wait();
+    void a.engine.retry();
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    await wait();
+    // Longer than the limit since the first, not since the second.
+    expect(a.engine.state().server).toBe('syncing');
+    a.during = null;
+    answers[1]!();
+    await round;
+    expect(a.engine.state().server).toBe('ok');
+  }, 20_000);
 
   it('leaves another tab signed out where the whole database was deleted', async () => {
     const s = await serve();

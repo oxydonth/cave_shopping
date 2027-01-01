@@ -467,6 +467,10 @@ export async function createEngine(options: EngineOptions) {
   const asks = new Set<() => Promise<void>>();
   const askOnceMore = () => Promise.all([...asks].map((ask) => ask()));
 
+  /** The server takes no more from one phone at once: it says nothing about the others. */
+  const busy = ({ status, body }: Answered) =>
+    status === 503 && (body as { error?: unknown } | null)?.error === 'busy';
+
   /**
    * A read that can be asked a second time beside the first. The first is not given up, so a
    * slow server is not made to start over; of the later ones only the newest stays. Whichever
@@ -481,11 +485,21 @@ export async function createEngine(options: EngineOptions) {
         (longer) =>
           new Promise<Answered>((resolve, reject) => {
             let open = 0;
+            let refused: Answered | undefined;
             const ask = (stop: AbortController) => {
               open++;
-              return timed(path, body, stop.signal).then(resolve, (error: unknown) => {
-                if (--open === 0) reject(error);
-              });
+              return timed(path, body, stop.signal).then(
+                (reply) => {
+                  if (!busy(reply)) return resolve(reply);
+                  refused = reply;
+                  if (--open === 0) resolve(refused);
+                },
+                (error: unknown) => {
+                  if (--open > 0) return;
+                  if (refused) resolve(refused);
+                  else reject(error);
+                },
+              );
             };
             more = () => {
               second?.abort();
