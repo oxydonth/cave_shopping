@@ -1,5 +1,7 @@
 // privacy: sample-data. An invented person takes lactose-free products.
 import { describe, expect, it } from 'vitest';
+import { ingredients } from '../../data/ingredients/index.ts';
+import { recipes } from '../../data/recipes/index.ts';
 import type { Batch } from '../../domain/types.ts';
 import { buildWeek } from '../../logic/build.ts';
 import { createFakePort, FAKE_TODAY } from '../fake/index.tsx';
@@ -91,6 +93,37 @@ describe('lactose-free food on the pages', () => {
       }
     }
     expect(missing).toBeGreaterThan(0);
+  });
+
+  it('does not name what everybody leaves off the plate as at home', () => {
+    const s = open();
+    const snapshot = {
+      ...s,
+      ingredients,
+      recipes: new Map([...s.recipes, ['ash-reshteh', recipes.get('ash-reshteh')!]]),
+      stock: [...ingredients.keys()].map((id) => ({
+        id: `home-${id}`,
+        ingredientId: id,
+        grams: 9000,
+        opened: false,
+        useBy: null,
+        place: 'fridge' as const,
+        level: 'exact' as const,
+      })),
+    };
+    const plan = s.plans[0]!;
+    let offered = 0;
+    for (const meal of plan.meals.filter((one) => one.personId === B && one.date > FAKE_TODAY)) {
+      const asked = { snapshot, plan, mealKey: mealKey(meal), today: FAKE_TODAY, only: B };
+      for (const one of swapCandidates({ ...asked, recipeId: 'ash-reshteh' }).candidates) {
+        const eaten = one.plan.meals.find((other) => mealKey(other) === mealKey(meal))!;
+        if (!eaten.without?.includes('kashk')) continue;
+        offered++;
+        expect(one.atHome).toContain('reshteh');
+        expect(one.atHome).not.toContain('kashk');
+      }
+    }
+    expect(offered).toBeGreaterThan(0);
   });
 
   it('fixes a week with other dishes, and with products for whoever joins a pot', () => {

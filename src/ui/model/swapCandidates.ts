@@ -14,7 +14,6 @@ import {
   mealKey,
   itemsForBatch,
   mealNutrition,
-  potOf,
   weekday,
   withSwaps,
   type Fit,
@@ -295,12 +294,9 @@ export function swapCandidates(input: SwapInput): Swaps {
     const found = offered(recipe, batches, moved, option.without);
     if (!found) return [];
     const short = new Set(option.missing.map((m) => m.ingredientId));
-    // What this pot gets, not what the recipe names.
-    const pot = potOf(
-      s.recipes,
-      found.plan.batches.find((b) => b.id === own)!,
-    )!;
-    const atHome = [...pot.items]
+    // What this pot gets and somebody eats, not what the recipe names.
+    const items = itemsForBatch(found.plan, own, s.recipes, s.ingredients);
+    const atHome = items
       .sort((a, b) => b.grams - a.grams)
       .map((i) => i.ingredientId)
       .filter((id) => !short.has(id) && s.ingredients.get(id)?.aisle !== 'oils');
