@@ -8,7 +8,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { hideBar } from '../base/index.ts';
 import { TAP_MS } from '../base/tapGuard.ts';
 import { createFakePort, FAKE_TODAY, type FakePort } from '../fake/index.tsx';
-import { addDays } from '../model/logic.ts';
+import { addDays, mealKey } from '../model/logic.ts';
+import { swapPath } from '../paths.ts';
 import { PortProvider } from '../port.ts';
 import slot from '../slot.tsx';
 
@@ -18,10 +19,10 @@ afterEach(() => {
   hideBar();
 });
 
-function show(port: FakePort, path: string) {
+function show(port: FakePort, path: string, today = FAKE_TODAY) {
   cleanup();
   render(
-    <PortProvider port={port} today={FAKE_TODAY}>
+    <PortProvider port={port} today={today}>
       <RouterProvider router={createMemoryRouter(slot.routes, { initialEntries: [path] })} />
     </PortProvider>,
   );
@@ -181,18 +182,48 @@ describe('the ordinary one taken', () => {
     const port = await sheet();
     const dialog = screen.getByRole('dialog');
     const said = text();
-    expect(said).toMatch(/Then “[^”]+” on \w+[^.]* has yoghurt with lactose in it\./);
+    expect(said).toMatch(/If you take the ordinary one:“[^”]+” on \w+[^.]* has yoghurt with lactose in it\./);
+    expect(said).not.toContain('Then');
     expect(said).toMatch(/(Not for|Leave it off the plate for) /);
-    const choices = [...dialog.querySelectorAll('button, a[href]')]
-      .map((one) => one.textContent ?? '')
-      .filter((label) => label !== 'Close' && !/^[✕×]?$/.test(label));
-    const at = (pattern: RegExp) => choices.findIndex((label) => pattern.test(label));
-    const order = [/Leave it open/, /Another dish/, /eats something else/, /Take the ordinary/].map(at);
-    expect(order).toEqual([...order].sort((a, b) => a - b));
-    expect(order[0]).toBe(0);
-    expect(order.at(-1)).toBe(choices.length - 1);
+    // Three buttons; the ways around one dish are links under what is said about it.
+    expect(
+      within(dialog)
+        .getAllByRole('button')
+        .map((one) => (one.getAttribute('aria-label') ?? one.textContent!).replace(/[\u2066-\u2069]/g, '')),
+    ).toEqual(['Leave it open and look elsewhere', 'Take the ordinary one anyway', 'Close']);
+    const links = within(dialog).getAllByRole('link');
+    expect(links.some((link) => /eats something else/.test(link.textContent!))).toBe(true);
+    for (const link of links) {
+      const dish = /instead of “([^”]+)”/.exec(link.textContent!.replace(/[\u2066-\u2069]/g, ''))?.[1];
+      const above = link.parentElement!.querySelector('p')!.textContent!.replace(/[\u2066-\u2069]/g, '');
+      expect(above).toContain(dish ? `“${dish}”` : 'Not for');
+    }
     expect(dialog.querySelector('[aria-pressed="true"], [aria-checked="true"], :checked')).toBeNull();
     expect(bought(port)).toEqual([]);
+  });
+
+  it('offers no other dish that needs what is not to be had', async () => {
+    const port = await sheet();
+    for (const link of within(screen.getByRole('dialog')).getAllByRole('link'))
+      expect(link.getAttribute('href')).toContain('soldout=yoghurt-lactose-free');
+    // A lunch for which the soup with yoghurt would otherwise be offered.
+    const plan = port.getSnapshot().plans[0]!;
+    const meal = plan.meals.find(
+      (m) =>
+        m.personId === 'person-b' &&
+        m.slot === 'lunch' &&
+        m.date > FAKE_TODAY &&
+        plan.batches.some((b) => b.id === m.batchId && b.recipeId === 'lentil-soup'),
+    )!;
+    const offered = (soldOut?: string) => {
+      show(port, swapPath({ mealKey: mealKey(meal), ...(soldOut && { soldOut }) }));
+      return [...document.querySelectorAll('ul[aria-label] li')].map((li) => li.textContent!);
+    };
+    const soup = (rows: string[]) => rows.filter((row) => row.includes('Herb and noodle soup'));
+    expect(soup(offered())).toHaveLength(1);
+    const left = offered('yoghurt-lactose-free');
+    expect(left.length).toBeGreaterThan(0);
+    expect(soup(left)).toEqual([]);
   });
 
   it('leaves everything as it was when it is left open', async () => {
@@ -245,11 +276,43 @@ describe('the ordinary one taken', () => {
       show(port, path);
       expect(text(), path).toContain('Bought with lactose for this dish: Yoghurt');
       expect(screen.getByRole('button', { name: BACK })).toBeTruthy();
+      // Before the tap: one pack is for several dishes, and all of them are named.
+      const said = text().slice(text().indexOf('This is for '));
+      for (const batch of bought(port))
+        expect(said, path).toContain(`“${port.getSnapshot().recipes.get(batch.recipeId)!.title.en}” on `);
     }
     await tap(BACK);
     await waitFor(() => expect(bought(port)).toEqual([]));
     expect(pots(port).find((b) => b.id === pot!.id)!.swaps).toEqual({ yoghurt: 'yoghurt-lactose-free' });
     expect(text()).not.toContain('Bought with lactose');
     expect(text()).not.toMatch(NOT_FOR);
+  });
+
+  it('names those dishes in "⋯" of the ordinary row as well', async () => {
+    const port = await sheet();
+    await tap(TAKE);
+    await waitFor(() => expect(bought(port).length).toBeGreaterThan(0));
+    show(port, '/list');
+    // What was taken is in the trolley.
+    await tap(/^In the trolley/);
+    await tap(/^More for .?Joghurt/);
+    const dialog = screen.getByRole('dialog').textContent!.replace(/[\u2066-\u2069]/g, '');
+    expect(dialog).toContain('This is for “');
+    expect(screen.getByRole('button', { name: BACK })).toBeTruthy();
+  });
+
+  it('is said with the question about yesterday', async () => {
+    const port = await sheet();
+    await tap(TAKE);
+    await waitFor(() => expect(bought(port).length).toBeGreaterThan(0));
+    const plan = port.getSnapshot().plans[0]!;
+    const pot = bought(port).find((batch) =>
+      plan.meals.some((m) => m.batchId === batch.id && m.personId === 'person-b' && !m.without?.length),
+    )!;
+    show(port, '/week', addDays(pot.cookDate, 1));
+    const title = port.getSnapshot().recipes.get(pot.recipeId)!.title.en;
+    const card = screen.getByRole('heading', { name: /as planned\?/ }).parentElement!;
+    expect(card.textContent!.replace(/[\u2066-\u2069]/g, '')).toMatch(NOT_FOR);
+    expect(card.textContent).toContain(title);
   });
 });

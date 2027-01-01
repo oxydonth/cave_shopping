@@ -6,7 +6,9 @@ import type { ListItem, Write } from '../../domain/types.ts';
 import { createFakePort, FAKE_TODAY, type FakePort } from '../fake/index.tsx';
 import { newId, type Snapshot } from '../port.ts';
 import { affectedMeals } from './affected.ts';
+import { mealKey, potOf } from './logic.ts';
 import { consequences, gotLactoseFree, potsWith, takeOrdinary, tookOrdinary } from './ordinary.ts';
+import { swapCandidates, type Swaps } from './swapCandidates.ts';
 
 const VERSION = 'yoghurt-lactose-free';
 const FOOD = 'yoghurt';
@@ -179,6 +181,95 @@ describe('taking the ordinary one', () => {
     expect(toBuy(port, VERSION)).toEqual([]);
     expect(toBuy(port, FOOD)).toEqual([]);
     expect(grams(rowsOf(port, VERSION))).toBe(half[0]!.grams);
+  });
+
+  it('counts the pot that is cooked today', async () => {
+    const port = await open();
+    const [id] = withVersion(port);
+    const patch = { cookDate: FAKE_TODAY };
+    await edit(port, () => ({ puts: [{ table: 'batches', id: id!, patch }] }));
+    expect(withVersion(port)).toContain(id);
+    await take(port);
+    expect(pots(port, [id!])[0]!.ordinary).toEqual([FOOD]);
+  });
+
+  it('is brought back by a week saved again as it was, as after a meal out', async () => {
+    const port = await open();
+    const ids = withVersion(port);
+    await take(port);
+    const [id] = ids;
+    const [before] = now(port).plans;
+    const save = (plan: typeof before) =>
+      port.dispatch({ opId: newId(), kind: 'savePlan', plan: plan!, chains: [] });
+    const dish = [...now(port).recipes.values()].find(
+      (r) => r.id !== pots(port, [id!])[0]!.recipeId && r.items.some((i) => i.ingredientId === FOOD),
+    )!;
+    // The pot gets another dish, or goes altogether.
+    const changes = [
+      {
+        ...before!,
+        batches: before!.batches.map(({ ordinary, ...b }) =>
+          b.id === id ? { ...b, recipeId: dish.id, swaps: {} } : { ...b, ...(ordinary && { ordinary }) },
+        ),
+      },
+      {
+        ...before!,
+        batches: before!.batches.filter((b) => b.id !== id),
+        meals: before!.meals.filter((m) => m.batchId !== id),
+        guests: before!.guests.filter((g) => g.batchId !== id),
+      },
+    ];
+    for (const changed of changes) {
+      await save(changed);
+      await save(before);
+      expect(pots(port, [id!]).map((b) => b.ordinary)).toEqual([[FOOD]]);
+    }
+    // One that was made before the tap says nothing about it, and clears nothing.
+    const older = before!.batches.map((b) => {
+      const copy = { ...b };
+      delete copy.ordinary;
+      return copy;
+    });
+    await save({ ...before!, batches: older });
+    for (const pot of pots(port, ids)) expect(pot.ordinary).toEqual([FOOD]);
+  });
+
+  it('offers other dishes for such a pot that say nothing about what was bought', async () => {
+    const port = await open();
+    await take(port);
+    const s = now(port);
+    const plan = s.plans[0]!;
+    const meal = plan.meals.find(
+      (m) => m.date > FAKE_TODAY && plan.batches.some((b) => b.id === m.batchId && b.ordinary),
+    )!;
+    const input = { snapshot: s, plan, mealKey: mealKey(meal), today: FAKE_TODAY };
+    const { candidates } = swapCandidates(input);
+    expect(candidates.length).toBeGreaterThan(0);
+    for (const found of candidates.filter((c) => !c.joins))
+      expect(found.plan.batches.find((b) => b.id === meal.batchId)!.ordinary).toBeUndefined();
+  });
+
+  it('offers no dish that needs the product that is not to be had', async () => {
+    const port = await open();
+    const s = now(port);
+    const plan = s.plans[0]!;
+    // A lentil soup at lunch: the other soup takes yoghurt.
+    const meal = plan.meals.find(
+      (m) =>
+        m.personId === B &&
+        m.slot === 'lunch' &&
+        m.date > FAKE_TODAY &&
+        plan.batches.some((b) => b.id === m.batchId && b.recipeId === 'lentil-soup'),
+    )!;
+    const input = { snapshot: s, plan, mealKey: mealKey(meal), today: FAKE_TODAY };
+    const needing = ({ candidates }: Swaps) =>
+      candidates.filter(({ plan }) => {
+        const own = plan.meals.find((m) => mealKey(m) === mealKey(meal))!.batchId;
+        const batch = plan.batches.find((b) => b.id === own)!;
+        return potOf(s.recipes, batch)!.items.some((row) => row.ingredientId === VERSION);
+      });
+    expect(needing(swapCandidates(input)).map((c) => c.recipeId)).toEqual(['ash']);
+    expect(needing(swapCandidates({ ...input, soldOut: VERSION }))).toEqual([]);
   });
 
   it('plans the version again once somebody had it after all', async () => {

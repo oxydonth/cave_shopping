@@ -12,12 +12,13 @@ import type {
   WeekPlan,
   Write,
 } from '../../domain/types.ts';
+import { formatDate } from '../../i18n/format.ts';
 // Not from the index: that would put the whole sync engine into the release.
 import { rowId } from '../../sync/ids.ts';
 import type { Snapshot } from '../port.ts';
 import { affectedMeals } from './affected.ts';
 import { currentPlans, packsOf } from './deriveList.ts';
-import { asOrdinary, eatersOf, potOf, swapsFor, toPacks } from './logic.ts';
+import { asOrdinary, diffDays, eatersOf, potOf, swapsFor, toPacks } from './logic.ts';
 
 type Pots = Pick<Snapshot, 'plans' | 'planInfo' | 'recipes'>;
 
@@ -58,6 +59,18 @@ const withOrdinary = (s: Snapshot, { batch, recipe }: Pot, food: Id): Batch => {
   return { ...batch, ordinary, swaps: asOrdinary(recipe, batch.swaps, ordinary, s.ingredients) };
 };
 
+/** The days on which somebody eats from the pot, from today; without a meal the day it is cooked. */
+export function daysOf({ plan, batch }: Pot, today: DateStr): DateStr[] {
+  const days = plan.meals
+    .filter((meal) => meal.kind === 'batch' && meal.batchId === batch.id && meal.date >= today)
+    .map((meal) => meal.date);
+  return days.length > 0 ? [...new Set(days)].sort() : [batch.cookDate];
+}
+
+/** A day within a sentence: the weekday while that says which one. */
+export const sentenceDay = (date: DateStr, today: DateStr): string =>
+  formatDate(date, diffDays(today, date) < 7 ? 'weekday' : 'day');
+
 export interface Consequence {
   pot: Pot;
   /** The days on which somebody eats from it, from today; without a meal the day it is cooked. */
@@ -96,10 +109,9 @@ export function consequences(s: Snapshot, version: Id, today: DateStr): Conseque
           : null;
       if (found && !found.has(meal.personId)) found.set(meal.personId, meal);
     }
-    const days = [...new Set(meals.map((meal) => meal.date))];
     return {
       pot,
-      days: days.length > 0 ? days : [pot.batch.cookDate],
+      days: daysOf(pot, today),
       ...(meals[0] && { meal: meals[0] }),
       notFor: [...first.values()],
       leftOff: [...off.values()],

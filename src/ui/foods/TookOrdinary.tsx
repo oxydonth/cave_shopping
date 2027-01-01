@@ -6,6 +6,7 @@ import type { Id } from '../../domain/types.ts';
 import { Button, showBar } from '../base/index.ts';
 import { newId, usePort, useSnapshot, useToday } from '../port.ts';
 import { gotLactoseFree, tookOrdinary } from '../model/ordinary.ts';
+import { GotFreeFor } from './GotFreeFor.tsx';
 import styles from './foods.module.css';
 
 export function TookOrdinary({ batchId }: { batchId?: Id | undefined }) {
@@ -35,6 +36,7 @@ export function TookOrdinary({ batchId }: { batchId?: Id | undefined }) {
   return foods.map((food) => (
     <div key={food} className={styles.ordinary}>
       <p>{t('ui.foods.boughtOrdinary', { food: name(food) })}</p>
+      <GotFreeFor food={food} />
       <Button onClick={() => void takeBack(food)}>{t('ui.foods.gotFree')}</Button>
     </div>
   ));

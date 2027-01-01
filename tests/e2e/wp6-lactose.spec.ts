@@ -32,6 +32,8 @@ for (const lang of ['en', 'de'] as const) {
 const SOLD = {
   en: {
     more: /^More for .?Laktosefreier Joghurt/,
+    ordinary: /^More for .?Joghurt/,
+    named: /^This is for /,
     only: 'Only the ordinary one there?',
     take: 'Take the ordinary one anyway',
     back: 'Got the lactose-free one after all',
@@ -39,6 +41,8 @@ const SOLD = {
   },
   de: {
     more: /^Mehr zu .?Laktosefreier Joghurt/,
+    ordinary: /^Mehr zu .?Joghurt/,
+    named: /^Das gilt für /,
     only: 'Gibt es nur das mit Laktose?',
     take: 'Trotzdem das mit Laktose nehmen',
     back: 'Doch laktosefrei bekommen',
@@ -58,11 +62,21 @@ for (const lang of ['en', 'de'] as const) {
       await expect(page.getByRole('button', { name: words.take })).toBeVisible();
       await shot(page, `soldout-choices-${lang}-${text}`);
       expect(await faults(page)).toEqual([]);
+      // The end of the sheet, where the last two choices are.
+      await page.getByRole('button', { name: words.take }).scrollIntoViewIfNeeded();
+      await shot(page, `soldout-end-${lang}-${text}`);
       await click(page.getByRole('button', { name: words.take }));
       await expect(page.getByText(words.warned).first()).toBeVisible();
       await expect(page.getByRole('checkbox', { name: /Laktosefreier Joghurt/ })).toHaveCount(0);
       await shot(page, `soldout-taken-${lang}-${text}`);
       expect(await faults(page)).toEqual([]);
+      // The way back on the ordinary row names the dishes it is for.
+      await click(page.getByRole('button', { name: words.ordinary }).first());
+      await expect(page.getByText(words.named)).toBeVisible();
+      await page.getByRole('button', { name: words.back }).scrollIntoViewIfNeeded();
+      await shot(page, `soldout-back-${lang}-${text}`);
+      expect(await faults(page)).toEqual([]);
+      await page.keyboard.press('Escape');
       // Within the same page, so that what was taken is still there.
       await page.evaluate(() => (location.hash = '#/recipe/porridge?batch=plan-1-4-breakfast'));
       await expect(page.getByRole('button', { name: words.back })).toBeVisible();

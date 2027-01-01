@@ -5,6 +5,7 @@ import { t } from '../../i18n/index.ts';
 import { formatDate } from '../../i18n/format.ts';
 import type { Id, Ingredient, ListItem, Recipe } from '../../domain/types.ts';
 import { Button, DishName, Field, NumberField, Sheet, Stepper } from '../base/index.ts';
+import { GotFreeFor } from '../foods/index.ts';
 import { packsOf } from '../model/deriveList.ts';
 import { amountOf, pieceGrams, sizeOf, sizesOf, type MealUse } from '../model/shopping.ts';
 import { neededText, partText } from './amountText.ts';
@@ -124,7 +125,12 @@ function Amount({
       {item.neededGrams !== null && <p>{neededText(ingredient, item.neededGrams, 'ui.list.weekNeeds')}</p>}
       <Meals meals={meals} recipes={recipes} />
       {onTake && <Button onClick={() => setSoldOut(true)}>{t('ui.list.onlyOrdinary')}</Button>}
-      {onGotFree && <Button onClick={onGotFree}>{t('ui.foods.gotFree')}</Button>}
+      {onGotFree && (
+        <>
+          <GotFreeFor food={ingredient.id} />
+          <Button onClick={onGotFree}>{t('ui.foods.gotFree')}</Button>
+        </>
+      )}
       <SlotPanels place="ListItemMenu" props={{ item }} />
     </Sheet>
   );

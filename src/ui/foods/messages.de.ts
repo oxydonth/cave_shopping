@@ -19,6 +19,8 @@ export default {
   'ui.foods.checkPack': '{what}: auf der Packung nachsehen, was zur Laktose steht',
   'ui.foods.boughtOrdinary': 'Für dieses Gericht mit Laktose gekauft: {food}',
   'ui.foods.gotFree': 'Doch laktosefrei bekommen',
+  'ui.foods.gotFreeFor': 'Das gilt für {dishes}.',
+  'ui.foods.dishOn': '„{dish}“ am {day}',
   'ui.foods.gotFreeDone': 'Wieder laktosefrei geplant: {food}',
   'ui.foods.affected': 'Diese Gerichte passen nicht mehr',
   'ui.foods.affectedSwap': 'Tauschen',

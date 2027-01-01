@@ -12,6 +12,7 @@ import {
   isDue,
   isKnown,
   mealKey,
+  potOf,
   itemsForBatch,
   mealNutrition,
   weekday,
@@ -31,6 +32,8 @@ export interface SwapInput {
   until?: DateStr;
   /** Opened with a dish already chosen: only this one is looked at. */
   recipeId?: Id;
+  /** A product that is not to be had: no dish whose pot would need it. */
+  soldOut?: Id;
 }
 export interface SwapCandidate {
   recipeId: Id;
@@ -139,7 +142,7 @@ export const bySwapOrder = (a: SwapCandidate, b: SwapCandidate): number =>
   a.recipeId.localeCompare(b.recipeId);
 
 export function swapCandidates(input: SwapInput): Swaps {
-  const { snapshot: s, plan, mealKey: key, today, only, until, recipeId } = input;
+  const { snapshot: s, plan, mealKey: key, today, only, until, recipeId, soldOut } = input;
   const target = swapTarget(input);
   if (!target) return { candidates: [], others: [] };
   const { batch, eating, open } = target;
@@ -246,6 +249,8 @@ export function swapCandidates(input: SwapInput): Swaps {
     // The products for whoever eats it now; a pot that may be cooked by now keeps what it holds.
     const isMade = (b: Batch) => plan.batches.includes(b) && isDue(b, today);
     const made = withSwaps(changed, s.planningPeople, s.recipes, s.ingredients, isMade);
+    const pot = made.batches.find((b) => b.id === moved[0]!.batchId)!;
+    if (potOf(s.recipes, pot)!.items.some((row) => row.ingredientId === soldOut)) return null;
     const solved = portioner.solve(made, { from: today });
     const off = solved.problems.filter(isNew);
     const hard = off.find((p) => !SOFT.includes(p.code));
