@@ -1,10 +1,11 @@
 // push and pull: the merge rule, one bad row, the status of a reply, and new columns.
 import { beforeAll, describe, expect, it } from 'vitest';
+import { MILK_CHOICE } from '../../src/domain/milk.ts';
 import { moveBack, parseStamp } from '../../src/sync/stamp.ts';
 import { create, type Db } from './db.ts';
 import { asOwner, asUser, createHousehold, heardBy, migrate, rows, signIn, type Device } from './harness.ts';
 import { rowId } from '../../src/sync/ids.ts';
-import { fromServer } from '../../src/sync/engine.ts';
+import { CLIENT, fromServer } from '../../src/sync/engine.ts';
 import { toSyncData } from '../../src/sync/map.ts';
 import type { StoredRow } from '../../src/sync/merge.ts';
 import { SAMPLE_IDS } from '../../src/sync/sample.ts';
@@ -639,4 +640,19 @@ describe('the checks fail against a broken version', () => {
     },
     30_000,
   );
+});
+
+// Milk --------------------------------------------------------------------------
+
+describe('the question about milk', () => {
+  it('is asked only once apps from before are turned away', async () => {
+    // lactose-free.md: they cook with ordinary food and keep the products that the pot was stored
+    // with. The first number of an app that may go on writing then is 2.
+    await withWorld(async ({ db }) => {
+      const [meta] = await asOwner(db, () =>
+        rows<{ min: number }>(db, 'select min_client as min from private.meta'),
+      );
+      expect(!MILK_CHOICE || (meta!.min >= 2 && CLIENT >= meta!.min)).toBe(true);
+    });
+  });
 });
