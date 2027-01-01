@@ -298,8 +298,13 @@ export function BuildSheet({
 
   // The shops are closed on the usual day: say why the trip moved.
   const usual = addDays(weekStartOf(weekStart, s.settings.shoppingWeekday), -1);
+  // Not where the usual day is over: in the middle of a week the trip is the next open day.
   const moved =
-    !plan && ready && ready.input.shoppingDay !== usual && !shopOpen(usual, s.settings.holidayRegion);
+    !plan &&
+    usual >= today &&
+    ready &&
+    ready.input.shoppingDay !== usual &&
+    !shopOpen(usual, s.settings.holidayRegion);
 
   return (
     <Sheet

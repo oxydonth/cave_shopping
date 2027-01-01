@@ -658,6 +658,26 @@ describe('while the shops are closed', () => {
     expect(sheet.getByRole('button', { name: 'Use this week' })).toBeTruthy();
   });
 
+  it('gives a past holiday as the reason for no trip', { timeout: 30_000 }, async () => {
+    // Friday, a holiday: this week's trip was due on Saturday the 26th, a holiday too, and is
+    // now the Saturday to come. "Shop on Saturday, closed on Saturday" would say nothing.
+    const { user } = on('2027-01-01');
+    await user.click(screen.getByRole('button', { name: /^(Build a week|Plan this week again)$/ }));
+    await preview();
+    const sheet = within(screen.getByRole('dialog'));
+    expect(sheet.getByText(/shops are closed today: eat out/)).toBeTruthy();
+    expect(sheet.queryByText(/Shop on /)).toBeNull();
+  });
+
+  it('says why the trip moved while the usual day is still to come', { timeout: 30_000 }, async () => {
+    const { user } = on('2026-12-26');
+    await user.click(screen.getByRole('radio', { name: 'Next week' }));
+    await user.click(screen.getByRole('button', { name: 'Build a week' }));
+    await preview();
+    const sheet = within(screen.getByRole('dialog'));
+    expect(sheet.getByText(/Shop on .*Monday.*: the shops are closed on .*Saturday/)).toBeTruthy();
+  });
+
   it('turns to next week if nothing is left of this one', { timeout: 30_000 }, async () => {
     // Christmas: the last day of the week is closed, as are the two days after it.
     const { user } = on('2026-12-26');
