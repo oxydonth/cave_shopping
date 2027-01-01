@@ -15,6 +15,7 @@ export default {
   'ui.start.phoneNo': 'Nein, zurück',
   'ui.start.waiting': 'Einen Moment',
   'ui.start.waitingText': 'Was schon da ist, wird geholt …',
+  'ui.start.waitSlow': 'Der Server zu Hause braucht lange für die Antwort. Die App wartet weiter.',
   'ui.start.waitOffline':
     'Kein Internet. Der erste Start braucht den Server zu Hause; es geht von selbst weiter.',
   'ui.start.waitUnreachable':

@@ -305,3 +305,30 @@ test('no tab leads to building a week before the questions are answered', async 
   await page.getByRole('link', { name: 'Answer now' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('how much do you eat');
 });
+
+for (const [lang, again, slow, cut] of [
+  ['en', 'Try again', /taking long to answer/, /^No internet\./],
+  ['de', 'Nochmal versuchen', /braucht lange/, /^Kein Internet\./],
+] as const) {
+  test(`a long first load is explained, ${lang}, 320 px and 200 %`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.clock.install();
+    await open(page, 'start', { scenario: 'arriving', text: 200, lang });
+    await expect(page.getByRole('button', { name: again })).toHaveCount(0);
+    await page.clock.fastForward('00:11');
+    await expect(page.getByText(slow)).toBeVisible();
+    await shot(page, `first-load-slow-${lang}`);
+    expect(await faults(page)).toEqual([]);
+    await page.getByRole('button', { name: again }).click();
+    await expect(page.getByText(slow)).toHaveCount(0);
+    // No connection is said differently, with the same button.
+    await page.evaluate(() => {
+      const { fakePort } = window as unknown as { fakePort: { set(patch: object): void } };
+      fakePort.set({ sync: { lastSync: null, server: 'offline' } });
+    });
+    await expect(page.getByText(cut)).toBeVisible();
+    await expect(page.getByRole('button', { name: again })).toBeVisible();
+    await shot(page, `first-load-offline-${lang}`);
+    expect(await faults(page)).toEqual([]);
+  });
+}

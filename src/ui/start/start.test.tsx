@@ -1,5 +1,5 @@
 // privacy: sample-data. Robin and Kim and all their numbers are invented.
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
@@ -10,6 +10,7 @@ import { RULES } from '../foods/rules.ts';
 import { LABELS } from '../model/logic.ts';
 import { PortProvider } from '../port.ts';
 import slot from '../slot.tsx';
+import { SLOW_MS } from './Joining.tsx';
 
 beforeEach(() => localStorage.clear());
 afterEach(() => {
@@ -319,6 +320,37 @@ describe('the second phone', () => {
     expect(text()).toContain('No internet.');
     act(() => port.set({ sync: { server: 'ok', lastSync: `${FAKE_TODAY}T12:00:00Z` } }));
     await onPage('I am…');
+  });
+
+  it('says after a while that no answer has come, offers to try again, and goes on by itself', async () => {
+    vi.useFakeTimers();
+    try {
+      const port = createFakePort('secondPhone');
+      const retry = vi.spyOn(port, 'retry');
+      port.set({ sync: { lastSync: null, server: 'syncing' } });
+      show(port);
+      await act(() => vi.advanceTimersByTimeAsync(SLOW_MS - 500));
+      expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      screen.getByText(/taking long to answer/);
+      expect(text()).not.toMatch(/No internet|not reachable/);
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      expect(retry).toHaveBeenCalledOnce();
+      // The time starts over.
+      expect(screen.queryByText(/taking long to answer/)).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(SLOW_MS));
+      screen.getByRole('button', { name: 'Try again' });
+      // No connection at all is said differently, with the same way on.
+      act(() => port.set({ sync: { server: 'offline' } }));
+      expect(text()).toContain('No internet.');
+      screen.getByRole('button', { name: 'Try again' });
+      act(() => port.set({ sync: { server: 'ok', lastSync: `${FAKE_TODAY}T12:00:00Z` } }));
+      await act(() => vi.advanceTimersByTimeAsync(100));
+      expect(title()).toBe('I am…');
+      expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it.each(['/week', '/week/swap', '/list', '/settings', '/status', '/cook/x', '/start/ready', '/start'])(

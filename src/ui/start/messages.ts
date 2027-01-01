@@ -12,6 +12,7 @@ export default {
   'ui.start.phoneNo': 'No, go back',
   'ui.start.waiting': 'One moment',
   'ui.start.waitingText': 'Fetching what is already there …',
+  'ui.start.waitSlow': 'The home server is taking long to answer. The app keeps waiting for it.',
   'ui.start.waitOffline': 'No internet. The first start needs the home server; it goes on by itself.',
   'ui.start.waitUnreachable':
     'The home server is not reachable. Check that the private network app is on. It goes on by itself.',

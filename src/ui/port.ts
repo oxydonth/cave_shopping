@@ -103,6 +103,8 @@ export interface AppPort {
   build(input: WeekInput, signal: AbortSignal): Promise<BuildResult>;
   /** Tables that changed on the other phone or the server. */
   onSynced(cb: (tables: ReadonlySet<string>) => void): () => void;
+  /** Asks the server again now, also instead of a request that has had no answer. */
+  retry(): void;
   signIn(name: string, password: string, confirm?: true): Promise<SignInReply>;
   claimPerson(id: Id): Promise<boolean>;
   changePassword(current: string, next: string): Promise<Reply>;

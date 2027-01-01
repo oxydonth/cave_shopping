@@ -192,6 +192,7 @@ export function createRealPort(sync: Sync, options: PortOptions = {}): Port {
       await follow(false);
     },
     build: (input, signal) => build(input, signal),
+    retry: () => sync.retry(),
     signIn: (name, password, confirm) => sync.signIn(name, password, confirm),
     claimPerson: (id) => sync.claimPerson(id),
     changePassword: (current, next) => sync.changePassword(current, next),

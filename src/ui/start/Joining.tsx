@@ -12,8 +12,30 @@ import styles from '../settings/settings.module.css';
 import { StateCard, statesOf, useHeldSync } from '../status/index.ts';
 import { clearStart, markDone } from './progress.ts';
 
+/** After this long without all of it, the wait is explained. */
+export const SLOW_MS = 10_000;
+
 /** Nothing is asked before everything has arrived, or this phone would ask again what the other answered. */
 export function Waiting() {
+  const port = usePort();
+  const [slow, setSlow] = useState(false);
+  /** Counted up by "Try again": the time starts over. */
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    const late = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => clearTimeout(late);
+  }, [tries]);
+  const again = (
+    <Button
+      onClick={() => {
+        setSlow(false);
+        setTries(tries + 1);
+        port.retry();
+      }}
+    >
+      {t('ui.common.again')}
+    </Button>
+  );
   const sync = useHeldSync();
   const { server } = sync;
   const cut = server === 'offline' || server === 'unreachable';
@@ -31,10 +53,14 @@ export function Waiting() {
       {stop ? (
         <StateCard id={stop} />
       ) : cut ? (
-        <StateView text={t(server === 'offline' ? 'ui.start.waitOffline' : 'ui.start.waitUnreachable')} />
+        <StateView
+          text={t(server === 'offline' ? 'ui.start.waitOffline' : 'ui.start.waitUnreachable')}
+          action={again}
+        />
       ) : (
         <>
-          <p role="status">{t('ui.start.waitingText')}</p>
+          <p role="status">{t(slow ? 'ui.start.waitSlow' : 'ui.start.waitingText')}</p>
+          {slow && again}
           <StateView loading />
         </>
       )}

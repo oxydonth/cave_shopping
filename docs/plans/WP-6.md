@@ -22,7 +22,7 @@ Goal: a full week can be planned, shopped and cooked on a small phone with one h
 
 ## 2. Screens
 ### First start and settings
-- **First start.** Sign in with name and password (accounts exist already; needs the home server; small language switch; replies in section 4) → wait for the first full sync → people → "I am…" (`claimPerson`; a person already taken is refused) → **allergies and rules for both people** → foods → pots → shopping day and holiday region, on one page → freezer space → "What is at home?" → build the first week. Each step saves only the fields it changed.
+- **First start.** Sign in with name and password (accounts exist already; needs the home server; small language switch; replies in section 4) → wait for the first full sync (after 10 seconds a sentence says that the server is slow and offers "Try again"; it goes on by itself) → people → "I am…" (`claimPerson`; a person already taken is refused) → **allergies and rules for both people** → foods → pots → shopping day and holiday region, on one page → freezer space → "What is at home?" → build the first week. Each step saves only the fields it changed.
 - For each person either a rule or "None" must be tapped; until both are answered (`rulesAnswered`), Build is off and says why. Targets start empty and are required. Foods, pots and "What is at home?" can be skipped; the last opens WP11's first entry, which leads back here. The region is asked "so that shopping never falls on a holiday"; "none" is an answer. Freezer space is **None, Small, Normal** (`freezerGrams` 0, 1500, 3000), Small chosen beforehand.
 - **Second phone.** Every step already answered is skipped, so usually only "I am…" is left. If nothing has arrived yet, the screen asks "Is another phone being set up? Wait until it says Synced."
 - **Settings, per person:** name, target, protein minimum, meal shares, allergies and rules, foods, hidden dishes, usual breakfast, lunch and snack (dish and servings), language (`setLang` and profile), "Keep free for extras" (`bufferKcal`) with the amount planned meals will aim at. An unusually low target shows a calm notice.
@@ -214,6 +214,7 @@ interface AppPort {                                                   // built o
   build(input: WeekInput, signal: AbortSignal): Promise<ReturnType<typeof buildWeek>>;
   signIn; claimPerson; changePassword; signOut; setShare; keepWeightHere; onSynced;               // as in WP5; setShare and
   exportAll; exportOwn; deleteAll; settleWipe; lookupBarcode;                                     // keepWeightHere for WP13's panel
+  retry;                                                                                          // first start, no answer
 }
 interface Snapshot extends SyncData {                                 // every stored table: WP-5, section 4. Calculated here:
   planningPeople: PlanningPerson[]; recipes: ReadonlyMap<Id, Recipe>; ingredients: ReadonlyMap<Id, Ingredient>;   // joined catalogue
