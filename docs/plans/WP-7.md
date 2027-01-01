@@ -66,7 +66,7 @@ Kaufland branch test with two branches in different regions, neither the househo
 ### Files
 | Path | Content |
 |---|---|
-| `server/offers/main.ts` | The program, argument `kaufland` or `aldi-nord`. Settings, due check, fetch, read, check, write. The only file with clock and database; only `fetch.ts` uses the network |
+| `server/offers/main.ts`, `job.ts` | The program, argument `kaufland`, `aldi-nord` or `penny`. `main.ts` connects as `caveshop_offers` (`DB_PASSWORD_FILE`, default `/run/secrets/db_offers`) and handles crashes; `runOfferJob(chain, { query, log, now?, fetch?, sleep? })` is the run: settings, due check, fetch, read, check, write. Only `fetch.ts` uses the network |
 | `server/offers/fetch.ts`, `robots.ts` | `fetchPage(url, opts): Promise<{ text } \| { reason }>` with all limits below; `visitShop(chain, opts)`, the requests of one run in order, `null` without a request for Kaufland without a branch code; `mayFetch(robotsText, path): boolean`. WP8's private evaluation uses both |
 | `server/offers/kaufland.ts`, `aldi.ts` | `readKaufland(html, branchList \| null, today): ReadResult`, `readAldi(html, week: 'current' \| 'next', today): ReadResult` |
 | `server/offers/penny.ts` | `readPenny(html, today): ReadResult` |
@@ -272,6 +272,8 @@ Entries go through WP5's outbox, so this works offline. Target: 15 offers in 4 m
 ### What step 3 must guarantee
 - **One try per chain and day,** recorded atomically before the first request (`begin_offer_run`), also across restarts and two starts at once.
 - **A refusal on any request,** not only the first (the branch list and the preview too, and a ban in `robots.txt`), switches the chain off.
+- A ban in `robots.txt` stores no reading time, so the run after "Turn on again" reads it anew.
+- Only stored pages carry `counts.food`, the history of the health check. Offers that start more than 60 days from today are not handed in.
 - **The UUID namespace** in `offer.ts` is agreed with WP5 before the first real run: changing it later duplicates offers.
 
 ## 3. Build steps
