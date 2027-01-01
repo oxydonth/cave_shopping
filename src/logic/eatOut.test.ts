@@ -1,5 +1,5 @@
 // privacy: sample-data
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ingredients } from '../data/ingredients/index.ts';
 import { recipes } from '../data/recipes/index.ts';
 import { rng } from '../domain/random.ts';
@@ -16,6 +16,32 @@ import { allocate } from './stock.ts';
 import { couple, dayAt, runningWeek, type Running } from './test/outings.ts';
 import { weekInput } from './test/inputs.ts';
 import { isSmall, runs } from './test/random-week.ts';
+
+interface Work {
+  solves: number;
+  kitchens: number;
+  allocations: number;
+}
+const NO_WORK: Work = { solves: 0, kitchens: 0, allocations: 0 };
+const work = vi.hoisted((): Work => ({ solves: 0, kitchens: 0, allocations: 0 }));
+vi.mock('./portions.ts', async (original) => {
+  const real = await original<typeof import('./portions.ts')>();
+  const createPortioner: typeof real.createPortioner = (...args) => {
+    const portioner = real.createPortioner(...args);
+    return { ...portioner, solve: (...given) => (work.solves++, portioner.solve(...given)) };
+  };
+  return { ...real, createPortioner };
+});
+vi.mock('./week/kitchen.ts', async (original) => {
+  const real = await original<typeof import('./week/kitchen.ts')>();
+  const openKitchen: typeof real.openKitchen = (...args) => (work.kitchens++, real.openKitchen(...args));
+  return { ...real, openKitchen };
+});
+vi.mock('./stock.ts', async (original) => {
+  const real = await original<typeof import('./stock.ts')>();
+  const allocate: typeof real.allocate = (...args) => (work.allocations++, real.allocate(...args));
+  return { ...real, allocate };
+});
 
 const A = 'person-a';
 const B = 'person-b';
@@ -56,7 +82,7 @@ interface Case extends Running {
   as: 'eatenOut' | 'skipped';
   kcal: Record<string, number>;
   options: EatOutOption[];
-  ms: number;
+  work: Work;
 }
 /** Any meal out: tonight or later, before or after shopping, one or both, one meal or the whole day. */
 function anyCase(seed: number): Case {
@@ -86,9 +112,9 @@ function anyCase(seed: number): Case {
     { guests },
     (batch) => hasCooked && batch.cookDate === today,
   );
-  const start = performance.now();
+  Object.assign(work, NO_WORK);
   const { options } = eatOut(running.plan, who, dayAt(n), slots, as, kcal, running.ctx);
-  return { ...running, seed, n, who, slots, as, kcal, options, ms: performance.now() - start };
+  return { ...running, seed, n, who, slots, as, kcal, options, work: { ...work } };
 }
 
 /** A week whose dinner of the fourth day is eaten again later. */
@@ -319,9 +345,23 @@ describe('any meal out', () => {
     }
   });
 
+  // Counted instead of timed, so that a busy computer changes nothing: what takes the time is
+  // portioning a week, looking at every dish again, and sharing out the stock.
   it.skipIf(isSmall)('is quick', () => {
-    const times = cases.map(({ ms }) => ms).sort((a, b) => a - b);
-    expect(times[Math.floor(times.length * 0.95)]).toBeLessThan(120);
+    const most = (key: keyof Work) => {
+      const all = cases.map((one) => one.work[key]).sort((a, b) => a - b);
+      return { usual: all[Math.floor(all.length * 0.95)]!, ever: all.at(-1)! };
+    };
+    const limits = {
+      solves: { usual: 12, ever: 20 },
+      kitchens: { usual: 10, ever: 15 },
+      allocations: { usual: 21, ever: 30 },
+    };
+    for (const key of ['solves', 'kitchens', 'allocations'] as const) {
+      expect(most(key).usual, key).toBeGreaterThan(0);
+      expect(most(key).usual, key).toBeLessThanOrEqual(limits[key].usual);
+      expect(most(key).ever, key).toBeLessThanOrEqual(limits[key].ever);
+    }
   });
 });
 
