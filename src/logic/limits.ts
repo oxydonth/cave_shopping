@@ -105,6 +105,9 @@ export const BOUNDS = {
 export const ROUNDING = 1e-5;
 /** A share of a pot this small is none, and shares over a whole pot by less are the whole pot. */
 export const SHARE_TOLERANCE = 1e-6;
+/** Who gets less than this part of what was planned from a cooked pot gets clearly less, and is told.
+ *  Our own estimate: a fifth less shows on the plate, and no rounding comes near it. */
+export const CLEARLY_LESS = 0.8;
 
 /** Calories the planned meals of a day aim at; all tolerances and slot shares refer to it. */
 export function plannedKcal(person: Pick<Person, 'dailyKcal' | 'bufferKcal'>): number {

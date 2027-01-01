@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { WeekPlan } from '../domain/types.ts';
+import { buildWeek } from '../logic/build.ts';
+import { randomInput } from '../logic/test/households.ts';
+import { runs } from '../logic/test/random-week.ts';
 import { guestShare } from '../logic/nutrition.ts';
 import { cookingOf, withCooking } from './cooking.ts';
 
@@ -78,6 +81,9 @@ describe('the record of a cooking', () => {
       cookDate: '2027-01-04',
       cooked: true,
       marked: Object.keys(cooking.meals),
+      // Planned for three servings each: the pot that was cooked does not hold that.
+      short: ['person-0|2027-01-04|dinner', 'person-1|2027-01-04|dinner', '2027-01-04|dinner'],
+      invited: { '2027-01-04|dinner': 3 },
     });
     expect(shares(later)).toEqual([0.3, 0.4]);
     expect(later.meals[0]).not.toHaveProperty('without');
@@ -112,6 +118,73 @@ describe('the record of a cooking', () => {
     const guests = shown(plan([0.3, 0.4], 4), cooking);
     expect(guests.guests[0]!.servings).toBeCloseTo(1.2, 9);
     expect(handedOut(guests)).toBeCloseTo(1, 9);
+  });
+
+  it('names who gets clearly less than was planned, guests and household alike', () => {
+    const cooking = recorded(plan([0.3, 0.4]));
+    const short = (rows: WeekPlan) => shown(rows, cooking).batches[0]!.short;
+    // 0.3 of the pot are left for six guests: 1.2 of 6 servings.
+    expect(short(plan([0.3, 0.4], 6))).toEqual(['2027-01-04|dinner']);
+    expect(shown(plan([0.3, 0.4], 6), cooking).batches[0]!.invited).toEqual({ '2027-01-04|dinner': 6 });
+    // Somebody new who was to get 1.6 servings and gets 1.2 has a quarter less.
+    expect(short(plan([0.3, 0.4, 0.4]))).toEqual(['person-2|2027-01-04|dinner']);
+    // A sixth less is not worth a word, and neither is a pot that holds all.
+    expect(short(plan([0.3, 0.4, 0.36]))).toBeUndefined();
+    expect(short(plan([0.3, 0.4], 1))).toBeUndefined();
+    // Nor what a solver's sum misses by.
+    expect(short(plan([0.3, 0.4, 0.2000001, 0.1]))).toBeUndefined();
+  });
+
+  it('says nothing where what nobody takes of the pot makes up for it', () => {
+    const cooking = recorded(plan([0.2, 0.2, 0.6]));
+    // The third eats out after all, and another phone planned their part for the others.
+    expect(shown(plan([0.5, 0.5]), cooking).batches[0]).not.toHaveProperty('short');
+    // Planned for more than the pot holds: half of it is missing, and a quarter each is too much.
+    expect(shown(plan([0.8, 0.8]), cooking).batches[0]!.short).toEqual([
+      'person-0|2027-01-04|dinner',
+      'person-1|2027-01-04|dinner',
+    ]);
+  });
+
+  it('says it too where the cooking itself had to cut', () => {
+    // Six servings for guests and two for the household of a pot for four.
+    expect(shown(plan([0.5], 6)).batches[0]!.short).toEqual([
+      'person-0|2027-01-04|dinner',
+      '2027-01-04|dinner',
+    ]);
+  });
+
+  it('lets guests be fewer after the cooking, which leaves their part to others', () => {
+    // Six were planned for a pot for four: the record has four servings for them.
+    const cooking = recorded(plan([], 6));
+    const five = shown(plan([], 5), cooking);
+    expect(five.guests[0]!.servings).toBe(4);
+    expect(five.batches[0]!.invited).toEqual({ '2027-01-04|dinner': 5 });
+    // Four of five is a fifth less, and no less than that.
+    expect(five.batches[0]).not.toHaveProperty('short');
+    const two = shown(plan([0.5], 2), cooking);
+    expect(two.guests[0]!.servings).toBe(2);
+    expect(two.meals[0]!.share).toBe(0.5);
+    expect(two.batches[0]).not.toHaveProperty('invited');
+  });
+
+  it('says nothing of a short pot for rounding, over random weeks with guests', () => {
+    let pots = 0;
+    for (let seed = 1; seed <= runs(20); seed++) {
+      const built = buildWeek(randomInput(seed));
+      if (!('plan' in built)) continue;
+      // Shares as a store with four places would give them back, and a sum that misses by that.
+      const meals = built.plan.meals.map((m) =>
+        m.share === undefined ? m : { ...m, share: Math.round(m.share * 1e4) / 1e4 },
+      );
+      for (const { id } of built.plan.batches) {
+        const cooked = withCooking({ ...built.plan, meals }, id, cookingOf(built.plan, id)!);
+        const pot = cooked.batches.find((b) => b.id === id)!;
+        expect(pot, `seed ${seed}`).not.toHaveProperty('short');
+        pots++;
+      }
+    }
+    expect(pots).toBeGreaterThan(50);
   });
 
   it('gives what somebody no longer eats to who comes new', () => {

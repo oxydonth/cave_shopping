@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import type { WeekPlan } from '../../domain/types.ts';
 import { SlotPanels } from '../../app/SlotPanels.tsx';
+import { rowId } from '../../sync/ids.ts';
 import { formatDate, formatKcal, formatWeight } from '../../i18n/format.ts';
 import { t } from '../../i18n/index.ts';
 import { LinkButton, Sheet, Stepper } from '../base/index.ts';
@@ -29,7 +30,11 @@ function setGuests(port: AppPort, plan: WeekPlan, row: DayRow, today: string, se
   const next = { ...plan, guests: servings ? [...others, { date, slot, batchId, servings }] : others };
   const s = port.getSnapshot();
   const solved = createPortioner(s.planningPeople, s.recipes, s.ingredients).solve(next, { from: today });
-  return savePlan(port, solved.plan);
+  // Saving a week writes what differs from what is shown, and a cooked pot that is short shows less
+  // than was entered: the number is written itself.
+  const at = { planId: plan.id, date, slot, batchId };
+  const entered = { table: 'guest_meals' as const, id: rowId('guest_meals', at), patch: { ...at, servings } };
+  return savePlan(port, solved.plan, undefined, servings ? [entered] : undefined);
 }
 
 export function MealSheet({ mealKey: key, onClose }: { mealKey: string | null; onClose: () => void }) {
@@ -40,6 +45,8 @@ export function MealSheet({ mealKey: key, onClose }: { mealKey: string | null; o
   // Tapped and not stored yet: every tap counts, however slow the store is.
   const [wanted, setWanted] = useState<{ key: string; servings: number } | null>(null);
   const queue = useRef({ last: Promise.resolve(), open: 0 });
+  // The row whose guests were changed: its stepper stays, also once a short pot is enough for them.
+  const [changing, setChanging] = useState<string | null>(null);
   const date = key?.split('|')[1] ?? '';
   const plan = key ? planAt(s, date) : undefined;
   const row = plan && dayRows(s, plan, date).find((r) => r.people.some((p) => mealKey(p.meal) === key));
@@ -48,12 +55,15 @@ export function MealSheet({ mealKey: key, onClose }: { mealKey: string | null; o
   const { recipe, batch } = row;
   const past = date < today;
   const open = !past && !row.cooked;
+  // Also on a cooked pot that is too small for the guests: "fewer guests" has to be possible.
+  const guestsOpen = open || (!past && ((row.short === true && row.guests > 0) || changing === row.key));
   const slot = inSentence(t(`ui.week.${row.slot}`));
   // "How was it?" stays here for three days.
   const extras = recipe && row.cooked && date <= today && date >= addDays(today, -3);
   const guests = wanted?.key === row.key ? wanted.servings : row.guests;
   const addGuests = (servings: number) => {
     setWanted({ key: row.key, servings });
+    setChanging(row.key);
     const writes = queue.current;
     writes.open++;
     // One after the other, each on the plan the one before has stored.
@@ -110,7 +120,7 @@ export function MealSheet({ mealKey: key, onClose }: { mealKey: string | null; o
           {open && <LinkButton to={swapPath({ mealKey: row.key })}>{t('ui.week.swap')}</LinkButton>}
         </div>
       )}
-      {open && recipe && (
+      {guestsOpen && recipe && (
         <div className={styles.narrow}>
           <Stepper label={t('ui.week.guests')} value={guests} max={12} onChange={addGuests} />
         </div>

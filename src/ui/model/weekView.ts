@@ -46,7 +46,10 @@ export interface DayRow {
   all: boolean;
   leftovers: boolean;
   cooked: boolean;
+  /** As entered, also where a cooked pot has less for them. */
   guests: number;
+  /** Somebody here, of the household or a guest, gets clearly less of the cooked pot than planned. */
+  short?: true;
   /** This phone does not know the dish, or one of its foods: nothing of it can be calculated. */
   unknown?: { name?: Recipe };
   /** No dish was left for this meal: nothing is planned, and it is not marked as out. */
@@ -117,7 +120,13 @@ export function dayRows(s: Snapshot, plan: WeekPlan, date: DateStr): DayRow[] {
         ...(grams !== undefined && { grams }),
       });
       row.all = row.people.length === household.length;
+      if (batch?.short?.includes(mealKey(meal))) row.short = true;
     }
+  }
+  for (const row of rows.values()) {
+    const sitting = `${date}|${row.slot}`;
+    row.guests = row.batch?.invited?.[sitting] ?? row.guests;
+    if (row.batch?.short?.includes(sitting)) row.short = true;
   }
   return [...rows.values()];
 }

@@ -116,6 +116,9 @@ export default {
   'ui.week.shopsClosedOn': 'Am {days} sind die Läden zu: Esst auswärts oder kocht aus dem, was da ist.',
   'ui.week.shopsClosedRest': 'Die Läden bleiben bis zum Ende der Woche zu. Plant lieber die nächste Woche.',
   'ui.week.guestsNothing': 'Für die Gäste am {day} ist nichts eingeplant.',
+  'ui.week.potShort': 'Der gekochte Topf reicht für dieses Essen nicht. Koch etwas dazu.',
+  'ui.week.potShortGuests':
+    'Der gekochte Topf reicht für dieses Essen nicht. Koch etwas dazu oder lade weniger Gäste ein.',
   'ui.week.buildFailed': 'Die Woche konnte nicht geplant werden. Bitte versuch es noch einmal.',
   'ui.week.eatOutThen': 'Dann auswärts essen',
   'ui.week.useAndSwap': 'Plan nehmen und Gericht wählen',

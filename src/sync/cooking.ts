@@ -1,7 +1,7 @@
 // The record of one cooking of a pot: all that belongs to it (WP-6.md, "Pots marked as cooked").
 // It is written once, on the cooking's own rows, and the pot is shown from it.
 import type { Batch, DateStr, GuestMeal, Id, Meal, Swaps, WeekPlan } from '../domain/types.ts';
-import { SERVINGS_AT_SCALE_1, SHARE_TOLERANCE } from '../logic/limits.ts';
+import { CLEARLY_LESS, SERVINGS_AT_SCALE_1, SHARE_TOLERANCE } from '../logic/limits.ts';
 import { guestShare, mealKey } from '../logic/nutrition.ts';
 
 export interface Cooking {
@@ -70,13 +70,37 @@ export function withCooking(plan: WeekPlan, batchId: Id, cooking: Cooking): Week
   const { meals, guests } = eatersOf(plan, batchId);
   const holds = cooking.scale * SERVINGS_AT_SCALE_1; // in servings
   const known = (meal: Meal) => mealKey(meal) in cooking.meals;
+  // Guests who are fewer than at the cooking take only what is still theirs.
+  const recorded = (g: GuestMeal) => {
+    const then = cooking.guests[sittingOf(g)];
+    return then === undefined ? undefined : Math.min(then, g.servings);
+  };
   const taken =
-    sum(meals.map((m) => cooking.meals[mealKey(m)] ?? 0)) +
-    sum(guests.map((g) => cooking.guests[sittingOf(g)] ?? 0)) / holds;
+    sum(meals.map((m) => cooking.meals[mealKey(m)] ?? 0)) + sum(guests.map((g) => recorded(g) ?? 0)) / holds;
   const asked =
     sum(meals.map((m) => (known(m) ? 0 : (m.share ?? 0)))) +
     sum(guests.map((g) => (sittingOf(g) in cooking.guests ? 0 : g.servings))) / holds;
   const ofNew = fit(asked, Math.max(0, 1 - taken));
+  const mealShare = (meal: Meal) => (known(meal) ? cooking.meals[mealKey(meal)]! : (meal.share ?? 0) * ofNew);
+  const guestServings = (g: GuestMeal) => recorded(g) ?? g.servings * ofNew;
+  // What the rows ask is what was planned; both counted in servings, each of its own size of pot.
+  const rowHolds = plan.batches.find((b) => b.id === batchId)!.scale * SERVINGS_AT_SCALE_1;
+  const eaters = [
+    ...meals.map((m) => [mealKey(m), (m.share ?? 0) * rowHolds, mealShare(m) * holds] as const),
+    ...guests.map((g) => [sittingOf(g), g.servings, guestServings(g)] as const),
+  ];
+  // What nobody takes, such as the part of somebody who eats out after all, can make up for it.
+  const spare = Math.max(0, holds - sum(eaters.map(([, , given]) => given)));
+  const missing = sum(eaters.map(([, planned, given]) => Math.max(0, planned - given)));
+  const filled = missing > 0 ? Math.min(1, spare / missing) : 0;
+  const short = eaters.flatMap(([key, planned, given]) =>
+    given + Math.max(0, planned - given) * filled < planned * CLEARLY_LESS ? [key] : [],
+  );
+  const invited = Object.fromEntries(
+    guests.flatMap((g) =>
+      g.servings - guestServings(g) > SHARE_TOLERANCE ? [[sittingOf(g), g.servings]] : [],
+    ),
+  );
   return {
     ...plan,
     batches: plan.batches.map((batch) => {
@@ -87,21 +111,23 @@ export function withCooking(plan: WeekPlan, batchId: Id, cooking: Cooking): Week
       delete cooked.swaps;
       delete cooked.swapsFor;
       delete cooked.ordinary;
+      delete cooked.short;
+      delete cooked.invited;
+      if (short.length > 0) cooked.short = short;
+      if (Object.keys(invited).length > 0) cooked.invited = invited;
       const products = { ...(swaps && { swaps }), ...(swapsFor && { swapsFor }) };
       return { ...cooked, ...products, ...(ordinary && { ordinary }) };
     }),
     meals: plan.meals.map((meal) => {
       if (meal.kind !== 'batch' || meal.batchId !== batchId) return meal;
-      if (!known(meal)) return { ...meal, share: (meal.share ?? 0) * ofNew };
-      const recorded: Meal = { ...meal, share: cooking.meals[mealKey(meal)]! };
-      delete recorded.without;
+      if (!known(meal)) return { ...meal, share: mealShare(meal) };
+      const then: Meal = { ...meal, share: mealShare(meal) };
+      delete then.without;
       const without = cooking.without[mealKey(meal)];
-      return without ? { ...recorded, without } : recorded;
+      return without ? { ...then, without } : then;
     }),
     guests: plan.guests.map((guest) =>
-      guest.batchId === batchId
-        ? { ...guest, servings: cooking.guests[sittingOf(guest)] ?? guest.servings * ofNew }
-        : guest,
+      guest.batchId === batchId ? { ...guest, servings: guestServings(guest) } : guest,
     ),
   };
 }

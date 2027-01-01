@@ -115,6 +115,9 @@ export default {
   'ui.week.shopsClosedOn': 'The shops are closed on {days}: eat out, or cook from what is at home.',
   'ui.week.shopsClosedRest': 'The shops stay closed until this week is over. Plan next week instead.',
   'ui.week.guestsNothing': 'Nothing is planned for the guests on {day}.',
+  'ui.week.potShort': 'The cooked pot does not hold enough for this meal. Cook something in addition.',
+  'ui.week.potShortGuests':
+    'The cooked pot does not hold enough for this meal. Cook something in addition, or have fewer guests.',
   'ui.week.buildFailed': 'The week could not be built. Please try again.',
   'ui.week.eatOutThen': 'Eat out then',
   'ui.week.useAndSwap': 'Use the week and choose a dish',

@@ -7,8 +7,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { hideBar } from '../base/index.ts';
 import { installTapGuard, TAP_MS } from '../base/tapGuard.ts';
 import { createFakePort, FAKE_TODAY, type FakePort, type Scenario } from '../fake/index.tsx';
+import { mealKey } from '../model/logic.ts';
 import { planAt } from '../model/plans.ts';
-import { PortProvider } from '../port.ts';
+import { rowId } from '../../sync/ids.ts';
+import { newId, PortProvider } from '../port.ts';
 import { routes } from './routes.tsx';
 
 afterEach(() => {
@@ -115,6 +117,63 @@ describe('the week', () => {
     expect(sheet.queryByRole('button', { name: 'Undo' })).toBeNull();
     await user.click(sheet.getByRole('button', { name: /Less: .*Guests/ }));
     expect(thisWeek(port).guests.map((g) => g.servings)).toEqual([1]);
+  });
+
+  it('says at the meal that a cooked pot is too small for the guests, who can then be fewer', async () => {
+    const port = createFakePort('week');
+    const { date, slot, batchId } = thisWeek(port).meals.find((m) => mealKey(m) === DINNER_KEY)!;
+    const at = { planId: thisWeek(port).id, date, slot, batchId: batchId! };
+    // A pot of two servings, of which the two eat one: one is left for guests.
+    const halves = ['person-a', 'person-b'].map((personId) => {
+      const meal = { planId: at.planId, personId, date, slot };
+      return { table: 'meals' as const, id: rowId('meals', meal), patch: { ...meal, share: 0.25 } };
+    });
+    const pot = { table: 'batches' as const, id: batchId!, patch: { scale: 1 } };
+    await port.remote({ opId: newId(), kind: 'rows', puts: [pot, ...halves] });
+    // Today's dinner is cooked, and then the other phone, which has not seen that, invites six.
+    await port.remote({
+      opId: newId(),
+      kind: 'cookBatch',
+      batches: [{ batchId: batchId!, uses: [] }],
+      logs: [{ batchId: batchId!, group: null, cookedOn: FAKE_TODAY, netGrams: null, potId: null }],
+    });
+    await port.remote({
+      opId: newId(),
+      kind: 'rows',
+      puts: [{ table: 'guest_meals', id: rowId('guest_meals', at), patch: { ...at, servings: 6 } }],
+    });
+    const sentence = /cooked pot does not hold enough for this meal/;
+    // The day after, there is nothing left to do about it.
+    const later = open('week', '/week', port, '2027-01-07').user;
+    await later.click(screen.getByRole('button', { name: /Earlier days/ }));
+    await later.click(section(FAKE_TODAY).querySelector('button')!);
+    expect(dinner().textContent).toContain('6 guests');
+    expect(dinner().textContent).not.toMatch(sentence);
+    cleanup();
+    const { user } = open('week', '/week', port);
+    expect(dinner().textContent).toMatch(sentence);
+    expect(dinner().textContent).toContain('6 guests');
+    // Said once: at this meal, and at no other of the day.
+    expect(section(FAKE_TODAY).textContent!.split('cooked pot does not hold')).toHaveLength(2);
+
+    await user.click(dinner());
+    const sheet = within(screen.getByRole('dialog'));
+    const fewer = () => sheet.getByRole('button', { name: /Less: .*Guests/ });
+    const entered = () => planAt(port.getSnapshot(), FAKE_TODAY)!.guests.find((g) => g.date === date);
+    await user.click(fewer());
+    await act(async () => {});
+    await waitFor(() => expect(dinner().textContent).toContain('5 guests'));
+    // What was entered is stored each time, also where it is just what the pot shows.
+    for (let guests = 4; guests >= 1; guests--) {
+      await user.click(fewer());
+      await act(async () => {});
+    }
+    await waitFor(() => expect(dinner().textContent).toContain('1 guest'));
+    expect(dinner().textContent).not.toMatch(sentence);
+    // The stepper stays, now that the pot is enough for them.
+    await user.click(fewer());
+    await waitFor(() => expect(entered()).toBeUndefined());
+    expect(dinner().textContent).not.toMatch(/guest/);
   });
 
   it('keeps a dish for every day, warns and stops', async () => {

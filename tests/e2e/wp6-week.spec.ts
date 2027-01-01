@@ -4,8 +4,11 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import type { Locator, Page } from '@playwright/test';
+import { rowId } from '../../src/sync/ids.ts';
+import type { FakePort } from '../../src/ui/fake/port.ts';
 import { TAP_MS } from '../../src/ui/base/tapGuard.ts';
 import { expect, test } from './fixtures.ts';
+import { shot } from './looks.ts';
 
 const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core'), 'utf8');
 
@@ -99,6 +102,65 @@ for (const phone of PHONES) {
       await tap(page.getByRole('button', { name: 'Build', exact: true }));
       await expect(page.getByRole('button', { name: 'Use this week' })).toBeVisible();
       await check(page, `${name}-6-preview`);
+    });
+  }
+}
+
+/** Today's dinner is cooked, and then the other phone, which has not seen that, invites six. */
+async function tooManyGuests(page: Page) {
+  const ids = await page.evaluate(async () => {
+    const port = (window as unknown as { fakePort: FakePort }).fakePort;
+    const plan = planAt(port.getSnapshot());
+    const meal = plan.meals.find(
+      (m) => m.personId === 'person-a' && m.date === '2027-01-06' && m.slot === 'dinner',
+    )!;
+    const batchId = meal.batchId!;
+    await port.remote({
+      opId: 'far-1',
+      kind: 'cookBatch',
+      batches: [{ batchId, uses: [] }],
+      logs: [{ batchId, group: null, cookedOn: meal.date, netGrams: null, potId: null }],
+    });
+    return { planId: plan.id, date: meal.date, slot: meal.slot, batchId };
+
+    function planAt(s: ReturnType<FakePort['getSnapshot']>) {
+      return s.plans.find((p) => p.meals.some((m) => m.date === '2027-01-06'))!;
+    }
+  });
+  const put = {
+    table: 'guest_meals' as const,
+    id: rowId('guest_meals', ids),
+    patch: { ...ids, servings: 6 },
+  };
+  await page.evaluate(async (row) => {
+    const port = (window as unknown as { fakePort: FakePort }).fakePort;
+    await port.remote({ opId: 'far-2', kind: 'rows', puts: [row] });
+  }, put);
+}
+
+const SHORT = {
+  en: /cooked pot does not hold enough for this meal/,
+  de: /Der gekochte Topf reicht für dieses Essen nicht/,
+};
+
+for (const phone of [...PHONES, { name: '320-large-text', width: 320, height: 568, text: 200 }]) {
+  for (const lang of ['en', 'de'] as const) {
+    test(`a cooked pot that is too small says so at the meal, ${phone.name}, ${lang}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.setViewportSize(phone);
+      await page.addInitScript((code) => localStorage.setItem('cave_shopping:lang', code), lang);
+      // Not on the week page while the other phone writes: there it would wait behind "Show".
+      await open(page, { text: phone.text, route: 'more' });
+      await tooManyGuests(page);
+      await page.evaluate(() => (location.hash = '#/week'));
+      const row = today(page).getByRole('button', { name: SHORT[lang] });
+      await row.scrollIntoViewIfNeeded();
+      await check(page, `short-${phone.name}-${lang}-1-week`);
+      // The whole page too: at 200% the sentence is taller than what is left of a small phone.
+      await shot(page, `short-${phone.name}-${lang}-1-week`);
+      await tap(row);
+      await expect(page.getByRole('dialog').getByRole('button', { name: /^(Less|Weniger): / })).toBeVisible();
+      await check(page, `short-${phone.name}-${lang}-2-meal`);
     });
   }
 }

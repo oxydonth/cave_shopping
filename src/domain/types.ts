@@ -108,6 +108,10 @@ export interface Batch {
   ordinary?: Id[];
   // The meals (`mealKey`) whose share the record of the cooking gives. It is kept like `scale`
   marked?: readonly string[];
+  // Of a marked pot: who gets clearly less of it than was planned, by `mealKey`, guests by `date|slot`
+  short?: readonly string[];
+  // Of a marked pot: the guests as entered, by `date|slot`, where `guests` shows less of it for them
+  invited?: Readonly<Record<string, number>>;
 } // recipeId, cooked and swaps merge together, cooked wins
 /** Foods, by the recipe's ids, whose version would be new in a pot due today or earlier: "Which did you use?" */
 export interface Ask {
