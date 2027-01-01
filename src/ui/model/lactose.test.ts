@@ -1,9 +1,11 @@
 // privacy: sample-data. An invented person takes lactose-free products.
 import { describe, expect, it } from 'vitest';
 import type { Batch } from '../../domain/types.ts';
+import { buildWeek } from '../../logic/build.ts';
 import { createFakePort, FAKE_TODAY } from '../fake/index.tsx';
 import { portioned } from '../real/afterChange.ts';
 import { affectedMeals } from './affected.ts';
+import { fixInput, fixWeek, gapsOf } from './fixWeek.ts';
 import { deriveSwaps, mealKey, notFor, validateWeek } from './logic.ts';
 import { swapCandidates } from './swapCandidates.ts';
 
@@ -55,6 +57,75 @@ describe('lactose-free food on the pages', () => {
       }
     }
     expect(versions).toBeGreaterThan(0);
+  });
+
+  it('says what is at home by the product that the pot gets', () => {
+    const s = open();
+    const plan = s.plans[0]!;
+    const ordinary = new Set([...s.ingredients.values()].flatMap((food) => food.versionOf ?? []));
+    const stock = [...s.ingredients.values()]
+      .filter((food) => !food.versionOf)
+      .map(({ id }) => ({
+        id: `home-${id}`,
+        ingredientId: id,
+        grams: 9000,
+        opened: false,
+        useBy: null,
+        place: 'fridge' as const,
+        level: 'exact' as const,
+      }));
+    let missing = 0;
+    for (const meal of plan.meals.filter((one) => one.personId === B && one.date > FAKE_TODAY)) {
+      const snapshot = { ...s, stock };
+      const { candidates } = swapCandidates({ snapshot, plan, mealKey: mealKey(meal), today: FAKE_TODAY });
+      for (const { plan: next, recipeId, joins, atHome } of candidates) {
+        if (joins) continue;
+        const { batchId } = next.meals.find((one) => mealKey(one) === mealKey(meal))!;
+        const swaps = next.batches.find((one) => one.id === batchId)!.swaps ?? {};
+        const replaced = Object.keys(swaps).filter((id) => ordinary.has(id));
+        expect(
+          atHome.filter((id) => replaced.includes(id)),
+          recipeId,
+        ).toEqual([]);
+        missing += replaced.length;
+      }
+    }
+    expect(missing).toBeGreaterThan(0);
+  });
+
+  it('fixes a week with other dishes, and with products for whoever joins a pot', () => {
+    const s = open();
+    const given = s.plans[0]!;
+    // The dinner that A eats alone so far; B has lost theirs.
+    let filled = 0;
+    for (const loose of [false, true])
+      for (const lost of given.meals.filter((one) => one.personId === B && one.date >= FAKE_TODAY)) {
+        const plan = deriveSwaps(
+          { ...given, meals: given.meals.filter((one) => one !== lost) },
+          s.people,
+          s.recipes,
+          s.ingredients,
+          FAKE_TODAY,
+        ).plan;
+        const input = fixInput(s, plan, FAKE_TODAY, loose);
+        const result = buildWeek(input);
+        const built = 'plan' in result ? result.plan : result.closest;
+        const { plan: next, left } = fixWeek(s, plan, FAKE_TODAY, input, built);
+        const open = new Set(left.flatMap((gap) => gap.people.map((id) => `${id}|${gap.date}|${gap.slot}`)));
+        for (const meal of next.meals) {
+          if (meal.personId !== B || meal.date < FAKE_TODAY || open.has(mealKey(meal))) continue;
+          const batch = next.batches.find((one) => one.id === meal.batchId);
+          if (batch) expect(lactoseIn(s, batch), `${mealKey(lost)} ${mealKey(meal)}`).toEqual([]);
+          if (mealKey(meal) === mealKey(lost) && Object.keys(batch?.swaps ?? {}).length) filled++;
+        }
+        for (const batch of given.batches.filter((one) => one.cooked || one.cookDate <= FAKE_TODAY)) {
+          const after = next.batches.find((one) => one.id === batch.id);
+          if (after) expect(after.swaps).toEqual(batch.swaps);
+        }
+        // Nothing left to do for a second tap.
+        expect(left.length === 0 ? gapsOf(s, next, FAKE_TODAY) : []).toEqual([]);
+      }
+    expect(filled).toBeGreaterThan(0);
   });
 
   it('keeps the products when amounts are worked out again', () => {

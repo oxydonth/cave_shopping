@@ -3,7 +3,7 @@
 import type { DateStr, Id, Meal, WeekPlan } from '../../domain/types.ts';
 import { formatDate, formatWeight } from '../../i18n/format.ts';
 import { t, tn } from '../../i18n/index.ts';
-import { addDays, needs, nutrition, type EatOutContext, type EatOutOption } from '../model/logic.ts';
+import { addDays, needs, nutrition, potOf, type EatOutContext, type EatOutOption } from '../model/logic.ts';
 import { dishTitle } from '../model/names.ts';
 import type { Snapshot } from '../port.ts';
 import { problemText } from '../week/index.ts';
@@ -41,7 +41,9 @@ function happened(s: Snapshot, { before, request }: Done, option: EatOutOption):
       const recipe = s.recipes.get(batch.recipeId);
       const share = lost.reduce((sum, m) => sum + (m.batchId === batch.id ? (m.share ?? 0) : 0), 0);
       if (!recipe || !share) return [];
-      return [{ batch, recipe, kcal: share * nutrition(recipe, batch.scale, s.ingredients).kcal }];
+      return [
+        { batch, recipe, kcal: share * nutrition(potOf(s.recipes, batch)!, batch.scale, s.ingredients).kcal },
+      ];
     })
     .sort((a, b) => b.kcal - a.kcal);
   if (!main) return t(as === 'eatenOut' ? 'ui.eatingOut.noted' : 'ui.eatingOut.skipped');

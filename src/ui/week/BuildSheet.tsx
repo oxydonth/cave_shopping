@@ -8,7 +8,7 @@ import { formatDate, formatKcal } from '../../i18n/format.ts';
 import { t } from '../../i18n/index.ts';
 import { Button, Card, LinkButton, Sheet, StateView } from '../base/index.ts';
 import { withChoices } from '../model/buildChoices.ts';
-import { addDays, isByPlanner, mealKey, shopOpen, weekStartOf } from '../model/logic.ts';
+import { addDays, isByPlanner, mealKey, potOf, shopOpen, weekStartOf } from '../model/logic.ts';
 import { batchById, dayRows, dayTotals, members, weekDates } from '../model/weekView.ts';
 import { planAt } from '../model/plans.ts';
 import { preparePlanner } from '../planner/client.ts';
@@ -80,10 +80,11 @@ interface Step {
 /** The meal a problem of the preview is about. */
 function mealOf(plan: WeekPlan, { date, slot, recipeId, personId, ingredientId }: Problem, s: Snapshot) {
   return plan.meals.find((m) => {
-    const recipe = s.recipes.get(batchById(plan, m.batchId)?.recipeId ?? '');
+    const batch = batchById(plan, m.batchId);
+    const pot = batch && potOf(s.recipes, batch);
     if (m.date !== date || (slot && m.slot !== slot) || (personId && m.personId !== personId)) return false;
-    if (recipeId) return recipe?.id === recipeId;
-    return !ingredientId || !!recipe?.items.some((i) => i.ingredientId === ingredientId);
+    if (recipeId) return pot?.id === recipeId;
+    return !ingredientId || !!pot?.items.some((i) => i.ingredientId === ingredientId);
   });
 }
 

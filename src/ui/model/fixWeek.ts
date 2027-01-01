@@ -7,7 +7,7 @@ import { UNASSIGNED_MAX } from '../../logic/limits.ts';
 import { guestShare } from '../../logic/nutrition.ts';
 import { skippedBefore, weekInput } from '../week/weekInput.ts';
 import { affectedMeals } from './affected.ts';
-import { diffDays, isKnown, mealKey, SLOTS } from './logic.ts';
+import { diffDays, isDue, isKnown, mealKey, SLOTS, withSwaps } from './logic.ts';
 import { batchById, weekDates } from './weekView.ts';
 
 /** One meal of a day that needs a dish, with all who go without one. */
@@ -27,10 +27,11 @@ type Data = Pick<Snapshot, 'plans' | 'planInfo' | 'people' | 'recipes' | 'ingred
 const at = ({ date, slot }: { date: DateStr; slot: Slot }) => `${date}|${slot}`;
 
 /** The days do not go together: eaten before it is cooked, or when it is too old. */
-function wrongDay(s: Data, { cookDate, cooked, recipeId }: Batch, date: DateStr): boolean {
+function wrongDay(s: Data, batch: Batch, date: DateStr): boolean {
+  const { cookDate, cooked, recipeId } = batch;
   const days = diffDays(cookDate, date);
   if (days < 0) return !cooked;
-  return isKnown(s, recipeId) && days > s.recipes.get(recipeId)!.leftovers.days;
+  return isKnown(s, batch) && days > s.recipes.get(recipeId)!.leftovers.days;
 }
 
 /** The meals from today on without a dish that can be eaten. An unknown dish is one: it is said elsewhere. */
@@ -114,7 +115,8 @@ const seedOf = (text: string): number =>
 
 /** What stays: every meal with a dish that fits, meals out, all that is past, and their pots. */
 function staying(s: Data, given: WeekPlan, today: DateStr) {
-  const plan = sorted(given);
+  // Pots still to come get the products their eaters need; the others keep what they may hold by now.
+  const plan = withSwaps(sorted(given), s.people, s.recipes, s.ingredients, (b) => isDue(b, today));
   const affected = mustNotEat(s, plan, today);
   const free = mealsWithout(s, plan, today);
   for (const { meal, because } of affected) if (because.length > 0) free.set(mealKey(meal), meal);
@@ -172,10 +174,14 @@ export function fixInput(s: Snapshot, given: WeekPlan, today: DateStr, loose = f
     delete amountOpen.share;
     return amountOpen;
   });
+  // A pot with ordinary milk products that may be on the stove already, and that nobody else eats from.
+  const replaced = s.people.some((p) => p.lactoseFree)
+    ? plan.batches.filter((b) => !pots.has(b.id) && isDue(b, today)).map((b) => b.id)
+    : [];
   const input = weekInput(s, today, plan.weekStart, {
     plan,
     // Another seed for another gap, so that a new pot does not get the id of an earlier one.
-    seed: seedOf([...free.keys()].sort().join()),
+    seed: seedOf([...free.keys(), ...replaced].sort().join()),
     keep: {
       batches: batches.map((b) => (open.has(b.id) ? { ...b, scale: 0 } : b)),
       meals: [...known, ...skippedBefore(today, plan.weekStart, s.planningPeople, known)],
@@ -227,7 +233,10 @@ export function fixWeek(
     const filled = built.meals.filter((m) => free.has(mealKey(m)) && !skip.has(mealKey(m)));
     const used = new Set(filled.map((m) => m.batchId));
     const fresh = built.batches.filter((b) => !ids.has(b.id) && used.has(b.id));
-    return { ...plan, batches: [...pots, ...fresh], meals: [...stay, ...filled], guests: [] };
+    const week = { ...plan, batches: [...pots, ...fresh], meals: [...stay, ...filled], guests: [] };
+    // Somebody may have joined a pot that stays, or left it.
+    const isMade = (b: Batch) => ids.has(b.id) && isDue(b, today);
+    return withSwaps(week, s.people, s.recipes, s.ingredients, isMade);
   };
   // What the planner gave up on is no answer.
   const gaps = gapsOf(s, fill(new Set()), today);
