@@ -21,9 +21,13 @@ interface Work {
   solves: number;
   kitchens: number;
   allocations: number;
+  /** Of a whole week, also those within solving. */
+  checks: number;
+  /** Foods and recipes looked up: grows with every loop over a week, wherever it is. */
+  lookups: number;
 }
-const NO_WORK: Work = { solves: 0, kitchens: 0, allocations: 0 };
-const work = vi.hoisted((): Work => ({ solves: 0, kitchens: 0, allocations: 0 }));
+const NO_WORK: Work = { solves: 0, kitchens: 0, allocations: 0, checks: 0, lookups: 0 };
+const work = vi.hoisted((): Work => ({ solves: 0, kitchens: 0, allocations: 0, checks: 0, lookups: 0 }));
 vi.mock('./portions.ts', async (original) => {
   const real = await original<typeof import('./portions.ts')>();
   const createPortioner: typeof real.createPortioner = (...args) => {
@@ -37,6 +41,25 @@ vi.mock('./week/kitchen.ts', async (original) => {
   const openKitchen: typeof real.openKitchen = (...args) => (work.kitchens++, real.openKitchen(...args));
   return { ...real, openKitchen };
 });
+vi.mock('./validate.ts', async (original) => {
+  const real = await original<typeof import('./validate.ts')>();
+  const counted =
+    <A extends unknown[], R>(check: (...args: A) => R) =>
+    (...args: A): R => (work.checks++, check(...args));
+  return {
+    ...real,
+    validateWeek: counted(real.validateWeek),
+    checkWeek: counted(real.checkWeek),
+    checkFreshness: counted(real.checkFreshness),
+  };
+});
+class CountedMap<V> extends Map<Id, V> {
+  override get(id: Id): V | undefined {
+    work.lookups++;
+    return super.get(id);
+  }
+}
+const counted = { recipes: new CountedMap(recipes), ingredients: new CountedMap(ingredients) };
 vi.mock('./stock.ts', async (original) => {
   const real = await original<typeof import('./stock.ts')>();
   const allocate: typeof real.allocate = (...args) => (work.allocations++, real.allocate(...args));
@@ -113,7 +136,7 @@ function anyCase(seed: number): Case {
     (batch) => hasCooked && batch.cookDate === today,
   );
   Object.assign(work, NO_WORK);
-  const { options } = eatOut(running.plan, who, dayAt(n), slots, as, kcal, running.ctx);
+  const { options } = eatOut(running.plan, who, dayAt(n), slots, as, kcal, { ...running.ctx, ...counted });
   return { ...running, seed, n, who, slots, as, kcal, options, work: { ...work } };
 }
 
@@ -356,8 +379,10 @@ describe('any meal out', () => {
       solves: { usual: 12, ever: 20 },
       kitchens: { usual: 10, ever: 15 },
       allocations: { usual: 21, ever: 30 },
+      checks: { usual: 30, ever: 42 },
+      lookups: { usual: 210_000, ever: 290_000 },
     };
-    for (const key of ['solves', 'kitchens', 'allocations'] as const) {
+    for (const key of Object.keys(limits) as (keyof Work)[]) {
       expect(most(key).usual, key).toBeGreaterThan(0);
       expect(most(key).usual, key).toBeLessThanOrEqual(limits[key].usual);
       expect(most(key).ever, key).toBeLessThanOrEqual(limits[key].ever);
