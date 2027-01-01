@@ -130,7 +130,6 @@ const rows: Sampled = {
         meals: { 'somebody|2027-01-04|dinner': 0.5 },
         without: {},
         guests: { '2027-01-04|dinner': 2 },
-        skipped: [],
       },
     },
   },

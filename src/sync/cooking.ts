@@ -19,8 +19,6 @@ export interface Cooking {
   without: Record<string, Id[]>;
   /** Number of guests by `date|slot`. */
   guests: Record<string, number>;
-  /** Meals (`planId|mealKey`) that the same step said were not eaten. */
-  skipped: string[];
 }
 
 const sittingOf = ({ date, slot }: Pick<GuestMeal, 'date' | 'slot'>) => `${date}|${slot}`;
@@ -35,7 +33,7 @@ const eatersOf = (plan: WeekPlan, batchId: Id) => ({
 });
 
 /** The pot as the plan shows it, handing out no more than it holds: guests first. */
-export function cookingOf(plan: WeekPlan, batchId: Id, skipped: string[] = []): Cooking | null {
+export function cookingOf(plan: WeekPlan, batchId: Id): Cooking | null {
   const batch = plan.batches.find((b) => b.id === batchId);
   if (!batch || !(batch.scale > 0)) return null;
   const { meals, guests } = eatersOf(plan, batchId);
@@ -52,11 +50,10 @@ export function cookingOf(plan: WeekPlan, batchId: Id, skipped: string[] = []): 
     meals: Object.fromEntries(meals.map((m) => [mealKey(m), (m.share ?? 0) * ofUs])),
     without: Object.fromEntries(meals.flatMap((m) => (m.without?.length ? [[mealKey(m), m.without]] : []))),
     guests: Object.fromEntries(guests.map((g) => [sittingOf(g), g.servings * ofGuests])),
-    skipped,
   };
 }
 
-/** A meal that a cooking said was not eaten. */
+/** A meal whose pot somebody said was not cooked. */
 export function asSkipped(meal: Meal): Meal {
   const skipped: Meal = { ...meal, kind: 'skipped' };
   delete skipped.batchId;

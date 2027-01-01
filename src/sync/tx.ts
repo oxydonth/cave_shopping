@@ -43,6 +43,8 @@ export interface Tx {
   cookBatch(batchId: Id, logs: CookLog[], writes: Write[]): void;
   /** Takes back every cooking of the pot that this phone sees, whoever made it. */
   uncook(batchId: Id): void;
+  /** Takes back what was said of meals as not eaten because this pot was not cooked. */
+  forgetNotCooked(batchId: Id): void;
   undoMoves(writes: Write[]): void;
 }
 
@@ -302,7 +304,7 @@ export function runEdit(store: RowReader, clock: Clock, fn: (tx: Tx) => void): C
     saveWeek(plan, chains) {
       const old = current('week_plans', plan.id);
       // What is saved back as it is shown stays as it was entered: a cooked pot is shown from its
-      // record, with no more handed out than it holds.
+      // record, with no more handed out than it holds, and meals of a pot "not quite" as skipped.
       const shown = potsView(all).plans.find((p) => p.id === plan.id);
       const were = new Map((shown?.meals ?? []).map((meal) => [mealKey(meal), meal]));
       write('week_plans', plan.id, { weekStart: plan.weekStart, shoppingDay: plan.shoppingDay, chains });
@@ -380,6 +382,11 @@ export function runEdit(store: RowReader, clock: Clock, fn: (tx: Tx) => void): C
         if (row.kind === 'use' && row.ref === batchId) remove('stock_moves', row.id);
       }
       if (must('batches', batchId).cookedOn) write('batches', batchId, { cookedOn: null });
+    },
+    forgetNotCooked(batchId) {
+      for (const row of all('cook_logs')) {
+        if (row.batchId === batchId && String(row.group).startsWith('no|')) remove('cook_logs', row.id);
+      }
     },
     undoMoves: apply,
   };

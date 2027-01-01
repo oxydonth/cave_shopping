@@ -5,7 +5,7 @@
 create function private.is_cooking(p jsonb) returns boolean
 language sql immutable strict set search_path = pg_catalog, pg_temp as $$
   select case when jsonb_typeof(p) = 'object' then coalesce(
-    p - array['recipe', 'date', 'scale', 'swaps', 'swapsFor', 'ordinary', 'meals', 'without', 'guests', 'skipped'] = '{}'
+    p - array['recipe', 'date', 'scale', 'swaps', 'swapsFor', 'ordinary', 'meals', 'without', 'guests'] = '{}'
       -- The foods of which the ordinary product was taken for the pot (`batches.ordinary`).
       and jsonb_typeof(p -> 'ordinary') in ('null', 'array')
       and jsonb_typeof(p -> 'recipe') = 'string' and p ->> 'recipe' <> ''
@@ -14,7 +14,7 @@ language sql immutable strict set search_path = pg_catalog, pg_temp as $$
       and (jsonb_typeof(p -> 'swaps') = 'null' or private.is_swaps(p -> 'swaps'))
       and (jsonb_typeof(p -> 'swapsFor') = 'null' or p ->> 'swapsFor' ~ '^[1-9][0-9]{0,2}:[0-9a-f]{1,64}$')
       and jsonb_typeof(p -> 'meals') = 'object' and jsonb_typeof(p -> 'without') = 'object'
-      and jsonb_typeof(p -> 'guests') = 'object' and jsonb_typeof(p -> 'skipped') = 'array'
+      and jsonb_typeof(p -> 'guests') = 'object'
       and not exists (
         select 1 from (select * from jsonb_each(p -> 'meals') union all select * from jsonb_each(p -> 'guests')) e
         where case when jsonb_typeof(e.value) = 'number' then (e.value #>> '{}')::numeric < 0 else true end

@@ -32,7 +32,7 @@ describe('the record of a cooking', () => {
     const products = { swaps: { mince: 'tofu' }, swapsFor: '1:ab', ordinary: ['yoghurt'] };
     one.batches[0] = { ...one.batches[0]!, ...products };
     one.meals[1] = { ...one.meals[1]!, without: ['feta'] } as never;
-    expect(cookingOf(one, 'pot', ['person-2|2027-01-03|dinner'])).toEqual({
+    expect(cookingOf(one, 'pot')).toEqual({
       recipe: 'dish',
       date: '2027-01-04',
       scale: 2,
@@ -42,7 +42,6 @@ describe('the record of a cooking', () => {
       meals: { 'person-0|2027-01-04|dinner': 0.3, 'person-1|2027-01-04|dinner': 0.4 },
       without: { 'person-1|2027-01-04|dinner': ['feta'] },
       guests: { '2027-01-04|dinner': 1 },
-      skipped: ['person-2|2027-01-03|dinner'],
     });
   });
 

@@ -219,6 +219,12 @@ function settings(tables: StoredTables): Settings {
  */
 export const ownCooking = (opId: Id, group: string | null): string => `by|${opId}|${group ?? ''}`;
 const OWN_COOKING = /^by\|([^|]*)\|/;
+/**
+ * "Not quite": a row of its own for each meal of which somebody said that its pot was not cooked.
+ * The meal stays as it is stored, and counts as skipped only while no cooking of the pot stands.
+ */
+export const notCooked = (opId: Id, meal: string): string => `no|${opId}|${meal}`;
+const NOT_COOKED = /^no\|[^|]*\|/;
 
 interface CookRecord {
   op: Id;
@@ -273,7 +279,9 @@ function recordsOf(tables: StoredTables): Map<Id, Records> {
  */
 function cookLogs(tables: StoredTables): CookLog[] {
   const records = recordsOf(tables);
-  const shared = live(tables, 'cook_logs').filter((l) => !OWN_COOKING.test(l.group ?? ''));
+  const shared = live(tables, 'cook_logs').filter(
+    (l) => !OWN_COOKING.test(l.group ?? '') && !NOT_COOKED.test(l.group ?? ''),
+  );
   const found = shared.filter((l) => !records.has(l.batchId));
   for (const [batchId, { standing, since }] of records) {
     if (!standing) continue;
@@ -302,7 +310,18 @@ function plans(tables: StoredTables): WeekPlan[] {
   const meals = live(tables, 'meals');
   const guests = live(tables, 'guest_meals');
   const records = recordsOf(tables);
-  const skipped = new Set([...records.values()].flatMap((of) => of.standing?.cooking?.skipped ?? []));
+  // `cookedOn` alone says it of a pot that an older app cooked.
+  const cooked = new Set(
+    batches.filter((b) => (records.has(b.id) ? records.get(b.id)!.standing : b.cookedOn)).map((b) => b.id),
+  );
+  const said = new Set(
+    live(tables, 'cook_logs')
+      .filter((l) => NOT_COOKED.test(l.group ?? ''))
+      .map((l) => `${l.batchId}|${l.group!.replace(NOT_COOKED, '')}`),
+  );
+  // What was said of a pot holds only while it is not cooked: "cooked" wins, in either order.
+  const left = (meal: Meal) =>
+    meal.kind === 'batch' && !cooked.has(meal.batchId!) && said.has(`${meal.batchId}|${mealKey(meal)}`);
   return live(tables, 'week_plans')
     .map((plan) => ({
       id: plan.id,
@@ -315,8 +334,7 @@ function plans(tables: StoredTables): WeekPlan[] {
           recipeId: b.recipeId,
           scale: b.scale,
           cookDate: b.cookDate,
-          // `cookedOn` alone says it of a pot that an older app cooked.
-          ...((records.has(b.id) ? records.get(b.id)!.standing : b.cookedOn) ? { cooked: true } : {}),
+          ...(cooked.has(b.id) ? { cooked: true } : {}),
           ...(b.swaps && Object.keys(b.swaps).length > 0 ? { swaps: b.swaps } : {}),
           ...(b.swapsFor ? { swapsFor: b.swapsFor } : {}),
         })),
@@ -339,7 +357,6 @@ function plans(tables: StoredTables): WeekPlan[] {
         .map((g) => ({ date: g.date, slot: g.slot, batchId: g.batchId, servings: g.servings })),
     }))
     .map((plan) => {
-      const left = (m: Meal) => skipped.has(`${plan.id}|${mealKey(m)}`);
       const meals = plan.meals.map((m) => (left(m) ? asSkipped(m) : m));
       return plan.batches.reduce<WeekPlan>(
         (shown, { id }) => {
@@ -540,7 +557,10 @@ export const SYNC_FIELDS: { [K in keyof SyncData]: Field<K> } = {
     build: (tables) =>
       live(tables, 'pots').map((p) => ({ id: p.id, name: p.name ?? '', emptyGrams: p.emptyG ?? 0 })),
   },
-  plans: { from: ['week_plans', 'batches', 'meals', 'guest_meals', 'cook_logs'], build: plans },
+  plans: {
+    from: ['week_plans', 'batches', 'meals', 'guest_meals', 'cook_logs'],
+    build: plans,
+  },
   planInfo: { from: ['week_plans'], build: planInfo },
   cookLogs: { from: ['cook_logs'], build: cookLogs },
   list: {

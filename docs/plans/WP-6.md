@@ -37,7 +37,7 @@ Goal: a full week can be planned, shopped and cooked on a small phone with one h
 - **Meal sheet** (tap a row): it is about that dish: Recipe, Swap, Guests, Eat out, Skip, Mark as cooked. In a slot with two dishes, Swap and Guests change only the one tapped.
 - **Main button**, first match: no plan → "Build a week"; today is the shopping day and rows are open → "Go shopping"; today's uncooked dish with the longest `minutes.total` → "Cook …"; today has a portion of a cooked dish → "Show portions"; otherwise no button. Quick breakfasts are marked in their meal sheet.
 - **Cooked dish:** its rows also show grams ("A 480 g"), today and on later days; tapping "Show portions" opens the saved plates.
-- **"Yesterday as planned?"** A card at the top while past dishes are unmarked. **Yes** marks them all, breakfasts and snacks included, with their planned dates, and takes their food with one `cookUses(plan, batchIds, …)` (WP-11), in one undoable step; no rating is asked. After several days it says "Since Tuesday as planned?", still one tap. **Not quite** lists the dishes, all ticked; an unticked one turns its past meals into skipped ones. Otherwise past days are locked. Dishes marked while cooking are not asked about again.
+- **"Yesterday as planned?"** A card at the top while past dishes are unmarked. **Yes** marks them all, breakfasts and snacks included, with their planned dates, and takes their food with one `cookUses(plan, batchIds, …)` (WP-11), in one undoable step; no rating is asked. After several days it says "Since Tuesday as planned?", still one tap. **Not quite** lists the dishes, all ticked; an unticked one turns its past meals into skipped ones, unless the other phone says it was cooked ("Pots marked as cooked"). Otherwise past days are locked. Dishes marked while cooking are not asked about again.
 - **Starting in the middle of a week,** at first start or after a new shopping weekday: past days go into `keep` as skipped, without a question, and `shoppingDay` is the next open day, today included. If plans of two weeks overlap, the one with the higher `planInfo.chosenAt` wins from its first day, or from the day it was chosen if that is later: the snapshot leaves these days out of the older plan, so screens, list and stock never count them twice. Nothing is rewritten.
 
 ### Build, swap, guests
@@ -155,13 +155,19 @@ After each change a bar offers Undo for 8 seconds, longer while focused; ticking
 
 **Must hold,** on two phones in any order of offline days: a pot never hands out more than it holds; what was shown when it was cooked never changes by itself; both phones say the same after a sync; shown amounts, kcal, stock and weights follow from one record; whoever sees a pot cooked can take that back; reading writes nothing.
 
-**One mechanism: records of cooking.** Each cooking writes its own rows in `cook_logs` (`group` = `by|op|group`), one record per `op`, complete: weights, and in `cooking` (same merge group as `cooked_on`) the dish, day, scale, swaps and their fingerprint, the ordinary products taken for it (`batches.ordinary`), the share and left-off food of each meal, guests, and the meals left out in that step. Nobody else writes these rows.
+**One mechanism: records of cooking.** Each cooking writes its own rows in `cook_logs` (`group` = `by|op|group`), one record per `op`, complete: weights, and in `cooking` (same merge group as `cooked_on`) the dish, day, scale, swaps and their fingerprint, the ordinary products taken for it (`batches.ordinary`), the share and left-off food of each meal, and guests. Nobody else writes these rows.
 - **Standing record:** a weighed one before an unweighed one, then the one written last. The pot is shown from it, and of the stock uses of all cookings only its `op`'s count.
-- The meal row says who eats, the record how much: a meal that left the pot takes nothing. A meal or guest the record does not know gets what is left, at most what its row asks; with nothing, `sharesWrong`.
+- The meal row says who eats, the record how much: a meal that left the pot takes nothing. A meal or guest the record does not know gets what is left, at most what its row asks; with nothing, `sharesWrong`. Shares are compared with one tolerance, `SHARE_TOLERANCE`.
 - Marking caps at the pot: guests first, the household what is left.
 - The planner takes recorded meals as given, also on the marking day.
+- **Shown is not entered.** Saving a week writes only what differs from what the week shows, so the capped amounts of a cooked pot never take the place of what was entered.
 - **Weighed later** (WeighScreen): the pot's shared rows. They count before the record's weight while a record older than them stands.
 - **Undo** takes the step's own record, uses and changes back and is never refused: what somebody changed since stays. **"Not cooked after all"** on the recipe page takes back every cooking this phone sees, whoever made it. A cooking it has not seen still stands.
+
+**"Yes" and "Not quite".** Eaten is what a person said last about their own meal, and an answer about a pot says nothing about it.
+- "Not quite" leaves the meal rows as they are and writes, for each past meal of the pot, a row of its own (`group` = `no|op|meal`). Such a meal counts as skipped only while the pot is not cooked.
+- So **"cooked" wins in either order**, offline or not: "Yes" before or after the other phone's "Not quite", the meals are eaten. What a person said about their own meal (eaten out, skipped) stays, whatever is said about the pot.
+- Marking the pot later, having seen "Not quite", takes those rows away. "Not cooked after all" removes every cooking and every such row that phone sees. Undo of a "Yes" leaves the other phone's "Not quite" standing.
 
 **`batches.cooked_on`** is not the same thing and stays: it guards the dish against a swap by a phone that did not know (the phone says so) and tells older apps. It means "cooked" only for a pot without any record, which an older app cooked; such a pot is shown from its rows, as before.
 

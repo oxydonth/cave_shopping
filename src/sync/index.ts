@@ -6,7 +6,7 @@ import type { Tx } from './tx.ts';
 
 export { NoStorage, NotErased } from './errors.ts';
 export { rowId } from './ids.ts';
-export { ownCooking } from './map.ts';
+export { notCooked, ownCooking } from './map.ts';
 export { cookingOf } from './cooking.ts';
 export type { SyncData } from './map.ts';
 export { openMemorySync, type MemorySync, type Sample, type SampleRow } from './memory.ts';

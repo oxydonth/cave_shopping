@@ -620,7 +620,6 @@ async function cookingColumn(w: World): Promise<string[]> {
     meals: { 'a|2027-01-04|dinner': 0.5 },
     without: {},
     guests: {},
-    skipped: [],
   };
   const full = {
     ...whole,
@@ -629,7 +628,6 @@ async function cookingColumn(w: World): Promise<string[]> {
     ordinary: ['a'],
     without: { 'a|2027-01-04|dinner': ['feta'] },
     guests: { '2027-01-04|dinner': 2 },
-    skipped: ['p|a|2027-01-03|dinner'],
   };
   for (const cooking of [null, whole, full]) await answers(cooking, true);
   for (const wrongPart of [
@@ -644,7 +642,6 @@ async function cookingColumn(w: World): Promise<string[]> {
     { meals: { a: '0.5' } },
     { guests: { a: -1 } },
     { without: { a: 'feta' } },
-    { skipped: {} },
     { health: 'anything' },
   ]) {
     await answers({ ...whole, ...wrongPart }, false);
