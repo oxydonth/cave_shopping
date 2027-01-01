@@ -186,7 +186,7 @@ interface Tx { put(table, idOrFixed, patch): Id; remove(table, id): void; auto(f
   saveWeek(plan: WeekPlan, chains: string[]): void; choosePlan(planId): void;
   finishShopping(items: { id: Id; chain: string | null; trip: number }[], on: DateStr, writes: Write[]): void;   // chain null: no shop set up yet
                                                                                  // sets `finished` and the shop; writes from WP11's toWrites
-  cookBatch(batchId, logs: CookLog[], writes: Write[]): void; undoMoves(writes: Write[]): void }
+  cookBatch(batchId, logs: CookLog[], writes: Write[]): void; uncook(batchId): void; undoMoves(writes: Write[]): void }
 interface SyncState { account: 'in' | 'out' | 'signInAgain'; wrongPerson: boolean;   // true: only the owner can correct "I am …"
   unsent: number; rejected: number; lastSync: string | null;
   notices: { code: string; since: string }[]; planConflicts: { weekStart: DateStr; planIds: Id[] }[]; overruled: Id[];

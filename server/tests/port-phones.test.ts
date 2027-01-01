@@ -1705,6 +1705,22 @@ describe('two phones and one pot that both cook offline', () => {
     for (const on of [a, b]) expect(seen(on)).toEqual({ ...before, logs: [] });
   });
 
+  it('can be taken back by whoever sees it cooked, and brought back by Undo', async () => {
+    const of = await cooking(false);
+    const { a, b, id, pot, seen } = of;
+    const before = seen(a);
+    await mark(a, id, pot);
+    await settle(a, b);
+    const cooked = shownOf(of, b);
+    const opId = newId();
+    await b.port.dispatch({ opId, kind: 'uncook', batchId: pot });
+    await settle(b, a);
+    for (const on of [a, b]) expect(seen(on)).toEqual(before);
+    await take(b, opId);
+    await settle(b, a);
+    for (const on of [a, b]) expect(shownOf(of, on)).toEqual(cooked);
+  });
+
   it('keeps what one phone weighed later when the other takes its cooking back', async () => {
     const of = await cooking(false);
     const { a, b, id, pot, seen } = of;

@@ -7,6 +7,8 @@ export default {
   'ui.recipe.cooked': 'Mark as cooked',
   'ui.recipe.cookedOn': 'Cooked on {day}.',
   'ui.recipe.markedCooked': 'Marked as cooked.',
+  'ui.recipe.uncook': 'Not cooked after all',
+  'ui.recipe.uncooked': 'No longer marked as cooked.',
   'ui.recipe.notSaved': 'That was not saved. Try again.',
   'ui.recipe.unknown': 'This dish is not there.',
   'ui.recipe.notPlanned': 'This meal is no longer planned.',

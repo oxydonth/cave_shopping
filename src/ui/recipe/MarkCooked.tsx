@@ -45,6 +45,19 @@ export function MarkCooked({
   const cookedOn = useSnapshot((s) => s.cookLogs.find((l) => l.batchId === batchId)?.cookedOn);
   if (!batch) return null;
 
+  const unmark = async () => {
+    const opId = newId();
+    setBusy(true);
+    try {
+      await port.dispatch({ opId, kind: 'uncook', batchId });
+      showBar({ message: t('ui.recipe.uncooked'), undo: opId });
+    } catch {
+      showBar({ message: t('ui.recipe.notSaved') });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (batch.cooked) {
     const day = cookedOn ?? batch.cookDate;
     return (
@@ -63,6 +76,9 @@ export function MarkCooked({
         >
           {t('ui.recipe.cookedOn', { day: formatDate(day, 'weekday') })}
         </p>
+        <Button variant="quiet" disabled={busy} onClick={() => void unmark()}>
+          {t('ui.recipe.uncook')}
+        </Button>
         {diffDays(day, today) < ASK_DAYS && (
           <SlotPanels place="MealExtras" props={{ recipeId: batch.recipeId, date: day }} />
         )}

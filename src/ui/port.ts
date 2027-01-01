@@ -83,6 +83,8 @@ export type Change = { opId: Id } & (
       skip?: { planId: Id; meal: string }[];
       swaps?: Record<Id, Swaps>;
     }
+  // Not cooked after all: every cooking of the pot that this phone sees is taken back.
+  | { kind: 'uncook'; batchId: Id }
   | { kind: 'rows'; puts: Write[]; plan?: WeekPlan; silent?: true }
   | { kind: 'undo'; of: Id }
 );

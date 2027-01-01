@@ -48,6 +48,10 @@ function watch(sync: MemorySync, tables: Set<TableName>): MemorySync {
       for (const w of writes) tables.add(w.table as TableName);
       tx.cookBatch(id, logs, writes);
     },
+    uncook: (id) => {
+      tables.add('batches').add('cook_logs').add('stock_moves');
+      tx.uncook(id);
+    },
     undoMoves: (writes) => tx.undoMoves(writes),
   });
   return { ...sync, edit: (opId, fn) => sync.edit(opId, (tx) => fn(spy(tx)), { silent: true }) };

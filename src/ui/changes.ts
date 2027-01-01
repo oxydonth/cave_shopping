@@ -286,6 +286,8 @@ function edit(
       }
       return;
     }
+    case 'uncook':
+      return tx.uncook(change.batchId);
     case 'rows':
       if (change.plan) savePlan(tx, data, change.plan, undefined);
       return apply(tx, change.puts);

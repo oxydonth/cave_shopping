@@ -40,6 +40,8 @@ export interface Tx {
   finishShopping(items: { id: Id; chain: string | null; trip: number }[], on: DateStr, writes: Write[]): void;
   /** Undo of a step that cooks is never refused: what somebody changed since stays. */
   cookBatch(batchId: Id, logs: CookLog[], writes: Write[]): void;
+  /** Takes back every cooking of the pot that this phone sees, whoever made it. */
+  uncook(batchId: Id): void;
   undoMoves(writes: Write[]): void;
 }
 
@@ -350,6 +352,13 @@ export function runEdit(store: RowReader, clock: Clock, fn: (tx: Tx) => void): C
       }
       apply(writes);
       cooking = true;
+    },
+    uncook(batchId) {
+      for (const row of all('cook_logs')) if (row.batchId === batchId) remove('cook_logs', row.id);
+      for (const row of all('stock_moves')) {
+        if (row.kind === 'use' && row.ref === batchId) remove('stock_moves', row.id);
+      }
+      if (must('batches', batchId).cookedOn) write('batches', batchId, { cookedOn: null });
     },
     undoMoves: apply,
   };

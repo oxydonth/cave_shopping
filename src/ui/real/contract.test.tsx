@@ -168,6 +168,19 @@ const CASES: Record<Exclude<Change['kind'], 'undo'>, Case> = {
       s.stock.length,
     ],
   },
+  uncook: {
+    before: (s) => [CASES.cookBatch.change(s)],
+    change: (s) => {
+      const { id } = plan(s).batches.find((b) => b.cooked)!;
+      return { opId: op(), kind: 'uncook', batchId: id };
+    },
+    look: (s) => [
+      plan(s)
+        .batches.filter((b) => b.cooked)
+        .map((b) => b.id),
+      s.stock.length,
+    ],
+  },
   rows: {
     change: () => ({
       opId: op(),
