@@ -2,6 +2,7 @@
 // "Types" block of docs/ARCHITECTURE.md, unchanged; the rest is copied from the
 // plan that describes it. A change needs a contract change request.
 import type { Aisle } from '../data/ingredients/index.ts';
+import type { MilkAnswer } from './milk.ts';
 
 export type { Aisle };
 
@@ -277,6 +278,7 @@ export interface PersonProfile {
   displayName: string;
   language: 'en' | 'de' | 'fa';
   rulesAnswered: boolean;
+  milk?: MilkAnswer; // as stored, absent = not answered; milk.ts reads it
 } // private table only; allergies and rules were asked, "none" is an answer too
 
 export interface Offer {
