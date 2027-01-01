@@ -101,7 +101,6 @@ describe('slots', () => {
       'Budget',
       'List',
       'Stock',
-      'Offers',
       'More',
     ]);
     const entries = screen.getByRole('list').querySelectorAll('a');
