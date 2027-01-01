@@ -64,7 +64,7 @@
     "count": 0,
     "asOf": "2027-01-01"
   },
-  { "ingredientId": "spinach", "centsPerKg": 800, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "spinach", "centsPerKg": 600, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
   { "ingredientId": "lettuce", "centsPerKg": 350, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
   { "ingredientId": "cucumber", "centsPerKg": 220, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
   { "ingredientId": "tomato", "centsPerKg": 300, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
@@ -247,7 +247,7 @@
   },
   {
     "ingredientId": "chicken-thigh",
-    "centsPerKg": 900,
+    "centsPerKg": 600,
     "quality": "assumed",
     "count": 0,
     "asOf": "2027-01-01"
@@ -276,7 +276,7 @@
   { "ingredientId": "trout", "centsPerKg": 1200, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
   {
     "ingredientId": "smoked-salmon",
-    "centsPerKg": 3000,
+    "centsPerKg": 2500,
     "quality": "assumed",
     "count": 0,
     "asOf": "2027-01-01"
@@ -301,56 +301,56 @@
   { "ingredientId": "oat-drink", "centsPerKg": 130, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
   {
     "ingredientId": "yoghurt-1-5",
-    "centsPerKg": 160,
+    "centsPerKg": 130,
     "quality": "assumed",
     "count": 0,
     "asOf": "2027-01-01"
   },
   {
     "ingredientId": "yoghurt-1-5-lactose-free",
-    "centsPerKg": 240,
+    "centsPerKg": 195,
     "quality": "assumed",
     "count": 0,
     "asOf": "2027-01-01"
   },
   {
     "ingredientId": "yoghurt-3-5",
-    "centsPerKg": 180,
+    "centsPerKg": 150,
     "quality": "assumed",
     "count": 0,
     "asOf": "2027-01-01"
   },
   {
     "ingredientId": "yoghurt-3-5-lactose-free",
-    "centsPerKg": 270,
+    "centsPerKg": 225,
     "quality": "assumed",
     "count": 0,
     "asOf": "2027-01-01"
   },
   {
     "ingredientId": "greek-yoghurt",
-    "centsPerKg": 400,
-    "quality": "assumed",
-    "count": 0,
-    "asOf": "2027-01-01"
-  },
-  {
-    "ingredientId": "greek-yoghurt-lactose-free",
-    "centsPerKg": 600,
-    "quality": "assumed",
-    "count": 0,
-    "asOf": "2027-01-01"
-  },
-  {
-    "ingredientId": "quark-low-fat",
     "centsPerKg": 260,
     "quality": "assumed",
     "count": 0,
     "asOf": "2027-01-01"
   },
   {
-    "ingredientId": "quark-low-fat-lactose-free",
+    "ingredientId": "greek-yoghurt-lactose-free",
     "centsPerKg": 390,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "quark-low-fat",
+    "centsPerKg": 220,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "quark-low-fat-lactose-free",
+    "centsPerKg": 330,
     "quality": "assumed",
     "count": 0,
     "asOf": "2027-01-01"
@@ -385,10 +385,10 @@
     "count": 0,
     "asOf": "2027-01-01"
   },
-  { "ingredientId": "butter", "centsPerKg": 900, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "butter", "centsPerKg": 700, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
   {
     "ingredientId": "butter-lactose-free",
-    "centsPerKg": 1350,
+    "centsPerKg": 1050,
     "quality": "assumed",
     "count": 0,
     "asOf": "2027-01-01"
@@ -782,7 +782,7 @@
   { "ingredientId": "white-wine", "centsPerKg": 400, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
   { "ingredientId": "red-wine", "centsPerKg": 400, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
   { "ingredientId": "beer", "centsPerKg": 180, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
-  { "ingredientId": "black-tea", "centsPerKg": 1400, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "black-tea", "centsPerKg": 900, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
   { "ingredientId": "saffron", "centsPerKg": 800000, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
   {
     "ingredientId": "dried-lime",
