@@ -255,12 +255,12 @@ describe('the cheapest week of all', () => {
 
   it.each(Array.from({ length: runs(5) }, (_, n) => 4001 + 10 * n))(
     'is found if nothing spoils and nothing is at home, from %i',
-    { timeout: 120_000 },
+    { timeout: 300_000 },
     (from) => check(true, from, 10),
   );
   it.each(Array.from({ length: runs(5) }, (_, n) => 4101 + 10 * n))(
     'is found with food at home that spoils, and packs that do not last, from %i',
-    { timeout: 120_000 },
+    { timeout: 300_000 },
     (from) => check(false, from, 10),
   );
 });

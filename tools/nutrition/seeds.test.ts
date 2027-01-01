@@ -44,7 +44,7 @@ describe('the tables of the build', () => {
       tables.LABEL_GROUPS.flatMap(([labels, ids]) => ids.map((id) => [id, sorted(labels)])),
     );
     expect(built).toEqual(planned);
-    expect(INGREDIENT_IDS.length - Object.keys(built).length).toBe(117);
+    expect(INGREDIENT_IDS.length - Object.keys(built).length).toBe(120);
   });
 
   it('hold the "without" ids of the plan', () => {
@@ -79,7 +79,7 @@ describe('the tables of the build', () => {
     expect(sorted(tables.RAW_ANIMAL)).toEqual(
       sorted(ticked(raw).filter((id) => INGREDIENT_IDS.includes(id))),
     );
-    expect(tables.RAW_ANIMAL).toHaveLength(19);
+    expect(tables.RAW_ANIMAL).toHaveLength(22);
     const steps = between('| Step | Ids |', '- **Keeping times:**');
     expect(tables.PIECE_STEPS).toEqual(
       Object.fromEntries([
@@ -98,15 +98,15 @@ describe('milk', () => {
   const milky = seeds.filter((s) => s.labels.includes('lactose') && !s.versionOf).map((s) => s.id);
   const inGroup = (group: string) => sorted(seeds.filter((s) => s.lactose === group).map((s) => s.id));
 
-  it('is in 36 foods, in the groups of the plan', () => {
-    expect(milky).toHaveLength(36);
+  it('is in 40 foods, in the groups of the plan', () => {
+    expect(milky).toHaveLength(40);
     expect(inGroup('butter')).toEqual(planned('butter'));
     expect(inGroup('ripened')).toEqual(planned('ripened'));
     const elsewhere = rows.flatMap(([, ids]) => ids);
     expect(inGroup('hidden')).toEqual(sorted(milky.filter((id) => !elsewhere.includes(id))));
-    expect(inGroup('hidden')).toHaveLength(18);
+    expect(inGroup('hidden')).toHaveLength(19);
     for (const id of planned('None')) expect(seed(id).lactose, id).toBeUndefined();
-    expect(planned('None')).toEqual(['feta', 'kashk']);
+    expect(planned('None')).toEqual(['cottage-cheese', 'feta', 'kashk', 'skyr']);
   });
 
   it('has 12 lactose-free versions, each beside its food and with its label', () => {
@@ -133,7 +133,7 @@ describe('the seeds', () => {
       const file = JSON.parse(readFileSync(`${dir}seed/${aisle}.json`, 'utf8')) as { id: string }[];
       expect(file.map((s) => s.id)).toEqual(ids);
     }
-    expect(seeds).toHaveLength(211);
+    expect(seeds).toHaveLength(222);
   });
 
   it('pass every rule that needs no nutrition value and no alias', () => {

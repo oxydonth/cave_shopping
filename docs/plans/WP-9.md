@@ -157,12 +157,16 @@ Small cases have 5 free slots, every combination tried (350,000 in the median, u
 4. Every shop: each pattern (3,000), then the best one again (10,000).
 5. The best shop's week is tried in every other shop, and after the exact check the best real week again. The two leading shops continue (100,000 each). The others are searched less, so their cost can be a few percent too high.
 6. All pairs from the best single week (3,000 each), the best pair in depth (40,000), then rule 2 of section 4 (10,000).
-7. **Exact check** with WP4 for the week without shopping, the two leading shops and the pair: solve the first 20 remembered weeks, exchange single dishes (up to 5 others per slot) as long as that helps, then the other 40; at most 60 solves each. 200 found next to nothing more. For weeks without errors only: choose packs, put them into the stock, call `allocate`; it must report no needs and stay within `freezerGrams`. Its `later` and `freeze` marks are the ones that count from here on. `validateWeek` sees every week before it is taken. For the other shops, the first remembered week that passes, at most 10 solves each. Solved weeks are reused between shops.
+7. **Exact check** with WP4 for the week without shopping, the two leading shops and the pair: solve the first 20 remembered weeks, exchange single dishes (up to 5 others per slot) as long as that helps, then the other 40; at most 40 solves each. 60 or 200 found nothing more on full weeks. For weeks without errors only: choose packs, put them into the stock, call `allocate`; it must report no needs and stay within `freezerGrams`. Its `later` and `freeze` marks are the ones that count from here on. `validateWeek` sees every week before it is taken. For the other shops, the first remembered week that passes, at most 10 solves each. Solved weeks are reused between shops.
 8. **Fallback.** If nothing passes, take the valid starting week from step 1, priced in this shop with the same checks, then the next pattern's. Only if none can be bought there does the shop go to `noWeek`, with the problems of the closest one.
 
 With portions shifted at random by up to 5%, the fast winner broke a rule in 2 of 30 weeks, at 10% in 5 of 30; some remembered week always passed. The result was then 1.5% (worst 6.7%) and 2.6% (worst 7.7%) behind a long search on the shifted portions, after 120 to 130 solves.
 
-**Time.** To the search add at most 0.35 s for price tables, 0.05 s (worst 0.55 s) for `buildWeek` and about 0.3 s for the exact check by WP4's figures. The laptop did other work meanwhile. For a phone 5 times slower that makes about 6 s with `medium` and 5 s with `small`, so the 5-second goal is at risk. **Not measured on a phone.** If it fails, build tables only for foods in the remaining dishes and solve fewer weeks before touching the tiers.
+**Time, as built.** `medium` on the test computer, 40 invented weeks each, still with 60 solves: three shops 1.3 s in the median, 1.8 s at worst; five shops 1.5 s and 2.0 s. 40 solves save about 0.15 s. About 0.2 s of it are the reasons per meal. `small` takes 0.2 s less and gives a score 0.5% worse. **Not measured on a phone:** one that is five times slower needs more than 5 seconds, and its worst weeks come close to the brake.
+
+**What it saves,** in the same 80 weeks, at the invented true prices: food costs €3.70 to €3.80 a week less than the best week of the usual shop, and about €5 less than the mean of the other shops. In single weeks it was up to €2.50 dearer, as preferences and food at home count too, and guesses can be wrong. The week of the really best shop was missed by €0.26 (three shops) and €0.96 (five, of which one 10% known) in the mean. A second shop was worth it in 4 of 80 weeks.
+
+**Time, as planned.** To the search add at most 0.35 s for price tables, 0.05 s (worst 0.55 s) for `buildWeek` and about 0.3 s for the exact check by WP4's figures. The laptop did other work meanwhile. For a phone 5 times slower that makes about 6 s with `medium` and 5 s with `small`, so the 5-second goal is at risk. **Not measured on a phone.** If it fails, build tables only for foods in the remaining dishes and solve fewer weeks before touching the tiers.
 
 ## 6. Re-planning and explanations
 - Everything in `keep` stays. If this makes a week impossible, `problems` names the kept meals; none is dropped silently.
@@ -251,6 +255,8 @@ Seeds used for tuning are listed in the test folder; tests use others. Long runs
 - Not modelled in the prototype: freezing food that was already at home, and frozen portions. Offers on stock-up items are ignored. Purchase limits per customer are unknown.
 
 ## 11. Contract change requests
+**As built:** `atLeast` and `meatDinners` (below) are not in the code yet, as WP4 does not know them.
+
 **Lactose-free versions:** dishes are priced after `deriveSwaps`: [lactose-free.md](lactose-free.md).
 
 **Cook around the meat on offer:** `atLeast` and `meatDinners` as rules, step A4; without the first the search buries a meat offer. With `potStep` 2 the fast amounts use the calories of scale 2 divided by two, and buy for scale 2 or 4: [cook-around.md](cook-around.md).

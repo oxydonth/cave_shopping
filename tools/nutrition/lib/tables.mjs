@@ -5,13 +5,18 @@ const list = (text) => text.split(/\s+/).filter(Boolean);
 
 /** Ids by the labels they carry; every other id has none. */
 export const LABEL_GROUPS = [
-  [['pork', 'meat'], list(`mixed-mince pork-shoulder pork-loin pork-neck wiener-sausage red-cabbage-jar`)],
-  [['pork', 'meat', 'gluten', 'lactose'], list(`kassler bacon ham-cooked kale-frozen`)],
+  [
+    ['pork', 'meat'],
+    list(
+      `mixed-mince pork-shoulder pork-loin pork-neck wiener-sausage red-cabbage-jar pork-tenderloin pork-leg-roast`,
+    ),
+  ],
+  [['pork', 'meat', 'gluten', 'lactose'], list(`kassler bacon ham-cooked kale-frozen salami`)],
   [['pork', 'meat', 'gluten', 'lactose', 'egg'], list(`bratwurst`)],
   [
     ['meat'],
     list(
-      `beef-mince lamb-mince beef-stewing beef-roulade lamb-shoulder lamb-shank chicken-breast chicken-thigh chicken-whole turkey-breast`,
+      `beef-mince lamb-mince beef-stewing beef-roulade lamb-shoulder lamb-shank chicken-breast chicken-thigh chicken-whole turkey-breast beef-rump`,
     ),
   ],
   [['meat', 'gluten', 'lactose'], list(`chicken-breast-sliced`)],
@@ -20,7 +25,7 @@ export const LABEL_GROUPS = [
   [
     ['gluten'],
     list(
-      `wholemeal-bread wheat-roll oat-drink short-pasta pearl-barley wheat-flour semolina rolled-oats advieh`,
+      `wholemeal-bread wheat-roll oat-drink short-pasta pearl-barley wheat-flour semolina rolled-oats advieh couscous`,
     ),
   ],
   [['gluten', 'lactose'], list(`mixed-rye-bread lavash breadcrumbs vegetable-broth-powder kashk`)],
@@ -31,10 +36,10 @@ export const LABEL_GROUPS = [
   [
     ['lactose'],
     list(
-      `milk-1-5 milk-3-5 yoghurt-1-5 yoghurt-3-5 greek-yoghurt quark-low-fat cream sour-cream creme-fraiche butter parmesan feta mozzarella cream-cheese ghee peas-frozen spinach-frozen green-beans-frozen broad-beans-frozen milk-1-5-lactose-free milk-3-5-lactose-free yoghurt-1-5-lactose-free yoghurt-3-5-lactose-free greek-yoghurt-lactose-free quark-low-fat-lactose-free cream-lactose-free sour-cream-lactose-free creme-fraiche-lactose-free butter-lactose-free mozzarella-lactose-free cream-cheese-lactose-free`,
+      `milk-1-5 milk-3-5 yoghurt-1-5 yoghurt-3-5 greek-yoghurt quark-low-fat cream sour-cream creme-fraiche butter parmesan feta mozzarella cream-cheese ghee peas-frozen spinach-frozen green-beans-frozen broad-beans-frozen milk-1-5-lactose-free milk-3-5-lactose-free yoghurt-1-5-lactose-free yoghurt-3-5-lactose-free greek-yoghurt-lactose-free quark-low-fat-lactose-free cream-lactose-free sour-cream-lactose-free creme-fraiche-lactose-free butter-lactose-free mozzarella-lactose-free cream-cheese-lactose-free skyr cottage-cheese`,
     ),
   ],
-  [['lactose', 'egg'], list(`gouda emmental`)],
+  [['lactose', 'egg'], list(`gouda emmental mountain-cheese`)],
   [['egg'], list(`egg mayonnaise`)],
   [['alcohol'], list(`white-wine red-wine verjuice rose-water`)],
 ];
@@ -42,9 +47,9 @@ export const LABEL_GROUPS = [
 /** Groups with little lactose, and the lactose-free products: docs/plans/lactose-free.md. */
 export const LACTOSE = {
   butter: list('butter ghee'),
-  ripened: list('parmesan emmental gouda'),
+  ripened: list('parmesan emmental gouda mountain-cheese'),
   hidden: list(
-    `mixed-rye-bread toast-bread flatbread lavash breadcrumbs spaetzle-fresh potato-dumpling-dough peas-frozen spinach-frozen broad-beans-frozen kale-frozen green-beans-frozen vegetable-broth-powder kassler bacon ham-cooked bratwurst chicken-breast-sliced`,
+    `mixed-rye-bread toast-bread flatbread lavash breadcrumbs spaetzle-fresh potato-dumpling-dough peas-frozen spinach-frozen broad-beans-frozen kale-frozen green-beans-frozen vegetable-broth-powder kassler bacon ham-cooked bratwurst chicken-breast-sliced salami`,
   ),
   free: list(
     `milk-1-5-lactose-free milk-3-5-lactose-free yoghurt-1-5-lactose-free yoghurt-3-5-lactose-free greek-yoghurt-lactose-free quark-low-fat-lactose-free cream-lactose-free sour-cream-lactose-free creme-fraiche-lactose-free butter-lactose-free mozzarella-lactose-free cream-cheese-lactose-free`,
@@ -117,7 +122,7 @@ export const FAMILY_MEMBERS = {
   yoghurt: list(
     'yoghurt-1-5 yoghurt-1-5-lactose-free yoghurt-3-5 yoghurt-3-5-lactose-free greek-yoghurt greek-yoghurt-lactose-free',
   ),
-  beef: list('beef-mince beef-stewing beef-roulade mixed-mince'),
+  beef: list('beef-mince beef-stewing beef-roulade mixed-mince beef-rump'),
   lamb: list('lamb-mince lamb-shoulder lamb-shank'),
   chicken: list('chicken-breast chicken-breast-sliced chicken-thigh chicken-whole'),
   salmon: list('salmon-fillet smoked-salmon'),
@@ -137,7 +142,9 @@ export const CURED_RAW_LIMITS = [3, 7];
 export const RAW_ANIMAL = [
   ...CURED_RAW,
   ...MINCE,
-  ...list('beef-stewing beef-roulade lamb-shoulder lamb-shank pork-shoulder pork-loin pork-neck'),
+  ...list(
+    'beef-stewing beef-roulade lamb-shoulder lamb-shank pork-shoulder pork-loin pork-neck pork-tenderloin pork-leg-roast beef-rump',
+  ),
   ...POULTRY,
   ...FRESH_FISH,
   ...list('saithe-frozen prawns-frozen'),
@@ -173,7 +180,7 @@ export const FREEZE_DAYS = Object.fromEntries(
       180,
       [
         ...POULTRY,
-        ...list(`beef-stewing beef-roulade lamb-shoulder lamb-shank pork-shoulder pork-loin pork-neck butter butter-lactose-free
+        ...list(`beef-stewing beef-roulade lamb-shoulder lamb-shank pork-shoulder pork-loin pork-neck pork-tenderloin pork-leg-roast beef-rump butter butter-lactose-free
           parsley dill chives coriander-leaf mint chilli spinach green-beans`),
       ],
     ],

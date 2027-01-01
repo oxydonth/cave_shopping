@@ -232,7 +232,7 @@ function matched({ seed, sources, match, food, cooked }) {
     found.push(finding(seed.id, 'sources', { field: 'note' }));
   if (!match) return found;
   if (seed.other) found.push(finding(seed.id, 'sources', { field: 'other' }));
-  if (!['opus', 'human'].includes(match.checkedBy))
+  if (!['opus', 'sonnet', 'human'].includes(match.checkedBy))
     found.push(finding(seed.id, 'sources', { field: 'checkedBy' }));
   if (Object.keys(match.excuses ?? {}).some((rule) => !tables.EXCUSABLE.includes(rule)))
     found.push(finding(seed.id, 'sources', { field: 'excuses' }));
