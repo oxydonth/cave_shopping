@@ -92,41 +92,33 @@ describe('where a price comes from', () => {
     const other = book({
       points: [point({ chain: 'sued', priceCents: 300 }), point({ chain: 'west', priceCents: 100 })],
     });
-    expect(quote(other)).toMatchObject([{ basis: 'estimate', chain: 'nord', priceCents: 100 }]);
+    expect(quote(other)).toMatchObject([{ basis: 'estimate', chain: 'nord', priceCents: 300 }]);
     const promo = book({ points: [point({ promo: true, priceCents: 10 })] });
     expect(quote(promo).every((q) => q.basis === 'estimate' && q.priceCents !== 10)).toBe(true);
   });
 
-  it('gives no shop an advantage by what is not known of it', () => {
+  it('takes the middle price of the other shops, with its pack, where a shop was never seen', () => {
+    const egg = (chain: string, packGrams: number, priceCents: number) =>
+      point({ ingredientId: 'egg', chain, packGrams, priceCents });
     const b = book({
-      points: [
-        point({ ingredientId: 'egg', chain: 'sued', packGrams: 610, priceCents: 160 }),
-        point({ ingredientId: 'egg', chain: 'west', packGrams: 610, priceCents: 180 }),
-      ],
+      points: [egg('sued', 610, 160), egg('west', 366, 130), egg('ost', 610, 200)],
     });
-    const of = (chain: string) =>
-      b.quotes('egg', chain, today, []).map((q) => [q.basis, q.packGrams, q.priceCents]);
-    // the smaller box of the starting estimate is not made up for the shop not seen
-    expect(of('nord')).toEqual([['estimate', 610, 160]]);
-    expect(of('ost')).toEqual(of('nord'));
-    expect(of('sued')).toEqual([['known', 610, 160]]);
+    expect(b.quotes('egg', 'nord', today, [])).toMatchObject([
+      { basis: 'estimate', chain: 'nord', packGrams: 610, priceCents: 200 },
+    ]);
   });
 
-  it('estimates from outdated prices alike for every shop, where none is known', () => {
+  it('puts the own price of a shop, however old, before what others ask', () => {
     const b = book({
-      points: [
-        point({ seenOn: addDays(today, -100), priceCents: 180 }),
-        point({ chain: 'sued', seenOn: addDays(today, -100), priceCents: 160 }),
-      ],
+      points: [point({ seenOn: addDays(today, -100), priceCents: 180 }), point({ chain: 'sued' })],
     });
-    for (const chain of ['nord', 'sued', 'west'])
-      expect(b.quotes('onion', chain, today, [])).toMatchObject([{ basis: 'estimate', priceCents: 160 }]);
+    expect(quote(b)).toMatchObject([{ basis: 'estimate', priceCents: 180, asOf: addDays(today, -100) }]);
   });
 
-  it('does not take a receipt dated after today as known', () => {
+  it('ignores a receipt dated after today', () => {
     const b = book({ points: [point({ seenOn: addDays(today, 3) })] });
-    expect(quote(b)[0]).toMatchObject({ basis: 'estimate' });
-    expect(quote(b, 'onion', addDays(today, 5))[0]).toMatchObject({ basis: 'estimate' });
+    for (const on of [today, addDays(today, 5)])
+      expect(quote(b, 'onion', on)).toMatchObject([{ basis: 'estimate', priceCents: 200 }]);
   });
 
   it('hands out what no caller can change', () => {

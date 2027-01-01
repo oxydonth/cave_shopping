@@ -154,32 +154,39 @@ export function createPriceBook(input: PriceBookInput): PriceBook {
     organic: p.organic,
   });
 
-  /** One of each size, the cheapest of the shops: what a shop without a known price is taken to ask. */
-  function best(list: PricePoint[]): PricePoint[] {
-    const shops = [...group(list, (p) => p.chain).values()].flatMap(newest);
-    return [...group(shops, (p) => `${p.packGrams}|${p.loose}|${p.organic}`).values()].map(
-      (same) => same.sort((a, b) => perGram(a) - perGram(b) || (a.seenOn < b.seenOn ? 1 : -1))[0]!,
+  /**
+   * What a shop that was never seen with the food is taken to ask: the middle
+   * one of what is known elsewhere, with its pack. Of two middle ones the
+   * dearer, so that no shop wins by what we do not know.
+   */
+  function middle(list: PricePoint[]): PricePoint | undefined {
+    const plain = list.filter((p) => !p.organic);
+    const shops = [...group(plain.length ? plain : list, (p) => p.chain).values()].map(
+      (of) => newest(of).sort((a, b) => perGram(a) - perGram(b))[0]!,
     );
+    return shops.sort((a, b) => perGram(a) - perGram(b))[shops.length >> 1];
   }
 
   /** Known prices, and only where there is none, an estimate. */
   function usualQuotes(id: Id, chain: string, on: DateStr): PriceQuote[] {
     const food = foods.get(id);
+    // a receipt or shelf price of a day to come is a slip; a leaflet is printed ahead
     const ordinary = (pointsOf.get(id) ?? []).filter(
-      (p) => !p.promo && diffDays(p.seenOn, on) <= FORGOTTEN_DAYS,
+      (p) =>
+        !p.promo &&
+        diffDays(p.seenOn, on) <= FORGOTTEN_DAYS &&
+        (p.source.startsWith('leaflet') || p.seenOn <= input.today),
     );
     const limit = knownDays(id);
-    // a receipt or shelf price of a day to come is a slip; a leaflet is printed ahead
-    const fresh = (p: PricePoint) =>
-      diffDays(p.seenOn, on) <= limit && (p.source.startsWith('leaflet') || p.seenOn <= input.today);
+    const fresh = (p: PricePoint) => diffDays(p.seenOn, on) <= limit;
 
-    const current = ordinary.filter(fresh);
-    const known = newest(current.filter((p) => p.chain === chain));
+    const here = ordinary.filter((p) => p.chain === chain);
+    const known = newest(here.filter(fresh));
     if (known.length) return known.map((p) => fromPoint(p, 'known'));
-    // an estimate is the same for every shop that has no known price: else one
-    // could win by what we do not know about it
-    const seen = best(current.length ? current : ordinary);
-    if (seen.length) return seen.map((p) => ({ ...fromPoint(p, 'estimate'), chain }));
+    const outdated = newest(here);
+    if (outdated.length) return outdated.map((p) => fromPoint(p, 'estimate'));
+    const other = middle(ordinary.filter(fresh));
+    if (other) return [{ ...fromPoint(other, 'estimate'), chain }];
     if (!food) return [];
 
     const price = starter.get(id);
