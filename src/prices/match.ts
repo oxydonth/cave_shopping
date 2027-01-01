@@ -634,9 +634,13 @@ export function matchOffer(o: ProductText, ctx: MatchContext): MatchResult {
   }
 
   let found = version(read(o, ctx, cleaned));
-  // what cannot be cooked with is not worth a question, nor is a word that only
-  // ends like a food ("Knallerbsen") on an offer without a weight to price
-  const unweighed = o.source === 'auto' && o.pack === null && found.reason === 'prefix';
+  // what cannot be cooked with is not worth a question, nor is a half-fitting
+  // word ("Knallerbsen") on an offer that states no size at all
+  const unweighed =
+    o.source === 'auto' &&
+    o.pack === null &&
+    !/\d/.test(o.packText ?? '') &&
+    (found.reason === 'prefix' || found.reason === 'neighbour');
   if (NOT_COOKING.test(cleaned.whole) || unweighed) found = none(found.suggest);
   // drinks count only after an answer
   if (found.status !== 'none' && found.suggest.some((id) => ctx.ingredients.get(id)?.aisle === 'drinks')) {

@@ -165,7 +165,11 @@ describe('what is not asked about', () => {
     expect(match(title).status).toBe('none');
   });
   it('nor a word that only ends like a food, without a weight', () => {
-    expect(match('Knallerbsen', { source: 'auto', pack: null }).status).toBe('none');
+    const unsized = (title: string, packText: string) =>
+      match(title, { source: 'auto', pack: null, packText });
+    expect(unsized('Knallerbsen', 'je Packung').status).toBe('none');
+    expect(unsized('Bunte Knallerbsen', 'je Packung').status).toBe('none');
+    expect(unsized('Faire Milch', 'je 1 I').status).toBe('ask');
     expect(
       match('Partygarnelen', { source: 'auto', pack: { amount: 100, unit: 'g', loose: false } }).status,
     ).toBe('ask');
