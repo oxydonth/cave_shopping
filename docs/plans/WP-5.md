@@ -178,7 +178,8 @@ interface Sync {
   claimPerson(id): Promise<boolean>; setShare(on: boolean): Promise<boolean>; keepWeightHere(on: boolean): Promise<void>;   // the first two reject without a server
   exportAll(): Promise<File>; exportOwn(): Promise<File>; deleteAll(password): Promise<Reply>;
   settleWipe(password, keep: 'deleted' | 'old'): Promise<Reply>;                 // answers `wipeUnknown`
-  lookupBarcode(code): Promise<LookupReply | { status: 'offline' }> }            // sends unsent changes first
+  lookupBarcode(code): Promise<LookupReply | { status: 'offline' }>;             // sends unsent changes first
+  retry(): void }                                                              // a round now; a request without an answer is given up
 interface Tx { put(table, idOrFixed, patch): Id; remove(table, id): void; auto(fn: (tx: Tx) => void): void;   // rank 0; its remove = dropped, list rows only
   follow(table, id, patch): void;   // worked out from other rows: the group's time counted one on, no `life`; any change wins, Undo still works
   view(): Pick<SyncData, 'plans' | 'planInfo' | 'people'>;   // as this edit has left them so far

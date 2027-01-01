@@ -1164,6 +1164,21 @@ describe('signing out', () => {
     answer();
   }, 10_000);
 
+  it('asks anew on "Try again", without waiting for the request that gets no answer', async () => {
+    const s = await serve();
+    const a = await device(s);
+    const answer = hang(a);
+    a.calls.length = 0;
+    const round = a.engine.sync();
+    await vi.waitFor(() => expect(a.calls.length).toBe(1));
+    a.during = null;
+    a.engine.retry();
+    await round;
+    expect(a.engine.state().server).toBe('ok');
+    expect(a.calls.length).toBeGreaterThan(1);
+    answer();
+  }, 10_000);
+
   it('leaves another tab signed out where the whole database was deleted', async () => {
     const s = await serve();
     const [a, tab] = await twoTabs(s);

@@ -735,6 +735,12 @@ export async function createEngine(options: EngineOptions) {
     return running;
   }
 
+  /** "Try again": no longer waits for the request under way, and asks anew. */
+  function askAnew(): void {
+    for (const fail of waits) fail(new Stop(null));
+    void sync().catch(() => {});
+  }
+
   // When to sync ------------------------------------------------------------------
 
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -853,6 +859,7 @@ export async function createEngine(options: EngineOptions) {
     subscribe: (cb: () => void) => listen(dataListeners, cb),
     onSynced: (cb: (tables: ReadonlySet<TableName>) => void) => listen(syncListeners, cb),
     sync,
+    retry: askAnew,
     start,
 
     async edit(opId: Id, fn: (tx: Tx) => void, o?: { silent?: true }): Promise<void> {

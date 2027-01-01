@@ -196,6 +196,7 @@ export function openMemorySync(sample: Sample = {}): MemorySync {
       keepsWeight = on;
       refresh();
     },
+    retry() {},
 
     async exportAll() {
       return buildExport(view(), 'household', me, todayBerlin(new Date(now())));

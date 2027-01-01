@@ -185,6 +185,7 @@ export async function openSync(cfg: SyncConfig, env: SyncEnv = {}): Promise<Open
     undo: engine.undo,
     keepWeightHere: engine.keepWeightHere,
     sync,
+    retry: engine.retry,
     close() {
       page?.removeEventListener('online', retry);
       page?.removeEventListener('visibilitychange', retry);

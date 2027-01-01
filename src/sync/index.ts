@@ -67,6 +67,8 @@ export interface Sync {
   claimPerson(id: Id): Promise<boolean>;
   setShare(on: boolean): Promise<boolean>;
   keepWeightHere(on: boolean): Promise<void>;
+  /** A round now, without waiting any longer for a request that has had no answer. */
+  retry(): void;
   exportAll(): Promise<File>;
   exportOwn(): Promise<File>;
   deleteAll(password: string): Promise<Reply>;
