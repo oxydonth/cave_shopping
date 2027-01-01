@@ -63,7 +63,7 @@ A food id is a slug or a UUID of the household's own food. It is not checked aga
 
 **As built** (`pot.ts`, `swaps.ts`, `fit.ts`), where the plan left it open, the safer way:
 - `buildWeek` and `eatOut` read every dish as its eaters need it, so stock, freshness and closed days count the version, not the ordinary food. Kept pots that are due keep what they hold; new ones get their products, also today's.
-- A kept meal from such a pot with ordinary food is no longer kept: that person gets another dish, as with an excluded label. Spare portions are never offered to them.
+- A kept meal from such a pot with ordinary food is no longer kept: that person gets another dish, as with an excluded label. If the same dish is made anew, it is a new pot with its own id. Spare portions are never offered to them.
 - A pot with a swap that this phone does not know counts as an unknown dish.
 - Food that the person leaves off the plate anyway asks for no version.
 - Full lactose without a version (feta, kashk) counts as avoided; on the plate it is left off.

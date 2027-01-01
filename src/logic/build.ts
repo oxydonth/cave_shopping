@@ -2,7 +2,7 @@
 // The parts are in week/: what every dish can do (kitchen), what is liked (score), the choice (choose),
 // the first version (draft), the exchange (repair) and the proof that no week exists (prove).
 import { rng } from '../domain/random.ts';
-import type { Problem, WeekInput, WeekPlan } from '../domain/types.ts';
+import type { Id, Problem, WeekInput, WeekPlan } from '../domain/types.ts';
 import { mealKey } from './nutrition.ts';
 import { createPortioner } from './portions.ts';
 import { checkOptions, checkPeople, isGuests, validateWeek } from './validate.ts';
@@ -49,7 +49,7 @@ export function buildWeek(input: WeekInput): BuildResult {
 
 /** With the number of solves, for tests. */
 export function search(given: WeekInput): { result: BuildResult; solves: number } {
-  const { input } = withTastes(given);
+  const { input, replaced } = withTastes(given);
   const guests = input.guests
     .filter((guest) => !isGuests(guest.servings))
     .map(({ date, slot, servings }): Problem => ({
@@ -88,7 +88,7 @@ export function search(given: WeekInput): { result: BuildResult; solves: number 
     });
     if (checked.weight === 0) {
       for (const { plan: week } of [fitPacks(kitchen, judge, checked, checked.keep), checked]) {
-        const { plan, problems } = finish(input, week, kitchen.from);
+        const { plan, problems } = finish(input, week, kitchen.from, replaced);
         if (!isValid(problems)) continue;
         const blemishes = countBlemishes(problems, kitchen);
         if (blemishes === 0) return { result: { plan }, solves: judge.solves() };
@@ -110,7 +110,7 @@ export function search(given: WeekInput): { result: BuildResult; solves: number 
     maxSolves: FOR_SEARCH + LAST_SWAPS,
   });
   const closest = openBroken(last, { judge, keep: last.keep, maxSolves: MAX_SOLVES - 1 });
-  const { plan, problems } = finish(input, closest.plan, kitchen.from);
+  const { plan, problems } = finish(input, closest.plan, kitchen.from, replaced);
   const solves = judge.solves();
   if (isValid(problems)) return { result: { plan }, solves };
   const isProven = proof.length > 0;
@@ -138,9 +138,14 @@ const countBlemishes = (problems: readonly Problem[], kitchen: Kitchen): number 
   }).length;
 
 /** Lasting ids, and the check that everybody else makes too; before `from` all has been eaten. */
-function finish(input: WeekInput, draft: WeekPlan, from: string): { plan: WeekPlan; problems: Problem[] } {
+function finish(
+  input: WeekInput,
+  draft: WeekPlan,
+  from: string,
+  replaced: readonly Id[],
+): { plan: WeekPlan; problems: Problem[] } {
   const { people, recipes, ingredients, keep, open, seed } = input;
-  const taken = open.flatMap((other) => other.batches.map((batch) => batch.id));
+  const taken = [...replaced, ...open.flatMap((other) => other.batches.map((batch) => batch.id))];
   const plan = nameBatches(draft, new Set(keep.batches.map((batch) => batch.id)), taken, seed);
   return { plan, problems: validateWeek(plan, people, recipes, ingredients, { ...input, from }) };
 }

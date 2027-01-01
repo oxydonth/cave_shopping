@@ -1,5 +1,5 @@
 // What people eat can change while a week runs. Kept meals that are still to come follow them.
-import type { Batch, Meal, WeekInput } from '../../domain/types.ts';
+import type { Batch, Id, Meal, WeekInput } from '../../domain/types.ts';
 import { canEatFrom, fitFor, isExcluded, withoutFrom } from '../fit.ts';
 import { fixedParts, isKnown } from '../fixed.ts';
 import { potOf } from '../pot.ts';
@@ -9,9 +9,11 @@ import { isDue, withSwaps } from '../swaps.ts';
  * The input with kept meals as the people can have them now, unless they are known to be eaten: without
  * what they leave off the plate, from pots made for them. `refused` are the meals of an excluded dish, or
  * from a pot that has got ordinary milk products by now for somebody who needs lactose-free ones; they
- * are no longer kept, so that another dish is found, also when the pot is ready.
+ * are no longer kept, so that another dish is found, also when the pot is ready. `replaced` are pots of
+ * the second kind that are not cooked again: the same dish made anew is another pot with its own id, as
+ * the old one may stand on the stove.
  */
-export function withTastes(input: WeekInput): { input: WeekInput; refused: Meal[] } {
+export function withTastes(input: WeekInput): { input: WeekInput; refused: Meal[]; replaced: Id[] } {
   const { people, recipes, ingredients, today } = input;
   const isMade = (batch: Batch) => isDue(batch, today);
   const keep = withSwaps(input.keep, people, recipes, ingredients, isMade);
@@ -19,6 +21,7 @@ export function withTastes(input: WeekInput): { input: WeekInput; refused: Meal[
   const batches = new Map(keep.batches.map((batch) => [batch.id, batch]));
   const personById = new Map(people.map((person) => [person.id, person]));
   const refused: Meal[] = [];
+  const unsafe = new Set<Id>();
   const meals: Meal[] = [];
   for (const meal of keep.meals) {
     const batch: Batch | undefined = batches.get(meal.batchId ?? '');
@@ -39,6 +42,7 @@ export function withTastes(input: WeekInput): { input: WeekInput; refused: Meal[
     const isLactose = !!person.lactoseFree && fit.fits && !canEatFrom(pot, person, ingredients);
     if (isLactose || isExcluded(pot, person, ingredients)) {
       refused.push(meal);
+      if (isLactose) unsafe.add(batch.id);
       continue;
     }
     const without = withoutFrom(pot, person, ingredients, true, fit);
@@ -53,5 +57,6 @@ export function withTastes(input: WeekInput): { input: WeekInput; refused: Meal[
   const left = keep.batches.filter(
     (batch) => fixed.ready(batch) || !lost.has(batch.id) || used.has(batch.id),
   );
-  return { input: { ...input, keep: { batches: left, meals } }, refused };
+  const replaced = [...unsafe].filter((id) => !left.some((batch) => batch.id === id));
+  return { input: { ...input, keep: { batches: left, meals } }, refused, replaced };
 }
