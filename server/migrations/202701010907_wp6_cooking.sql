@@ -5,7 +5,9 @@
 create function private.is_cooking(p jsonb) returns boolean
 language sql immutable strict set search_path = pg_catalog, pg_temp as $$
   select case when jsonb_typeof(p) = 'object' then coalesce(
-    p - array['recipe', 'date', 'scale', 'swaps', 'swapsFor', 'meals', 'without', 'guests', 'skipped'] = '{}'
+    p - array['recipe', 'date', 'scale', 'swaps', 'swapsFor', 'ordinary', 'meals', 'without', 'guests', 'skipped'] = '{}'
+      -- The foods of which the ordinary product was taken for the pot (`batches.ordinary`).
+      and jsonb_typeof(p -> 'ordinary') in ('null', 'array')
       and jsonb_typeof(p -> 'recipe') = 'string' and p ->> 'recipe' <> ''
       and p ->> 'date' ~ '^\d{4}-\d{2}-\d{2}$'
       and jsonb_typeof(p -> 'scale') = 'number' and (p ->> 'scale')::numeric > 0

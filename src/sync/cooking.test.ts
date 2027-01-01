@@ -29,7 +29,8 @@ const shown = (of: WeekPlan, cooking = recorded(of)) => withCooking(of, 'pot', c
 describe('the record of a cooking', () => {
   it('holds all that the plan shows of the pot', () => {
     const one = plan([0.3, 0.4], 1);
-    one.batches[0] = { ...one.batches[0]!, swaps: { mince: 'tofu' }, swapsFor: '1:ab' };
+    const products = { swaps: { mince: 'tofu' }, swapsFor: '1:ab', ordinary: ['yoghurt'] };
+    one.batches[0] = { ...one.batches[0]!, ...products };
     one.meals[1] = { ...one.meals[1]!, without: ['feta'] } as never;
     expect(cookingOf(one, 'pot', ['person-2|2027-01-03|dinner'])).toEqual({
       recipe: 'dish',
@@ -37,6 +38,7 @@ describe('the record of a cooking', () => {
       scale: 2,
       swaps: { mince: 'tofu' },
       swapsFor: '1:ab',
+      ordinary: ['yoghurt'],
       meals: { 'person-0|2027-01-04|dinner': 0.3, 'person-1|2027-01-04|dinner': 0.4 },
       without: { 'person-1|2027-01-04|dinner': ['feta'] },
       guests: { '2027-01-04|dinner': 1 },
@@ -75,6 +77,17 @@ describe('the record of a cooking', () => {
     expect(shares(later)).toEqual([0.3, 0.4]);
     expect(later.meals[0]).not.toHaveProperty('without');
     expect(later.guests[0]!.servings).toBe(1);
+  });
+
+  it('keeps the products as they were cooked, the ordinary ones too', () => {
+    const one = plan([0.5]);
+    one.batches[0] = { ...one.batches[0]!, ordinary: ['yoghurt'] };
+    const cooking = recorded(one);
+    expect(shown(plan([0.5]), cooking).batches[0]!.ordinary).toEqual(['yoghurt']);
+    const versioned = plan([0.5]);
+    versioned.batches[0] = { ...versioned.batches[0]!, ordinary: ['cream'], swaps: { a: 'b' } };
+    expect(shown(versioned, cooking).batches[0]!.ordinary).toEqual(['yoghurt']);
+    expect(shown(versioned, recorded(plan([0.5]))).batches[0]).not.toHaveProperty('ordinary');
   });
 
   it('leaves it to the meal row who eats of the pot', () => {

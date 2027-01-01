@@ -155,7 +155,7 @@ After each change a bar offers Undo for 8 seconds, longer while focused; ticking
 
 **Must hold,** on two phones in any order of offline days: a pot never hands out more than it holds; what was shown when it was cooked never changes by itself; both phones say the same after a sync; shown amounts, kcal, stock and weights follow from one record; whoever sees a pot cooked can take that back; reading writes nothing.
 
-**One mechanism: records of cooking.** Each cooking writes its own rows in `cook_logs` (`group` = `by|op|group`), one record per `op`, complete: weights, and in `cooking` (same merge group as `cooked_on`) the dish, day, scale, swaps and their fingerprint, the share and left-off food of each meal, guests, and the meals left out in that step. Nobody else writes these rows.
+**One mechanism: records of cooking.** Each cooking writes its own rows in `cook_logs` (`group` = `by|op|group`), one record per `op`, complete: weights, and in `cooking` (same merge group as `cooked_on`) the dish, day, scale, swaps and their fingerprint, the ordinary products taken for it (`batches.ordinary`), the share and left-off food of each meal, guests, and the meals left out in that step. Nobody else writes these rows.
 - **Standing record:** a weighed one before an unweighed one, then the one written last. The pot is shown from it, and of the stock uses of all cookings only its `op`'s count.
 - The meal row says who eats, the record how much: a meal that left the pot takes nothing. A meal or guest the record does not know gets what is left, at most what its row asks; with nothing, `sharesWrong`.
 - Marking caps at the pot: guests first, the household what is left.

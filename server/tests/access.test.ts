@@ -2,6 +2,7 @@
 // Who may do what. The checks return what they found wrong, so that the same
 // checks can be run against deliberately broken versions, which they must catch.
 import { beforeAll, describe, expect, it } from 'vitest';
+import { rowId } from '../../src/sync/ids.ts';
 import { SAMPLE_IDS } from '../../src/sync/sample.ts';
 import { snake, TABLE_NAMES, TABLES } from '../../src/sync/tables.ts';
 import type { Db } from './db.ts';
@@ -173,6 +174,7 @@ const FUNCTIONS: Record<string, string[]> = {
     'private.claim_person',
     'private.context',
     'private.current_user_id',
+    'private.is_cooking',
     'private.is_made_of',
     'private.is_swaps',
     'private.lock_household',
@@ -554,6 +556,10 @@ describe('access', () => {
     await withWorld(async (w) => expect(await temporaryObjects(w)).toEqual([]));
   });
 
+  it('takes of a record of cooking what belongs to one, and nothing else', async () => {
+    await withWorld(async (w) => expect(await cookingColumn(w)).toEqual([]));
+  });
+
   // Were the right given back by mistake, the functions still must not look there first.
   it.each([
     ['caveshop_app', 'session_info'],
@@ -591,6 +597,64 @@ describe('access', () => {
     await withWorld(async (w) => expect(await ratingsBelongToOne(w)).toEqual([]));
   });
 });
+
+// A cooking -----------------------------------------------------------------------
+
+/** What the record of a cooking takes (WP-6.md), and what it refuses. */
+async function cookingColumn(w: World): Promise<string[]> {
+  const wrong: string[] = [];
+  let at = Date.now() - 100_000;
+  const row = { batch_id: SAMPLE_IDS.batch, group: `by|${SAMPLE_IDS.op}|` };
+  const id = rowId('cook_logs', { batchId: row.batch_id, group: row.group });
+  const answers = async (cooking: unknown, taken: boolean) => {
+    const reply = await push(w.db, w.a, [sent('cook_logs', id, { ...row, cooking }, ['log'], stamp(++at))]);
+    if ((reply.rejected.length === 0) !== taken) wrong.push(JSON.stringify(cooking));
+  };
+  const whole = {
+    recipe: 'ash',
+    date: '2027-01-04',
+    scale: 1.5,
+    swaps: null,
+    swapsFor: null,
+    ordinary: null,
+    meals: { 'a|2027-01-04|dinner': 0.5 },
+    without: {},
+    guests: {},
+    skipped: [],
+  };
+  const full = {
+    ...whole,
+    swaps: { a: 'b' },
+    swapsFor: '1:ab',
+    ordinary: ['a'],
+    without: { 'a|2027-01-04|dinner': ['feta'] },
+    guests: { '2027-01-04|dinner': 2 },
+    skipped: ['p|a|2027-01-03|dinner'],
+  };
+  for (const cooking of [null, whole, full]) await answers(cooking, true);
+  for (const wrongPart of [
+    { recipe: '' },
+    { date: 'Monday' },
+    { scale: 0 },
+    { scale: '1' },
+    { swaps: { a: 'a' } },
+    { swapsFor: 'yes' },
+    { ordinary: 'a' },
+    { meals: { a: -0.1 } },
+    { meals: { a: '0.5' } },
+    { guests: { a: -1 } },
+    { without: { a: 'feta' } },
+    { skipped: {} },
+    { health: 'anything' },
+  ]) {
+    await answers({ ...whole, ...wrongPart }, false);
+  }
+  const missing: Partial<typeof whole> = { ...whole };
+  delete missing.scale;
+  await answers(missing, false);
+  await answers('ash', false);
+  return wrong;
+}
 
 // Lactose-free --------------------------------------------------------------------
 
@@ -807,6 +871,11 @@ const BROKEN: Broken[] = [
     ],
     ['lactose as an excluded label', 'alter table public.exclusions drop constraint exclusions_check'],
   ].map(([what, statement]) => ({ what: what!, check: lactoseColumns, break: sql(statement!) })),
+  {
+    what: 'a record of cooking of any shape',
+    check: cookingColumn,
+    break: sql('alter table public.cook_logs drop constraint cook_logs_cooking_check'),
+  },
   {
     what: 'a food swapped for itself',
     check: lactoseColumns,

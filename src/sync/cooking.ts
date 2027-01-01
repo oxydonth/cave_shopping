@@ -11,6 +11,8 @@ export interface Cooking {
   scale: number;
   swaps: Swaps | null;
   swapsFor: string | null;
+  /** Foods of which the ordinary product was taken for the pot. */
+  ordinary: Id[] | null;
   /** Share of the pot by `mealKey`. */
   meals: Record<string, number>;
   /** What a meal of `meals` left off its plate, where it left off something. */
@@ -45,6 +47,7 @@ export function cookingOf(plan: WeekPlan, batchId: Id, skipped: string[] = []): 
     scale: batch.scale,
     swaps: batch.swaps ?? null,
     swapsFor: batch.swapsFor ?? null,
+    ordinary: batch.ordinary ?? null,
     meals: Object.fromEntries(meals.map((m) => [mealKey(m), (m.share ?? 0) * ofUs])),
     without: Object.fromEntries(meals.flatMap((m) => (m.without?.length ? [[mealKey(m), m.without]] : []))),
     guests: Object.fromEntries(guests.map((g) => [sittingOf(g), g.servings * ofGuests])),
@@ -80,12 +83,14 @@ export function withCooking(plan: WeekPlan, batchId: Id, cooking: Cooking): Week
     ...plan,
     batches: plan.batches.map((batch) => {
       if (batch.id !== batchId) return batch;
-      const { recipe: recipeId, date: cookDate, scale, swaps, swapsFor } = cooking;
+      const { recipe: recipeId, date: cookDate, scale, swaps, swapsFor, ordinary } = cooking;
       const marked = Object.keys(cooking.meals);
       const cooked: Batch = { ...batch, recipeId, cookDate, scale, cooked: true, marked };
       delete cooked.swaps;
       delete cooked.swapsFor;
-      return { ...cooked, ...(swaps && { swaps }), ...(swapsFor && { swapsFor }) };
+      delete cooked.ordinary;
+      const products = { ...(swaps && { swaps }), ...(swapsFor && { swapsFor }) };
+      return { ...cooked, ...products, ...(ordinary && { ordinary }) };
     }),
     meals: plan.meals.map((meal) => {
       if (meal.kind !== 'batch' || meal.batchId !== batchId) return meal;

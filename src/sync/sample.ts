@@ -126,6 +126,7 @@ const rows: Sampled = {
         scale: 1.5,
         swaps: null,
         swapsFor: null,
+        ordinary: null,
         meals: { 'somebody|2027-01-04|dinner': 0.5 },
         without: {},
         guests: { '2027-01-04|dinner': 2 },

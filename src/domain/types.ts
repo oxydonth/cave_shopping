@@ -103,6 +103,9 @@ export interface Batch {
   swaps?: Swaps;
   // What the swaps were worked out from, a fingerprint (lactose-free.md, "The rule")
   swapsFor?: string;
+  // Foods of which a person took the ordinary product for this pot: no version is planned for them until
+  // the dish is picked anew (lactose-free.md, "Sold out")
+  ordinary?: Id[];
   // The meals (`mealKey`) whose share the record of the cooking gives. It is kept like `scale`
   marked?: readonly string[];
 } // recipeId, cooked and swaps merge together, cooked wins
