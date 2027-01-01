@@ -1,0 +1,208 @@
+// Turns the optimiser's answer into what the screen says (WP-10, "Recommendation"). Screens never
+// rank shops. Pure: `now` is passed in.
+import type { Id, OptimiseInput, OptimiseResult, ShopOption } from '../../domain/types.ts';
+import { explainShop, type ShopReasons } from '../../optimiser/explain.ts';
+import { freshness } from './freshness.ts';
+
+/** Less than this is not worth a word. */
+const WORTH_SAYING = 100;
+
+export type Reason =
+  | { kind: 'betterKnown' | 'usual' | 'nearlySame' | 'little'; other: string }
+  | { kind: 'food'; cents: number; other: string }
+  /** `dearerCents`: by so much the food of the recommended shop costs more all the same. */
+  | { kind: 'spoil'; dearerCents: number }
+  | { kind: 'taste' };
+
+/** Is the difference in food cost more than prices that are only guessed could explain? */
+const isSure = (why: ShopReasons): boolean =>
+  why.foodCents >= WORTH_SAYING && why.foodCents > why.guessedCents + why.errorCents;
+
+/** Why the first shop and not the runner-up: what really decided the ranking, at most two. */
+export function reasons(why: ShopReasons, choice: OptimiseResult['choice'], nearlySame: boolean): Reason[] {
+  const other = why.against[0]!;
+  if (choice !== 'price') return [{ kind: choice, other }];
+  if (nearlySame) return [{ kind: 'nearlySame', other }];
+  const parts: [number, Reason | null][] = [
+    [why.foodCents, isSure(why) ? { kind: 'food', cents: why.foodCents, other } : null],
+    [why.spoilingCents, { kind: 'spoil', dearerCents: Math.max(0, -why.foodCents) }],
+    [why.tasteCents, { kind: 'taste' }],
+  ];
+  const found = parts
+    .filter(([cents]) => cents >= WORTH_SAYING)
+    .sort(([a], [b]) => b - a)
+    .flatMap(([, reason]) => (reason ? [reason] : []))
+    .slice(0, 2);
+  return found.length ? found : [{ kind: 'little', other }];
+}
+
+export interface UsedFood {
+  ingredientId: Id;
+  /** How much is at home is only known roughly. */
+  ifEnough: boolean;
+}
+
+/** What a week takes from home, what has to be used first, first. */
+export function usedFood(option: ShopOption): UsedFood[] {
+  const found = new Map<Id, { useBy: string; ifEnough: boolean }>();
+  for (const { ingredientId, useBy, rough } of option.meals.flatMap((meal) => meal.usesUp)) {
+    const old = found.get(ingredientId);
+    const day = useBy ?? '~';
+    found.set(ingredientId, {
+      useBy: old && old.useBy < day ? old.useBy : day,
+      ifEnough: rough || !!old?.ifEnough,
+    });
+  }
+  return [...found]
+    .sort(([a, x], [b, y]) => (x.useBy === y.useBy ? (a < b ? -1 : 1) : x.useBy < y.useBy ? -1 : 1))
+    .map(([ingredientId, { ifEnough }]) => ({ ingredientId, ifEnough }));
+}
+
+/** Dishes of one day and slot count once, also where each person has their own pot. */
+function offerMeals({ plan, meals }: ShopOption): number {
+  const offered = new Set(meals.filter((meal) => meal.offers.length > 0).map((meal) => meal.batchId));
+  const found = plan.meals.filter((meal) => meal.kind === 'batch' && offered.has(meal.batchId ?? ''));
+  return new Set(found.map((meal) => `${meal.date}|${meal.slot}`)).size;
+}
+
+/** From 1 to 99 where there is a part: "0%" or "100%" would say that it is none or all. */
+function percent(part: number, whole: number): number {
+  if (part <= 0 || whole <= 0) return 0;
+  if (part >= whole) return 100;
+  return Math.min(99, Math.max(1, Math.round((100 * part) / whole)));
+}
+
+export interface OtherShop {
+  chain: string;
+  /** `unsure`: there is a difference, but it rests on guessed prices. */
+  kind: 'dearer' | 'cheaper' | 'same' | 'unsure';
+  cents: number;
+  about: boolean;
+  usesUp: UsedFood[];
+}
+
+export type Second =
+  { kind: 'pair'; option: ShopOption; savingCents: number } | { kind: 'late' | 'needsAll' | 'none' };
+
+export interface RecommendationView {
+  basis: OptimiseResult['basis'];
+  trip: OptimiseResult['trip'];
+  finished: boolean;
+  /** `null`: no week can be shown. */
+  best: {
+    option: ShopOption;
+    tillCents: number;
+    about: boolean;
+    estimatedPercent: number;
+    offerMeals: number;
+    usesUp: UsedFood[];
+    /** Foods to look at before leaving: there may be enough. */
+    confirm: Id[];
+  } | null;
+  reasons: Reason[];
+  others: OtherShop[];
+  second: Second | null;
+  unchecked: string[];
+  partial: { chain: string; couldBeCheaper: boolean }[];
+  old: { chain: string; checkedAt: string }[];
+  noWeek: string[];
+}
+
+function otherShop(
+  input: OptimiseInput,
+  best: ShopOption,
+  other: ShopOption,
+  explain: typeof explainShop,
+): OtherShop {
+  const cents = other.foodCostCents - best.foodCostCents;
+  const dearer = cents > 0;
+  const why = dearer ? explain(input, best, other) : explain(input, other, best);
+  // Where every price is a guess, nothing is known about either.
+  const guessed = [best, other].every((one) => one.estimatedCents >= one.tillCents);
+  return {
+    chain: other.chains[0]!,
+    kind:
+      Math.abs(cents) < WORTH_SAYING
+        ? 'same'
+        : !guessed && isSure(why)
+          ? dearer
+            ? 'dearer'
+            : 'cheaper'
+          : 'unsure',
+    cents: Math.abs(cents),
+    about: best.estimatedCents > 0 || other.estimatedCents > 0,
+    usesUp: usedFood(other),
+  };
+}
+
+export function toRecommendation(
+  result: OptimiseResult,
+  input: OptimiseInput,
+  now: Date,
+  explain: typeof explainShop = explainShop,
+): RecommendationView {
+  const { best, runnerUp, basis, trip, finished } = result;
+  const isUsual = basis === 'usual';
+  const offers = input.chains.map((chain) => ({
+    chain,
+    ...freshness(
+      input.coverage.filter((row) => row.chain === chain),
+      input.tripDay,
+      now,
+    ),
+  }));
+  const shop = best?.chains[0];
+  const singles = result.ranked.filter((one) => one.chains.length === 1 && one.chains[0] !== shop);
+  // Without offers every price is a guess, and one shop cannot be told from another.
+  const compares = !isUsual && !!best && shop !== undefined;
+
+  let second: Second | null = null;
+  if (best && shop !== undefined && input.chains.length > 1) {
+    const { pair } = result;
+    if (pair && pair.savingCents >= input.thresholdCents)
+      second = { kind: 'pair', option: pair.option, savingCents: pair.savingCents };
+    else if (!finished) second = { kind: 'late' };
+    else if (isUsual || offers.some((one) => one.status !== 'complete')) second = { kind: 'needsAll' };
+    else second = { kind: 'none' };
+  }
+
+  const runner = runnerUp?.chains.length === 1 ? runnerUp : undefined;
+  return {
+    basis,
+    trip,
+    finished,
+    best: best && {
+      option: best,
+      tillCents: best.tillCents,
+      about: best.estimatedCents > 0,
+      estimatedPercent: percent(best.estimatedCents, best.tillCents),
+      offerMeals: offerMeals(best),
+      usesUp: usedFood(best),
+      confirm: best.lines.filter((line) => line.confirm).map((line) => line.ingredientId),
+    },
+    reasons:
+      compares && runner ? reasons(explain(input, best, runner), result.choice, result.nearlySame) : [],
+    others: compares ? singles.map((other) => otherShop(input, best, other, explain)) : [],
+    second,
+    unchecked: isUsual ? input.chains : result.unchecked,
+    partial: offers
+      .filter((one) => one.status === 'partial')
+      .map(({ chain }) => ({ chain, couldBeCheaper: result.couldBeCheaper.includes(chain) })),
+    old: offers.flatMap(({ chain, old, checkedAt }) => (old ? [{ chain, checkedAt: checkedAt! }] : [])),
+    noWeek: result.noWeek.map((one) => one.chain),
+  };
+}
+
+/**
+ * Everything of an input that comes from stored data: a result is out of date once this changes.
+ * The id and the seed are the search's own, and what the person chose in the sheet is not data.
+ */
+export function inputKey(input: OptimiseInput): string {
+  const own = { id: undefined, seed: undefined, keep: undefined };
+  return JSON.stringify({
+    ...input,
+    ...own,
+    recipes: input.recipes.size,
+    ingredients: input.ingredients.size,
+  });
+}
