@@ -1371,6 +1371,43 @@ describe('a phone nobody is signed in on', () => {
   });
 });
 
+describe('asking whether the server is there', () => {
+  it('tells a stranger nothing and changes nothing', async () => {
+    const s = await serve();
+    const kept = () => sql(s, 'select 1 from private.sessions');
+    const before = await kept();
+    // Anyone on the private network, with or without an account here.
+    for (const login of ['login of person-a', 'a stranger']) {
+      const reply = await call(s, phone(login), '/api/me');
+      expect([reply.status, reply.body]).toEqual([401, { error: 'signed_out' }]);
+      expect(reply.headers['set-cookie']).toBeUndefined();
+    }
+    expect(await kept()).toEqual(before);
+    expect(s.hashed).toBe(0);
+  });
+
+  it('is one request at a time, however often the phone wakes or finds a connection', async () => {
+    const s = await serve();
+    let answer = () => {};
+    const held = new Promise<void>((done) => (answer = done));
+    const net: Net = { online: true, hold: () => held, asked: [] };
+    const a = await app(s, 'person-a', { net });
+    for (let i = 0; i < 20; i++) {
+      a.page.dispatchEvent(new Event('online'));
+      a.page.dispatchEvent(new Event('visibilitychange'));
+    }
+    await new Promise((done) => setTimeout(done, 200));
+    expect(net.asked.map((r) => r.url)).toEqual(['/api/me']);
+    net.hold = null;
+    answer();
+    // After the answer, the next event asks anew.
+    await vi.waitFor(() => {
+      a.page.dispatchEvent(new Event('online'));
+      expect(net.asked.length).toBeGreaterThan(1);
+    });
+  });
+});
+
 describe('either', () => {
   it('is aborted by either one and then listens to neither', () => {
     for (const first of [0, 1]) {

@@ -816,8 +816,13 @@ export async function createEngine(options: EngineOptions) {
    * Signed out, no round asks the server anything: so whether it is there is asked on its
    * own, and the sign-in page can say so before anyone has typed a password.
    */
-  async function reach(knock: () => Promise<{ status: number }>): Promise<void> {
-    if (!seen() || store.outdated || meta().account !== 'out') return;
+  function reach(knock: () => Promise<{ status: number }>): Promise<void> {
+    if (!seen() || store.outdated || meta().account !== 'out') return Promise.resolve();
+    // One at a time: what asks for it meanwhile is answered by the one under way.
+    return (knocking ??= ask(knock).finally(() => (knocking = null)));
+  }
+  let knocking: Promise<void> | null = null;
+  async function ask(knock: () => Promise<{ status: number }>): Promise<void> {
     let found: SyncState['server'];
     try {
       const { status } = await waited(knock);

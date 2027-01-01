@@ -36,6 +36,8 @@ export interface OpenSync extends Sync {
 
 /** How long a sign-out waits for what is unsent to be sent. */
 const SEND_FIRST = 10 * 1000;
+/** A signed-out phone asks whether the server is there, one request at a time. */
+const KNOCK_LIMIT = 10 * 1000;
 /** A sign-in waits for the sign-out before it, so this is short. */
 const SIGN_OUT_LIMIT = 10 * 1000;
 /** The shortest password that can be set, as the server has it. */
@@ -190,7 +192,7 @@ export async function openSync(cfg: SyncConfig, env: SyncEnv = {}): Promise<Open
           credentials: 'omit',
           cache: 'no-store',
           keepalive: false,
-          signal: AbortSignal.timeout(SEND_LIMIT),
+          signal: AbortSignal.timeout(KNOCK_LIMIT),
         }),
       )
       .catch(() => {});
