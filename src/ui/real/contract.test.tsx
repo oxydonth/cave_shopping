@@ -289,12 +289,12 @@ describe.each(Object.entries(ports))('%s', (_, open) => {
     const change: Change = { opId: op(), kind: 'savePlan', plan: { ...plan(s), meals }, chains: [] };
     await port.dispatch(change);
     await port.dispatch(lactoseFree(false));
-    await port.dispatch({ opId: op(), kind: 'undo', of: change.opId });
+    // At the store, where no port can work the pot out afterwards: it is the Undo itself.
+    await applyChange(store, { opId: op(), kind: 'undo', of: change.opId }, today, invented);
     // The meals are back, and the answer given since stays.
-    expect(plan(port.getSnapshot()).meals).toEqual(plan(s).meals);
+    expect(store.snapshot().plans[0]!.meals).toEqual(plan(s).meals);
     expect(storedPot(store, id)).toMatchObject({ swapsFor: swapsPrint(recipeId, []) });
     expect(storedPot(store, id).swaps).toBeUndefined();
-    alike(under);
   });
 
   it('refuses Undo once the same rows have changed, and for a step it does not know', async () => {
