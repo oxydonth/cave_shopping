@@ -210,10 +210,37 @@ function settings(tables: StoredTables): Settings {
   return out;
 }
 
+/**
+ * Each cooking also writes its logs as rows of its own, never shared: two phones that cook one
+ * pot offline write the same pot and the same logs, so an Undo of one takes both back. The pot
+ * is cooked as long as one of these rows stands.
+ */
+export const ownCooking = (opId: Id, group: string | null): string => `by|${opId}|${group ?? ''}`;
+const OWN_COOKING = /^by\|[^|]*\|/;
+
+function cookLogs(tables: StoredTables): CookLog[] {
+  const rows = live(tables, 'cook_logs');
+  const own = (group: string | null) => group !== null && OWN_COOKING.test(group);
+  const found = rows.filter((l) => !own(l.group));
+  for (const row of rows.filter((l) => own(l.group))) {
+    const group = row.group!.replace(OWN_COOKING, '') || null;
+    if (!found.some((l) => l.batchId === row.batchId && l.group === group)) found.push({ ...row, group });
+  }
+  return found.map(({ batchId, group, cookedOn, netG, potId }) => ({
+    batchId,
+    group,
+    cookedOn,
+    netGrams: netG,
+    potId,
+  }));
+}
+
 function plans(tables: StoredTables): WeekPlan[] {
   const batches = live(tables, 'batches');
   const meals = live(tables, 'meals');
   const guests = live(tables, 'guest_meals');
+  const own = live(tables, 'cook_logs').filter((l) => l.group !== null && OWN_COOKING.test(l.group));
+  const cooked = new Set(own.map((l) => l.batchId));
   return live(tables, 'week_plans')
     .map((plan) => ({
       id: plan.id,
@@ -226,7 +253,7 @@ function plans(tables: StoredTables): WeekPlan[] {
           recipeId: b.recipeId,
           scale: b.scale,
           cookDate: b.cookDate,
-          ...(b.cookedOn ? { cooked: true } : {}),
+          ...(b.cookedOn || cooked.has(b.id) ? { cooked: true } : {}),
           ...(b.swaps && Object.keys(b.swaps).length > 0 ? { swaps: b.swaps } : {}),
           ...(b.swapsFor ? { swapsFor: b.swapsFor } : {}),
         })),
@@ -431,19 +458,9 @@ export const SYNC_FIELDS: { [K in keyof SyncData]: Field<K> } = {
     build: (tables) =>
       live(tables, 'pots').map((p) => ({ id: p.id, name: p.name ?? '', emptyGrams: p.emptyG ?? 0 })),
   },
-  plans: { from: ['week_plans', 'batches', 'meals', 'guest_meals'], build: plans },
+  plans: { from: ['week_plans', 'batches', 'meals', 'guest_meals', 'cook_logs'], build: plans },
   planInfo: { from: ['week_plans'], build: planInfo },
-  cookLogs: {
-    from: ['cook_logs'],
-    build: (tables) =>
-      live(tables, 'cook_logs').map((l) => ({
-        batchId: l.batchId,
-        group: l.group,
-        cookedOn: l.cookedOn,
-        netGrams: l.netG,
-        potId: l.potId,
-      })),
-  },
+  cookLogs: { from: ['cook_logs'], build: cookLogs },
   list: {
     from: ['list_items'],
     build: (tables) =>
