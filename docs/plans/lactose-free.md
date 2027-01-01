@@ -61,6 +61,14 @@ A food id is a slug or a UUID of the household's own food. It is not checked aga
 
 *Traced:* dinner cooked with ordinary yoghurt → setting on → "Yesterday as planned?" → no answer → stored ordinary → leftovers give `lactose`, the kept portion says "Not for A".
 
+**As built** (`pot.ts`, `swaps.ts`, `fit.ts`), where the plan left it open, the safer way:
+- `buildWeek` and `eatOut` read every dish as its eaters need it, so stock, freshness and closed days count the version, not the ordinary food. Kept pots that are due keep what they hold; new ones get their products, also today's.
+- A kept meal from such a pot with ordinary food is no longer kept: that person gets another dish, as with an excluded label. Spare portions are never offered to them.
+- A pot with a swap that this phone does not know counts as an unknown dish.
+- Food that the person leaves off the plate anyway asks for no version.
+- Full lactose without a version (feta, kashk) counts as avoided; on the plate it is left off.
+- `ask.foods` and `Meal.without` hold the recipe's ids; `notFor`, `because` and `checkPack` what is in the pot.
+
 Without a batch, the recipe page calls `swapsFor` for everyone; WP11's trial plan ("Cook with this") for its eaters.
 
 **Inherited.** Avoiding yoghurt covers its version, by id and family; the selector shows one entry. Aliases: "laktosefreie Milch"; a word for two fat contents asks. Own recipes may name a version.
