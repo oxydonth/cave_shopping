@@ -29,6 +29,7 @@ import {
   itemsForBatch,
   mealKey,
   notFor,
+  SHARE_TOLERANCE,
   swapsFor,
   swapsPrint,
 } from '../../src/ui/model/logic.ts';
@@ -39,6 +40,7 @@ import { freezeLines, storeLine } from '../../src/ui/stock/freezing.ts';
 import { isLoose } from '../../src/logic/packs.ts';
 import { openPlans } from '../../src/ui/model/deriveList.ts';
 import { swapCandidates } from '../../src/ui/model/swapCandidates.ts';
+import { unmarked } from '../../src/ui/model/unmarked.ts';
 import { weekInput } from '../../src/ui/week/weekInput.ts';
 import { asOwner, rows } from './harness.ts';
 import {
@@ -245,6 +247,31 @@ async function cook(on: Phone, id: Id, batchId: Id, netGrams: number): Promise<v
   const batches = cookUses(plan, [batchId], others, s.stock, s.recipes, s.ingredients, today);
   const logs = [{ batchId, group: '', netGrams, potId: null, cookedOn: today }];
   await dispatch(on, { kind: 'cookBatch', batches, logs });
+}
+
+/** "Yesterday as planned?": "Yes", or "Not quite" with the dishes in `not` unticked. */
+async function answer(on: Phone, not: (batch: Batch) => boolean = () => false): Promise<Id | undefined> {
+  const s = on.port.getSnapshot();
+  const open_ = unmarked(s, today);
+  if (!open_.length) return undefined;
+  const eaten = open_.filter((u) => !not(u.batch));
+  const left = open_.filter((u) => not(u.batch));
+  const ids = eaten.map((u) => u.batch.id);
+  const plan = eaten[0]?.plan;
+  const batches = plan
+    ? cookUses(plan, ids, [], s.stock, s.recipes, s.ingredients, today, { lots: s.lots })
+    : [];
+  const logs = eaten.map(({ batch }) => ({
+    batchId: batch.id,
+    group: null,
+    cookedOn: batch.cookDate,
+    netGrams: null,
+    potId: null,
+  }));
+  const skip = left.flatMap((u) => u.past.map((meal) => ({ planId: u.plan.id, meal })));
+  const opId = newId();
+  await on.port.dispatch({ opId, kind: 'cookBatch', batches, logs, skip });
+  return opId;
 }
 
 describe('two phones', () => {
@@ -1802,6 +1829,159 @@ describe('two phones and one pot that both cook offline', () => {
     expect(amounts(solved, pot)).toEqual(shown);
   });
 
+  /** What both show of the meals of the pot: who ate of it. */
+  const ate = (of: Awaited<ReturnType<typeof cooking>>, on: Phone, keys: string[]) =>
+    planOf(on, of.id)
+      .meals.filter((m) => keys.includes(mealKey(m)))
+      .map((m) => `${m.kind} ${m.batchId === of.pot} ${(m.share ?? 0) > 0}`);
+  /** The meals of the pot, and "Not quite" for it. */
+  function notQuite(of: Awaited<ReturnType<typeof cooking>>, on: Phone) {
+    const keys = planOf(on, of.id)
+      .meals.filter((m) => m.batchId === of.pot)
+      .map(mealKey);
+    const skip = keys.map((meal) => ({ planId: of.id, meal }));
+    return { keys, say: () => dispatch(on, { kind: 'cookBatch', batches: [], logs: [], skip }) };
+  }
+
+  it.each([
+    ['"Not quite" first', true],
+    ['"Yes" first', false],
+  ])('keeps the meals eaten where one phone says "Yes" and the other "Not quite", %s', async (_, first) => {
+    const of = await cooking(false);
+    const { a, b, id, pot, seen } = of;
+    a.online = b.online = false;
+    const { keys, say } = notQuite(of, a);
+    if (first) await say();
+    const step = await mark(b, id, pot);
+    if (!first) await say();
+    const eaten = ate(of, b, keys);
+    expect(eaten).toContain('batch true true');
+    await settle(a, b);
+    for (const on of [a, b]) {
+      expect(ate(of, on, keys)).toEqual(eaten);
+      expect(seen(on).cooked).toBe(true);
+    }
+    // The "Yes" taken back: what the other one said holds again.
+    await take(b, step);
+    await settle(a, b);
+    for (const on of [a, b])
+      expect(ate(of, on, keys).every((line) => line === 'skipped false false')).toBe(true);
+  });
+
+  it('lets a pot be cooked after all, by who saw "Not quite", with everybody eating of it', async () => {
+    const of = await cooking(false);
+    const { a, b, id, pot } = of;
+    const { keys, say } = notQuite(of, a);
+    const eaten = ate(of, a, keys);
+    await say();
+    await settle(a, b);
+    for (const on of [a, b]) expect(ate(of, on, keys).join()).not.toContain('batch');
+    await mark(b, id, pot);
+    await settle(a, b);
+    for (const on of [a, b]) {
+      expect(ate(of, on, keys)).toEqual(eaten);
+      // Their amounts are in the record of the cooking, so the planner takes them as given.
+      const { marked } = planOf(on, id).batches.find((batch) => batch.id === pot)!;
+      expect([...marked!].sort()).toEqual([...keys].sort());
+    }
+  });
+
+  it('leaves what a person said about their own meal, whatever is said of the pot', async () => {
+    const of = await cooking(false);
+    const { a, b, id } = of;
+    a.online = b.online = false;
+    const { keys, say } = notQuite(of, b);
+    const plan = planOf(a, id);
+    const meals = plan.meals.map((m) =>
+      mealKey(m) === keys[0]
+        ? { personId: m.personId, date: m.date, slot: m.slot, kind: 'eatenOut' as const }
+        : m,
+    );
+    await dispatch(a, { kind: 'savePlan', plan: { ...plan, meals }, chains: [] });
+    await written();
+    await say();
+    await settle(a, b);
+    for (const on of [a, b])
+      expect(planOf(on, id).meals.find((m) => mealKey(m) === keys[0])!.kind).toBe('eatenOut');
+  });
+
+  it('saves with the week what was entered, not what a cooked pot shows of it', async () => {
+    const of = await cooking(false);
+    const { a, b, id, pot } = of;
+    await mark(a, id, pot);
+    const shares = amounts(planOf(a, id), pot).shares;
+    // More guests than the pot has left: shown with what is left, entered as six.
+    await guests(a, id, sittings(planOf(a, id), pot)[0]!, 6);
+    expect(planOf(a, id).guests.find((g) => g.batchId === pot)!.servings).toBeLessThan(6);
+    await dispatch(a, { kind: 'savePlan', plan: planOf(a, id), chains: [] });
+    await dispatch(a, { kind: 'uncook', batchId: pot });
+    await settle(a, b);
+    for (const on of [a, b]) {
+      // As stored: the open pot is over-asked now, and the screens work out new amounts for it.
+      const stored = storedPlan(on, id);
+      expect(stored.guests.find((g) => g.batchId === pot)!.servings).toBe(6);
+      expect(amounts(stored, pot).shares).toEqual(shares);
+      const codes = on.port.getSnapshot().problems[id]!.map((problem) => problem.code);
+      expect(codes).not.toContain('badInput');
+    }
+  });
+
+  it('shows what was weighed before the other phone marked the pot too', async () => {
+    const { a, b, id, pot, seen } = await cooking(false);
+    a.online = b.online = false;
+    const unweighed = async (on: Phone) => {
+      const s = on.port.getSnapshot();
+      const plan = planOf(on, id);
+      const batches = cookUses(plan, [pot], [], s.stock, s.recipes, s.ingredients, today, { lots: s.lots });
+      const logs = [{ batchId: pot, group: null, cookedOn: today, netGrams: null, potId: null }];
+      await dispatch(on, { kind: 'cookBatch', batches, logs });
+      await written();
+    };
+    await unweighed(a);
+    const row = { batchId: pot, group: null };
+    const patch = { ...row, cookedOn: today, netG: 1300, potId: null };
+    await dispatch(a, { kind: 'rows', puts: [{ table: 'cook_logs', id: rowId('cook_logs', row), patch }] });
+    await written();
+    await unweighed(b);
+    await settle(a, b);
+    for (const on of [a, b]) expect(seen(on).logs).toEqual([`${today} 1300`]);
+  });
+
+  it('counts the cooking of an app from before, also where the new one is taken back', async () => {
+    const of = await cooking(false);
+    const { a, b, id, pot, seen } = of;
+    const before = seen(a);
+    a.online = b.online = false;
+    // As an app from before stores it: the day on the pot, and the food used.
+    const s = b.port.getSnapshot();
+    const plan = planOf(b, id);
+    const uses = cookUses(plan, [pot], [], s.stock, s.recipes, s.ingredients, today, { lots: s.lots })[0]!
+      .uses;
+    const writes = toWrites(
+      [{ do: 'cook', batchId: pot, uses }],
+      s.lots,
+      s.moves,
+      s.ingredients,
+      newId(),
+      today,
+    );
+    if ('refused' in writes) throw new Error(writes.refused);
+    const puts = [...writes, { table: 'batches', id: pot, patch: { cookedOn: today } }];
+    await dispatch(b, { kind: 'rows', puts });
+    const older = seen(b);
+    expect(older.cooked).toBe(true);
+    expect(older.stock).not.toEqual(before.stock);
+    const step = await mark(a, id, pot);
+    await settle(a, b);
+    await take(a, step);
+    await settle(a, b);
+    for (const on of [a, b]) expect(seen(on)).toEqual(older);
+    // "Not cooked after all" takes that back too, with its food.
+    await dispatch(a, { kind: 'uncook', batchId: pot });
+    await settle(a, b);
+    for (const on of [a, b]) expect(seen(on)).toEqual(before);
+  });
+
   it('writes nothing where a cooked pot is only looked at', async () => {
     const { a, b, id, pot } = await cooking(false);
     a.online = b.online = false;
@@ -1812,5 +1992,107 @@ describe('two phones and one pot that both cook offline', () => {
     for (const on of [a, b]) await on.port.renew();
     await settle(a, b);
     expect(a.sent + b.sent).toBe(sent);
+  });
+});
+
+describe('two phones, and pots cooked, answered about and taken back in any order', () => {
+  it('keep every eaten meal and every entered guest, and say who got nothing', async () => {
+    const done = new Map<string, number>();
+    const count = (what: string) => done.set(what, (done.get(what) ?? 0) + 1);
+    // Each some seconds: CI is to stay quick.
+    for (let seed = 1; seed <= runs(3); seed++) {
+      const random = rng(seed);
+      const pick = <T>(all: readonly T[]): T | undefined => all[Math.floor(random() * all.length)];
+      const s = await serve();
+      const { a, b, id } = await household(s);
+      today = addDays(START, 2);
+      for (const on of [a, b]) await on.port.renew();
+      await settle(a, b);
+      const potOf = new Map(
+        planOf(a, id)
+          .meals.filter((m) => m.kind === 'batch')
+          .map((m) => [mealKey(m), m.batchId!]),
+      );
+      const steps = new Map([a, b].map((on) => [on, [] as Id[]]));
+      /** Every pot gets this many guests, so that both phones enter the same. */
+      const GUESTS = 5;
+
+      const check = async (at: string) => {
+        await settle(a, b);
+        expect(planOf(b, id), at).toEqual(planOf(a, id));
+        const plan = planOf(a, id);
+        const wrong = a.port.getSnapshot().problems[id]!.filter((p) => p.code === 'sharesWrong');
+        for (const pot of plan.batches) {
+          const meals = plan.meals.filter((m) => potOf.get(mealKey(m)) === pot.id);
+          // Nobody here says anything about their own meal: a cooked pot was eaten by all.
+          if (pot.cooked) for (const meal of meals) expect(meal.batchId, `${at}: eaten`).toBe(pot.id);
+          const nothing =
+            meals.some((m) => m.batchId === pot.id && m.share! <= SHARE_TOLERANCE) ||
+            plan.guests.some((g) => g.batchId === pot.id && g.servings <= SHARE_TOLERANCE);
+          if (pot.marked && nothing) {
+            count('nothing');
+            expect(
+              wrong.map((p) => p.batchId),
+              `${at}: said`,
+            ).toContain(pot.id);
+          }
+        }
+      };
+
+      for (let n = 0; n < 30; n++) {
+        const on = random() < 0.5 ? a : b;
+        const plan = planOf(on, id);
+        const due = plan.batches.filter((batch) => batch.cookDate <= today);
+        const roll = random();
+        if (roll < 0.34) {
+          const not = new Set(due.filter(() => roll >= 0.17 && random() < 0.6).map((batch) => batch.id));
+          const step = await answer(on, (batch) => not.has(batch.id));
+          if (step) steps.get(on)!.push(step);
+          if (step) count(not.size ? 'not quite' : 'yes');
+        } else if (roll < 0.42) {
+          const pot = pick(due.filter((batch) => !batch.cooked));
+          if (pot) await cook(on, id, pot.id, 1000);
+          if (pot) count('cook');
+        } else if (roll < 0.52) {
+          const pot = pick(due.filter((batch) => batch.cooked));
+          if (pot) await dispatch(on, { kind: 'uncook', batchId: pot.id });
+          if (pot) count('uncook');
+        } else if (roll < 0.62) {
+          const of = steps.get(on)!.pop();
+          if (of)
+            await dispatch(on, { kind: 'undo', of }).catch((error: unknown) => {
+              if (!(error instanceof UndoRefused)) throw error;
+            });
+          if (of) count('undo');
+        } else if (roll < 0.74) {
+          const meal = pick(
+            due.flatMap((batch) =>
+              plan.guests.some((g) => g.batchId === batch.id)
+                ? []
+                : sittings(plan, batch.id).filter((m) => m.date <= today),
+            ),
+          );
+          if (meal) await guests(on, id, meal, GUESTS);
+          if (meal) count('guests');
+        } else if (roll < 0.82) {
+          await dispatch(on, { kind: 'savePlan', plan, chains: [] });
+          count('save');
+        } else {
+          on.online = !on.online;
+        }
+        await written();
+        for (const one of [a, b]) if (one.online) await one.engine.sync();
+        if (n % 10 === 9) await check(`seed ${seed}, step ${n}`);
+      }
+      await settle(a, b);
+      for (const pot of planOf(a, id).batches.filter((batch) => batch.cooked))
+        await dispatch(a, { kind: 'uncook', batchId: pot.id });
+      await check(`seed ${seed}, all taken back`);
+      for (const guest of planOf(a, id).guests) expect(guest.servings, `seed ${seed}: guests`).toBe(GUESTS);
+      expect(a.port.getSnapshot().problems[id]!.map((p) => p.code)).not.toContain('badInput');
+      await closeServed();
+    }
+    for (const what of ['yes', 'not quite', 'cook', 'uncook', 'undo', 'guests', 'save', 'nothing'])
+      expect(done.get(what) ?? 0, `${what}: ${JSON.stringify([...done])}`).toBeGreaterThan(0);
   });
 });
