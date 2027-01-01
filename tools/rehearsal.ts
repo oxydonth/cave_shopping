@@ -120,14 +120,18 @@ async function phone(name: string, password: string, width: number, lang = 'en-G
   page.on('request', (r) => {
     if (new URL(r.url()).pathname.startsWith('/api/')) made.asked += 1;
   });
+  // A signed-out phone asks whether the server is there, and is told that it is not known.
+  const expected = (status: number, url: string) => status === 401 && url.endsWith('/api/me');
   page.on('console', (m) => {
     // Being unreachable is part of the rehearsal; the browser notes each try.
     if (/ERR_INTERNET_DISCONNECTED|ERR_CONNECTION_REFUSED/.test(m.text())) return;
+    if (m.text().includes('401') && expected(401, m.location().url)) return;
     if (m.type() === 'error' || m.type() === 'warning') problems.push(`${step} ${name}: ${m.text()}`);
   });
   page.on('pageerror', (e) => problems.push(`${step} ${name}: ${e.message}`));
   page.on('response', (r) => {
-    if (r.status() >= 400) problems.push(`${step} ${name}: ${r.status()} ${new URL(r.url()).pathname}`);
+    if (r.status() >= 400 && !expected(r.status(), r.url()))
+      problems.push(`${step} ${name}: ${r.status()} ${new URL(r.url()).pathname}`);
     void r.body().then(
       (body) => (traffic += body.length),
       () => {},
@@ -161,6 +165,10 @@ const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name, exact: typeof name === 'string' });
 
+/** The passwords made up for this run are written into no file and no log. */
+const unsaid = (text: string): string =>
+  phones.reduce((left, p) => left.replaceAll(p.password, '(password)'), text);
+
 let shots = 0;
 /** A screenshot and the page's words and controls, for reading afterwards. */
 async function look(p: Phone, name: string): Promise<void> {
@@ -169,7 +177,8 @@ async function look(p: Phone, name: string): Promise<void> {
   // A sheet lies over the window only: the whole page would show it half-way down.
   const sheet = await p.page.locator('dialog[open]').count();
   await p.page.screenshot({ path: `${file}.png`, fullPage: sheet === 0 });
-  writeFileSync(`${file}.txt`, `${p.page.url()}\n${await p.page.locator('body').ariaSnapshot()}\n`);
+  const said = await p.page.locator('body').ariaSnapshot();
+  writeFileSync(`${file}.txt`, unsaid(`${p.page.url()}\n${said}\n`));
 }
 
 /** What a page says, without what passes: the bar that offers "Undo". */
@@ -204,12 +213,15 @@ async function same(a: Phone, b: Phone, route: string): Promise<string> {
     await p.page.goto(`/#/${route}`);
   }
   if (route === 'week') for (const p of [a, b]) await thisWeek(p);
-  for (const p of [a, b]) {
-    const show = button(p.page, /changes? · Show$/);
-    if (!(await show.isVisible())) continue;
-    console.log(`  ${p.name}: ${route} had "${await show.innerText()}"`);
-    await tap(show);
-  }
+  // Also what comes after the first look waits behind "Show": a late tick is no difference.
+  const showChanges = async () => {
+    for (const p of [a, b]) {
+      const show = button(p.page, /changes? · Show$/);
+      if (!(await show.isVisible())) continue;
+      console.log(`  ${p.name}: ${route} had "${await show.innerText()}"`);
+      await tap(show);
+    }
+  };
   const from = Date.now();
   // Each phone names its own person first, and "You" is that person: so lines, not their order.
   const read = async (p: Phone) => {
@@ -221,6 +233,7 @@ async function same(a: Phone, b: Phone, route: string): Promise<string> {
   let told = false;
   while (Date.now() - from < 20_000) {
     await a.page.waitForTimeout(250);
+    await showChanges();
     texts = [await read(a), await read(b)];
     if (texts[0] === texts[1] && texts[0] !== '') break;
     // What had not arrived at the first look.
@@ -251,14 +264,19 @@ async function same(a: Phone, b: Phone, route: string): Promise<string> {
 async function run(name: string, fn: () => Promise<void>): Promise<void> {
   step = name;
   const from = Date.now();
+  let why: string;
   try {
     await fn();
     console.log(`ok ${name} (${Date.now() - from} ms)`);
+    return;
   } catch (error) {
-    console.log(`FAILED ${name}: ${(error as Error).message.split('\n').slice(0, 12).join('\n')}`);
-    for (const p of phones) await look(p, `failed-${name}`).catch(() => {});
-    throw error;
+    why = unsaid((error as Error).message);
   }
+  console.log(`FAILED ${name}: ${why.split('\n').slice(0, 12).join('\n')}`);
+  for (const p of phones) await look(p, `failed-${name}`).catch(() => {});
+  problems.push(`${name}: failed`);
+  // Not the error itself, whose log of the calls may hold a password.
+  throw new Error(`The rehearsal stopped at "${name}"`);
 }
 
 const robin = await phone('robin', first!.password, 320);
@@ -762,8 +780,10 @@ try {
   console.log(`first load and later requests: ${(traffic / 1024).toFixed(0)} kB`);
   const slowest = times.sort(([a], [b]) => b - a).map(([ms, what]) => `${ms} ms ${what}`);
   console.log(['slowest of all that was waited for:', ...slowest.slice(0, 6)].join('\n  '));
-  console.log(['problems:', ...problems].join('\n  '));
-  console.log(['server said:', ...new Set(log)].slice(0, 30).join('\n  '));
+  console.log(unsaid(['problems:', ...problems].join('\n  ')));
+  console.log(unsaid(['server said:', ...new Set(log)].slice(0, 30).join('\n  ')));
+  // For whoever runs it: anything found is a failure.
+  if (problems.length > 0) process.exitCode = 1;
   console.log(`pictures and texts: ${out}`);
   await browser.close();
   await stop();
