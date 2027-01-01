@@ -454,7 +454,10 @@ export async function createEngine(options: EngineOptions) {
         }),
       ]);
     } catch (error) {
-      throw error instanceof Stop ? error : new Stop('offline');
+      // "No internet" only where the phone says so too: else it is the home server.
+      throw error instanceof Stop
+        ? error
+        : new Stop(globalThis.navigator?.onLine ? 'unreachable' : 'offline');
     } finally {
       clearTimeout(late);
       waits.delete(giveUp);

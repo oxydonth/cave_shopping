@@ -340,6 +340,16 @@ describe('a phone without its server', () => {
     expect(pots(a)).toEqual([...had, 'behind a portal']);
   });
 
+  it('says that the home server is not reached, not "No internet", while the phone has a connection', async () => {
+    const s = await serve();
+    const a = await signedIn(s);
+    vi.stubGlobal('navigator', { onLine: true });
+    a.net.online = false;
+    await addPot(a, 'while the server is off');
+    await a.sync.sync();
+    expect(a.sync.state()).toMatchObject({ account: 'in', server: 'unreachable', unsent: 1 });
+  });
+
   it('asks once more on "Try again" and when the connection returns, never piling requests up', async () => {
     const s = await serve();
     const { sync, net, page } = await signedIn(s);
