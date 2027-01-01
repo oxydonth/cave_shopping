@@ -109,7 +109,7 @@ export const TIERS = {
 export const TIER: Tier = TIERS.medium;
 
 /** Weeks that get their real portions, for a leading shop and for the others. More found next to nothing. */
-export const SOLVES = { leading: 60, other: 10 } as const;
+export const SOLVES = { leading: 40, other: 10 } as const;
 /** Other dishes that the exact check tries for each slot. */
 export const ALTERNATIVES = 5;
 
