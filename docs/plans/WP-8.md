@@ -135,13 +135,17 @@ interface Question { offerId: Id; titleKey: string; suggested: Id[]; reason: Mat
 `quotes` returns, cheapest per kg first, ties by pack size then id:
 1. **`offer`:** certain matches with `validFrom <= on <= validTo` and a known pack. Condition `card` or `app` needs `"<chain>:card"` or `"<chain>:app"` in `cards`. Multi-buy is one quote with `packCount`, priced for all packs.
 2. **`known`:** points of this chain without `promo`, within the age limit. For each combination of pack size, `loose` and `organic`, **the newest** counts, not the cheapest, so price rises show at once. `receipt` and `shelf` points beat `leafletUsual`, because they are what this household really buys; on the same day the cheaper one wins. One pack = `priceCents / packCount`, rounded up. Offers do not remove them, because WP9 may need only one pack.
-3. **`estimate`,** only if there is no `known` one, first hit wins: this chain's newest outdated point that is not `promo`; the median of other chains' known prices; the starter value; for own ingredients the median starter value of their aisle. The last three use the ingredient's `packs`, or 1 kg with `loose: true` if its entry is marked `loose`. Rounded up to whole cents.
+3. **`estimate`,** only if there is no `known` one, first hit wins: the best `known` of the other chains, that is for each combination of pack size, `loose` and `organic` the cheapest, with the same packs and prices; if nothing is `known` anywhere, the same from the outdated points of all chains, this one included; the starter value; for own ingredients the median starter value of their aisle. The last two use the ingredient's `packs`, or 1 kg with `loose: true` if its entry is marked `loose`. Rounded up to whole cents.
+
+**No shop wins by what we do not know** (WP9 relies on this). All shops without a `known` price get the same estimate, and it is never cheaper, for any amount, than what is `known` somewhere. At equal cost the comparison should prefer the shop whose price is `known`.
 
 **Loose goods.** In all three tiers `loose: true` means price per kg (`packGrams` 1000) and any amount. A receipt line of 734 g is stored with its weight and becomes a point per kg, never a "734 g pack". Loose and packed prices are only compared per kg.
 
 **Not sold.** `not_sold` (`chain, ingredient_id, set_on`, derived id) is set by WP10's "never sold here", with undo, and handed to WP9 as `notSold`. A later receipt line for that ingredient in that shop lifts it.
 
 `quotes` is never empty for an ingredient with a pack, because a missing price would look free to the optimiser. An aisle median is very rough, so own ingredients without a real price come first in `gaps()` and the shelf round.
+
+**Dates and sharing.** A receipt or shelf point dated after today is never `known`. What `quotes` returns is frozen.
 
 **Ageing.** `known` lasts 42 days for `produce`, 90 for meat, fish and dairy, 180 for the rest. Then the same value counts as `estimate`; after 365 days it is ignored. No inflation factor: it would pretend to know more than we do. The limits are first guesses, checked in WP10's trial.
 

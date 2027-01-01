@@ -92,12 +92,49 @@ describe('where a price comes from', () => {
     const other = book({
       points: [point({ chain: 'sued', priceCents: 300 }), point({ chain: 'west', priceCents: 100 })],
     });
-    expect(quote(other).find((q) => q.packGrams === 1000)).toMatchObject({
-      basis: 'estimate',
-      priceCents: 200,
-    });
+    expect(quote(other)).toMatchObject([{ basis: 'estimate', chain: 'nord', priceCents: 100 }]);
     const promo = book({ points: [point({ promo: true, priceCents: 10 })] });
     expect(quote(promo).every((q) => q.basis === 'estimate' && q.priceCents !== 10)).toBe(true);
+  });
+
+  it('gives no shop an advantage by what is not known of it', () => {
+    const b = book({
+      points: [
+        point({ ingredientId: 'egg', chain: 'sued', packGrams: 610, priceCents: 160 }),
+        point({ ingredientId: 'egg', chain: 'west', packGrams: 610, priceCents: 180 }),
+      ],
+    });
+    const of = (chain: string) =>
+      b.quotes('egg', chain, today, []).map((q) => [q.basis, q.packGrams, q.priceCents]);
+    // the smaller box of the starting estimate is not made up for the shop not seen
+    expect(of('nord')).toEqual([['estimate', 610, 160]]);
+    expect(of('ost')).toEqual(of('nord'));
+    expect(of('sued')).toEqual([['known', 610, 160]]);
+  });
+
+  it('estimates from outdated prices alike for every shop, where none is known', () => {
+    const b = book({
+      points: [
+        point({ seenOn: addDays(today, -100), priceCents: 180 }),
+        point({ chain: 'sued', seenOn: addDays(today, -100), priceCents: 160 }),
+      ],
+    });
+    for (const chain of ['nord', 'sued', 'west'])
+      expect(b.quotes('onion', chain, today, [])).toMatchObject([{ basis: 'estimate', priceCents: 160 }]);
+  });
+
+  it('does not take a receipt dated after today as known', () => {
+    const b = book({ points: [point({ seenOn: addDays(today, 3) })] });
+    expect(quote(b)[0]).toMatchObject({ basis: 'estimate' });
+    expect(quote(b, 'onion', addDays(today, 5))[0]).toMatchObject({ basis: 'estimate' });
+  });
+
+  it('hands out what no caller can change', () => {
+    const b = book({ points: [point()] });
+    const quotes = quote(b);
+    expect(() => quotes.pop()).toThrow();
+    expect(() => Object.assign(quotes[0]!, { priceCents: 1 })).toThrow();
+    expect(quote(b)[0]!.priceCents).toBe(149);
   });
 
   it('is estimated for each size, rounded up, and one kg for loose goods', () => {
@@ -124,6 +161,8 @@ describe('where a price comes from', () => {
     const b = book({ offers: [offer({ condition: 'card' })] });
     expect(quote(b).some((q) => q.basis === 'offer')).toBe(false);
     expect(quote(b, 'onion', today, ['nord:app']).some((q) => q.basis === 'offer')).toBe(false);
+    // the card of another shop is no card of this one
+    expect(quote(b, 'onion', today, ['sued:card']).some((q) => q.basis === 'offer')).toBe(false);
     expect(quote(b, 'onion', today, ['nord:card']).some((q) => q.basis === 'offer')).toBe(true);
   });
 

@@ -154,6 +154,14 @@ export function createPriceBook(input: PriceBookInput): PriceBook {
     organic: p.organic,
   });
 
+  /** One of each size, the cheapest of the shops: what a shop without a known price is taken to ask. */
+  function best(list: PricePoint[]): PricePoint[] {
+    const shops = [...group(list, (p) => p.chain).values()].flatMap(newest);
+    return [...group(shops, (p) => `${p.packGrams}|${p.loose}|${p.organic}`).values()].map(
+      (same) => same.sort((a, b) => perGram(a) - perGram(b) || (a.seenOn < b.seenOn ? 1 : -1))[0]!,
+    );
+  }
+
   /** Known prices, and only where there is none, an estimate. */
   function usualQuotes(id: Id, chain: string, on: DateStr): PriceQuote[] {
     const food = foods.get(id);
@@ -161,31 +169,24 @@ export function createPriceBook(input: PriceBookInput): PriceBook {
       (p) => !p.promo && diffDays(p.seenOn, on) <= FORGOTTEN_DAYS,
     );
     const limit = knownDays(id);
-    const fresh = (p: PricePoint) => diffDays(p.seenOn, on) <= limit;
+    // a receipt or shelf price of a day to come is a slip; a leaflet is printed ahead
+    const fresh = (p: PricePoint) =>
+      diffDays(p.seenOn, on) <= limit && (p.source.startsWith('leaflet') || p.seenOn <= input.today);
 
-    const here = ordinary.filter((p) => p.chain === chain);
-    const known = newest(here.filter(fresh));
+    const current = ordinary.filter(fresh);
+    const known = newest(current.filter((p) => p.chain === chain));
     if (known.length) return known.map((p) => fromPoint(p, 'known'));
-    const outdated = newest(here);
-    if (outdated.length) return outdated.map((p) => fromPoint(p, 'estimate'));
+    // an estimate is the same for every shop that has no known price: else one
+    // could win by what we do not know about it
+    const seen = best(current.length ? current : ordinary);
+    if (seen.length) return seen.map((p) => ({ ...fromPoint(p, 'estimate'), chain }));
     if (!food) return [];
 
-    const elsewhere = [...group(ordinary.filter(fresh), (p) => p.chain).values()].flatMap((list) =>
-      newest(list),
-    );
     const price = starter.get(id);
     const centsPerKg =
-      (median(elsewhere.map(perGram)) ?? NaN) * 1000 ||
-      price?.centsPerKg ||
-      median((starterByAisle.get(food.aisle) ?? []).map((s) => s.centsPerKg));
+      price?.centsPerKg || median((starterByAisle.get(food.aisle) ?? []).map((s) => s.centsPerKg));
     if (!centsPerKg) return [];
-    const asOf =
-      elsewhere
-        .map((p) => p.seenOn)
-        .sort()
-        .at(-1) ??
-      price?.asOf ??
-      input.today;
+    const asOf = price?.asOf ?? input.today;
     const loose = food.packs.length === 0 || lexicon.get(id)?.loose === true;
     const sizes = loose ? [LOOSE_GRAMS] : food.packs.map((p) => p.grams);
     return sizes.map((grams) => ({
@@ -212,7 +213,9 @@ export function createPriceBook(input: PriceBookInput): PriceBook {
           a.packGrams * a.packCount - b.packGrams * b.packCount ||
           (a.offerId ?? '').localeCompare(b.offerId ?? ''),
       );
-      cache.set(key, found);
+      // the callers share what is kept here, so nobody may change it
+      for (const q of found) Object.freeze(q);
+      cache.set(key, Object.freeze(found) as PriceQuote[]);
     }
     return found;
   }
