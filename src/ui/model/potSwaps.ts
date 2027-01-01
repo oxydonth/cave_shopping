@@ -4,7 +4,17 @@ import type { Batch, DateStr, Id, Recipe, Swaps, WeekPlan } from '../../domain/t
 import type { Refused, SyncData } from '../contract.ts';
 import type { Catalogue } from '../real/afterChange.ts';
 import { currentPlans } from './deriveList.ts';
-import { asOrdinary, eatersOf, isKnown, PRINT_VERSION, sameSwaps, swapsFor, swapsPrint } from './logic.ts';
+import {
+  asOrdinary,
+  eatersOf,
+  isKnown,
+  potOf,
+  PRINT_VERSION,
+  recipeFood,
+  sameSwaps,
+  swapsFor,
+  swapsPrint,
+} from './logic.ts';
 
 export type Pots = Pick<SyncData, 'plans' | 'planInfo' | 'people'>;
 
@@ -37,19 +47,54 @@ const stored = (swaps: Swaps): Swaps | null => (Object.keys(swaps).length > 0 ? 
 const potsById = (plans: readonly WeekPlan[]) =>
   new Map(plans.flatMap((plan) => plan.batches.map((batch) => [batch.id, { plan, batch }] as const)));
 
+type Said = NonNullable<Batch['records']>['said'][number];
+
+/** The food that a dish names, by the id of the ordinary product. */
+const ordinaryOf = (id: Id, ingredients: Catalogue['ingredients']) => ingredients.get(id)?.versionOf ?? id;
+
+/**
+ * Whether the record of a cooking says that this food was the lactose-free one. What is missing in a
+ * record counts as the ordinary one: its dish, the food in it, the version, or what that version is on
+ * this phone.
+ */
+export function saysFree({ recipeId, swaps, ordinary }: Said, food: Id, known: Catalogue): boolean {
+  const pot = recipeId === undefined ? undefined : potOf(known.recipes, { recipeId, swaps });
+  const rows = (pot?.items ?? []).filter((row) => ordinaryOf(recipeFood(row), known.ingredients) === food);
+  return (
+    !ordinary?.includes(food) &&
+    rows.length > 0 &&
+    rows.every((row) => known.ingredients.get(row.ingredientId)?.lactose === 'free')
+  );
+}
+
+/**
+ * Foods of which this pot holds the version, while the record of some cooking that stands does not say
+ * that it was the one used: a cooked pot is lactose-free only if every one of them says so.
+ */
+const leftOrdinary = (batch: Batch, known: Catalogue): Id[] =>
+  potOf(known.recipes, batch)!.items.flatMap((row) => {
+    const used = known.ingredients.get(row.ingredientId);
+    const food = used?.lactose === 'free' ? used.versionOf : undefined;
+    return food && batch.records?.said.some((one) => !saysFree(one, food, known)) ? [food] : [];
+  });
+
 /**
  * The pots as the screens read them: none holds a version of a food of which the ordinary product
- * was bought for it, also while what is stored still does, as right after a sync. The same array
- * and objects where there is nothing to take out.
+ * was bought for it, also while what is stored still does, as right after a sync, or of which the
+ * record of a cooking that stands does not say the version. The same array and objects where there is
+ * nothing to take out.
  */
-export function asBought(plans: WeekPlan[], { recipes, ingredients }: Catalogue): WeekPlan[] {
+export function asBought(plans: WeekPlan[], known: Catalogue): WeekPlan[] {
+  const { recipes, ingredients } = known;
   const read = plans.map((plan) => {
     const batches = plan.batches.map((batch) => {
-      const recipe = batch.ordinary && recipes.get(batch.recipeId);
+      const recipe = (batch.ordinary || batch.records) && recipes.get(batch.recipeId);
       if (!recipe) return batch;
+      const ordinary = [...new Set([...(batch.ordinary ?? []), ...leftOrdinary(batch, known)])];
+      if (ordinary.length === 0) return batch;
       const held = batch.swaps ?? {};
-      const swaps = asOrdinary(recipe, held, batch.ordinary!, ingredients);
-      return sameSwaps(swaps, held) ? batch : { ...batch, swaps };
+      const swaps = asOrdinary(recipe, held, ordinary, ingredients);
+      return sameSwaps(swaps, held) ? batch : { ...batch, swaps, ordinary: ordinary.sort() };
     });
     return batches.every((batch, at) => batch === plan.batches[at]) ? plan : { ...plan, batches };
   });

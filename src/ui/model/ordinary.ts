@@ -17,6 +17,7 @@ import { formatDate } from '../../i18n/format.ts';
 import { rowId } from '../../sync/ids.ts';
 import type { Snapshot } from '../port.ts';
 import { affectedMeals } from './affected.ts';
+import { saysFree } from './potSwaps.ts';
 import { currentPlans, packsOf } from './deriveList.ts';
 import { asOrdinary, diffDays, eatersOf, potOf, swapsFor, toPacks } from './logic.ts';
 
@@ -46,10 +47,29 @@ export const potsWith = (s: Pots, version: Id, today: DateStr): Pot[] =>
     .filter(({ batch }) => potOf(s.recipes, batch)!.items.some((row) => row.ingredientId === version))
     .sort(byDay);
 
-/** The pots for which the ordinary one of this food was taken. */
-export const tookOrdinary = (s: Pots, food: Id, today: DateStr): Pot[] =>
-  toCook(s, today)
-    .filter(({ batch }) => batch.ordinary?.includes(food))
+/** What people have said on the pot itself, not what only the record of a cooking says. */
+const tapped = (batch: Batch): readonly Id[] => batch.records?.tapped ?? batch.ordinary ?? [];
+
+/**
+ * The pots that warn of the ordinary one of this food because somebody tapped it: all that are not
+ * cooked, also after their day, and a cooked one while somebody eats from it. Never one that the
+ * record of a cooking says was cooked with it.
+ */
+export const tookOrdinary = (s: Pots & Pick<Snapshot, 'ingredients'>, food: Id, today: DateStr): Pot[] =>
+  currentPlans(s)
+    .flatMap((plan) =>
+      plan.batches.flatMap((batch): Pot[] => {
+        const recipe = s.recipes.get(batch.recipeId);
+        const isToEat = () =>
+          batch.cookDate >= today || plan.meals.some((m) => m.batchId === batch.id && m.date >= today);
+        // Of a pot that an app from before cooked there is no record: what it holds is what is stored.
+        const isOpen = !batch.cooked || (!!batch.records && isToEat());
+        const isRecorded = batch.records?.said.some((one) => !saysFree(one, food, s));
+        return recipe && isOpen && !isRecorded && tapped(batch).includes(food)
+          ? [{ plan, batch, recipe }]
+          : [];
+      }),
+    )
     .sort(byDay);
 
 const stored = (swaps: Swaps) => (Object.keys(swaps).length > 0 ? swaps : null);
@@ -68,8 +88,10 @@ export function daysOf({ plan, batch }: Pot, today: DateStr): DateStr[] {
 }
 
 /** A day within a sentence: the weekday while that says which one. */
-export const sentenceDay = (date: DateStr, today: DateStr): string =>
-  formatDate(date, diffDays(today, date) < 7 ? 'weekday' : 'day');
+export const sentenceDay = (date: DateStr, today: DateStr): string => {
+  const ahead = diffDays(today, date);
+  return formatDate(date, ahead >= 0 && ahead < 7 ? 'weekday' : 'day');
+};
 
 export interface Consequence {
   pot: Pot;
@@ -179,7 +201,7 @@ export function takeOrdinary(s: Snapshot, item: ListItem, today: DateStr): Taken
 /** The lactose-free one was had after all: the pots hold it again where somebody needs it. */
 export function gotLactoseFree(s: Snapshot, food: Id, today: DateStr): Write[] {
   return tookOrdinary(s, food, today).map(({ plan, batch, recipe }): Write => {
-    const ordinary = batch.ordinary!.filter((id) => id !== food);
+    const ordinary = tapped(batch).filter((id) => id !== food);
     const eaters = eatersOf(batch, plan.meals, s.people);
     const wanted = swapsFor(recipe, eaters, s.ingredients, batch.swaps, ordinary);
     const swaps = { ...batch.swaps };

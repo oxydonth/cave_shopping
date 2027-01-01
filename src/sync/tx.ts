@@ -322,8 +322,10 @@ export function runEdit(store: RowReader, clock: Clock, fn: (tx: Tx) => void): C
           : !stored || stored.deleted
             ? null
             : undefined;
-        const values = { planId: plan.id, recipeId, scale, cookDate, swaps };
-        const patch = ordinary === undefined ? values : { ...values, ordinary };
+        // A pot shown from its records holds what they say: that is not what anybody has said on it.
+        const values = { planId: plan.id, recipeId, scale, cookDate };
+        const said = ordinary === undefined ? { swaps } : { swaps, ordinary };
+        const patch = was?.records ? values : { ...values, ...said };
         kept.add(
           write('batches', id, was ? changed(patch, { ...was, planId: plan.id, swaps: was.swaps }) : patch),
         );

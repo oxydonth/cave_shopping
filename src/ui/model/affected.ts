@@ -40,7 +40,18 @@ export function affectedMeals(
       // As the pot is cooked: lactose-free yoghurt instead of yoghurt.
       const pot = potOf(s.recipes, batch)!;
       const fit = fitFor(pot, person, s.ingredients);
-      const cookedIn = lactoseRows(pot, person, s.ingredients).filter((row) => !row.plate);
+      // A record of its cooking may name another dish than the one shown: what that one held counts
+      // as much. Of the shown dish `asBought` has taken the versions out already.
+      const recorded = (batch.records?.said ?? []).flatMap((one) =>
+        one.recipeId === undefined || one.recipeId === batch.recipeId
+          ? []
+          : [potOf(s.recipes, { recipeId: one.recipeId, swaps: one.swaps })].flatMap((other) =>
+              other
+                ? lactoseRows(other, person, s.ingredients).filter((r) => s.ingredients.has(r.ingredientId))
+                : [],
+            ),
+      );
+      const cookedIn = [...lactoseRows(pot, person, s.ingredients), ...recorded].filter((row) => !row.plate);
       const lactose = new Set(cookedIn.map((row) => row.ingredientId));
       const because = [...fit.because, ...[...lactose].map((ingredientId) => ({ ingredientId }))];
       const without = because.length ? [] : withoutFrom(pot, person, s.ingredients, false, fit);

@@ -555,3 +555,53 @@ describe('without a server', () => {
     expect(await sync.setShare(true)).toBe(false);
   });
 });
+
+describe('what the records of a cooking say of a pot', () => {
+  const cooking = {
+    ...{ recipe: 'lentil-stew', date: '2027-01-04', scale: 1, swaps: null, swapsFor: null, ordinary: null },
+    ...{ meals: {}, without: {}, guests: {} },
+  };
+  const record = (op: string, cooked: object | null): SampleRow => ({
+    table: 'cook_logs',
+    patch: { batchId: ids.batch, group: `by|${op}|`, cookedOn: '2027-01-04', cooking: cooked },
+  });
+  const pot = (...records: SampleRow[]) =>
+    open({ rows: [...sampleRows(), ...records] })
+      .snapshot()
+      .plans[0]!.batches.find((batch) => batch.id === ids.batch)!;
+
+  it('goes along with the pot, each record as it is, also one that says nothing', () => {
+    const full = { ...cooking, swaps: { yoghurt: 'yoghurt-lactose-free' }, ordinary: ['cream'] };
+    const shown = pot(record('one', full), record('two', cooking), record('three', null));
+    expect(shown.records!.said).toHaveLength(3);
+    expect(shown.records!.said).toEqual(
+      expect.arrayContaining([
+        { recipeId: 'lentil-stew', swaps: { yoghurt: 'yoghurt-lactose-free' }, ordinary: ['cream'] },
+        { recipeId: 'lentil-stew' },
+        {},
+      ]),
+    );
+    // The sample's pot has `cream` on its own row, and one record says it too.
+    expect(shown.records!.tapped).toEqual(['cream']);
+    expect(shown.ordinary).toEqual(['cream']);
+  });
+
+  it('says the same once, and in the same order whichever record came first', () => {
+    const swaps = { rice: 'bulgur', yoghurt: 'yoghurt-lactose-free' };
+    const one = { ...cooking, swaps };
+    const again = { ...cooking, swaps: { yoghurt: 'yoghurt-lactose-free', rice: 'bulgur' } };
+    const shown = pot(record('one', one), record('two', again), record('three', cooking));
+    expect(shown.records!.said).toHaveLength(2);
+    const other = pot(record('three', cooking), record('two', again), record('one', one));
+    expect(other.records).toEqual(shown.records);
+  });
+
+  it('says nothing of a pot whose cookings were all taken back', () => {
+    const taken = { ...record('one', cooking), id: 'record' };
+    const rows = open({ rows: [...sampleRows(), taken] });
+    rows.receive([{ table: 'cook_logs', id: 'record', patch: { deleted: true } }]);
+    expect(
+      rows.snapshot().plans[0]!.batches.find((batch) => batch.id === ids.batch)!.records,
+    ).toBeUndefined();
+  });
+});

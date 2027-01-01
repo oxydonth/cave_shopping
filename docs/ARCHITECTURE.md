@@ -124,8 +124,10 @@ interface Batch { id: Id; recipeId: Id; scale: number; cookDate: DateStr; cooked
   swaps?: Record<Id, Id>;            // recipe's food -> food used instead, for the whole pot, same edible grams and marks. A person may choose one
                                      // (another meat); lactose-free versions are worked out in the same edit. Fixed once cooked
   swapsFor?: string;                 // what the swaps were worked out from, a fingerprint, written with them (plans/lactose-free.md)
-  ordinary?: Id[] }                  // foods of which a person took the ordinary product: no version for them until the dish is
+  ordinary?: Id[]; marked?: string[];  // foods of which a person took the ordinary product: no version for them until the dish is
                                      // picked anew. Merges apart from `swaps`, so that no other change takes it away
+  records?: { tapped: Id[];          // of a pot shown from the records of its cooking, as read and never stored: what was tapped
+    said: { recipeId?: Id; swaps?: Record<Id, Id>; ordinary?: Id[] }[] } } // on the pot, and each different thing the standing records say
 interface Meal { personId: Id; date: DateStr; slot: Slot;            // these three are the key: at most one meal each
   kind: 'batch' | 'eatenOut' | 'skipped';
   batchId?: Id; share?: number;      // part of the batch, 0..1; the shares of a batch add up to at most 1.

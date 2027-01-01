@@ -4,6 +4,7 @@ import type { Batch, Id, Meal, Person, WeekPlan } from '../../domain/types.ts';
 import { person } from '../../logic/test/mini.ts';
 import { ingredients, recipes } from '../fake/data.ts';
 import { swapsPrint } from './logic.ts';
+import { tookOrdinary } from './ordinary.ts';
 import { asBought, potWrites, type Pots } from './potSwaps.ts';
 
 const TODAY = '2027-01-04';
@@ -224,5 +225,81 @@ describe('a pot for which the ordinary one was bought', () => {
     expect(writes(after, week(bought))).toEqual([
       { id: 'pot', swaps: null, swapsFor: swapsPrint(plain, [free]), ordinary: null },
     ]);
+  });
+});
+
+describe('a cooked pot with records of its cooking', () => {
+  const held = { yoghurt: VERSION };
+  const known = { recipes, ingredients };
+  type Said = NonNullable<Batch['records']>['said'][number];
+  const free: Said = { recipeId: dish, swaps: held };
+  /** The pot as shown from a record that says the version. */
+  const pots = (said: Said[], tapped: Id[] = [], pot: Partial<Batch> = {}) =>
+    week({
+      ...{ swaps: held, cooked: true, marked: [] },
+      ...(tapped.length > 0 && { ordinary: tapped }),
+      ...{ records: { tapped, said }, ...pot },
+    });
+  const shown = (said: Said[]) => asBought(pots(said).plans, known)[0]!.batches[0]!;
+
+  it('is lactose-free where every record says so', () => {
+    const seen = pots([free, { ...free, ordinary: [] }, { ...free, swaps: { ...held, rice: 'bulgur' } }]);
+    expect(asBought(seen.plans, known)).toBe(seen.plans);
+  });
+
+  // What is missing in a record counts as the ordinary one.
+  it.each(
+    Object.entries<Said>({
+      'no swaps': { recipeId: dish },
+      'empty swaps': { recipeId: dish, swaps: {} },
+      'swaps without this food': { recipeId: dish, swaps: { rice: 'bulgur' } },
+      'the food among its ordinary ones': { ...free, ordinary: ['yoghurt'] },
+      'no dish': { swaps: held },
+      'nothing at all': {},
+      'a dish that this phone does not know': { recipeId: 'a-new-dish', swaps: held },
+      'a dish without this food': { recipeId: plain, swaps: held },
+      'a product that this phone does not know': { recipeId: dish, swaps: { yoghurt: 'a-new-yoghurt' } },
+      'a product that is not lactose-free here': { recipeId: dish, swaps: { yoghurt: 'greek-yoghurt' } },
+    }),
+  )('is not where one record has %s', (_, said) => {
+    for (const records of [
+      [free, said],
+      [said, free],
+    ])
+      expect(shown(records)).toMatchObject({ swaps: {}, ordinary: ['yoghurt'] });
+  });
+
+  it('is not where the product is lactose-free only on another phone', () => {
+    const food = { ...ingredients.get(VERSION)!, id: 'other', lactose: 'hidden' as const };
+    const other = { recipes, ingredients: new Map(ingredients).set('other', food) };
+    const seen = pots([free, { recipeId: dish, swaps: { yoghurt: 'other' } }]);
+    expect(asBought(seen.plans, other)[0]!.batches[0]!.ordinary).toEqual(['yoghurt']);
+  });
+
+  describe('"after all"', () => {
+    const offered = (now: Pots, today = TODAY) =>
+      tookOrdinary({ ...now, recipes, ingredients }, 'yoghurt', today).length > 0;
+    const ordinary = ['yoghurt'];
+
+    it('takes back a tap of which no record knows, while somebody eats from the pot', () => {
+      expect(offered(pots([free], ordinary))).toBe(true);
+      expect(offered(pots([free], ordinary), LATER)).toBe(true);
+      expect(offered(pots([free], ordinary), '2027-01-07')).toBe(false);
+    });
+
+    it('is not for a pot that a record says was cooked with the ordinary one', () => {
+      expect(offered(pots([free, { ...free, ordinary }], ordinary))).toBe(false);
+      expect(offered(pots([free, { recipeId: dish }], ordinary))).toBe(false);
+      // Nor for one that only a record calls so: nobody has tapped anything here.
+      expect(offered(pots([{ ...free, ordinary }], [], { ordinary }))).toBe(false);
+    });
+
+    it('is for a pot that is not cooked, also long after its day', () => {
+      expect(offered(week({ ordinary }), '2027-03-01')).toBe(true);
+    });
+
+    it('is not for a pot that an app from before cooked, which has no record', () => {
+      expect(offered(week({ ordinary, cooked: true }))).toBe(false);
+    });
   });
 });
