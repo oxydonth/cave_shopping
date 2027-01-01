@@ -22,17 +22,41 @@ const offer = (plan: WeekPlan, meal: Meal, only: boolean) =>
   });
 
 describe('a broken week', { timeout: 120_000 }, () => {
-  it('is offered dishes where one who shares a dish has lost their pot at that meal', () => {
-    // One of the two shares tonight's dish tomorrow, and has lost their own pot tonight.
+  // One of the two shares tonight's dish tomorrow, and what they had tonight is lost.
+  const sharedTomorrow = (tonightOfTheOther: string) => {
     const tonight = week.meals.filter((m) => m.date === FAKE_TODAY && m.slot === 'dinner');
     const tapped = tonight.find((m) => m.personId === 'person-a')!;
     const meals = week.meals.map((m) => {
       if (m.personId === 'person-a' || m.slot !== 'dinner') return m;
-      if (m.date === FAKE_TODAY) return { ...m, batchId: 'gone' };
+      if (m.date === FAKE_TODAY) return { ...m, batchId: tonightOfTheOther };
       return m.date === addDays(FAKE_TODAY, 1) ? { ...m, batchId: tapped.batchId! } : m;
     });
-    expect(offer({ ...week, meals }, tapped, false).candidates.length).toBeGreaterThan(0);
-  });
+    return { meals, tapped };
+  };
+  const unknownPot = {
+    id: 'unknown',
+    recipeId: 'from-a-newer-app',
+    scale: 1,
+    cookDate: FAKE_TODAY,
+  };
+
+  it.each(['gone', unknownPot.id])(
+    'is offered dishes where one who shares a dish has a %s pot at that meal',
+    (pot) => {
+      const { meals, tapped } = sharedTomorrow(pot);
+      const plan = { ...week, batches: [...week.batches, unknownPot], meals };
+      // For all who eat the dish, and for one of them, whose meal then gets a pot of its own.
+      for (const only of [false, true]) {
+        const { candidates } = offer(plan, tapped, only);
+        expect(candidates.length).toBeGreaterThan(0);
+        // The tapped meal is counted with the new dish, the lost one is not.
+        for (const candidate of candidates) {
+          expect(Object.keys(candidate.kcal)).toEqual(['person-a']);
+          expect(candidate.kcal['person-a']).toBeGreaterThan(0);
+        }
+      }
+    },
+  );
 
   it('is offered dishes, or none, whatever is gone or unknown', () => {
     let offered = 0;
