@@ -1,0 +1,885 @@
+[
+  { "ingredientId": "onion", "centsPerKg": 140, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "red-onion", "centsPerKg": 240, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "spring-onion",
+    "centsPerKg": 650,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "leek", "centsPerKg": 300, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "garlic", "centsPerKg": 700, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "potato-waxy",
+    "centsPerKg": 140,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "potato-floury",
+    "centsPerKg": 140,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "carrot", "centsPerKg": 130, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "celeriac", "centsPerKg": 240, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "celery", "centsPerKg": 300, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "kohlrabi", "centsPerKg": 250, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "white-cabbage",
+    "centsPerKg": 120,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "red-cabbage",
+    "centsPerKg": 140,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "savoy-cabbage",
+    "centsPerKg": 200,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "cauliflower",
+    "centsPerKg": 220,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "broccoli", "centsPerKg": 360, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "brussels-sprouts",
+    "centsPerKg": 400,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "spinach", "centsPerKg": 800, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "lettuce", "centsPerKg": 350, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "cucumber", "centsPerKg": 220, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "tomato", "centsPerKg": 300, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "cherry-tomato",
+    "centsPerKg": 500,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "bell-pepper",
+    "centsPerKg": 450,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "chilli", "centsPerKg": 1400, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "courgette", "centsPerKg": 280, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "aubergine", "centsPerKg": 400, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "hokkaido-squash",
+    "centsPerKg": 220,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "green-beans",
+    "centsPerKg": 500,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "mushrooms", "centsPerKg": 500, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "radish", "centsPerKg": 500, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "beetroot", "centsPerKg": 240, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "white-asparagus",
+    "centsPerKg": 1100,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "parsley", "centsPerKg": 2500, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "coriander-leaf",
+    "centsPerKg": 4500,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "dill", "centsPerKg": 3500, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "mint", "centsPerKg": 4500, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "chives", "centsPerKg": 3500, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "basil", "centsPerKg": 7000, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "apple", "centsPerKg": 280, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "banana", "centsPerKg": 160, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "lemon", "centsPerKg": 400, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "orange", "centsPerKg": 220, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "pomegranate",
+    "centsPerKg": 550,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "mixed-rye-bread",
+    "centsPerKg": 300,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "wholemeal-bread",
+    "centsPerKg": 320,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "toast-bread",
+    "centsPerKg": 240,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "wheat-roll", "centsPerKg": 400, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "flatbread", "centsPerKg": 400, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "lavash", "centsPerKg": 600, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "beef-mince",
+    "centsPerKg": 1100,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "mixed-mince",
+    "centsPerKg": 800,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "lamb-mince",
+    "centsPerKg": 1500,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "beef-stewing",
+    "centsPerKg": 1300,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "beef-roulade",
+    "centsPerKg": 1700,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "lamb-shoulder",
+    "centsPerKg": 1700,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "lamb-shank",
+    "centsPerKg": 1600,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "pork-shoulder",
+    "centsPerKg": 700,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "pork-loin", "centsPerKg": 850, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "pork-neck", "centsPerKg": 750, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "kassler", "centsPerKg": 900, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "bacon", "centsPerKg": 1000, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "ham-cooked",
+    "centsPerKg": 1300,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "bratwurst", "centsPerKg": 900, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "wiener-sausage",
+    "centsPerKg": 900,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "chicken-breast",
+    "centsPerKg": 1050,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "chicken-breast-sliced",
+    "centsPerKg": 1700,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "chicken-thigh",
+    "centsPerKg": 900,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "chicken-whole",
+    "centsPerKg": 450,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "turkey-breast",
+    "centsPerKg": 1200,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "salmon-fillet",
+    "centsPerKg": 2050,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "trout", "centsPerKg": 1200, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "smoked-salmon",
+    "centsPerKg": 3000,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "egg", "centsPerKg": 360, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "milk-1-5", "centsPerKg": 105, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "milk-1-5-lactose-free",
+    "centsPerKg": 158,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "milk-3-5", "centsPerKg": 115, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "milk-3-5-lactose-free",
+    "centsPerKg": 172,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "oat-drink", "centsPerKg": 130, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "yoghurt-1-5",
+    "centsPerKg": 160,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "yoghurt-1-5-lactose-free",
+    "centsPerKg": 240,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "yoghurt-3-5",
+    "centsPerKg": 180,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "yoghurt-3-5-lactose-free",
+    "centsPerKg": 270,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "greek-yoghurt",
+    "centsPerKg": 400,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "greek-yoghurt-lactose-free",
+    "centsPerKg": 600,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "quark-low-fat",
+    "centsPerKg": 260,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "quark-low-fat-lactose-free",
+    "centsPerKg": 390,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "cream", "centsPerKg": 450, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "cream-lactose-free",
+    "centsPerKg": 675,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "sour-cream", "centsPerKg": 320, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "sour-cream-lactose-free",
+    "centsPerKg": 480,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "creme-fraiche",
+    "centsPerKg": 500,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "creme-fraiche-lactose-free",
+    "centsPerKg": 750,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "butter", "centsPerKg": 900, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "butter-lactose-free",
+    "centsPerKg": 1350,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "gouda", "centsPerKg": 800, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "emmental", "centsPerKg": 1000, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "parmesan", "centsPerKg": 2050, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "feta", "centsPerKg": 900, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "mozzarella", "centsPerKg": 700, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "mozzarella-lactose-free",
+    "centsPerKg": 1050,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "cream-cheese",
+    "centsPerKg": 600,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "cream-cheese-lactose-free",
+    "centsPerKg": 900,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "spaetzle-fresh",
+    "centsPerKg": 350,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "potato-dumpling-dough",
+    "centsPerKg": 240,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "basmati-rice",
+    "centsPerKg": 300,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "parboiled-rice",
+    "centsPerKg": 200,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "round-rice", "centsPerKg": 200, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "spaghetti", "centsPerKg": 160, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "short-pasta",
+    "centsPerKg": 160,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "egg-noodles",
+    "centsPerKg": 280,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "pearl-barley",
+    "centsPerKg": 240,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "brown-lentils-dry",
+    "centsPerKg": 350,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "red-lentils-dry",
+    "centsPerKg": 400,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "yellow-split-peas-dry",
+    "centsPerKg": 300,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "chickpeas-dry",
+    "centsPerKg": 400,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "kidney-beans-dry",
+    "centsPerKg": 400,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "white-beans-dry",
+    "centsPerKg": 350,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "mung-beans-dry",
+    "centsPerKg": 500,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "pinto-beans-dry",
+    "centsPerKg": 500,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "chickpeas-can",
+    "centsPerKg": 350,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "kidney-beans-can",
+    "centsPerKg": 320,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "sweetcorn-can",
+    "centsPerKg": 380,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "chopped-tomatoes",
+    "centsPerKg": 170,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "passata", "centsPerKg": 160, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "tomato-paste",
+    "centsPerKg": 500,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "sauerkraut", "centsPerKg": 180, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "red-cabbage-jar",
+    "centsPerKg": 200,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "gherkins", "centsPerKg": 350, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "olives", "centsPerKg": 800, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "sour-cherries-jar",
+    "centsPerKg": 450,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "tuna-can", "centsPerKg": 1000, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "white-beans-can",
+    "centsPerKg": 320,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "capers", "centsPerKg": 2050, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "apple-sauce",
+    "centsPerKg": 280,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "wheat-flour", "centsPerKg": 70, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "semolina", "centsPerKg": 160, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "cornstarch", "centsPerKg": 300, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "breadcrumbs",
+    "centsPerKg": 220,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "sugar", "centsPerKg": 110, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "vanilla-sugar",
+    "centsPerKg": 700,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "baking-powder",
+    "centsPerKg": 500,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "dry-yeast", "centsPerKg": 1500, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "cocoa", "centsPerKg": 1000, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "rolled-oats",
+    "centsPerKg": 150,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "honey", "centsPerKg": 800, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "jam", "centsPerKg": 450, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "peanut-butter",
+    "centsPerKg": 700,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "walnuts", "centsPerKg": 1200, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "almonds", "centsPerKg": 1300, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "sesame", "centsPerKg": 700, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "raisins", "centsPerKg": 500, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "dates", "centsPerKg": 700, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "dried-apricots",
+    "centsPerKg": 900,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "prunes", "centsPerKg": 700, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "pumpkin-seeds",
+    "centsPerKg": 1100,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "rapeseed-oil",
+    "centsPerKg": 190,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "olive-oil", "centsPerKg": 1000, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "sunflower-oil",
+    "centsPerKg": 200,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "ghee", "centsPerKg": 1200, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "wine-vinegar",
+    "centsPerKg": 180,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "mustard", "centsPerKg": 250, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "mayonnaise", "centsPerKg": 400, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "tahini", "centsPerKg": 1000, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "vegetable-broth-powder",
+    "centsPerKg": 700,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "salt", "centsPerKg": 50, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "black-pepper",
+    "centsPerKg": 2500,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "sweet-paprika",
+    "centsPerKg": 1500,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "chilli-flakes",
+    "centsPerKg": 2500,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "caraway", "centsPerKg": 2050, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "cumin", "centsPerKg": 2500, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "cinnamon", "centsPerKg": 1850, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "turmeric", "centsPerKg": 1850, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "nutmeg", "centsPerKg": 4000, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "bay-leaf", "centsPerKg": 5000, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "marjoram", "centsPerKg": 4000, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "thyme", "centsPerKg": 3500, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "oregano", "centsPerKg": 3500, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "juniper", "centsPerKg": 3000, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "peas-frozen",
+    "centsPerKg": 260,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "spinach-frozen",
+    "centsPerKg": 240,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "broad-beans-frozen",
+    "centsPerKg": 350,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "kale-frozen",
+    "centsPerKg": 240,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "berries-frozen",
+    "centsPerKg": 600,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "saithe-frozen",
+    "centsPerKg": 900,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "prawns-frozen",
+    "centsPerKg": 1850,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "green-beans-frozen",
+    "centsPerKg": 260,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "white-wine", "centsPerKg": 400, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "red-wine", "centsPerKg": 400, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "beer", "centsPerKg": 180, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "black-tea", "centsPerKg": 1400, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "saffron", "centsPerKg": 800000, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "dried-lime",
+    "centsPerKg": 3000,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "barberries",
+    "centsPerKg": 3000,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "sumac", "centsPerKg": 2500, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "pomegranate-molasses",
+    "centsPerKg": 1000,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "verjuice", "centsPerKg": 900, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "rose-water",
+    "centsPerKg": 1200,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "golpar", "centsPerKg": 4000, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "advieh", "centsPerKg": 4000, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "cardamom", "centsPerKg": 6000, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "dried-mint",
+    "centsPerKg": 3000,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "dried-fenugreek-leaf",
+    "centsPerKg": 3000,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "dried-dill",
+    "centsPerKg": 4000,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "ghormeh-herbs-dry",
+    "centsPerKg": 3500,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "kashk", "centsPerKg": 1000, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "reshteh", "centsPerKg": 800, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "pistachio-slivers",
+    "centsPerKg": 4000,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "almond-slivers",
+    "centsPerKg": 1850,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "orange-peel-slivers",
+    "centsPerKg": 3000,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "broad-beans-dry",
+    "centsPerKg": 600,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "tamarind-paste",
+    "centsPerKg": 1000,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  }
+]
