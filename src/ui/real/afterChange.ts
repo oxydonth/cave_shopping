@@ -103,12 +103,8 @@ export function asks(
 /**
  * The plans as they are shown and cooked. A pot that is not cooked and of which more is asked than
  * it holds, as after both phones added guests, gets new amounts. They follow from the stored rows
- * and the day, so both phones show the same, without writing it: the app's own change never beats
- * what a person saved. Cooking the pot stores them, and so does a screen that saves the week.
- *
- * A pot of a day before today keeps what is stored, marked as cooked or not: it may have been eaten
- * so, and reading it must not change what the app says of that day. Today's pot is still worked
- * out: as for the planner it is still to be cooked, and whoever joined must be fed.
+ * alone, so both phones show the same, on every day, without writing it: the app's own change never
+ * beats what a person saved. Cooking the pot stores them, and so does a screen that saves the week.
  *
  * Of several such pots each is worked out after those cooked before it: cooking them in that order
  * stores what was there already, so the amounts of the next one stay.
@@ -120,14 +116,13 @@ export function portioned(
   data: Pick<Snapshot, 'plans' | 'planInfo'>,
   people: PlanningPerson[],
   { recipes, ingredients }: Catalogue,
-  today: DateStr,
 ): WeekPlan[] {
   let portioner: Portioner | undefined;
   const changed = new Map<Id, WeekPlan>();
   for (const stored of currentPlans(data)) {
     let plan = stored;
     for (const batch of [...stored.batches].sort(inCookingOrder)) {
-      if (batch.cooked || batch.cookDate < today || !(asked(stored, batch) > TOO_MUCH)) continue;
+      if (batch.cooked || !(asked(stored, batch) > TOO_MUCH)) continue;
       if (eatingFrom(stored, batch.id).some((meal) => meal.share === 0)) continue;
       portioner ??= createPortioner(people, recipes, ingredients);
       const solved = solveAround(plan, batch, portioner);

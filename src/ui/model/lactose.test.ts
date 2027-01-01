@@ -230,7 +230,7 @@ describe('lactose-free food on the pages', () => {
 
   it('keeps the products when amounts are worked out again', () => {
     const s = open();
-    const [plan] = portioned(s, s.planningPeople, s, FAKE_TODAY);
+    const [plan] = portioned(s, s.planningPeople, s);
     expect(plan!.batches.map((batch) => batch.swaps)).toEqual(s.plans[0]!.batches.map((one) => one.swaps));
     const codes = validateWeek(plan!, s.planningPeople, s.recipes, s.ingredients, {
       today: FAKE_TODAY,

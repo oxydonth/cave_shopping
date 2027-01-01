@@ -70,7 +70,7 @@ export function createRealPort(sync: Sync, options: PortOptions = {}): Port {
       people: PlanningPerson[],
       day: DateStr,
     ) => {
-      const shown = portioned({ plans, planInfo }, people, catalogue, day);
+      const shown = portioned({ plans, planInfo }, people, catalogue);
       const data = { plans: shown, planInfo, settings, stock };
       const ask = asks({ plans, planInfo }, people, catalogue, day);
       return { plans: shown, ask, problems: problemsOf(data, people, catalogue, day) };

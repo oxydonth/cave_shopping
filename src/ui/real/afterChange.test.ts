@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { rng } from '../../domain/random.ts';
 import type { Batch, Id, WeekPlan } from '../../domain/types.ts';
 import { buildWeek } from '../../logic/build.ts';
-import { addDays } from '../../domain/dates.ts';
 import { randomInput } from '../../logic/test/households.ts';
 import { runs } from '../../logic/test/random-week.ts';
 import { checkWeek } from '../../logic/validate.ts';
@@ -49,8 +48,7 @@ function twoPhones(seed: number) {
   };
   const over = pots.filter((pot) => asked(stored, pot) > 1 + 1e-6);
   const people = input.people.map((person) => ({ ...person, planningOnly: true as const }));
-  const show = (plan: WeekPlan, today = input.today) =>
-    portioned({ plans: [plan], planInfo: new Map() }, people, input, today)[0]!;
+  const show = (plan: WeekPlan) => portioned({ plans: [plan], planInfo: new Map() }, people, input)[0]!;
   const missed = (plan: WeekPlan) =>
     checkWeek(plan, input.people, input.recipes, input.ingredients)
       .filter((problem) => MISSES.includes(problem.code))
@@ -87,30 +85,6 @@ describe('pots of which more is asked than they hold', { timeout: 120_000 }, () 
     expect(weeks).toBeGreaterThan(seeds.length / 2);
     // With the other meals taken as usual ones it is two weeks in five.
     expect(off / weeks).toBeLessThan(0.04);
-  });
-
-  it('keep what is stored once their day has passed, and are still worked out on it', () => {
-    let past = 0;
-    let onTheDay = 0;
-    for (const seed of seeds) {
-      const { stored, over, show } = merged(seed);
-      for (let day = 0; day <= 7; day++) {
-        const today = addDays(stored.weekStart, day);
-        const shown = show(stored, today);
-        for (const pot of stored.batches) {
-          const wasOver = over.some((one) => one.id === pot.id);
-          if (pot.cookDate < today) {
-            expect(amounts(shown, pot.id), `seed ${seed}, ${today}`).toEqual(amounts(stored, pot.id));
-            if (wasOver) past++;
-          } else if (wasOver) {
-            expect(asked(shown, pot), `seed ${seed}, ${today}`).toBeLessThanOrEqual(1 + 1e-6);
-            if (pot.cookDate === today) onTheDay++;
-          }
-        }
-      }
-    }
-    expect(past).toBeGreaterThan(20);
-    expect(onTheDay).toBeGreaterThan(5);
   });
 
   it('stay as shown while the pots are cooked in their order, however the rows come', () => {
