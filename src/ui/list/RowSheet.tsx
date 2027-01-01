@@ -132,7 +132,10 @@ export function RowSheet({
     </Button>
   );
   if (ingredient && item.source === 'plan')
-    return <Amount {...{ item, ingredient, meals, recipes, onTaken, onClose }} />;
+    // Starts anew when the packs of the row change under it.
+    return (
+      <Amount key={JSON.stringify(item.packs)} {...{ item, ingredient, meals, recipes, onTaken, onClose }} />
+    );
   return (
     <Sheet
       open
