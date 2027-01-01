@@ -14,6 +14,8 @@ export interface PotWrite {
   swapsFor?: string | null;
   /** `null`: the dish was picked anew, and what was bought for the old one says nothing about it. */
   ordinary?: null;
+  /** Takes a version out of a pot for which the ordinary product was bought. Not stored. */
+  takesBack?: true;
 }
 
 /**
@@ -34,6 +36,25 @@ const stored = (swaps: Swaps): Swaps | null => (Object.keys(swaps).length > 0 ? 
 
 const potsById = (plans: readonly WeekPlan[]) =>
   new Map(plans.flatMap((plan) => plan.batches.map((batch) => [batch.id, { plan, batch }] as const)));
+
+/**
+ * The pots as the screens read them: none holds a version of a food of which the ordinary product
+ * was bought for it, also while what is stored still does, as right after a sync. The same array
+ * and objects where there is nothing to take out.
+ */
+export function asBought(plans: WeekPlan[], { recipes, ingredients }: Catalogue): WeekPlan[] {
+  const read = plans.map((plan) => {
+    const batches = plan.batches.map((batch) => {
+      const recipe = batch.ordinary && recipes.get(batch.recipeId);
+      if (!recipe) return batch;
+      const held = batch.swaps ?? {};
+      const swaps = asOrdinary(recipe, held, batch.ordinary!, ingredients);
+      return sameSwaps(swaps, held) ? batch : { ...batch, swaps };
+    });
+    return batches.every((batch, at) => batch === plan.batches[at]) ? plan : { ...plan, batches };
+  });
+  return read.every((plan, at) => plan === plans[at]) ? plans : read;
+}
 
 /**
  * What to write so that every pot holds what it needs. `before`: what a person's edit began with.
@@ -94,16 +115,30 @@ export function potWrites(
     plan.batches.flatMap((batch): PotWrite[] => {
       const recipe = recipes.get(batch.recipeId);
       if (!recipe) return [];
-      // A dish picked anew ends the choice of the ordinary product.
-      const isAnew = !!batch.ordinary && !!were && were.get(batch.id)?.batch.recipeId !== batch.recipeId;
+      // A dish picked anew ends the choice of the ordinary product. A plan saved again as it was,
+      // as after a meal out that is taken back, brings its own.
+      const was = were?.get(batch.id)?.batch;
+      const isAnew =
+        !!batch.ordinary &&
+        !!were &&
+        was?.recipeId !== batch.recipeId &&
+        String(was?.ordinary) === String(batch.ordinary);
       const pot: Batch = isAnew ? { ...batch, ordinary: [] } : batch;
       const [write] = workedOut(plan, pot, recipe);
       const swaps = write?.swaps !== undefined ? (write.swaps ?? {}) : (pot.swaps ?? {});
       const kept = asOrdinary(recipe, swaps, pot.ordinary ?? [], ingredients);
       const fixed = !sameSwaps(kept, swaps);
       if (!write && !fixed && !isAnew) return [];
+      const held = batch.swaps ?? {};
+      const takesBack = !sameSwaps(asOrdinary(recipe, held, pot.ordinary ?? [], ingredients), held);
       return [
-        { ...write, id: batch.id, ...(fixed && { swaps: stored(kept) }), ...(isAnew && { ordinary: null }) },
+        {
+          ...write,
+          id: batch.id,
+          ...(fixed && { swaps: stored(kept) }),
+          ...(isAnew && { ordinary: null }),
+          ...(takesBack && { takesBack }),
+        },
       ];
     }),
   );

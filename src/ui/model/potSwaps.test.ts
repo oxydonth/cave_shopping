@@ -4,7 +4,7 @@ import type { Batch, Id, Meal, Person, WeekPlan } from '../../domain/types.ts';
 import { person } from '../../logic/test/mini.ts';
 import { ingredients, recipes } from '../fake/data.ts';
 import { swapsPrint } from './logic.ts';
-import { potWrites, type Pots } from './potSwaps.ts';
+import { asBought, potWrites, type Pots } from './potSwaps.ts';
 
 const TODAY = '2027-01-04';
 const LATER = '2027-01-06';
@@ -151,14 +151,15 @@ describe('a pot for which the ordinary one was bought', () => {
 
   it('holds no version of it, whatever another phone wrote over it', () => {
     expect(writes(week({ ...bought, swaps: held, swapsFor: now }))).toEqual([
-      { id: 'pot', swaps: null, swapsFor: print },
+      // Said, so that it is never held back as the same write done before.
+      { id: 'pot', swaps: null, swapsFor: print, takesBack: true },
     ]);
   });
 
   it('holds none also on its day and after cooking, where nothing else is worked out', () => {
     for (const pot of [{ cookDate: TODAY }, { cooked: true }]) {
       const seen = week({ ...bought, ...pot, swaps: held, swapsFor: now });
-      expect(writes(seen), JSON.stringify(pot)).toEqual([{ id: 'pot', swaps: null }]);
+      expect(writes(seen), JSON.stringify(pot)).toEqual([{ id: 'pot', swaps: null, takesBack: true }]);
     }
   });
 
@@ -172,6 +173,22 @@ describe('a pot for which the ordinary one was bought', () => {
     expect(writes(week({ ...bought, swapsFor: swapsPrint(dish, [], ['yoghurt']) }), before)).toEqual([
       { id: 'pot', swaps: null, swapsFor: print },
     ]);
+  });
+
+  it('keeps it where a plan brings it back together with the dish', () => {
+    const before = week({ recipeId: plain });
+    expect(writes(week({ ...bought, swapsFor: print }), before)).toEqual([]);
+  });
+
+  it('is read without the version before anything is written', () => {
+    const pots = week({ ...bought, swaps: held });
+    const [plan] = asBought(pots.plans, { recipes, ingredients });
+    expect(plan!.batches[0]!.swaps).toEqual({});
+    // Nothing to take out: the very same, so that nothing is derived again.
+    const fine = week({ ...bought });
+    expect(asBought(fine.plans, { recipes, ingredients })).toBe(fine.plans);
+    const other = week({ swaps: held });
+    expect(asBought(other.plans, { recipes, ingredients })).toBe(other.plans);
   });
 
   it('ends that when its dish is picked anew, also on its day', () => {

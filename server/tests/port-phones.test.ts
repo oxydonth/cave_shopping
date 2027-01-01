@@ -19,7 +19,7 @@ import { context } from '../../src/ui/eating-out/meals.ts';
 import '../../src/ui/list/routes.tsx';
 import { boughtActions, cookUses, toWrites } from '../../src/ui/model/inventory.ts';
 import { affectedMeals } from '../../src/ui/model/affected.ts';
-import { takeOrdinary } from '../../src/ui/model/ordinary.ts';
+import { gotLactoseFree, takeOrdinary, tookOrdinary } from '../../src/ui/model/ordinary.ts';
 import {
   addDays,
   allocate,
@@ -2367,6 +2367,107 @@ describe('the ordinary one taken on one phone', () => {
           expect(taken.filter(saysFree)).toEqual([]);
         }
       });
+
+  const noneOrdinaryFree = async (a: Phone, b: Phone, id: Id, at: string) => {
+    // What one writes after a sync takes another round to get to the other.
+    for (const on of [a, b, a, b]) {
+      on.online = true;
+      await on.engine.sync();
+      await written();
+    }
+    await settle(a, b);
+    const sent = a.sent + b.sent;
+    await settle(a, b);
+    expect(a.sent + b.sent, `${at}: still writing`).toBe(sent);
+    for (const on of [a, b])
+      for (const batch of potsOf(on, id))
+        if (batch.ordinary?.includes('yoghurt-3-5'))
+          expect(saysFree(batch), `${at}: ${batch.id}`).toBe(false);
+  };
+
+  // It took three rounds to show: what is written once over the same is not written again.
+  it('stays ordinary in every round of taking it, a change of the amount and getting it after all', async () => {
+    const { a, b, id, potId } = await planned();
+    for (let round = 1; round <= 5; round++) {
+      a.online = false;
+      b.online = false;
+      await take(a);
+      await save(b, id, (batch) => (batch.id === potId ? { ...batch, scale: round % 2 ? 1.5 : 1 } : batch));
+      await noneOrdinaryFree(a, b, id, `round ${round}`);
+      const puts = gotLactoseFree(a.port.getSnapshot(), 'yoghurt-3-5', today);
+      await dispatch(a, { kind: 'rows', puts });
+      await settle(a, b);
+      for (const on of [a, b])
+        expect(
+          potsOf(on, id)
+            .filter((batch) => batch.id === potId)
+            .map(saysFree),
+        ).toEqual([true, true]);
+    }
+  });
+  // One history a test, so that its database and phones are closed before the next one.
+  it.each([1, 2, 3])(
+    'holds over many rounds of both taps with changes on the other phone, history %i',
+    async (seed) => {
+      today = START;
+      const random = rng(seed);
+      const { a, b, id, potId } = await planned();
+      const amount = (on: Phone) =>
+        save(on, id, (batch) =>
+          batch.id === potId ? { ...batch, scale: batch.scale === 1.5 ? 1 : 1.5 } : batch,
+        );
+      const eater = (on: Phone) => {
+        const has = on.port.getSnapshot().people.find((one) => one.id === personB)!.lactoseFree;
+        const patch = { lactoseFree: has ? undefined : { fine: [] } };
+        return dispatch(on, { kind: 'savePerson', id: personB, patch });
+      };
+      const check = async (at: string) => {
+        await noneOrdinaryFree(a, b, id, at);
+        for (const on of [a, b]) {
+          const { people } = on.port.getSnapshot();
+          for (const plan of [storedPlan(on, id), planOf(on, id)])
+            for (const batch of plan.batches) {
+              const recipe = recipes.get(batch.recipeId)!;
+              if (!recipe.items.some((row) => row.ingredientId === 'yoghurt-3-5')) continue;
+              const eaters = eatersOf(batch, plan.meals, people);
+              expect(saysFree(batch), `${at}: ${batch.id}`).toBe(
+                'yoghurt-3-5' in swapsFor(recipe, eaters, ingredients, {}, batch.ordinary),
+              );
+            }
+        }
+      };
+      for (let step = 1; step <= 10; step++) {
+        const [tapping, other] = random() < 0.7 ? [a, b] : [b, a];
+        const back = tookOrdinary(tapping.port.getSnapshot(), 'yoghurt-3-5', today).length > 0;
+        const dice = random();
+        const change = dice < 0.7 ? amount : dice < 0.85 ? eater : null;
+        a.online = false;
+        b.online = false;
+        const tap = async () => {
+          if (!back) return take(tapping);
+          const puts = gotLactoseFree(tapping.port.getSnapshot(), 'yoghurt-3-5', today);
+          return dispatch(tapping, { kind: 'rows', puts });
+        };
+        const isFirst = random() < 0.7;
+        if (isFirst) await tap();
+        await change?.(other);
+        await written();
+        if (!isFirst) await tap();
+        await check(`step ${step}`);
+      }
+    },
+  );
+
+  it('shows no pot lactose-free while what is stored still says so', async () => {
+    const { a, id, potId } = await planned();
+    await take(a);
+    const pot = (plan: WeekPlan) => plan.batches.find((batch) => batch.id === potId)!;
+    // As after a sync, before anything has followed it.
+    const swaps = { 'yoghurt-3-5': VERSION };
+    await (a.engine as unknown as Sync).edit(newId(), (tx) => tx.put('batches', potId, { swaps }));
+    expect(saysFree(pot(storedPlan(a, id)))).toBe(true);
+    expect(saysFree(pot(planOf(a, id)))).toBe(false);
+  });
 
   it('stays so after the next answers on both, and ends with a dish picked anew', async () => {
     const { a, b, id, potId, held } = await planned();
