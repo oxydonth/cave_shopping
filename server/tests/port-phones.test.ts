@@ -9,7 +9,7 @@ import type { Batch, DateStr, Id, Meal, Person, WeekPlan } from '../../src/domai
 import { buildWeek } from '../../src/logic/build.ts';
 import { randomInput } from '../../src/logic/test/households.ts';
 import { WEEK_START } from '../../src/logic/test/inputs.ts';
-import { runs } from '../../src/logic/test/random-week.ts';
+import { isSmall, runs } from '../../src/logic/test/random-week.ts';
 import { createEngine, type Send } from '../../src/sync/engine.ts';
 import { rowId, uuidV5 } from '../../src/sync/ids.ts';
 import type { Sync } from '../../src/sync/index.ts';
@@ -1259,7 +1259,9 @@ async function randomTap(
     for (const lot of made) known.born(lot.id, lot.fromLot!);
     return made;
   };
-  const roll = random();
+  // Who has ticked something mostly goes on to "Done shopping": by chance alone it hardly came.
+  const ticked = s.list.some((r) => r.checked && !r.finished);
+  const roll = ticked && random() < 0.5 ? 0.1 : random();
 
   if (roll < 0.06) {
     const open = s.list.filter((r) => r.source === 'plan' && !r.checked && !r.finished && r.ingredientId);
@@ -1405,6 +1407,8 @@ describe('two phones and any order of taps', () => {
       expect(stockOf(b)).toEqual(stockOf(a));
     }
     told = null;
+    // Two histories, as on pull requests, cannot hold every kind of tap; the full run must.
+    if (isSmall) return;
     for (const what of ['tick', 'done', 'freeze', 'meat', 'thaw', 'threw', 'pack', 'cook', 'undo'])
       expect(done.get(what) ?? 0, `${what}: ${JSON.stringify([...done])}`).toBeGreaterThan(0);
   }, 590_000);
