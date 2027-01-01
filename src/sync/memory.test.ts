@@ -453,6 +453,19 @@ describe('exports', () => {
     expect(file.tables.ratings).toHaveLength(1);
   });
 
+  it('leave out what the swaps of a pot were worked out from', async () => {
+    const sync = open();
+    expect(
+      sync
+        .snapshot()
+        .plans.flatMap((p) => p.batches)
+        .some((b) => b.swapsFor),
+    ).toBe(true);
+    const { text } = await read(await sync.exportAll());
+    expect(text).toContain('"swaps"');
+    expect(text).not.toContain('swapsFor');
+  });
+
   it('put only one’s own rows into the weight file', async () => {
     const theirs: SampleRow = {
       table: 'weight_entries',

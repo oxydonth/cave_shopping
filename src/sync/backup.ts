@@ -4,8 +4,11 @@ import type { DateStr, Id } from '../domain/types.ts';
 import type { StoredTables } from './map.ts';
 import { TABLE_NAMES, TABLES, type TableName } from './tables.ts';
 
-/** What only syncing needs. */
-const INTERNAL = new Set(['stamps', 'householdId', 'seq', 'updatedAt']);
+/**
+ * What only syncing needs. `swapsFor` too: answers about milk can be guessed from it, and a row
+ * without it is only worked out anew, where that is still allowed.
+ */
+const INTERNAL = new Set(['stamps', 'householdId', 'seq', 'updatedAt', 'swapsFor']);
 
 export type ExportKind = 'household' | 'weight';
 
