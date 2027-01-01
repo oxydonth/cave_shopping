@@ -184,6 +184,11 @@ const SCENARIOS = {
     for (const batch of withYoghurt) if (batch.cookDate > today) batch.swaps = swaps;
     s.madeOf = { 'kept-1': { recipeId: withYoghurt[0]!.recipeId, swaps } };
   },
+  /** The same, with nothing ticked: the cheese is one to check the pack of. */
+  checkPack: (s, today) => {
+    SCENARIOS.lactoseFree(s, today);
+    s.lactoseFree = { 'person-b': { fine: [] } };
+  },
   notices: sync((today) => ({
     notices: NOTICE_CODES.map((code) => ({ code, since: `${addDays(today, -4)}T03:00:00Z` })),
   })),

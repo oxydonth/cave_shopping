@@ -19,6 +19,7 @@ export default {
   'ui.foods.leaveOut': 'Careful: leave out for {name}: {what}',
   'ui.foods.hiddenBy': '{name} has hidden this dish',
   'ui.foods.otherRecipe': 'Careful: planned with another version of this recipe. Check the products.',
+  'ui.foods.checkPack': 'Check the pack: no lactose ({what})',
   'ui.foods.affected': 'These dishes no longer fit',
   'ui.foods.affectedSwap': 'Swap',
   'ui.foods.affectedCooked': 'Already cooked',

@@ -57,7 +57,9 @@ export function YesterdayCard({ onStore }: { onStore: () => void }) {
       potId: null,
     }));
     const skip = left.flatMap((u) => u.past.map((meal) => ({ planId: u.plan.id, meal })));
-    const ok = await save(port, { kind: 'cookBatch', batches, logs, skip }, said);
+    // Stored with "cooked": what was taken from the fridge is what each pot says it holds.
+    const swaps = Object.fromEntries(eaten.map(({ batch }) => [batch.id, batch.swaps ?? {}]));
+    const ok = await save(port, { kind: 'cookBatch', batches, logs, skip, swaps }, said);
     saving.current = false;
     // Kept open if it failed, with what was ticked.
     if (ok) setListed(false);

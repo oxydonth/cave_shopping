@@ -5,7 +5,7 @@ import { useParams } from 'react-router';
 import { t, tn } from '../../i18n/index.ts';
 import { formatWeight } from '../../i18n/format.ts';
 import { Button, Card, DishName, LinkButton, ProductName, Screen, StateView } from '../base/index.ts';
-import { NotFor } from '../foods/index.ts';
+import { CheckPack, NotFor } from '../foods/index.ts';
 import { amountsKey, findBatch } from '../model/recipeView.ts';
 import { recipePath, weighPath } from '../paths.ts';
 import { useSnapshot } from '../port.ts';
@@ -25,7 +25,7 @@ export function CookScreen() {
 }
 
 function Cooking({ batchId }: { batchId: string }) {
-  const { s, recipe, items, batch, meals } = useDish(null, batchId);
+  const { s, recipe, items, batch, meals, check } = useDish(null, batchId);
   const steps = stepsOf(recipe, items, s.ingredients);
   const wake = useWakeLock();
   const key = recipe ? amountsKey(recipe, items) : '';
@@ -64,6 +64,7 @@ function Cooking({ batchId }: { batchId: string }) {
       }
     >
       <NotFor batchId={batchId} />
+      <CheckPack foods={check} />
       <p className={styles.wake} role="status">
         {wake === 'on' ? t('ui.recipe.screenOn') : wake === 'refused' ? t('ui.recipe.screenMayOff') : ''}
       </p>

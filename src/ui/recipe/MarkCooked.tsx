@@ -108,6 +108,8 @@ export function MarkCooked({
         opId,
         kind: 'cookBatch',
         batches,
+        // Stored with "cooked": what was taken from the fridge is what the pot says it holds.
+        swaps: { [batchId]: found.batch.swaps ?? {} },
         logs: pots.map((log) => ({ ...log, batchId, cookedOn })),
       });
       showBar({ message: t('ui.recipe.markedCooked'), undo: opId });

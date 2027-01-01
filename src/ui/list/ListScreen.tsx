@@ -28,6 +28,7 @@ import { useAffected } from '../model/affected.ts';
 import { currentPlans, packsOf, openPlans, takenAlong, toFreeze } from '../model/deriveList.ts';
 import { boughtActions } from '../model/inventory.ts';
 import { weekStartOf } from '../model/logic.ts';
+import { toCheckOnList } from '../model/lactose.ts';
 import { mealsFor, sectionsOf, type Section } from '../model/shopping.ts';
 import { newId, usePort, useSnapshot, useToday, type Change } from '../port.ts';
 import { gapsOf } from '../model/fixWeek.ts';
@@ -89,6 +90,8 @@ export function ListScreen() {
     affected,
     unknown: unknownMeals(snapshot, openPlans(snapshot, today), today),
     gaps: openPlans(snapshot, today).flatMap((plan) => gapsOf(snapshot, plan, today)),
+    // A line at a row, which would make it taller under a finger.
+    check: toCheckOnList(snapshot),
   };
   // `null` once "Fix" has done its work here: that is no news of the other phone.
   const [heldCards, setCards] = useState<typeof cardsNow | null>(cardsNow);
@@ -242,6 +245,7 @@ export function ListScreen() {
       item={item}
       ingredient={ingredientOf(item)}
       freeze={freeze.has(item.id)}
+      check={item.source === 'plan' && cards.check.includes(`${item.weekPlanId}|${item.ingredientId}`)}
       inTrolley={away.has(item.id)}
       onTick={(checked) => tick(item, checked ? item.packs : null)}
       onMore={() => {

@@ -22,6 +22,7 @@ export default {
   'ui.list.own': 'Eigene Einträge',
   'ui.list.needs': '{amount} nötig',
   'ui.list.freeze': 'Zu Hause teils einfrieren',
+  'ui.list.checkPack': 'Packung prüfen: ohne Laktose',
   'ui.list.more': 'Mehr zu {name}',
   'ui.list.waiting.one': '{count} Änderung · Zeigen',
   'ui.list.waiting.other': '{count} Änderungen · Zeigen',

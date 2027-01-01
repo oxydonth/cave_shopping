@@ -3,6 +3,12 @@
   font-size: var(--text-small);
 }
 
+.check {
+  display: block;
+  color: var(--ink);
+  font-weight: 700;
+}
+
 .amount {
   color: var(--ink);
   font-size: var(--text);
