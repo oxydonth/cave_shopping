@@ -77,12 +77,12 @@ export function canFreeze({ input }: Situation, { recipeId, cookDate }: Batch): 
 }
 
 /** A dish that nobody eats on its day is cooked on the first day it is eaten, if it is one for that meal. */
-function cookWhenEaten({ input }: Situation, batch: Batch, own: readonly Meal[]): Batch | null {
+function cookWhenEaten({ input, isUnknown }: Situation, batch: Batch, own: readonly Meal[]): Batch | null {
   const [first] = [...own].sort((a, b) => a.date.localeCompare(b.date));
   if (!first) return null;
   const recipe = input.recipes.get(batch.recipeId);
   // Whether it could be cooked later nobody knows.
-  if (!recipe) return batch;
+  if (!recipe || isUnknown(batch)) return batch;
   const isMeal = own
     .filter((meal) => meal.date === first.date)
     .every((meal) => recipe.slots.includes(meal.slot));

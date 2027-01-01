@@ -1,7 +1,7 @@
 // How the list is shown: amounts as people buy them, and rows in walking order.
 import { AISLES } from '../../data/ingredients/lists.ts';
 import type { Aisle, DateStr, Id, Ingredient, ListItem, Recipe, Slot, WeekPlan } from '../../domain/types.ts';
-import { itemsForBatch, SLOTS } from './logic.ts';
+import { isKnown, itemsForBatch, SLOTS } from './logic.ts';
 
 type Ingredients = ReadonlyMap<Id, Ingredient>;
 type Packs = ListItem['packs'];
@@ -159,7 +159,7 @@ export function mealsFor(
       (b) =>
         !b.cooked &&
         b.cookDate >= today &&
-        recipes.has(b.recipeId) &&
+        isKnown({ recipes, ingredients }, b) &&
         itemsForBatch(plan, b.id, recipes, ingredients).some((i) => i.ingredientId === ingredientId),
     )
     .map(({ id: batchId, recipeId, cookDate }) => {

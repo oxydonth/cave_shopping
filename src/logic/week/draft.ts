@@ -160,7 +160,11 @@ export function draftWeek(
         dish = chooser.choose({ ...place, allowed, orSlow: true });
       }
       if (!dish) continue;
-      let batch = batches.find((one) => one.cookDate === dates[day] && one.recipeId === dish.recipe.id);
+      // Never a pot with food that this phone does not know: nobody can say whom it suits.
+      let batch = batches.find(
+        (one) =>
+          one.cookDate === dates[day] && one.recipeId === dish.recipe.id && kitchen.dishOfBatch(one) !== null,
+      );
       if (!batch) {
         batch = add(dish, day);
         chooser.take(dish, place);

@@ -153,6 +153,7 @@ describe('a richer allocation', () => {
       expect(grams('chicken-tray', { chicken: 'trout' })).toEqual([1000]);
       // Nobody here knows what it held.
       expect(grams('from-a-newer-app')).toEqual([1000]);
+      expect(grams('chicken-tray', { rice: 'from-a-newer-app' })).toEqual([1000]);
     });
   });
 

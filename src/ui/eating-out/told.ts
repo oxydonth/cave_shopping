@@ -3,7 +3,15 @@
 import type { DateStr, Id, Meal, WeekPlan } from '../../domain/types.ts';
 import { formatDate, formatWeight } from '../../i18n/format.ts';
 import { t, tn } from '../../i18n/index.ts';
-import { addDays, needs, nutrition, potOf, type EatOutContext, type EatOutOption } from '../model/logic.ts';
+import {
+  addDays,
+  isKnown,
+  needs,
+  nutrition,
+  potOf,
+  type EatOutContext,
+  type EatOutOption,
+} from '../model/logic.ts';
 import { dishTitle } from '../model/names.ts';
 import type { Snapshot } from '../port.ts';
 import { problemText } from '../week/index.ts';
@@ -40,7 +48,8 @@ function happened(s: Snapshot, { before, request }: Done, option: EatOutOption):
     .flatMap((batch) => {
       const recipe = s.recipes.get(batch.recipeId);
       const share = lost.reduce((sum, m) => sum + (m.batchId === batch.id ? (m.share ?? 0) : 0), 0);
-      if (!recipe || !share) return [];
+      // Of an unknown dish, or one with an unknown food, nobody here knows the calories.
+      if (!recipe || !share || !isKnown(s, batch)) return [];
       return [
         { batch, recipe, kcal: share * nutrition(potOf(s.recipes, batch)!, batch.scale, s.ingredients).kcal },
       ];

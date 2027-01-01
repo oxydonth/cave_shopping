@@ -18,7 +18,15 @@ import { rowId } from '../../sync/ids.ts';
 import type { Tx } from '../../sync/index.ts';
 import type { SyncData } from '../contract.ts';
 import type { ShopChoice } from '../port.ts';
-import { allocate, potOf, stockAfterShopping, toPacks, unknownDishes, type UnknownDish } from './logic.ts';
+import {
+  allocate,
+  isKnown,
+  potOf,
+  stockAfterShopping,
+  toPacks,
+  unknownDishes,
+  type UnknownDish,
+} from './logic.ts';
 
 type Recipes = ReadonlyMap<Id, Recipe>;
 type Ingredients = ReadonlyMap<Id, Ingredient>;
@@ -134,7 +142,9 @@ export function deriveList(
         p.shoppingDay < plan.shoppingDay &&
         !p.batches.some(
           (b) =>
-            b.cooked && (potOf(recipes, b)?.items.some((i) => i.ingredientId === need.ingredientId) ?? true),
+            b.cooked &&
+            (!isKnown({ recipes, ingredients }, b) ||
+              potOf(recipes, b)!.items.some((i) => i.ingredientId === need.ingredientId)),
         ),
     );
     const spare = older.reduce((sum, p) => sum + inTrolley(rows, p.id, 'week', need.ingredientId), 0);

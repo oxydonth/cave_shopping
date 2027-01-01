@@ -21,9 +21,10 @@ export interface Fit {
   checkPack?: Id[];
 }
 
+/** Of the foods that this phone knows; whether it knows all of them says `isKnown`. */
 export function recipeLabels(recipe: Recipe, ingredients: Ingredients, swaps?: Swaps): Label[] {
   const { items } = potRecipe(recipe, swaps);
-  const found = new Set(items.flatMap((row) => getIngredient(ingredients, row.ingredientId).labels));
+  const found = new Set(items.flatMap((row) => ingredients.get(row.ingredientId)?.labels ?? []));
   return LABELS.filter((label) => found.has(label));
 }
 
@@ -70,7 +71,8 @@ export function needsLactoseFree(food: Ingredient, { lactoseFree }: Pick<Person,
 
 /**
  * The rows of a pot, as it is, that somebody who needs lactose-free food must not get. Food with little
- * lactose of which there is no version is only one to check, see `Fit.checkPack`.
+ * lactose of which there is no version is only one to check, see `Fit.checkPack`. Of food that this phone
+ * does not know nobody can say that it is fine.
  */
 export function lactoseRows(
   pot: Recipe,
@@ -79,7 +81,8 @@ export function lactoseRows(
 ): PotRow[] {
   if (!person.lactoseFree) return NO_ROWS;
   return pot.items.filter((row) => {
-    const food = getIngredient(ingredients, row.ingredientId);
+    const food = ingredients.get(row.ingredientId);
+    if (!food) return true;
     if (!needsLactoseFree(food, person)) return false;
     return food.lactose === undefined || versionFor(food, ingredients) !== undefined;
   });
@@ -89,7 +92,7 @@ export function lactoseRows(
 
 /**
  * Whether a person can have the dish. Food that a lactose-free version can replace fits: the pot gets
- * that one. What a certain pot really holds is `notFor`.
+ * that one. What a certain pot really holds is `notFor`. Food that this phone does not know fits nobody.
  */
 export function fitFor(recipe: Recipe, person: Eater, ingredients: Ingredients, swaps?: Swaps): Fit {
   // An exclusion is stored for the dish; one stored for a single version counts as well.
@@ -98,6 +101,16 @@ export function fitFor(recipe: Recipe, person: Eater, ingredients: Ingredients, 
   const labels = recipeLabels(recipe, ingredients, swaps).filter((label) =>
     person.excludedLabels.includes(label),
   );
+
+  const unknown = potRecipe(recipe, swaps).items.filter((row) => !ingredients.has(row.ingredientId));
+  if (unknown.length > 0) {
+    const foods = [...new Set(unknown.map((row) => row.ingredientId))];
+    const because = [
+      ...labels.map((label) => ({ label })),
+      ...foods.map((ingredientId) => ({ ingredientId })),
+    ];
+    return { fits: false, without: [], because };
+  }
 
   /** What is in the pot, by what the recipe calls it. */
   const without = new Map<Id, Id>();
@@ -185,7 +198,8 @@ export const canEatFrom = (pot: Recipe, person: Eater, ingredients: Ingredients)
 
 /**
  * The foods really in this pot, or kept portion, that the person must not get; `[]` = fine. Of food added
- * on the plate only what holds lactose or an excluded label: what is merely avoided is left off.
+ * on the plate only what holds lactose or an excluded label: what is merely avoided is left off. Food that
+ * this phone does not know is named too, for everybody.
  */
 export function notFor(
   recipe: Recipe,
@@ -196,8 +210,9 @@ export function notFor(
   const pot = potRecipe(recipe, swaps);
   const lactose = lactoseRows(pot, person, ingredients);
   const rows = pot.items.filter((row) => {
-    const food = getIngredient(ingredients, row.ingredientId);
+    const food = ingredients.get(row.ingredientId);
     return (
+      !food ||
       lactose.includes(row) ||
       food.labels.some((label) => person.excludedLabels.includes(label)) ||
       (!row.plate && isAvoided(row, food, person.avoids))

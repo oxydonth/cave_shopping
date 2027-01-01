@@ -316,7 +316,8 @@ export function swapCandidates(input: SwapInput): Swaps {
         );
   const joined = pots.flatMap((pot): SwapCandidate[] => {
     const recipe = s.recipes.get(pot.recipeId);
-    if (!recipe || (recipeId !== undefined && recipe.id !== recipeId)) return [];
+    // What is in an unknown pot, and for whom, nobody here can say.
+    if (!recipe || !isKnown(s, pot) || (recipeId !== undefined && recipe.id !== recipeId)) return [];
     const by = eaters.map((p) => ({ personId: p.id, ...fitFor(recipe, p, s.ingredients) }));
     if (by.some((f) => f.because.length) || diffDays(pot.cookDate, meal.date) > recipe.leftovers.days)
       return [];
