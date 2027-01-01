@@ -351,11 +351,29 @@ export function openKitchen(input: WeekInput, homeFirst = false, gone: Id | null
     return [...new Set([dish, dishFor(dish, all), ...all.map((person) => dishFor(dish, [person]))])];
   };
   const readyDishes = new Map<Recipe, Dish>();
+  const boughtDishes = new Map<string, Dish>();
+  /**
+   * A pot still to come for which the ordinary product was bought: whoever joins it gets the other
+   * products they need, but not a version of that one.
+   */
+  const boughtDish = (batch: Batch, pot: Recipe): Dish => {
+    const key = JSON.stringify([batch.recipeId, batch.swaps, batch.ordinary]);
+    let dish = boughtDishes.get(key);
+    if (dish) return dish;
+    const recipe = recipes.get(batch.recipeId)!;
+    const servings = people.map((person, at) => {
+      const swaps = swapsFor(recipe, [person], ingredients, batch.swaps, batch.ordinary);
+      return servingOf(potRecipe(recipe, swaps), at, true);
+    });
+    boughtDishes.set(key, (dish = { ...dishOf(pot), servings }));
+    return dish;
+  };
   /** Kept batches may hold a dish that is never chosen, such as a retired one. */
   const dishOfBatch = (batch: Batch): Dish | null => {
     const pot = potOf(recipes, batch);
     if (!pot || !(dishByPot.has(pot) || isKnown({ recipes, ingredients }, batch))) return null;
     // Only for somebody who needs other products it matters that this pot has got its own.
+    if (needsVersions && !isMade(batch) && batch.ordinary?.length) return boughtDish(batch, pot);
     if (!needsVersions || !isMade(batch)) return dishMadeOf(pot);
     let dish = readyDishes.get(pot);
     if (!dish) readyDishes.set(pot, (dish = dishOf(pot, true)));
