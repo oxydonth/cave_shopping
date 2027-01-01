@@ -67,11 +67,6 @@ export function EntryScreen() {
   const back = fromStart ? '/start' : '/stock';
   const ingredient = chosen === null ? undefined : s.ingredients.get(chosen);
   const rows = stockRows(s).filter((row) => entered.includes(row.lot.id));
-  // A food chosen and not added: "Done", "Back" and the tabs ask before it is forgotten.
-  const leaving = useBlocker(
-    ({ currentLocation, nextLocation }) =>
-      ingredient !== undefined && currentLocation.pathname !== nextLocation.pathname,
-  );
 
   return (
     <Screen
@@ -135,19 +130,30 @@ export function EntryScreen() {
           </Rows>
         </section>
       )}
-      <Sheet
-        open={leaving.state === 'blocked'}
-        title={t('stock.enter.unsaved')}
-        onClose={() => leaving.reset?.()}
-      >
-        <div className={styles.block}>
-          <p>
-            {ingredient && t('stock.enter.unsavedText', { food: foodName(s.ingredients, ingredient.id) })}
-          </p>
-          <Button onClick={() => leaving.proceed?.()}>{t('stock.enter.leave')}</Button>
-        </div>
-      </Sheet>
+      {ingredient && <AskBeforeLeaving food={foodName(s.ingredients, ingredient.id)} />}
     </Screen>
+  );
+}
+
+/**
+ * A food chosen and not added: "Done", "Back" and the tabs ask before it is forgotten. Only
+ * there while one is chosen.
+ */
+function AskBeforeLeaving({ food }: { food: string }) {
+  const leaving = useBlocker(
+    ({ currentLocation, nextLocation }) => currentLocation.pathname !== nextLocation.pathname,
+  );
+  return (
+    <Sheet
+      open={leaving.state === 'blocked'}
+      title={t('stock.enter.unsaved')}
+      onClose={() => leaving.reset?.()}
+    >
+      <div className={styles.block}>
+        <p>{t('stock.enter.unsavedText', { food })}</p>
+        <Button onClick={() => leaving.proceed?.()}>{t('stock.enter.leave')}</Button>
+      </div>
+    </Sheet>
   );
 }
 
