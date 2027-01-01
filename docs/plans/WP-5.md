@@ -282,7 +282,7 @@ Service `server/app`, taken over from WP1 (files, headers and `/config.json` sta
 | 6 | `session`, `map`, `offers`, `backup`, `slot`, live stream | 4, 5 |
 | 7 | Run against `postgres:17-alpine`; then on WP16's virtual machine | 6, WP16 |
 
-**The screens are on the real store** (`src/ui/real/open.ts`): the release opens `openSync` and passes it the release of `config.json`, so that rows an older app had refused are tried again; the `e2e` build keeps the stand-in (the fake port over `openMemorySync`). `session.test.ts` runs the same steps against both; what only the real one does: it syncs, it knows the time of the last sync, and it says `offline` or `unreachable` where the server is not reached, also while nobody is signed in, when it asks `/api/me` on its own. Still to do:
+**The screens are on the real store** (`src/ui/real/open.ts`): the release opens `openSync` and passes it the app's own release (`__APP_VERSION__`), so that rows an older app had refused are tried again once the newer app runs; the `e2e` build keeps the stand-in (the fake port over `openMemorySync`). `session.test.ts` runs the same steps against both; what only the real one does: it syncs, it knows the time of the last sync, and it says `offline` or `unreachable` where the server is not reached, also while nobody is signed in, when it asks `/api/me` on its own. Still to do:
 1. Before the first real database: L1 of `lactose-free.md`, the columns that the fake port keeps beside the store.
 
 Joining a typed and an automatic offer into one waits for WP15's `matchOffer`; until then both stay.

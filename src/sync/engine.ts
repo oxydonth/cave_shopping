@@ -72,6 +72,9 @@ interface Pushed extends Head {
   rejected: { index: number; code: string }[];
 }
 
+/** One question whether the server is there, without saying who asks. */
+type Knock = () => Promise<{ status: number; body: unknown }>;
+
 /** Ends a round of syncing with what the person should see. */
 class Stop {
   readonly server: SyncState['server'] | null;
@@ -817,20 +820,29 @@ export async function createEngine(options: EngineOptions) {
 
   /**
    * Signed out, no round asks the server anything: so whether it is there is asked on its
-   * own, and the sign-in page can say so before anyone has typed a password.
+   * own, and the sign-in page can say so before anyone has typed a password. Until it is,
+   * the question is asked again: the server may come back without the phone hearing of it.
    */
-  function reach(knock: () => Promise<{ status: number }>): Promise<void> {
+  function reach(knock: Knock): Promise<void> {
     if (!seen() || store.outdated || meta().account !== 'out') return Promise.resolve();
     // One at a time: what asks for it meanwhile is answered by the one under way.
     return (knocking ??= ask(knock).finally(() => (knocking = null)));
   }
   let knocking: Promise<void> | null = null;
-  async function ask(knock: () => Promise<{ status: number }>): Promise<void> {
+  let knockAgain: ReturnType<typeof setTimeout> | null = null;
+  let knockAfter = RETRY_FIRST;
+  function unknock() {
+    if (knockAgain !== null) clearTimeout(knockAgain);
+    knockAgain = null;
+  }
+  async function ask(knock: Knock): Promise<void> {
     let found: SyncState['server'];
     try {
-      const { status } = await waited(knock);
-      // 401: there, and it does not know who asks.
-      found = status === 200 || status === 401 ? 'ok' : 'unreachable';
+      const { status, body } = await waited(knock);
+      // Only our own server's word for "I do not know who asks": a page of somebody
+      // else's, as in a hotel's network, says nothing about it.
+      const ours = status === 401 && (body as { error?: unknown } | null)?.error === 'signed_out';
+      found = ours ? 'ok' : 'unreachable';
     } catch (error) {
       // No state: somebody signs in or out meanwhile, and says more than this.
       const { server: why } = error as Stop;
@@ -839,6 +851,12 @@ export async function createEngine(options: EngineOptions) {
     }
     reached = found;
     refresh(new Set());
+    unknock();
+    if (found === 'ok') knockAfter = RETRY_FIRST;
+    else if (stop) {
+      knockAgain = setTimeout(() => void reach(knock).catch(() => {}), knockAfter);
+      knockAfter = Math.min(knockAfter * 2, RETRY_MOST);
+    }
   }
 
   /**
@@ -1100,6 +1118,7 @@ export async function createEngine(options: EngineOptions) {
 
     close(): void {
       stop?.();
+      unknock();
       store.close();
     },
   };
