@@ -132,11 +132,13 @@ begin
   return true;
 end $$;
 
+-- Ends the session that the cookie names, under whatever network login: a
+-- session that could not be ended would work again once that login is back.
 create function private.signout() returns void
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 begin
-  delete from private.sessions where token_hash = private.session_hash() and user_id = private.current_user_id();
-  perform pg_catalog.pg_notify('caveshop', 'sessions');
+  delete from private.sessions where token_hash = private.session_hash();
+  if found then perform pg_catalog.pg_notify('caveshop', 'sessions'); end if;
 end $$;
 
 create function private.session_info()

@@ -777,6 +777,9 @@ export async function createEngine(options: EngineOptions) {
     soon();
   }
 
+  /** A sign-out that the store had no room to note: it is sent all the same. */
+  let owed = false;
+
   /** Not what someone else has signed in meanwhile. */
   const mayErase = () => meta().identity === null || ours();
 
@@ -798,7 +801,11 @@ export async function createEngine(options: EngineOptions) {
         throw new NotErased(also);
       }
       // The delete made room, where the phone was full.
-      await store.change((draft) => draft.meta({ unended: true })).catch(() => {});
+      await store
+        .change((draft) => draft.meta({ unended: true }))
+        .catch(() => {
+          owed = true;
+        });
       store.announce();
     }
   }
@@ -932,8 +939,9 @@ export async function createEngine(options: EngineOptions) {
     },
 
     /** Whether the phone is signed out and the server may not know it. */
-    unended: () => meta().account === 'out' && meta().unended === true,
+    unended: () => meta().account === 'out' && (meta().unended === true || owed),
     async ended(): Promise<void> {
+      owed = false;
       await write((draft) => draft.meta({ unended: false }), true);
     },
 

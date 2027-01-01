@@ -30,7 +30,8 @@ export interface ApiRoute {
 
 export const API: ApiRoute[] = [
   { method: 'POST', path: '/api/signin', handle: signIn, open: true },
-  { method: 'POST', path: '/api/signout', handle: signOut },
+  // The cookie is enough: also where the phone's network login has changed.
+  { method: 'POST', path: '/api/signout', handle: signOut, open: true },
   { method: 'POST', path: '/api/password', handle: changePassword },
   { method: 'GET', path: '/api/me', handle: me },
   { method: 'POST', path: '/api/claim', handle: claim },

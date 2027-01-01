@@ -84,11 +84,13 @@ async function marks(s: Served): Promise<void> {
   // None of them was counted as a try.
   expect(await attempts(s)).toBe(0);
   expect((await call(s, phone(login), '/api/nothing', { body })).status).toBe(404);
-  // Without a session nothing but sign-in is answered.
-  for (const path of ['/api/me', '/api/pull', '/api/push', '/api/wipe', '/api/password', '/api/signout']) {
+  // Without a session nothing but signing in and out is answered.
+  for (const path of ['/api/me', '/api/pull', '/api/push', '/api/wipe', '/api/password']) {
     const reply = await call(s, phone(login), path, path === '/api/me' ? {} : { body: {} });
     expect([path, reply.status, reply.body]).toEqual([path, 401, { error: 'signed_out' }]);
   }
+  // With no session there is none to end.
+  expect((await call(s, phone(login), '/api/signout', { body: {} })).status).toBe(200);
   expect((await call(s, phone(login), '/api/signin', { body })).body).toEqual({ result: 'ok' });
   // Files are not under these rules.
   expect((await call(s, phone(login), '/', { headers: { 'tailscale-user-login': undefined } })).status).toBe(

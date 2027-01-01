@@ -710,6 +710,26 @@ describe('a sign-out that did not reach the server', () => {
     await vi.waitFor(async () => expect(await sessions(s)).toHaveLength(0));
   });
 
+  it('ends the session also after the phone changed its network login', async () => {
+    const s = await serve();
+    const a = await signedOutOffline(s);
+    // Under the old login the session would work again.
+    a.from.login = 'another login';
+    a.page.dispatchEvent(new Event('online'));
+    await vi.waitFor(async () => expect(await sessions(s)).toHaveLength(0));
+    await vi.waitFor(async () => expect(await kept(a.database)).toMatchObject({ unended: false }));
+  });
+
+  it.each([401, 403])('is kept where the answer is %i, which ends no session', async (status) => {
+    const s = await serve();
+    const a = await signedOutOffline(s);
+    a.net.status = () => status;
+    a.page.dispatchEvent(new Event('online'));
+    await vi.waitFor(() => expect(a.net.asked).toHaveLength(1));
+    await new Promise((done) => setTimeout(done, 200));
+    expect(await kept(a.database)).toMatchObject({ unended: true });
+  });
+
   it('is kept while the server does not take it, and dropped where the session is gone', async () => {
     const s = await serve();
     const a = await signedOutOffline(s);
@@ -763,6 +783,54 @@ describe('a sign-out that did not reach the server', () => {
     expect(await a.sync.signOut({ discardUnsent: true })).toBe('ok');
     expect(await stored(a.database)).toBe('[]');
     expect(await kept(a.database)).toMatchObject({ unended: true });
+  });
+
+  it('is sent once the store had to be deleted and has no room to note it', async () => {
+    const s = await serve();
+    const a = await signedIn(s);
+    // Nothing is stored any more; only deleting the database goes through.
+    fullPhone();
+    expect(await a.sync.signOut({ discardUnsent: true })).toBe('ok');
+    await vi.waitFor(async () => expect(await sessions(s)).toHaveLength(0));
+    expect(await stored(a.database)).toBe('[]');
+    a.net.asked.length = 0;
+    a.page.dispatchEvent(new Event('online'));
+    await new Promise((done) => setTimeout(done, 200));
+    expect(a.net.asked).toEqual([]);
+  });
+
+  it('is sent later from memory where there is no room and no server', async () => {
+    const s = await serve();
+    const a = await signedIn(s);
+    a.net.online = false;
+    const put = fullPhone();
+    expect(await a.sync.signOut({ discardUnsent: true })).toBe('ok');
+    await vi.waitFor(() => expect(a.net.asked.map((r) => r.url)).toContain('/api/signout'));
+    put.mockRestore();
+    a.net.online = true;
+    a.page.dispatchEvent(new Event('online'));
+    await vi.waitFor(async () => expect(await sessions(s)).toHaveLength(0));
+  });
+
+  it('is not sent from memory into a sign-in made since', async () => {
+    const s = await serve();
+    const a = await signedIn(s);
+    a.net.online = false;
+    const put = fullPhone();
+    expect(await a.sync.signOut({ discardUnsent: true })).toBe('ok');
+    await vi.waitFor(() => expect(a.net.asked.map((r) => r.url)).toContain('/api/signout'));
+    put.mockRestore();
+    a.net.online = true;
+    expect(await signIn(a, 'person-a')).toBe('ok');
+    await a.sync.sync();
+    // Signed out again, and the server knows of that one at once.
+    expect(await a.sync.signOut({ discardUnsent: true })).toBe('ok');
+    await vi.waitFor(async () => expect(await sessions(s)).toHaveLength(0));
+    await vi.waitFor(async () => expect(await kept(a.database)).toMatchObject({ unended: false }));
+    a.net.asked.length = 0;
+    a.page.dispatchEvent(new Event('online'));
+    await new Promise((done) => setTimeout(done, 200));
+    expect(a.net.asked).toEqual([]);
   });
 });
 

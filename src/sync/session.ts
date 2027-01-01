@@ -112,8 +112,7 @@ export async function openSync(cfg: SyncConfig, env: SyncEnv = {}): Promise<Open
       await engine.look();
       if (!engine.unended()) return;
       const reply = await send('/api/signout', {}, SIGN_OUT_LIMIT);
-      // 401: the session is gone already.
-      if (reply.status === 200 || reply.status === 401) await engine.ended();
+      if (reply.status === 200) await engine.ended();
     }).catch(() => {});
 
   /**
