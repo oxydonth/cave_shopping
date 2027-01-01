@@ -66,7 +66,9 @@ export function FreezeCard() {
   const dayName = (date: string) => formatDate(date, Math.abs(diffDays(date, today)) < 7 ? 'weekday' : 'day');
 
   const text = (line: Line) => {
-    const food = inSentence(foodName(s.ingredients, line.ingredientId));
+    const name = foodName(s.ingredients, line.ingredientId);
+    // What is past its date starts the sentence.
+    const food = line.kind === 'past' ? name : inSentence(name);
     const what = `${food}, ${formatWeight(Math.round(line.grams))}`;
     const day = line.day === undefined ? '' : formatDate(line.day, 'weekday');
     if (line.kind === 'past') {

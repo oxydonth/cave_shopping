@@ -552,7 +552,7 @@ describe('never more time than before', () => {
 
 describe('past its date is our estimate', () => {
   const PAST =
-    /beef mince.*: bought on .Saturday., our estimate says until .Sunday.\. What does the pack say\?$/;
+    /Beef mince.*: bought on .Saturday., our estimate says until .Sunday.\. What does the pack say\?$/;
   const show = (under: Under) =>
     render(
       <PortProvider port={under.port} today={under.day}>
@@ -572,7 +572,7 @@ describe('past its date is our estimate', () => {
     screen.getByText(PAST);
     const was = under.port.getSnapshot().stock;
     const ask = () =>
-      user.click(screen.getByRole('button', { name: 'Wrong date', description: /beef mince/ }));
+      user.click(screen.getByRole('button', { name: 'Wrong date', description: /Beef mince/ }));
     const type = async (date: string) => {
       await user.type(screen.getByLabelText('Date on the pack'), date);
       await user.click(screen.getByRole('button', { name: 'Save date' }));
@@ -580,14 +580,14 @@ describe('past its date is our estimate', () => {
     await ask();
     await type('2027-01-06');
     screen.getByText('Date saved.');
-    expect(screen.queryByText(/beef mince/)?.textContent ?? '').not.toMatch(/Throw|pack/);
+    expect(screen.queryByText(/Beef mince/)?.textContent ?? '').not.toMatch(/Throw|pack/);
     expect(lotsOf(under, 'beef-mince')[0]!.useBy).toBe('2027-01-06');
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     expect(under.port.getSnapshot().stock).toEqual(was);
     // A pack date that has passed as well: now it is no estimate any more.
     await ask();
     await type(WEEK);
-    screen.getByText(/beef mince.*: the date on the pack, .Sunday., has passed\. Throw it away\.$/);
+    screen.getByText(/Beef mince.*: the date on the pack, .Sunday., has passed\. Throw it away\.$/);
   });
 
   it('is not asked where the date on the pack cannot count', async () => {
@@ -599,9 +599,9 @@ describe('past its date is our estimate', () => {
     show(under);
     expect(screen.queryByText(PAST)).toBeNull();
     screen.getByText(
-      /beef mince.*: opened on .Saturday., our estimate says until .Sunday.\. Throw it away\.$/,
+      /Beef mince.*: opened on .Saturday., our estimate says until .Sunday.\. Throw it away\.$/,
     );
-    expect(screen.queryByRole('button', { name: 'Wrong date', description: /beef mince/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Wrong date', description: /Beef mince/ })).toBeNull();
   });
 });
 

@@ -34,6 +34,18 @@
   gap: var(--gap);
 }
 
+/* A date field has a width of its own, which large text pushes out of the card. */
 .date > div {
   flex: 1 1 10rem;
+}
+
+.date,
+.date div,
+.date input {
+  min-inline-size: 0;
+}
+
+/* So that the year is seen whole. */
+.date input {
+  padding-inline: 0.25rem;
 }
