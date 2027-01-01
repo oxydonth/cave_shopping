@@ -274,15 +274,30 @@ function recordsOf(tables: StoredTables): Map<Id, Records> {
 }
 
 /**
+ * Pots with food used by a cooking that has no record, as an older app makes it: they stay cooked
+ * where every record was taken back.
+ */
+function usedWithout(tables: StoredTables, records: Map<Id, Records>): Set<Id> {
+  return new Set(
+    live(tables, 'stock_moves').flatMap(({ kind, ref, op }) =>
+      kind === 'use' && records.get(ref)?.ops.has(op) === false ? [ref] : [],
+    ),
+  );
+}
+
+/**
  * The weights of the standing record, and over them what was weighed into the shared rows after
  * the oldest record that stands. A pot without any record has its shared rows only.
  */
 function cookLogs(tables: StoredTables): CookLog[] {
   const records = recordsOf(tables);
+  const older = usedWithout(tables, records);
   const shared = live(tables, 'cook_logs').filter(
     (l) => !OWN_COOKING.test(l.group ?? '') && !NOT_COOKED.test(l.group ?? ''),
   );
-  const found = shared.filter((l) => !records.has(l.batchId));
+  const found = shared.filter(
+    (l) => !records.has(l.batchId) || (!records.get(l.batchId)!.standing && older.has(l.batchId)),
+  );
   for (const [batchId, { standing, since }] of records) {
     if (!standing) continue;
     const weights = new Map(
@@ -310,9 +325,12 @@ function plans(tables: StoredTables): WeekPlan[] {
   const meals = live(tables, 'meals');
   const guests = live(tables, 'guest_meals');
   const records = recordsOf(tables);
+  const older = usedWithout(tables, records);
   // `cookedOn` alone says it of a pot that an older app cooked.
   const cooked = new Set(
-    batches.filter((b) => (records.has(b.id) ? records.get(b.id)!.standing : b.cookedOn)).map((b) => b.id),
+    batches
+      .filter((b) => (records.has(b.id) ? records.get(b.id)!.standing || older.has(b.id) : b.cookedOn))
+      .map((b) => b.id),
   );
   const said = new Set(
     live(tables, 'cook_logs')
@@ -558,11 +576,11 @@ export const SYNC_FIELDS: { [K in keyof SyncData]: Field<K> } = {
       live(tables, 'pots').map((p) => ({ id: p.id, name: p.name ?? '', emptyGrams: p.emptyG ?? 0 })),
   },
   plans: {
-    from: ['week_plans', 'batches', 'meals', 'guest_meals', 'cook_logs'],
+    from: ['week_plans', 'batches', 'meals', 'guest_meals', 'cook_logs', 'stock_moves'],
     build: plans,
   },
   planInfo: { from: ['week_plans'], build: planInfo },
-  cookLogs: { from: ['cook_logs'], build: cookLogs },
+  cookLogs: { from: ['cook_logs', 'stock_moves'], build: cookLogs },
   list: {
     from: ['list_items'],
     build: (tables) =>

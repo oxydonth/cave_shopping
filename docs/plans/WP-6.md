@@ -169,6 +169,8 @@ After each change a bar offers Undo for 8 seconds, longer while focused; ticking
 - So **"cooked" wins in either order**, offline or not: "Yes" before or after the other phone's "Not quite", the meals are eaten. What a person said about their own meal (eaten out, skipped) stays, whatever is said about the pot.
 - Marking the pot later, having seen "Not quite", takes those rows away. "Not cooked after all" removes every cooking and every such row that phone sees. Undo of a "Yes" leaves the other phone's "Not quite" standing.
 
+**An app from before** stores no record. Where it used food for a pot, the pot stays cooked although every record is taken back. What it cooked without food from stock is then open again; no such app is in use when real data comes.
+
 **`batches.cooked_on`** is not the same thing and stays: it guards the dish against a swap by a phone that did not know (the phone says so) and tells older apps. It means "cooked" only for a pot without any record, which an older app cooked; such a pot is shown from its rows, as before.
 
 **Not covered:** kept and frozen portions of a cooked dish are stored nowhere yet. Whoever stores them must take their share from what is left.
