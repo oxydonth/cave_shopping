@@ -37,6 +37,23 @@ export function rankOf(stamp: string | undefined): Rank {
   return parseStamp(stamp)?.rank ?? 0;
 }
 
+/**
+ * The stamp of what the app works out from a value and writes beside it (`Tx.follow`): the same
+ * time, counted one on. So it beats that value and nothing that was changed since, and it can be
+ * told from a change of somebody (`isFollowOf`).
+ */
+export function followStamp(before: string | undefined, device: string): string {
+  const { rank, ms, counter } = parseStamp(before) ?? { rank: 0 as const, ms: 0, counter: 0 };
+  return counter < 9999 ? makeStamp(rank, ms, device, counter + 1) : makeStamp(rank, ms + 1, device);
+}
+
+/** Whether `now` is only what the app worked out from the value that `then` stamps. */
+export function isFollowOf(now: string | undefined, then: string | undefined): boolean {
+  const a = parseStamp(now);
+  const b = parseStamp(then);
+  return !!a && !!b && a.rank === b.rank && a.ms === b.ms && a.counter > b.counter;
+}
+
 /** The lowest stamp a device can give: fields of a new stock lot get it. */
 export function zeroStamp(device: string): string {
   return makeStamp(0, 0, device);

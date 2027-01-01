@@ -3,7 +3,16 @@
 import type { CookLog, DateStr, Id, WeekPlan, Write } from '../domain/types.ts';
 import { idColumns, randomId, rowId } from './ids.ts';
 import type { StoredRow } from './merge.ts';
-import { makeStamp, parseStamp, rankOf, zeroStamp, type Clock, type Rank } from './stamp.ts';
+import {
+  followStamp,
+  isFollowOf,
+  makeStamp,
+  parseStamp,
+  rankOf,
+  zeroStamp,
+  type Clock,
+  type Rank,
+} from './stamp.ts';
 import { columnsOf, defOf, groupsOf, isTableName, type Rows, type TableName } from './tables.ts';
 
 export interface Tx {
@@ -16,8 +25,9 @@ export interface Tx {
   remove(table: TableName, id: Id): void;
   /**
    * A value the app works out from other rows, such as the products of a pot, in a row that is
-   * there. Its group gets the smallest stamp above the one it has, and the row is not marked as
-   * there: whatever a person changes meanwhile, here or on the other phone, wins over it.
+   * there. Its group gets the smallest stamp above the one it has (`followStamp`), and the row is
+   * not marked as there: whatever a person changes meanwhile, here or on the other phone, wins
+   * over it, and the step that wrote the value before can still be undone.
    */
   follow<T extends TableName>(table: T, id: Id, patch: Partial<Rows[T]>): void;
   /** Changes the app makes by itself: they never beat a person's. */
@@ -122,7 +132,7 @@ export function runEdit(store: RowReader, clock: Clock, fn: (tx: Tx) => void): C
       const before = row.stamps[group];
       const own = automatic ? 0 : (Math.max(rank, rankOf(before)) as Rank);
       let stamp = lowest ? zeroStamp(clock.device) : makeStamp(own, now(), clock.device);
-      if (following) stamp = after(before ?? zeroStamp(clock.device), rankOf(before));
+      if (following) stamp = followStamp(before, clock.device);
       else if (before !== undefined && stamp <= before) {
         // An automatic write over a person's.
         if (own < rankOf(before)) continue;
@@ -354,11 +364,12 @@ export function undoChanges(edit: Change[], store: RowReader, clock: Clock): Cha
     const touched = groups.filter((group) => group !== 'life');
     // Taking a new row away takes all of it, also what was filled in since. The
     // app's own later figures on a calculated row are no reason to keep it.
+    // What the app worked out from the step's own values is no change of anybody's.
+    const since = (group: string) =>
+      now.stamps[group] !== after.stamps[group] && !isFollowOf(now.stamps[group], after.stamps[group]);
     const changed = before
-      ? touched.filter((group) => now.stamps[group] !== after.stamps[group])
-      : Object.keys(now.stamps).filter(
-          (group) => now.stamps[group] !== after.stamps[group] && (!drop || rankOf(now.stamps[group]) > 0),
-        );
+      ? touched.filter(since)
+      : Object.keys(now.stamps).filter((group) => since(group) && (!drop || rankOf(now.stamps[group]) > 0));
     if (changed.length > 0) return null;
     // A later edit of another group also restamps `life`: only its value counts.
     if (groups.includes('life') && now.deleted !== after.deleted) return null;

@@ -134,6 +134,43 @@ describe('stamps of an edit', () => {
   });
 });
 
+describe('what the app works out from a value', () => {
+  const pot = () => {
+    const p = phone();
+    const step = p.edit((tx) =>
+      tx.put('batches', 'b', { planId: 'p', recipeId: 'r', scale: 1, cookDate: '2027-01-04' }),
+    );
+    return { p, step, row: () => p.rows.get('batches/b')! };
+  };
+  const swaps = { milk: 'milk-lactose-free' };
+
+  it('is written with the time of the value, counted on, and leaves `life` alone', () => {
+    const { p, row } = pot();
+    const before = row().stamps;
+    p.edit((tx) => tx.follow('batches', 'b', { swaps }));
+    const then = parseStamp(before.what)!;
+    expect(parseStamp(row().stamps.what)).toMatchObject({ ms: then.ms, counter: then.counter + 1 });
+    // A removal made meanwhile on the other phone is not outdone.
+    expect(row().stamps.life).toBe(before.life);
+    expect(row().swaps).toEqual(swaps);
+  });
+
+  it('does not stand in the way of Undo, however often it was worked out', () => {
+    const { p, step, row } = pot();
+    p.edit((tx) => tx.follow('batches', 'b', { swaps }));
+    p.edit((tx) => tx.follow('batches', 'b', { swaps: null }));
+    p.undo(step);
+    expect(row().deleted).toBe(true);
+  });
+
+  it('is not what a person wrote later, which Undo keeps', () => {
+    const { p, step, row } = pot();
+    p.edit((tx) => tx.follow('batches', 'b', { swaps }));
+    p.edit((tx) => tx.put('batches', 'b', { scale: 2 }));
+    expect(undoChanges(step, { read: () => row(), rows: () => [row()] }, createClock('bbbbbbbb'))).toBeNull();
+  });
+});
+
 describe('undo of an automatic step', () => {
   it('leaves `life` alone, so that what was removed since stays removed', () => {
     const p = phone();
