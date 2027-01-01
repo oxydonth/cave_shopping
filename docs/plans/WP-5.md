@@ -36,7 +36,7 @@ Synced tables are in `public`, everything else in `private`. Each synced table h
 
 `private.register_table(name, position, fixed text[], groups jsonb, owner text default null, read text default 'household', writer text default 'people')` is the only way to add a table, for later packages too. It adds the standard columns, key, index, row-level security, grants, policies and trigger, refuses a column that is not fixed or in exactly one group, stores the upsert and rebuilds `pull`. `private.add_column(table, column, type, group)` is the only way to add a column: always a new group of its own, nullable, and it rebuilds the upsert. A package adds a migration `<time>_wp<n>_<name>.sql`, an entry in `src/sync/tables.ts` and the mapping to its field of `SyncData` (section 4).
 
-**A migration that is on `main` is never changed or removed;** a change is a new file. Databases keep its name and SHA-256, and an update stops at a changed file ([WP-16](WP-16.md)). `server/migrations.test.ts` fails if one differs from what `main` held where the branch left it (on `main`: the commit before); it needs the history, which CI's `unit` job fetches.
+**A migration that is on `main` is never changed or removed;** a change is a new file. Databases keep its name and SHA-256, and an update stops at a changed file ([WP-16](WP-16.md)). `server/migrations.test.ts` fails if one differs from what `main` held where the branch left it (on `main`: before the push, which CI's `unit` job passes, else the commit before); it needs the history, which that job fetches.
 
 Merge groups are separated by `;`. *Fixed* columns never change after insert. Every table also has the group `life` (`deleted`). **This table is the conflict rule per table.**
 
