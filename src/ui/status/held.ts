@@ -18,6 +18,11 @@ export function followServer(port: AppPort): void {
   answers.set(port, undefined);
   note();
   port.subscribe(note);
+  // The connection is back: that there was none is no longer the last word.
+  window.addEventListener('online', () => {
+    const held = answers.get(port);
+    if (held === 'offline' || held === 'unreachable') answers.set(port, undefined);
+  });
 }
 
 /** `sync` with the last server state that was an answer; "syncing" if there was none yet. */

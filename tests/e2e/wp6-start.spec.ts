@@ -319,8 +319,16 @@ for (const [lang, again, slow, cut] of [
     await expect(page.getByText(slow)).toBeVisible();
     await shot(page, `first-load-slow-${lang}`);
     expect(await faults(page)).toEqual([]);
-    await page.getByRole('button', { name: again }).click();
-    await expect(page.getByText(slow)).toHaveCount(0);
+    const button = page.getByRole('button', { name: again });
+    // Where it lies on the page, however far the tap has scrolled.
+    const place = () =>
+      button.evaluate((b: HTMLElement) => [b.offsetLeft, b.offsetTop, b.offsetWidth, b.offsetHeight]);
+    const before = await place();
+    await button.click();
+    await expect(button).toHaveAttribute('aria-busy', 'true');
+    await expect(page.getByText(slow)).toBeVisible();
+    expect(await place()).toEqual(before);
+    await shot(page, `first-load-trying-${lang}`);
     // No connection is said differently, with the same button.
     await page.evaluate(() => {
       const { fakePort } = window as unknown as { fakePort: { set(patch: object): void } };

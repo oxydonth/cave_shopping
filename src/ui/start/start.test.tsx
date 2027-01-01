@@ -334,16 +334,30 @@ describe('the second phone', () => {
       await act(() => vi.advanceTimersByTimeAsync(1000));
       screen.getByText(/taking long to answer/);
       expect(text()).not.toMatch(/No internet|not reachable/);
-      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      const button = screen.getByRole('button', { name: 'Try again' });
+      const tap = () => fireEvent.click(button);
+      tap();
+      tap();
       expect(retry).toHaveBeenCalledOnce();
-      // The time starts over.
-      expect(screen.queryByText(/taking long to answer/)).toBeNull();
+      // Nothing moves: the same button, now busy, under the same sentence.
+      expect(screen.getByRole('button', { name: 'Try again' })).toBe(button);
+      expect(button.getAttribute('aria-busy')).toBe('true');
+      screen.getByText(/taking long to answer/);
       await act(() => vi.advanceTimersByTimeAsync(SLOW_MS));
-      screen.getByRole('button', { name: 'Try again' });
-      // No connection at all is said differently, with the same way on.
+      expect(button.getAttribute('aria-busy')).toBe('false');
+      tap();
+      expect(retry).toHaveBeenCalledTimes(2);
+      // No connection at all is said differently, with the same way on, also while asking again.
       act(() => port.set({ sync: { server: 'offline' } }));
+      act(() => port.set({ sync: { server: 'syncing' } }));
       expect(text()).toContain('No internet.');
       screen.getByRole('button', { name: 'Try again' });
+      // It goes as soon as the connection is back, and the time starts over.
+      act(() => void window.dispatchEvent(new Event('online')));
+      expect(text()).not.toContain('No internet.');
+      expect(screen.queryByText(/taking long to answer/)).toBeNull();
+      act(() => port.set({ sync: { server: 'offline' } }));
+      expect(text()).toContain('No internet.');
       act(() => port.set({ sync: { server: 'ok', lastSync: `${FAKE_TODAY}T12:00:00Z` } }));
       await act(() => vi.advanceTimersByTimeAsync(100));
       expect(title()).toBe('I am…');

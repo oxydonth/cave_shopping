@@ -58,3 +58,23 @@
   white-space: nowrap;
   overflow-wrap: normal;
 }
+
+/* Something is under way: the same size and words, so nothing moves. */
+button.trying {
+  border-style: dashed;
+  cursor: progress;
+  animation: trying 1s ease-in-out infinite alternate;
+}
+
+@keyframes trying {
+  to {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.trying {
+    animation: none;
+    opacity: 0.6;
+  }
+}

@@ -19,17 +19,37 @@ export const SLOW_MS = 10_000;
 export function Waiting() {
   const port = usePort();
   const [slow, setSlow] = useState(false);
-  /** Counted up by "Try again": the time starts over. */
-  const [tries, setTries] = useState(0);
+  /** Counted up when the connection returns: the time starts over. */
+  const [returns, setReturns] = useState(0);
+  /** "Try again" was tapped: for the usual time another tap does nothing. */
+  const [trying, setTrying] = useState(false);
   useEffect(() => {
     const late = setTimeout(() => setSlow(true), SLOW_MS);
     return () => clearTimeout(late);
-  }, [tries]);
+  }, [returns]);
+  useEffect(() => {
+    if (!trying) return;
+    const over = setTimeout(() => setTrying(false), SLOW_MS);
+    return () => clearTimeout(over);
+  }, [trying]);
+  useEffect(() => {
+    const back = () => {
+      setSlow(false);
+      setTrying(false);
+      setReturns((n) => n + 1);
+    };
+    window.addEventListener('online', back);
+    return () => window.removeEventListener('online', back);
+  }, []);
+  // Looks busy without changing its words or its size, so nothing moves under the finger.
   const again = (
     <Button
+      aria-disabled={trying}
+      aria-busy={trying}
+      className={trying ? styles.trying : undefined}
       onClick={() => {
-        setSlow(false);
-        setTries(tries + 1);
+        if (trying) return;
+        setTrying(true);
         port.retry();
       }}
     >
