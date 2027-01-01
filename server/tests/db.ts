@@ -231,7 +231,9 @@ async function onDatabase(name: string, owned: boolean): Promise<Db> {
   };
 }
 
-afterAll(async () => {
-  for (const name of made) await administer(`drop database if exists ${name} with (force)`);
-  made.clear();
-});
+// Only a server keeps databases to drop; without one, this file also serves outside the test runner.
+if (onServer)
+  afterAll(async () => {
+    for (const name of made) await administer(`drop database if exists ${name} with (force)`);
+    made.clear();
+  });
