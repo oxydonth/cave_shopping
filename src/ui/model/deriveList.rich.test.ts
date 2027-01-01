@@ -140,6 +140,20 @@ describe('a richer allocation', () => {
       const rows = [ticked('old', 'chicken', 600)];
       expect(derive(next, '2027-01-09', rows, [cooked, next]).put).toMatchObject([{ neededGrams: 1000 }]);
     });
+
+    it('looks at what the pot was cooked with, not at what the recipe names', () => {
+      results({ new: { needs: [need('trout', 1000, { takenOverGrams: 400 })] } });
+      const rows = [ticked('old', 'trout', 600)];
+      const grams = (recipeId: string, swaps?: Record<string, string>) => {
+        const batch = { id: 'b', recipeId, scale: 1, cookDate: '2027-01-05', cooked: true as const };
+        const cooked = plan('old', '2027-01-02', { batches: [{ ...batch, ...(swaps && { swaps }) }] });
+        return derive(next, '2027-01-09', rows, [cooked, next]).put.map((row) => row.neededGrams);
+      };
+      expect(grams('chicken-tray')).toEqual([600]);
+      expect(grams('chicken-tray', { chicken: 'trout' })).toEqual([1000]);
+      // Nobody here knows what it held.
+      expect(grams('from-a-newer-app')).toEqual([1000]);
+    });
   });
 
   it('puts a refill on the stock-up list, beside what the week needs', () => {
