@@ -14,7 +14,14 @@ import { TAP_MS } from '../base/tapGuard.ts';
 import { openStore, setupOf } from '../fake/scenarios.ts';
 import '../list/routes.tsx';
 import { ingredients } from '../../data/ingredients/index.ts';
-import { boughtActions, canFreeze, cookUses, judgePackDate, toWrites } from '../model/inventory.ts';
+import {
+  askToFreeze,
+  boughtActions,
+  canFreeze,
+  cookUses,
+  judgePackDate,
+  toWrites,
+} from '../model/inventory.ts';
 import { addDays, allocate, itemsForBatch } from '../model/logic.ts';
 import { PortProvider, type AppPort, type Snapshot } from '../port.ts';
 import { MarkCooked } from '../recipe/MarkCooked.tsx';
@@ -339,6 +346,55 @@ describe('the freezer card', () => {
     expect(of().map((l) => l.kind)).toEqual(['spare']);
     await under.port.dispatch({ opId: op(), kind: 'saveSettings', patch: { freezerGrams: 0 } });
     expect(of().map((l) => l.kind)).toEqual(['useToday']);
+  });
+});
+
+describe('what a meal out says to freeze today', () => {
+  const ask = async (under: Under, opId: string) => {
+    const [mince] = lotsOf(under, 'beef-mince');
+    const { lots } = under.port.getSnapshot();
+    const puts = askToFreeze([{ stockId: mince!.id, grams: mince!.grams }], lots, opId);
+    await under.port.dispatch({ opId, kind: 'rows', puts });
+    return mince!;
+  };
+
+  it('has its button at once, although the meat still keeps until tomorrow', async () => {
+    const under = await built(LATE_MINCE);
+    await shop(under);
+    await dropMince(under);
+    expect(kinds(under, 'spare', 'useToday')).toEqual([]);
+    const mince = await ask(under, 'out');
+    // The other phone answers the same meal out: asked once.
+    await ask(under, 'out-too');
+    expect(mince.useBy! > under.day).toBe(true);
+    const [line] = kinds(under, 'spare');
+    expect(line).toMatchObject({ ingredientId: 'beef-mince', grams: mince.grams });
+    expect(line!.lastDay).toBeUndefined();
+    const opId = await tap(under, line!);
+    expect(lotsOf(under, 'beef-mince').map((i) => i.place)).toEqual(['freezer']);
+    expect(kinds(under, 'spare')).toEqual([]);
+    await under.port.dispatch({ opId: op(), kind: 'undo', of: opId });
+    expect(kinds(under, 'spare')).toHaveLength(1);
+    // With the meal out undone, nothing is asked any more.
+    await under.port.dispatch({ opId: op(), kind: 'undo', of: 'out' });
+    await under.port.dispatch({ opId: op(), kind: 'undo', of: 'out-too' });
+    expect(kinds(under, 'spare')).toEqual([]);
+  });
+
+  it('asks for no more than was asked and is not in the freezer yet', async () => {
+    const under = await built(LATE_MINCE);
+    await shop(under);
+    await dropMince(under);
+    const [mince] = lotsOf(under, 'beef-mince');
+    const { lots } = under.port.getSnapshot();
+    const puts = askToFreeze([{ stockId: mince!.id, grams: 100 }], lots, 'out');
+    await under.port.dispatch({ opId: 'out', kind: 'rows', puts });
+    const [line] = kinds(under, 'spare');
+    expect(line!.grams).toBe(100);
+    await tap(under, line!);
+    // The rest of the pack stays in the fridge, and nothing is said about it today.
+    expect(lotsOf(under, 'beef-mince')).toHaveLength(2);
+    expect(kinds(under, 'spare')).toEqual([]);
   });
 });
 

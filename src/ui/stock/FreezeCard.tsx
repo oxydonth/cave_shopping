@@ -92,7 +92,7 @@ function Lines({ quiet }: { quiet: boolean }) {
       case 'freeze':
         return t(line.lastDay ? 'stock.freeze.lastFor' : 'stock.freeze.today', { what, day });
       case 'spare':
-        return t('stock.freeze.last', { what });
+        return t(line.lastDay ? 'stock.freeze.last' : 'stock.freeze.spare', { what });
       default:
         return t(`stock.freeze.${line.kind}`, { what, day });
     }

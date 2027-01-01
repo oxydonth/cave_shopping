@@ -400,6 +400,46 @@ export function toWrites(
 }
 
 /**
+ * Food that the answer to a meal out says to freeze today: asked for on its lot, as a movement of
+ * nothing, so that the Undo of that step takes it back. Food still in the trolley has no lot yet.
+ */
+export function askToFreeze(rows: { stockId: Id; grams: number }[], lots: Lot[], opId: Id): Write[] {
+  const there = new Set(lots.map((lot) => lot.id));
+  return rows
+    .filter(({ stockId }) => there.has(stockId))
+    .map(({ stockId: lotId, grams }) => {
+      const fixed = { lotId, kind: 'use' as const, ref: `asked|${Math.round(grams)}|${lotId}`, op: opId };
+      const patch = { ...fixed, toLot: null, grams: 0, rough: false };
+      return { table: 'stock_moves' as const, id: rowId('stock_moves', fixed), patch };
+    });
+}
+
+const ASKED = /^asked\|(\d+)\|/;
+
+/** By lot: what was asked to be frozen and has not gone into the freezer since. */
+export function askedToFreeze(moves: Move[]): Map<Id, number> {
+  const live = moves.filter((m) => !m.deleted);
+  const frozen = new Set(live.filter((m) => m.ref.startsWith('frozen|')).map((m) => m.lotId));
+  const asked = new Map<Id, Map<string, Move>>();
+  // Two phones that answer the same meal out ask once.
+  for (const move of live) {
+    if (!ASKED.test(move.ref)) continue;
+    const refs = asked.get(move.lotId) ?? new Map<string, Move>();
+    asked.set(move.lotId, refs.set(move.ref, move));
+  }
+  return new Map(
+    [...asked].map(([lotId, refs]) => {
+      const first = [...refs.values()].map((m) => m.stamp).sort()[0]!;
+      const since = live.filter(
+        (m) => m.kind === 'split' && m.lotId === lotId && m.stamp > first && frozen.has(m.toLot!),
+      );
+      const grams = [...refs.keys()].reduce((sum, ref) => sum + Number(ASKED.exec(ref)![1]), 0);
+      return [lotId, grams - since.reduce((sum, m) => sum + m.grams, 0)];
+    }),
+  );
+}
+
+/**
  * One `enter` per pack of each ticked row with an ingredient. It was bought on the day it was
  * ticked, also if "Done shopping" comes later.
  */

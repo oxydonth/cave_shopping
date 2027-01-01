@@ -5,6 +5,7 @@ import type { DateStr, Id, StockAction, StockItem } from '../../domain/types.ts'
 import { freezerSpace, isFrozenGoods } from '../../logic/place.ts';
 import { openPlans } from '../model/deriveList.ts';
 import {
+  askedToFreeze,
   canFreeze,
   frozenThisWeek,
   lotDates,
@@ -70,7 +71,7 @@ function calculate(s: Snapshot, today: DateStr): Line[] {
     line.parts.push({ lotId: item.id, grams, ...(dish && { for: dish }) });
     // Cooking days come in order; of what cannot be frozen the first to end counts.
     if (day !== undefined && (line.day === undefined || day < line.day)) line.day = day;
-    if (kind === 'freeze' && item.useBy === today) line.lastDay = true;
+    if ((kind === 'freeze' || kind === 'spare') && item.useBy === today) line.lastDay = true;
   };
 
   let room = roomLeft(s, today);
@@ -109,6 +110,7 @@ function calculate(s: Snapshot, today: DateStr): Line[] {
   for (const use of uses) taken.set(use.stockId, (taken.get(use.stockId) ?? 0) + use.grams);
   const tomorrow = addDays(today, 1);
   const dates = lotDates(s.lots, s.moves, s.ingredients);
+  const asked = askedToFreeze(s.moves);
   for (const item of s.stock) {
     const ingredient = s.ingredients.get(item.ingredientId)!;
     const isRaw = ingredient.rawAnimal;
@@ -130,13 +132,19 @@ function calculate(s: Snapshot, today: DateStr): Line[] {
     const longer = by === 'pack' && item.useBy > addDays(boughtOn, ingredient.keepsDays.closed);
     if (isRaw && longer && item.place !== 'freezer' && item.grams >= NEARLY)
       add('dated', item, item.grams, { dates: of });
-    if (!isRaw || item.place === 'freezer' || item.useBy !== today) continue;
-    // What no dish takes: its last day.
-    const spare = item.grams - (taken.get(item.id) ?? 0);
+    if (item.place === 'freezer') continue;
+    // What no dish takes: raw food on its last day, and what a meal out left to freeze.
+    const lastDay = !!isRaw && item.useBy === today;
+    const can = canFreeze(item, ingredient, today) === true;
+    const wanted = can ? (asked.get(item.id) ?? 0) : 0;
+    const free = item.grams - (taken.get(item.id) ?? 0);
+    const spare = lastDay ? free : Math.min(free, wanted);
     if (spare < NEARLY) continue;
     const frozen = ingredient.keepsDays.frozen !== undefined;
-    const rest = frozen && canFreeze(item, ingredient, today) === true ? fill('spare', item, spare) : spare;
-    if (rest >= NEARLY) add('useToday', item, rest);
+    const rest = frozen && can ? fill('spare', item, spare) : spare;
+    if (rest < NEARLY) continue;
+    if (lastDay) add('useToday', item, rest);
+    else add('noRoom', item, rest, { day: item.useBy });
   }
 
   // Out of the freezer the day before; what is for today and still there, too.

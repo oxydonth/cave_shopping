@@ -3,6 +3,7 @@ export default {
   'stock.freeze.today': 'Freeze today: {what}, for {day}',
   'stock.freeze.lastFor': 'Use or freeze today: {what}, for {day}',
   'stock.freeze.last': 'Use or freeze today: {what}',
+  'stock.freeze.spare': 'Freeze today: {what}',
   'stock.freeze.useToday': 'Use today: {what}',
   'stock.freeze.noRoom': 'No room in the freezer: {what} keeps until {day}.',
   'stock.freeze.thaw': 'Take out of the freezer, into the fridge: {what}, for {day}',

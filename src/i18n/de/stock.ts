@@ -3,6 +3,7 @@ export default {
   'stock.freeze.today': 'Heute einfrieren: {what}, für {day}',
   'stock.freeze.lastFor': 'Heute verbrauchen oder einfrieren: {what}, für {day}',
   'stock.freeze.last': 'Heute verbrauchen oder einfrieren: {what}',
+  'stock.freeze.spare': 'Heute einfrieren: {what}',
   'stock.freeze.useToday': 'Heute verbrauchen: {what}',
   'stock.freeze.noRoom': 'Kein Platz im Gefrierfach: {what} hält bis {day}.',
   'stock.freeze.thaw': 'Aus dem Gefrierfach in den Kühlschrank: {what}, für {day}',
