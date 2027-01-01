@@ -58,7 +58,30 @@ import { contents, personA, personB } from './world.ts';
 // Two phones, a database and whole weeks: slow on a busy machine.
 vi.setConfig({ testTimeout: 300_000 });
 beforeAll(prepareServed, 60_000);
-afterEach(closeServed);
+
+// A random history must fail again when it is run again: its steps and its ids follow from seeds, which
+// whatever fails in it names. Left to chance is the time: stamps are the clock's, so that two edits may
+// fall in one millisecond or not, and `written` waits by a timer for what follows from a sync.
+
+/** Which history runs, and how far it has come. */
+let told: (() => string) | null = null;
+
+afterEach(async ({ task }) => {
+  // Also a time limit that ran out says where.
+  if (told) for (const error of task.result?.errors ?? []) error.message = `${told()}: ${error.message}`;
+  told = null;
+  await closeServed();
+  vi.restoreAllMocks();
+});
+
+/** Gives the ids of phones, rows and steps from now on. */
+function seededIds(seed: number): void {
+  const bits = rng(seed + 1_000_000);
+  const hex = (n: number) => Array.from({ length: n }, () => Math.floor(bits() * 16).toString(16)).join('');
+  vi.spyOn(crypto, 'randomUUID').mockImplementation(
+    () => `${hex(8)}-${hex(4)}-4${hex(3)}-8${hex(3)}-${hex(12)}`,
+  );
+}
 
 interface Phone {
   port: Port;
@@ -635,6 +658,7 @@ describe('what a pot holds, over random days of two phones and an app from befor
 
     // Two, each some seconds: CI is to stay quick.
     for (let seed = 1; seed <= 2; seed++) {
+      seededIds(seed);
       const random = rng(seed);
       const pick = <T>(all: readonly T[]): T | undefined => all[Math.floor(random() * all.length)];
       const s = await serve();
@@ -648,9 +672,10 @@ describe('what a pot holds, over random days of two phones and an app from befor
       let last = new Map<Id, string>();
       let hadOther = false;
       let step = 0;
+      told = () => `seed ${seed}, step ${step}`;
 
       const check = async () => {
-        const at = `seed ${seed}, step ${step}`;
+        const at = `step ${step}`;
         // With a third phone what one writes after a sync takes a round more to get round.
         for (const on of [a, b, old]) {
           on.online = true;
@@ -1336,13 +1361,9 @@ describe('two phones and any order of taps', () => {
     const done = new Map<string, number>();
     for (let seed = 1; seed <= runs(10); seed++) {
       const random = rng(seed);
-      // The same ids in every run, so that a sequence that fails fails again.
-      const bits = rng(seed + 1_000_000);
-      const hex = (n: number) =>
-        Array.from({ length: n }, () => Math.floor(bits() * 16).toString(16)).join('');
-      vi.spyOn(crypto, 'randomUUID').mockImplementation(
-        () => `${hex(8)}-${hex(4)}-4${hex(3)}-8${hex(3)}-${hex(12)}`,
-      );
+      seededIds(seed);
+      let n = 0;
+      told = () => `seed ${seed}, step ${n}`;
       const s = await serve();
       const { a, b } = await household(s, {}, {}, hasMeatForLater);
       const known = history();
@@ -1360,12 +1381,12 @@ describe('two phones and any order of taps', () => {
       const actions = boughtActions(done0, a.port.getSnapshot().ingredients, today);
       await dispatch(a, { kind: 'finishShopping', items, on: today, actions });
       await settle(a, b);
-      for (const one of [a, b]) neverLater(one, known, `seed ${seed}, bought`);
-      for (let n = 0; n < 40 && today < addDays(START, 8); n++) {
+      for (const one of [a, b]) neverLater(one, known, 'bought');
+      for (; n < 40 && today < addDays(START, 8); n++) {
         const on = random() < 0.5 ? a : b;
         const asked = rawAsked(on);
         const tapped = await randomTap(on, mine.get(on)!, known, random, together);
-        const step = `seed ${seed}, step ${n}, ${on === a ? 'a' : 'b'}: ${tapped.what} on ${today}`;
+        const step = `${on === a ? 'a' : 'b'}: ${tapped.what} on ${today}`;
         done.set(tapped.what.split(' ')[0]!, (done.get(tapped.what.split(' ')[0]!) ?? 0) + 1);
         if (tapped.meat) done.set('meat', (done.get('meat') ?? 0) + 1);
         // What was frozen or thawed for a dish is not asked for again.
@@ -1379,10 +1400,10 @@ describe('two phones and any order of taps', () => {
         } else a.online = b.online = false;
       }
       await settle(a, b);
-      for (const one of [a, b]) neverLater(one, known, `seed ${seed}, end`);
+      for (const one of [a, b]) neverLater(one, known, 'end');
       expect(stockOf(b)).toEqual(stockOf(a));
     }
-    vi.restoreAllMocks();
+    told = null;
     for (const what of ['tick', 'done', 'freeze', 'meat', 'thaw', 'threw', 'pack', 'cook', 'undo'])
       expect(done.get(what) ?? 0, `${what}: ${JSON.stringify([...done])}`).toBeGreaterThan(0);
   }, 590_000);
@@ -1458,12 +1479,16 @@ describe('what the app writes', () => {
   });
 
   it('is taken by the server, over random weeks', async () => {
+    seededIds(0);
     const s = await serve();
     today = addDays(WEEK_START, -1);
     const a = await phone(s, 'person-a');
     const ids: Record<string, Id> = { 'person-a': personA, 'person-b': personB };
 
     for (let seed = 1; seed <= runs(30); seed++) {
+      // A history uses the phone of the one before it: its ids follow from all before it.
+      seededIds(seed);
+      told = () => `seed ${seed}`;
       const random = rng(seed);
       const pick = <T>(all: readonly T[]): T | undefined => all[Math.floor(random() * all.length)];
       const input = randomInput(seed);
@@ -1482,7 +1507,7 @@ describe('what the app writes', () => {
       // What a screen wrote itself is not taken for more than a pot holds. Not asked after eating
       // out: `eatOut` may move guests to a pot without sizing it anew, which the port then does.
       const untouched = (step: string) =>
-        expect(a.port.getSnapshot().plans, `seed ${seed}: ${step}`).toBe(a.engine.snapshot().plans);
+        expect(a.port.getSnapshot().plans, step).toBe(a.engine.snapshot().plans);
 
       // Ids from the seed, so that a run can be repeated.
       const id = uuidV5(personA, `week ${seed}`);
@@ -1532,9 +1557,10 @@ describe('what the app writes', () => {
 
       await a.engine.sync();
       await written();
-      expect(a.refused, `seed ${seed}`).toEqual([]);
-      expect(a.engine.state().unsent, `seed ${seed}`).toBe(0);
+      expect(a.refused).toEqual([]);
+      expect(a.engine.state().unsent).toBe(0);
     }
+    told = null;
 
     // Each of the values worked out by the app was there.
     const server = (await contents(s.w.db, s.w.home)) as Record<string, Record<string, unknown>[]>;
@@ -2065,8 +2091,15 @@ describe('two phones, and pots cooked, answered about and taken back in any orde
   it('keep every eaten meal and every entered guest, and say who got nothing', async () => {
     const done = new Map<string, number>();
     const count = (what: string) => done.set(what, (done.get(what) ?? 0) + 1);
-    // Each some seconds: CI is to stay quick.
-    for (let seed = 1; seed <= runs(3); seed++) {
+    // Each some seconds: CI is to stay quick. To hunt for longer, or to run one history again, the
+    // environment can name the first seed, how many there are, and what is added for the ids.
+    const from = Number(import.meta.env['SIM_FROM'] ?? 1);
+    const added = Number(import.meta.env['SIM_IDS'] ?? 0);
+    const to = from + Number(import.meta.env['SIM_N'] ?? runs(3));
+    for (let seed = from; seed < to; seed++) {
+      seededIds(seed + added);
+      let n = 0;
+      told = () => `seed ${seed}, ids ${seed + added}, step ${n}`;
       const random = rng(seed);
       const pick = <T>(all: readonly T[]): T | undefined => all[Math.floor(random() * all.length)];
       const s = await serve();
@@ -2105,7 +2138,7 @@ describe('two phones, and pots cooked, answered about and taken back in any orde
         }
       };
 
-      for (let n = 0; n < 30; n++) {
+      for (; n < 30; n++) {
         const on = random() < 0.5 ? a : b;
         const plan = planOf(on, id);
         const due = plan.batches.filter((batch) => batch.cookDate <= today);
@@ -2148,17 +2181,20 @@ describe('two phones, and pots cooked, answered about and taken back in any orde
         }
         await written();
         for (const one of [a, b]) if (one.online) await one.engine.sync();
-        if (n % 10 === 9) await check(`seed ${seed}, step ${n}`);
+        if (n % 10 === 9) await check('check');
       }
       await settle(a, b);
       for (const pot of planOf(a, id).batches.filter((batch) => batch.cooked))
         await dispatch(a, { kind: 'uncook', batchId: pot.id });
-      await check(`seed ${seed}, all taken back`);
-      for (const guest of planOf(a, id).guests) expect(guest.servings, `seed ${seed}: guests`).toBe(GUESTS);
+      await check('all taken back');
+      for (const guest of planOf(a, id).guests) expect(guest.servings, 'guests').toBe(GUESTS);
       expect(a.port.getSnapshot().problems[id]!.map((p) => p.code)).not.toContain('badInput');
       await closeServed();
     }
-    for (const what of ['yes', 'not quite', 'cook', 'uncook', 'undo', 'guests', 'save', 'nothing'])
-      expect(done.get(what) ?? 0, `${what}: ${JSON.stringify([...done])}`).toBeGreaterThan(0);
-  });
+    told = null;
+    for (const what of ['yes', 'not quite', 'cook', 'uncook', 'undo', 'guests', 'save', 'nothing']) {
+      const ran = `${what} in seeds ${from} to ${to - 1}, ids +${added}: ${JSON.stringify([...done])}`;
+      expect(done.get(what) ?? 0, ran).toBeGreaterThan(0);
+    }
+  }, 590_000);
 });
