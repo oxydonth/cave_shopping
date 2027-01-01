@@ -2156,6 +2156,22 @@ describe('two phones and one pot that both cook offline', () => {
     for (const on of [a, b]) expect(seen(on)).toEqual(before);
   });
 
+  it('says at a marked pot that the guests have nothing of it', async () => {
+    const of = await cooking(false);
+    const { a, b, id, pot } = of;
+    a.online = b.online = false;
+    // One phone invites without knowing that the other has cooked the pot for the household alone.
+    await guests(b, id, sittings(planOf(b, id), pot)[0]!, 5);
+    await mark(a, id, pot);
+    await settle(a, b);
+    for (const on of [a, b]) {
+      const guest = planOf(on, id).guests.find((g) => g.batchId === pot)!;
+      expect(guest.servings).toBeLessThanOrEqual(SHARE_TOLERANCE);
+      const wrong = on.port.getSnapshot().problems[id]!.filter((p) => p.code === 'sharesWrong');
+      expect(wrong.map((p) => p.batchId)).toContain(pot);
+    }
+  });
+
   it('writes nothing where a cooked pot is only looked at', async () => {
     const { a, b, id, pot } = await cooking(false);
     a.online = b.online = false;
@@ -2274,7 +2290,11 @@ describe('two phones, and pots cooked, answered about and taken back in any orde
       await closeServed();
     }
     told = null;
-    for (const what of ['yes', 'not quite', 'cook', 'uncook', 'undo', 'guests', 'save', 'nothing']) {
+    // Asked of the usual number of histories or more: one alone, run again, need not take every step.
+    // That somebody gets nothing is rare, so it is not asked at all: a directed test above has it.
+    for (const what of to - from < 3
+      ? []
+      : ['yes', 'not quite', 'cook', 'uncook', 'undo', 'guests', 'save']) {
       const ran = `${what} in seeds ${from} to ${to - 1}, ids +${added}: ${JSON.stringify([...done])}`;
       expect(done.get(what) ?? 0, ran).toBeGreaterThan(0);
     }
