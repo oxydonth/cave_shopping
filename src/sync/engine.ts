@@ -179,6 +179,11 @@ export async function createEngine(options: EngineOptions) {
     mine ??= identity.name;
     return identity.name === mine;
   }
+  /**
+   * Who the phone is for, to tell whether that changed while something was
+   * awaited: a request goes with the cookie of whoever is signed in by then.
+   */
+  const who = () => JSON.stringify([meta().identity?.name ?? null, meta().identity?.personId ?? null]);
   /** What the other tabs are told of when it changes. */
   const whose = () => JSON.stringify([meta().account, meta().identity, meta().keepsWeight]);
 
@@ -442,10 +447,13 @@ export async function createEngine(options: EngineOptions) {
 
   /** `body` is made after the look at the store, from what is there then. */
   async function call(path: string, body?: () => object): Promise<Answered> {
+    let asked: string | undefined;
     async function once(): Promise<Answered> {
       // Before every send, also without a word from the tab that changed it.
       if (await store.look()) refresh();
-      if (leaving || !ours()) throw new Stop(null);
+      // Asked once more only for the same account and person as at first.
+      if (leaving || !ours() || (asked !== undefined && asked !== who())) throw new Stop(null);
+      asked = who();
       const sent = now();
       const began = performance.now();
       const reply = await waited(() => send(path, body?.()));
@@ -882,22 +890,23 @@ export async function createEngine(options: EngineOptions) {
     /** After a sign-in. False: the phone holds another account's entries. */
     async signedIn(name: string): Promise<boolean> {
       let taken = false;
-      await write((draft) => {
-        const identity = meta().identity;
-        taken = identity !== null && identity.name !== name;
-        if (taken) return;
-        // What the tab still holds of the person it was for before.
-        if (mine !== name) {
-          notices = [];
-          wrongPerson = false;
-          overruled.clear();
-        }
-        mine = name;
-        // The server ends the session that the cookie named before.
-        const known = identity ?? { name, householdId: null, personId: null };
-        draft.meta({ account: 'in', unended: false, identity: known });
-      }, true);
-      refresh();
+      const take = async () => {
+        await write((draft) => {
+          const identity = meta().identity;
+          taken = identity !== null && identity.name !== name;
+          if (taken) return;
+          mine = name;
+          // The server ends the session that the cookie named before.
+          owed = false;
+          const known = identity ?? { name, householdId: null, personId: null };
+          draft.meta({ account: 'in', unended: false, identity: known });
+        }, true);
+        refresh();
+      };
+      // This tab was for someone else, whose round must neither send nor store
+      // from here on. Another tab has signed that one out.
+      if (mine !== null && mine !== name) await halted(take);
+      else await take();
       return !taken;
     },
 
@@ -926,6 +935,7 @@ export async function createEngine(options: EngineOptions) {
     },
     /** Whose entries the phone holds; null: nobody's. */
     holds: () => meta().identity?.name ?? null,
+    who,
     /** The wipes the server has told of. */
     wipes: () => meta().wipes,
     /** What this tab may show of the store, as the exports take it. */

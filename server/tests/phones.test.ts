@@ -772,6 +772,22 @@ describe('fixed cases', () => {
     expect(Math.abs(parseStamp(stamp)!.ms - Date.now())).toBeLessThan(500);
   });
 
+  // A reply a minute on its way: the correction held still fits it, and is not
+  // moved to whichever end of what the reply allows.
+  it.each([3_600_000, -3_600_000])('keeps the correction it holds, the clock %i ms off', async (off) => {
+    const s = await serve();
+    const [a] = await pair(s);
+    a.skew = off;
+    await a.engine.sync();
+    expect(offBy(a, -off)).toBeLessThan(500);
+    a.during = async () => {
+      a.during = null;
+      a.skew += 60_000;
+    };
+    await a.engine.sync();
+    expect(offBy(a, -off)).toBeLessThan(500);
+  });
+
   it('follows a clock that is set back while a request is on its way', async () => {
     const s = await serve();
     const [a] = await pair(s);
@@ -1034,6 +1050,39 @@ describe('signing out', () => {
     const a = await device(s);
     return [a, await appOn(s, a.database, a.from, 'person-a')] as const;
   };
+
+  it('brings back nothing of a round under way after "Delete all data"', async () => {
+    const s = await serve();
+    const [a, b] = await pair(s);
+    await edit(b, (tx) => void tx.put('pots', newId(), { name: 'from before' }));
+    await b.engine.sync();
+    // Everything is fetched again, from the start, as after the wipe.
+    await a.engine.keepWeightHere(true);
+    let wiped: Promise<void> | undefined;
+    // As the first answer is stored.
+    a.changing = () => {
+      a.changing = null;
+      wiped = a.engine.wiped();
+    };
+    await a.engine.sync();
+    await wiped;
+    expect([...a.store.contents.records.keys()]).toEqual([]);
+  });
+
+  it('forgets with the data what the last round said', async () => {
+    const s = await serve();
+    const a = await device(s);
+    s.status = { full: false, notices: [{ code: 'spaceLow', since: '2027-01-01T00:00:00.000Z' }] };
+    await a.engine.sync();
+    a.refuse = (path) => (path === '/api/pull' ? 503 : null);
+    await a.engine.sync();
+    expect(a.engine.state()).toMatchObject({ server: 'unreachable', notices: s.status.notices });
+    const told: string[] = [];
+    a.engine.onState((state) => told.push(state.server));
+    await a.engine.wiped();
+    expect(a.engine.state()).toMatchObject({ server: 'ok', notices: [] });
+    expect(told.at(-1)).toBe('ok');
+  });
 
   it('does not wait for another tab whose request gets no answer', async () => {
     vi.stubGlobal('navigator', { locks: locks() });
@@ -1304,6 +1353,63 @@ describe.each([
       await onlyTheOther(a);
     },
   );
+
+  it('does not try again once the phone is someone else’s', async () => {
+    const { tab, signOut, otherSignsIn } = await opened();
+    tab.refuse = () => 401;
+    tab.during = async () => {
+      tab.during = null;
+      await signOut();
+      await otherSignsIn();
+    };
+    tab.calls.length = 0;
+    await tab.engine.sync();
+    expect(tab.calls).toHaveLength(1);
+  });
+
+  it('does not try again once the account has another person', async () => {
+    const { a, tab } = await opened();
+    tab.refuse = () => 401;
+    tab.during = async () => {
+      tab.during = null;
+      await a.store.change((draft) =>
+        draft.meta({ identity: { ...a.store.contents.meta.identity!, personId: null } }),
+      );
+    };
+    tab.calls.length = 0;
+    await tab.engine.sync();
+    expect(tab.calls).toHaveLength(1);
+  });
+
+  // The other tab signs its person out, and this one signs the next one in.
+  it('ends its own round where it signs in someone else meanwhile', async () => {
+    const { s, a, tab, signOut } = await opened();
+    await edit(await device(s, 'person-b'), (tx) => void tx.put('pots', newId(), { name: 'shared' }));
+    await edit(tab, (tx) => void tx.put('pots', newId(), { name: 'unsent' }));
+    let changed: Promise<void> | undefined;
+    const change = async () => {
+      await signOut();
+      tab.from.login = 'login of person-b';
+      const body = { name: 'person-b', password: passwordOf('person-b'), confirm: true };
+      expect((await call(s, tab.from, '/api/signin', { body })).body).toEqual({ result: 'ok' });
+      expect(await tab.engine.signedIn('person-b')).toBe(true);
+      // Before the reply to the other person is here.
+      tab.calls.length = 0;
+    };
+    tab.during = async () => {
+      tab.during = null;
+      await (changed = change());
+    };
+    await tab.engine.sync();
+    await changed;
+    expect(tab.calls).toEqual([]);
+    await a.store.look();
+    expect(a.store.contents.meta).toMatchObject({
+      cursor: 0,
+      identity: { name: 'person-b', householdId: null, personId: null },
+    });
+    expect([...a.store.contents.records.keys()]).toEqual([]);
+  });
 
   it('does not ask the other person to sign in again because of its own old session', async () => {
     const { a, tab, signOut, otherSignsIn } = await opened();

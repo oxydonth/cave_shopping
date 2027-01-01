@@ -834,6 +834,98 @@ describe('a sign-out that did not reach the server', () => {
   });
 });
 
+// Someone else since the tap ------------------------------------------------------
+
+describe('a call that is tried again', () => {
+  const B_LOGIN = 'login of person-b';
+
+  /** The phone's network account and who is signed in change to the other person. */
+  async function toTheOther(a: Rig) {
+    a.from.login = B_LOGIN;
+    expect(await a.sync.signOut({ discardUnsent: true })).toBe('ok');
+    expect(await signIn(a, 'person-b')).toBe('ok');
+    await a.sync.sync();
+  }
+
+  /** Person A signed in, the network login already changed: every call is answered 401. */
+  async function changed(s: Served) {
+    const a = await signedIn(s);
+    await a.sync.claimPerson(personA);
+    await edit(a, (tx) => {
+      tx.put('settings', rowId('settings', { key: 'onlineLookup' }), { key: 'onlineLookup', value: true });
+    });
+    await a.sync.sync();
+    barcodeRoute({ status: 'missing' });
+    return a;
+  }
+
+  const CALLS: [string, (a: Rig) => Promise<unknown>][] = [
+    ['/api/share', (a) => a.sync.setShare(true)],
+    ['/api/claim', (a) => a.sync.claimPerson(personA)],
+    ['/api/wipe', (a) => a.sync.deleteAll(passwordOf('person-a'))],
+    ['/api/settle-wipe', (a) => a.sync.settleWipe(passwordOf('person-a'), 'old')],
+    ['/api/barcode', (a) => a.sync.lookupBarcode('4000000000006')],
+  ];
+
+  it.each(CALLS)('%s is not sent again for someone else', async (path, tap) => {
+    const s = await serve();
+    const a = await changed(s);
+    // The other person's login: this one's session is answered 401.
+    a.from.login = B_LOGIN;
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    let first = true;
+    a.net.late = (url) => {
+      if (url !== path || !first) return null;
+      first = false;
+      return held;
+    };
+    a.net.asked.length = 0;
+    const done = tap(a).catch(() => 'rejected');
+    await vi.waitFor(() => expect(a.net.asked.map((r) => r.url)).toContain(path));
+    await toTheOther(a);
+    release();
+    await done;
+    expect(a.net.asked.filter((r) => r.url === path)).toHaveLength(1);
+    expect(await sql(s, 'select 1 from public.person_shares where shared')).toEqual([]);
+    // Nor is the other one asked to sign in again.
+    expect(a.sync.state().account).toBe('in');
+  });
+
+  it('is not sent at all by a tab that has not heard of the change', async () => {
+    vi.stubGlobal('BroadcastChannel', undefined);
+    const s = await serve();
+    const a = await changed(s);
+    const tab = await app(s, 'person-a', a);
+    // Its first round is over: nothing tells it anything from here on.
+    await tab.sync.sync();
+    await toTheOther(a);
+    await a.sync.claimPerson(personB);
+    expect(tab.sync.state().account).toBe('in');
+    a.net.asked.length = 0;
+    await expect(tab.sync.setShare(true)).rejects.toThrow('not reached');
+    expect(a.net.asked).toEqual([]);
+    expect(await sql(s, 'select 1 from public.person_shares where shared')).toEqual([]);
+  });
+
+  it('is not taken over where the reply is for someone who has signed out', async () => {
+    const s = await serve();
+    const a = await signedIn(s);
+    await addPot(a, 'kept');
+    await a.sync.sync();
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    a.net.late = (url) => (url === '/api/wipe' ? held : null);
+    const wiped = a.sync.deleteAll(passwordOf('person-a'));
+    await vi.waitFor(async () => expect(await serverPots(s)).toEqual([]));
+    await toTheOther(a);
+    await addPot(a, 'of the other');
+    release();
+    expect(await wiped).toBe('ok');
+    expect(pots(a)).toContain('of the other');
+  });
+});
+
 describe('a reply that sets the cookie and is late', () => {
   /** A password change whose answer waits for `meanwhile`. */
   async function changing(s: Served, a: Rig, meanwhile: () => Promise<unknown>) {

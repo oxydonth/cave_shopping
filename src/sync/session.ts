@@ -116,12 +116,16 @@ export async function openSync(cfg: SyncConfig, env: SyncEnv = {}): Promise<Open
     }).catch(() => {});
 
   /**
-   * A call that needs the session. Null: not reached, or the session has ended.
-   * `again`: a 401 may only mean that the cookie was just being renewed.
+   * A call that needs the session. Null: not reached, the session has ended, or
+   * the phone is no longer for `from`, who asked for it: what is sent counts for
+   * whoever is signed in by then. `again`: a 401 may only mean that the cookie
+   * was just being renewed.
    */
-  async function ask(path: string, body: object, again = true) {
+  async function ask(path: string, body: object, from = engine.who(), again = true) {
     let reply;
     try {
+      await engine.look();
+      if (engine.who() !== from) return null;
       reply = await send(path, body);
     } catch {
       return null;
@@ -129,9 +133,9 @@ export async function openSync(cfg: SyncConfig, env: SyncEnv = {}): Promise<Open
     if (reply.status !== 401) return reply;
     if (again) {
       await inTurn(async () => {});
-      return ask(path, body, false);
+      return ask(path, body, from, false);
     }
-    await engine.lapsed();
+    if (engine.who() === from) await engine.lapsed();
     return null;
   }
 
@@ -143,9 +147,9 @@ export async function openSync(cfg: SyncConfig, env: SyncEnv = {}): Promise<Open
   }
 
   /** For the calls that take the password. */
-  async function confirmed(path: string, body: object, again = true): Promise<Reply> {
+  async function confirmed(path: string, body: object, from = engine.who(), again = true): Promise<Reply> {
     if (account() === 'out') return 'wrong';
-    const reply = await ask(path, body, again);
+    const reply = await ask(path, body, from, again);
     if (reply?.status === 400) return 'wrong';
     if (reply?.status !== 200) return 'offline';
     const { result, waitSeconds } = reply.body as { result: string; waitSeconds: number };
@@ -215,7 +219,8 @@ export async function openSync(cfg: SyncConfig, env: SyncEnv = {}): Promise<Open
       // As the server counts it, which would only say that the request is wrong.
       if (account() !== 'out' && [...next.normalize('NFKC')].length < MIN_PASSWORD) return 'tooShort';
       // In turn: who is answered 401 meanwhile waits for the new cookie.
-      return inTurn(() => confirmed('/api/password', { current, next }, false));
+      const from = engine.who();
+      return inTurn(() => confirmed('/api/password', { current, next }, from, false));
     },
 
     async signOut({ discardUnsent }) {
@@ -237,9 +242,12 @@ export async function openSync(cfg: SyncConfig, env: SyncEnv = {}): Promise<Open
     async claimPerson(id: Id) {
       if (account() !== 'in') return false;
       // The two may only just have been entered here.
+      const name = engine.holds();
       await sync();
+      // Signed out meanwhile, and perhaps someone else in.
+      if (engine.holds() !== name) return false;
       const { claimed } = await must<{ claimed: boolean }>('/api/claim', { personId: id });
-      if (!claimed) return false;
+      if (!claimed || engine.holds() !== name) return false;
       await engine.claimed(id);
       await sync();
       return true;
@@ -256,9 +264,11 @@ export async function openSync(cfg: SyncConfig, env: SyncEnv = {}): Promise<Open
     exportOwn: () => exported('weight'),
 
     async deleteAll(password) {
+      const name = engine.holds();
       const reply = await confirmed('/api/wipe', { password });
       if (reply !== 'ok') return reply;
-      await engine.wiped();
+      // Not what someone else has entered meanwhile.
+      if (engine.holds() === name) await engine.wiped();
       forgetCodes();
       await sync();
       return 'ok';
@@ -274,8 +284,9 @@ export async function openSync(cfg: SyncConfig, env: SyncEnv = {}): Promise<Open
     async lookupBarcode(code): Promise<LookupReply | { status: 'offline' }> {
       if (!engine.snapshot().settings.onlineLookup) return { status: 'off' };
       // The server goes by the household's switch as it has it.
+      const name = engine.holds();
       await sync();
-      const reply = await ask('/api/barcode', { code });
+      const reply = engine.holds() === name ? await ask('/api/barcode', { code }) : null;
       if (!reply) return { status: 'offline' };
       return reply.status === 200 ? (reply.body as LookupReply) : { status: 'error' };
     },
