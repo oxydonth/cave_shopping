@@ -22,6 +22,22 @@ Repeat it whenever a reader changes. Twelve requests in all, at least 5 s apart,
 | Kaufland | `robots.txt`; sitemap (6296 addresses); imprint; links and meta tag of the offers page; response headers | **Allowed.** No rule matches the offers page or the branch list. No terms of use found or linked, no machine-readable reservation in what was read |
 | Aldi Nord | `robots.txt`; sitemap index and its page sitemap (677 addresses); the "Teilnahmebedingungen & AGB" overview; imprint; response headers | **Allowed.** No rule matches the two offer pages. The overview lists only terms for charging stations and competitions, the imprint has no usage clause. The single terms pages behind the overview and the other three sitemaps (products, stores, help) were not read |
 
+### Gate for Penny and Lidl (1 January 2027)
+Same agent name, at least 5 s apart, no redirect and no refusal. Not legal advice.
+
+| Chain | Checked | Result |
+|---|---|---|
+| Penny | `robots.txt`; sitemap index and its page sitemap (223 addresses); the imprint and the offers page, read earlier the same day | **Allowed.** `robots.txt` allows everything. The sitemap lists no terms of use for the website, only terms of competitions and privacy notes; none of these was read. The imprint has no word on automated reading |
+| Lidl | `robots.txt` of `www.lidl.de`, the leaflet host and its data host; one leaflet page of next week; the data of that leaflet; the imprint, read earlier | **Allowed as far as read, but no reader:** the food offers are pictures |
+
+What a Lidl leaflet holds as data (one leaflet, 66 pages, one request):
+- A list of 152 products with title, brand, price and description: online shop goods, mostly not food, besides wine and spirits. No pack field and no dates per product; the leaflet has one date range.
+- Per page the picture, a short description of it and a bag of single words for the search. Neither says which price or pack belongs to which food.
+- The address of the data was not taken from the page's script: the leaflet host answers `robots.txt` with a web page, which counts as "not allowed" here, so nothing else was fetched from it. The data host has no `robots.txt` (404).
+- A PDF of the leaflet is named in the data and was not fetched; the page does not offer it for download.
+
+Lidl stays a shop with typed offers.
+
 Kaufland branch test with two branches in different regions, neither the household's (food offers of sections 01 to 08 valid this week, counted by article number):
 
 | Measure | Branch A | Branch B |
