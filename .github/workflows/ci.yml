@@ -110,8 +110,9 @@ jobs:
           cache: npm
       - if: steps.changed.outputs.run == 'true'
         run: npm ci
+      # The runner has Chrome and so the system packages; fetching them once took five minutes.
       - if: steps.changed.outputs.run == 'true'
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
       - if: steps.changed.outputs.run == 'true'
         run: npm run build && npm run build:e2e
       - if: steps.changed.outputs.run == 'true'
@@ -188,7 +189,7 @@ jobs:
       - if: steps.changed.outputs.run == 'true'
         run: npm ci
       - if: steps.changed.outputs.run == 'true'
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
       - if: steps.changed.outputs.run == 'true'
         env:
           SCREEN_LANG: ${{ matrix.lang }}
@@ -205,7 +206,7 @@ jobs:
 
   db:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 8 || 15 }}
     steps:
       - run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -168,7 +168,7 @@ Triggers: `pull_request`, `push` to `main`, `workflow_call` with input `full` (r
 | `e2e` | Two halves; each builds itself; Chromium projects | 3–5 | 8 |
 | `e2e-webkit` | Two halves; `main` and release only | 4–5 | 12 |
 | `screens` | Matrix `en`, `de`, `fa` (`SCREEN_LANG`), `test:screens --if-present` (WP14), interface changes only | 3–5 | 8 |
-| `db` | `test:db` with PGlite and PostgreSQL 17 | 2–3 | 8 |
+| `db` | `test:db` with PGlite and PostgreSQL 17 | 2–3, full 7–9 | 8 on pull requests, else 15 |
 
 A pull request is expected to take about 6 minutes.
 
