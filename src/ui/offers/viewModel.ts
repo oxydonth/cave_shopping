@@ -125,6 +125,10 @@ export interface RecommendationView {
   noWeek: string[];
 }
 
+/** Where every price is a guess, nothing is known about either. */
+const isAllGuessed = (...options: ShopOption[]): boolean =>
+  options.every((one) => one.estimatedCents >= one.tillCents);
+
 function otherShop(
   input: OptimiseInput,
   best: ShopOption,
@@ -134,8 +138,7 @@ function otherShop(
   const cents = other.foodCostCents - best.foodCostCents;
   const dearer = cents > 0;
   const why = dearer ? explain(input, best, other) : explain(input, other, best);
-  // Where every price is a guess, nothing is known about either.
-  const guessed = [best, other].every((one) => one.estimatedCents >= one.tillCents);
+  const guessed = isAllGuessed(best, other);
   return {
     chain: other.chains[0]!,
     kind:
@@ -184,6 +187,12 @@ export function toRecommendation(
   }
 
   const runner = runnerUp?.chains.length === 1 ? runnerUp : undefined;
+  const why =
+    compares && runner && !isAllGuessed(best, runner)
+      ? reasons(explain(input, best, runner), result.choice, result.nearlySame)
+      : [];
+  // "A little ahead of" a shop has said all there is: no second line that nothing can be told of it.
+  const said = why.flatMap((one) => ('other' in one && one.kind !== 'food' ? [one.other] : []));
   return {
     basis,
     trip,
@@ -197,9 +206,12 @@ export function toRecommendation(
       usesUp: usedFood(best),
       confirm: best.lines.filter((line) => line.confirm).map((line) => line.ingredientId),
     },
-    reasons:
-      compares && runner ? reasons(explain(input, best, runner), result.choice, result.nearlySame) : [],
-    others: compares ? singles.map((other) => otherShop(input, best, other, explain)) : [],
+    reasons: why,
+    others: compares
+      ? singles
+          .map((other) => otherShop(input, best, other, explain))
+          .filter((one) => !said.includes(one.chain) || one.kind === 'dearer' || one.kind === 'cheaper')
+      : [],
     second,
     unchecked: isUsual ? input.chains : result.unchecked,
     partial: offers

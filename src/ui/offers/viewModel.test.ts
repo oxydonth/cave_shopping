@@ -122,8 +122,9 @@ describe('the recommendation', () => {
     const sure = toRecommendation(answer(), input(), now, explain(0));
     expect(sure.others).toMatchObject([{ chain: 'shop-b', kind: 'dearer', cents: 600, about: true }]);
     const unsure = toRecommendation(answer(), input(), now, explain(700));
-    expect(unsure.others).toMatchObject([{ kind: 'unsure' }]);
+    // "A little ahead of Shop B" is all that is said of it.
     expect(unsure.reasons).toEqual([{ kind: 'little', other: 'shop-b' }]);
+    expect(unsure.others).toEqual([]);
   });
 
   it('claims nothing where every price is guessed, or no shop has offers', () => {
@@ -132,7 +133,9 @@ describe('the recommendation', () => {
       option(['shop-b'], { foodCostCents: 5600, estimatedCents: 6000 }),
     ];
     const all = answer({ best: guessed[0]!, runnerUp: guessed[1]!, ranked: guessed });
-    expect(toRecommendation(all, input(), now, explain(0)).others).toMatchObject([{ kind: 'unsure' }]);
+    const none = toRecommendation(all, input(), now, explain(0));
+    expect(none.others).toMatchObject([{ kind: 'unsure' }]);
+    expect(none.reasons).toEqual([]);
     const usual = toRecommendation(answer({ basis: 'usual' }), input(), now, explain(0));
     expect([usual.others, usual.reasons]).toEqual([[], []]);
     expect(usual.unchecked).toEqual(['shop-a', 'shop-b']);
