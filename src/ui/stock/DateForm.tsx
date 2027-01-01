@@ -21,15 +21,24 @@ export function DateForm({
   onSave: (date: DateStr) => void;
 }) {
   const [date, setDate] = useState('');
-  /** The date last sent off, and when: what is wrong with it is said until it is changed. */
-  const [sent, setSent] = useState<{ date: DateStr; at: number } | null>(null);
+  /** The date last sent off: what is wrong with it is said until it is changed. */
+  const [sent, setSent] = useState<DateStr | null>(null);
   const question = useRef<HTMLParagraphElement>(null);
+  /** Since when the question is on the screen. */
+  const shown = useRef(Infinity);
   const verdict = date ? judgePackDate(ingredient, boughtOn, date) : 'ok';
-  const said = sent?.date === date ? verdict : 'ok';
+  const said = sent === date ? verdict : 'ok';
   const asking = said === 'early' || said === 'late';
-  // Not on "Yes": the next Enter must not answer.
   useEffect(() => {
-    if (asking) question.current?.focus();
+    if (!asking) return;
+    // Not on "Yes": the next Enter must not answer.
+    question.current?.focus();
+    shown.current = Infinity;
+    // From the second frame on it has been painted, however long that took.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => (shown.current = performance.now()));
+    });
+    return () => cancelAnimationFrame(frame);
   }, [asking]);
   const words = () => ({
     date: `${formatDate(date, 'weekday')}, ${formatDate(date, 'long')}`,
@@ -44,7 +53,8 @@ export function DateForm({
         // Enter in the date field never answers the question.
         if (!date || asking) return;
         if (verdict === 'ok') return onSave(date);
-        setSent({ date, at: performance.now() });
+        shown.current = Infinity;
+        setSent(date);
       }}
     >
       <Field
@@ -64,8 +74,10 @@ export function DateForm({
           </p>
           <Button
             key="yes"
-            onClick={() => {
-              if (performance.now() - sent!.at >= TAP_MS) onSave(date);
+            onClick={(event) => {
+              // When the tap was made, not when a busy phone gets to it.
+              const tapped = Math.min(event.timeStamp, performance.now());
+              if (tapped - shown.current >= TAP_MS) onSave(date);
             }}
           >
             {t('stock.date.yes')}

@@ -1,8 +1,8 @@
 // What has to go into the freezer and comes out of it, on the real port and the built-in dishes.
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DateStr } from '../../domain/types.ts';
 import { isLoose } from '../../logic/packs.ts';
 import { freezerSpace } from '../../logic/place.ts';
@@ -714,7 +714,7 @@ describe('a date typed from a pack', () => {
   });
 
   /** As long as the question takes no answer. */
-  const read = () => act(() => new Promise<void>((done) => setTimeout(done, TAP_MS + 20)));
+  const read = () => act(() => new Promise<void>((done) => setTimeout(done, TAP_MS + 100)));
 
   it('asks nothing that a double Enter or a double tap could answer unread', async () => {
     const under = await pastMince();
@@ -752,6 +752,38 @@ describe('a date typed from a pack', () => {
     expect(document.activeElement).toBe(button('Yes, save it'));
     await user.keyboard('{Enter}');
     expect(mince(under).useBy).toBe('2027-01-18');
+  });
+
+  it('counts the time to read from when the question is on the screen', async () => {
+    const under = await pastMince();
+    card(under);
+    await ask();
+    let time = performance.now();
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => time);
+    const frames: FrameRequestCallback[] = [];
+    const frame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((run) => frames.push(run));
+    const paint = () => {
+      for (const run of frames.splice(0)) run(time);
+    };
+    const tapYes = () => fireEvent.click(screen.getByRole('button', { name: 'Yes, save it' }));
+    try {
+      fireEvent.change(screen.getByLabelText('Date on the pack'), { target: { value: '2027-01-18' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save date' }));
+      // A slow phone draws it seconds later: nothing has been read by then.
+      time += 10 * TAP_MS;
+      await act(async () => tapYes());
+      paint();
+      paint();
+      time += TAP_MS - 1;
+      await act(async () => tapYes());
+      expect(mince(under).useBy).toBe(WEEK);
+      time += 1;
+      await act(async () => tapYes());
+      expect(mince(under).useBy).toBe('2027-01-18');
+    } finally {
+      clock.mockRestore();
+      frame.mockRestore();
+    }
   });
 
   it('keeps its quiet line as long as the date gives more than our estimate from the purchase', async () => {
