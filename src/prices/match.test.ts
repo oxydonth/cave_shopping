@@ -1,0 +1,272 @@
+// All titles, brands and prices are invented.
+import { describe, expect, it } from 'vitest';
+import { ingredients } from '../data/ingredients/index.ts';
+import type { Ingredient, ProductText } from '../domain/types.ts';
+import { lexicon } from './lexicon/index.ts';
+import { decisionKey, matchOffer, titleKey } from './match.ts';
+import { context } from './testing.ts';
+
+const ctx = context();
+const match = (title: string, more: Partial<ProductText> = {}) => matchOffer({ title, ...more }, ctx);
+const sure = (title: string, more: Partial<ProductText> = {}) => {
+  const m = match(title, more);
+  return m.status === 'certain' ? m.ingredientIds.join(' ') : `${m.status} ${m.reason}`;
+};
+
+describe('what is certain', () => {
+  it.each([
+    ['Speisezwiebeln', 'onion'],
+    ['Rote Zwiebeln', 'red-onion'],
+    ['Musterhof Bio Karotten 1 kg', 'carrot'],
+    ['Speisekartoffeln vorwiegend festkochend', 'potato-waxy potato-floury'],
+    ['Kartoffeln, mehligkochend', 'potato-floury'],
+    ['Span. Rispentomaten', 'tomato'],
+    ['Kirschtomaten 250 g', 'cherry-tomato'],
+    ['Wassermelone', 'none unknown'],
+    ['Rinderhackfleisch', 'beef-mince'],
+    ['Hackfleisch gemischt', 'mixed-mince'],
+    ['Gemischtes Hackfleisch vom Rind und Schwein', 'mixed-mince'],
+    ['Rinder- und Schweinehackfleisch', 'mixed-mince'],
+    ['Rindergulasch vom Jungbullen', 'beef-stewing'],
+    ['Rinderrouladen', 'beef-roulade'],
+    ['Schweine-Minutensteaks aus dem Lachs', 'pork-loin'],
+    ['Schweinenackensteaks', 'pork-neck'],
+    ['Lammhaxen', 'lamb-shank'],
+    ['Hähnchen-Brustfilet', 'chicken-breast'],
+    ['Hähnchen Geschnetzeltes', 'chicken-breast'],
+    ['Hähnchen', 'chicken-whole'],
+    ['Putenbrust', 'turkey-breast'],
+    ['Puten-Geschnetzeltes', 'turkey-breast'],
+    ['Mini-Cherry-Rispentomaten', 'cherry-tomato'],
+    ['Kasseler Nacken', 'kassler'],
+    ['Räucherlachs', 'smoked-salmon'],
+    ['Eier aus Freilandhaltung', 'egg'],
+    ['Spaghetti, Penne, Fusilli', 'spaghetti short-pasta'],
+    ['Nudeln: Spaghetti oder Penne', 'spaghetti short-pasta'],
+    ['Passierte Tomaten', 'passata'],
+    ['Gehackte Tomaten', 'chopped-tomatoes'],
+    ['Tomatenmark', 'tomato-paste'],
+    ['Rotkohl im Glas', 'red-cabbage-jar'],
+    ['Suppen- und Speisezwiebeln', 'onion'],
+    ['Griechischer Joghurt', 'greek-yoghurt'],
+  ] as const)('%s → %s', (title, expected) => {
+    expect(sure(title)).toBe(expected);
+  });
+
+  it('uses the words a shop’s description gave', () => {
+    expect(sure('Gulasch', { hints: ['beef'] })).toBe('beef-stewing');
+    expect(sure('Gulasch', { hints: ['beef', 'pork'] })).toBe('ask species');
+    expect(sure('Kidneybohnen', { packText: 'Dose, Abtropfgewicht 255 g' })).toBe('kidney-beans-can');
+    expect(sure('Blattspinat', { hints: ['frozen'] })).toBe('spinach-frozen');
+  });
+});
+
+describe('what is never certain', () => {
+  it.each([
+    'Tomatenketchup',
+    'Butterschinken',
+    'Kartoffelsalat',
+    'Nudelsalat mit Ei',
+    'Fruchtjoghurt',
+    'Joghurt Erdbeere',
+    'Erdnussbutter Kekse',
+    'Kräuterbutter',
+    'Süßkartoffeln',
+    'Apfelsaft',
+    'Apfelkuchen',
+    'Orangenlimonade',
+    'Zwiebelmettwurst',
+    'Knoblauchbaguette',
+    'Paprikachips',
+    'Pizza mit Salami',
+    'Tomatensuppe',
+    'Gulaschsuppe',
+    'Hähnchenflügel',
+    'Hähnchen Nuggets paniert',
+    'Schweinefilet',
+    'Milchreis',
+    'Schweine-Minutensteaks',
+    'Kalbsgulasch',
+    'Schweinegulasch',
+    'Gulasch',
+    'Hackfleisch vom Schwein',
+    'Rindergulasch in Rotweinsauce',
+    'Paprikagulasch',
+    'Marinierte Hähnchenbrust',
+    'Hähnchenbrustfilet mariniert',
+    'Geräucherte Forelle',
+    'Frischkäse mit Kräutern',
+    'Körniger Frischkäse',
+    'Joghurt mit Honig',
+    'Milch Schokolade',
+    'Buttermilch',
+    'Kokosmilch',
+    'Butterkäse',
+    'Käseaufschnitt',
+    'Butter Toast',
+    'Zwiebeln oder Pastinaken',
+    'Bohnen',
+    'Linsensuppe',
+    'Reiswaffeln',
+    'Mandeln gebrannt',
+    'Senfgurken',
+    'Bier',
+    'Katzenfutter Lachs',
+    'Ananas in der Dose',
+    'Champignons in der Dose',
+    'Gemüsebrühe Würfel',
+    'Obstkorb',
+  ])('%s', (title) => {
+    expect(match(title).status).not.toBe('certain');
+  });
+
+  it('a pack sold by the litre is no food that is weighed', () => {
+    expect(sure('Tomaten', { pack: { amount: 1000, unit: 'ml', loose: false } })).toBe('none state');
+  });
+
+  it('a kind of several is asked about', () => {
+    expect(sure('Joghurt 3,5%', { hints: ['assorted'] })).toBe('ask assorted');
+  });
+
+  it('a food in another state than any we have is not it', () => {
+    expect(match('Möhren tiefgefroren').status).toBe('none');
+    expect(match('Hähnchenbrustfilet tiefgefroren').status).toBe('ask');
+  });
+
+  it('a price far from the usual one is asked about', () => {
+    const priced = context({ typical: { onion: 150 } });
+    const offer = (priceCents: number) =>
+      matchOffer({ title: 'Zwiebeln', priceCents, pack: { amount: 1000, unit: 'g', loose: false } }, priced);
+    expect(offer(149).status).toBe('certain');
+    expect(offer(900).reason).toBe('price');
+    expect(offer(20).reason).toBe('price');
+  });
+});
+
+describe('fat content', () => {
+  const of = (title: string, fatPercent?: number) =>
+    sure(title, fatPercent === undefined ? {} : { fatPercent });
+  it.each([
+    [1.4, 'none unknown'],
+    [1.5, 'milk-1-5'],
+    [1.8, 'milk-1-5'],
+    [1.9, 'none unknown'],
+    [3.4, 'none unknown'],
+    [3.5, 'milk-3-5'],
+    [3.8, 'milk-3-5'],
+    [3.9, 'none unknown'],
+  ])('milk with %s %%', (fat, expected) => {
+    expect(of('Frische Milch', fat)).toBe(expected);
+  });
+  it.each([
+    [1.5, 'yoghurt-1-5'],
+    [3.8, 'yoghurt-3-5'],
+    [8.9, 'none unknown'],
+    [9, 'greek-yoghurt'],
+    [11, 'greek-yoghurt'],
+    [11.1, 'none unknown'],
+  ])('yoghurt with %s %%', (fat, expected) => {
+    expect(of('Naturjoghurt', fat)).toBe(expected);
+  });
+  it('reads it from the title or the name', () => {
+    expect(of('Musterhof Vollmilch')).toBe('milk-3-5');
+    expect(of('Fettarme Milch')).toBe('milk-1-5');
+    expect(of('Joghurt 3,5 % Fett')).toBe('yoghurt-3-5');
+    expect(of('Magerquark')).toBe('quark-low-fat');
+    expect(of('Speisequark 20 % Fett i. Tr.')).not.toBe('quark-low-fat');
+    expect(of('Gouda 48 % Fett i. Tr.')).toBe('gouda');
+  });
+  it('asks where none is stated', () => {
+    const m = match('Frische Milch');
+    expect(m.status).toBe('ask');
+    expect(m.fatUnknown).toBe(true);
+    expect(m.suggested).toEqual(['milk-1-5', 'milk-3-5']);
+  });
+  it('a lactose-free product is a food of its own', () => {
+    expect(of('Laktosefreie Vollmilch')).toBe('milk-3-5-lactose-free');
+    expect(of('Butter laktosefrei')).toBe('butter-lactose-free');
+    expect(of('Gouda laktosefrei')).toBe('gouda');
+    expect(of('Vollmilch, auch laktosefrei')).toBe('milk-3-5');
+  });
+});
+
+describe('answers', () => {
+  const offer: ProductText = { chain: 'test', title: 'Musterhof Zaubertopf 400 g' };
+  const answered = context({
+    decisions: [
+      [
+        decisionKey('test', titleKey(offer)),
+        { verdict: 'is', ingredientIds: ['sauerkraut'], centsPerKg: null },
+      ],
+    ],
+  });
+  it('stay with the product whatever the size and origin', () => {
+    const again = matchOffer({ ...offer, title: 'Musterhof Zaubertopf XXL 800 g' }, answered);
+    expect(again.reason).toBe('decision');
+    expect(again.ingredientIds).toEqual(['sauerkraut']);
+    expect(matchOffer({ ...offer, title: 'Bio Zaubertopf' }, answered).reason).not.toBe('decision');
+    expect(matchOffer({ ...offer, chain: 'other' }, answered).reason).not.toBe('decision');
+  });
+  it('tell apart what the shop’s description tells apart', () => {
+    expect(titleKey({ title: 'Gulasch', hints: ['beef'] })).not.toBe(
+      titleKey({ title: 'Gulasch', hints: ['pork'] }),
+    );
+  });
+});
+
+describe('a household’s own food', () => {
+  const own: Ingredient = {
+    ...ingredients.get('jam')!,
+    id: '00000000-0000-4000-8000-000000000001',
+    name: { de: 'Haselnussaufstrich', en: 'Hazelnut spread' },
+  };
+  const withOwn = context({ own: [own] });
+  it('is asked about, never taken by rule', () => {
+    const m = matchOffer({ title: 'Musterhof Haselnussaufstrich' }, withOwn);
+    expect(m.status).toBe('ask');
+    expect(m.reason).toBe('own');
+    expect(m.suggested[0]).toBe(own.id);
+  });
+});
+
+describe('typed offers', () => {
+  const typed = (title: string) => match(title, { source: 'manual' });
+  it('are certain by the name or another name of a food', () => {
+    expect(typed('Möhre').ingredientIds).toEqual(['carrot']);
+    expect(typed('piaz ghermez').ingredientIds).toEqual(['red-onion']);
+  });
+  it('are asked about where the word means several foods or none', () => {
+    expect(typed('Dill').reason).toBe('shared');
+    expect(typed('Speisequark').status).toBe('ask');
+    expect(typed('Zaubertopf').reason).toBe('manual');
+  });
+  it('a title alone never throws', () => {
+    for (const title of ['', '   ', '()', '%%%', 'mit', ', , oder', '100 g', 'Bio', '-'])
+      expect(() => matchOffer({ title }, ctx)).not.toThrow();
+  });
+});
+
+describe('every food can be reached', () => {
+  const ids = [...ingredients.keys()];
+  it('has an entry', () => {
+    const found = new Set(lexicon.map((e) => e.id));
+    expect(ids.filter((id) => !found.has(id))).toEqual([]);
+    expect([...found].filter((id) => !ingredients.has(id))).toEqual([]);
+  });
+  it('is certain or suggested by one of its own words', () => {
+    const missed = ids.filter((id) =>
+      lexicon
+        .filter((e) => e.id === id)
+        .every((e) => {
+          const titles = [...e.heads, ...(e.phrases ?? [])].map((word) =>
+            [...(e.needs ?? []).slice(0, 1), word].join(' '),
+          );
+          return !titles.some((title) => {
+            const m = match(title, { source: 'manual' });
+            return m.ingredientIds.includes(id) || m.suggested.includes(id);
+          });
+        }),
+    );
+    expect(missed).toEqual([]);
+  });
+});
