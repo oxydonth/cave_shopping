@@ -1,6 +1,6 @@
 // What people eat can change while a week runs. Kept meals that are still to come follow them.
 import type { Batch, Id, Meal, WeekInput } from '../../domain/types.ts';
-import { canEatFrom, fitFor, isExcluded, withoutFrom } from '../fit.ts';
+import { fitFor, isExcluded, lactoseRows, withoutFrom } from '../fit.ts';
 import { fixedParts, isKnown } from '../fixed.ts';
 import { potOf } from '../pot.ts';
 import { isDue, withSwaps } from '../swaps.ts';
@@ -38,8 +38,9 @@ export function withTastes(input: WeekInput): { input: WeekInput; refused: Meal[
     }
     const pot = potOf(recipes, batch)!;
     const fit = fitFor(pot, person, ingredients);
-    // Food that is only avoided cannot be left out of a pot; the check names it.
-    const isLactose = !!person.lactoseFree && fit.fits && !canEatFrom(pot, person, ingredients);
+    // Food that is only avoided cannot be left out of a pot; the check names it. Lactose counts also
+    // beside such food, and where no product could take its place.
+    const isLactose = lactoseRows(pot, person, ingredients).some((row) => !row.plate);
     if (isLactose || isExcluded(pot, person, ingredients)) {
       refused.push(meal);
       if (isLactose) unsafe.add(batch.id);

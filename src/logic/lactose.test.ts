@@ -148,6 +148,16 @@ describe('weeks with lactose-free food', () => {
       );
       const again = planOf({ ...input, keep: { batches: made, meals } });
       expect([...check(again.plan)], `seed ${seed}`).toEqual([]);
+      // Also if the same pots hold something that the person does not want any more.
+      const unwanted = made.flatMap(({ recipeId }) => {
+        const row = recipes.get(recipeId)!.items.find((one) => MEATS.includes(one.ingredientId));
+        return row ? [{ what: { ingredientId: row.ingredientId }, when: 'always' as const }] : [];
+      });
+      const picky = people.map((one) =>
+        one.id === A ? { ...one, avoids: [...one.avoids, ...unwanted] } : one,
+      );
+      const other = planOf({ ...input, people: picky, keep: { batches: made, meals } });
+      expect([...check(other.plan)], `seed ${seed}, picky`).toEqual([]);
       for (const batch of again.plan.batches)
         if (made.some((one) => one.id === batch.id)) expect(batch.swaps).toBeUndefined();
     }

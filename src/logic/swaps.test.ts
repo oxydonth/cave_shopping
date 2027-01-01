@@ -14,6 +14,7 @@ import { FOODS, batch, day, dish, food, meal, person, recipeMap, stockItem, week
 import { weekInput } from './test/inputs.ts';
 import { openKitchen } from './week/kitchen.ts';
 import { createJudge, repairWeek } from './week/repair.ts';
+import { withTastes } from './week/tastes.ts';
 import { validateWeek } from './validate.ts';
 
 const lactose = (group?: Ingredient['lactose']): Partial<Ingredient> => ({
@@ -367,6 +368,40 @@ describe('deriveSwaps', () => {
     const { needs } = allocate(derive(plan).plan, stock, recipes, foods, day(2), { open: [] });
     expect(needs.map((one) => one.ingredientId)).toContain('yoghurt-lactose-free');
     expect(needs.map((one) => one.ingredientId)).not.toContain('yoghurt');
+  });
+});
+
+describe('a kept pot with ordinary food', () => {
+  const kept = (
+    who: Person,
+    pot: Partial<WeekPlan['batches'][number]> = { cooked: true },
+    recipeId = 'stew',
+  ) => {
+    const keep = {
+      batches: [batch('pot', recipeId, 2, 1, pot)],
+      meals: [meal('a', 2, 'dinner', 'pot', 0.5), meal('b', 2, 'dinner', 'pot', 0.5)],
+    };
+    const input = weekInput(1, [who, other], { recipes, ingredients: foods, today: day(2), keep });
+    const { input: next, refused } = withTastes(input);
+    const meals = next.keep.meals.map((one) => one.personId);
+    return { meals, refused: refused.map((one) => one.personId), pots: next.keep.batches.length };
+  };
+  const isRefused = { meals: ['b'], refused: ['a'], pots: 1 };
+  const stays = { meals: ['a', 'b'], refused: [], pots: 1 };
+  it('is given up by who needs other food, also if it holds avoided food too', () => {
+    expect(kept(careful())).toEqual(isRefused);
+    expect(kept(careful({ avoids: avoids('mince') }))).toEqual(isRefused);
+    // Not marked as cooked, but due.
+    expect(kept(careful({ avoids: avoids('mince') }), {})).toEqual(isRefused);
+    expect(kept(careful({ avoids: avoids('yoghurt') }))).toEqual(isRefused);
+    expect(kept(careful(), { cooked: true }, 'salad')).toEqual(isRefused);
+  });
+  it('stays for avoided food alone, as before', () => {
+    expect(kept(person('a', { avoids: avoids('mince') }))).toEqual(stays);
+    expect(kept(person('a', { avoids: avoids('yoghurt') }))).toEqual(stays);
+    const made = { cooked: true as const, swaps: YOGHURT };
+    expect(kept(careful({ avoids: avoids('mince') }), made)).toEqual(stays);
+    expect(kept(careful({ avoids: avoids('mince') }), made, 'cheesy')).toEqual(stays);
   });
 });
 
