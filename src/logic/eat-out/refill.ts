@@ -97,14 +97,23 @@ export function refill(
       meal.share === undefined ||
       (!isOver(meal) && (reach !== 'near' || changed.has(`${meal.personId}|${meal.date}`)));
 
+    const guestsOf = (all: readonly GuestMeal[], { id }: Batch) =>
+      all
+        .filter((guest) => guest.batchId === id)
+        .map(({ date, slot, servings }) => `${date}|${slot}|${servings}`)
+        .sort()
+        .join();
+
     const freed = new Set<string>();
     const batches: Batch[] = [];
     for (const batch of variant.batches) {
       const own = variant.meals.filter((meal) => meal.batchId === batch.id);
       const had = plan.meals.filter((meal) => meal.batchId === batch.id);
+      // Guests who have come to this pot, or left it, need more or less of it, whoever else eats.
+      const hasOtherGuests = guestsOf(guests, batch) !== guestsOf(plan.guests, batch);
       if (isSettled(batch)) batches.push(batch);
-      else if (isUsual(batch) && own.length > 0) batches.push(batch);
-      else if (own.some(isFree) || own.length !== had.length) {
+      else if (isUsual(batch) && own.length > 0 && !hasOtherGuests) batches.push(batch);
+      else if (own.some(isFree) || own.length !== had.length || hasOtherGuests) {
         for (const meal of own) freed.add(mealKey(meal));
         const mayGo = reach === 'dishes' && !isChosen(batch) && batch.id !== situation.main?.id;
         if (!mayGo) batches.push({ ...batch, scale: 0 });
