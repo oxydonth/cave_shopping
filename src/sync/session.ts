@@ -66,11 +66,18 @@ async function within(done: Promise<unknown>, ms: number): Promise<void> {
 }
 
 /** Aborted when one of the two is; `AbortSignal.any` is too new for some phones. */
-function either(a: AbortSignal, b: AbortSignal): AbortSignal {
+export function either(a: AbortSignal, b: AbortSignal): AbortSignal {
   const both = new AbortController();
   for (const signal of [a, b]) {
     if (signal.aborted) both.abort(signal.reason);
-    else signal.addEventListener('abort', () => both.abort(signal.reason), { once: true });
+    // Taken off the other one with it: a time limit would keep the listener, and through it
+    // all that the request holds, until it runs out.
+    else {
+      signal.addEventListener('abort', () => both.abort(signal.reason), {
+        once: true,
+        signal: both.signal,
+      });
+    }
   }
   return both.signal;
 }

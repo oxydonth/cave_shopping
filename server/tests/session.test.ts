@@ -1,6 +1,7 @@
 // privacy: sample-data
 // `openSync` as the screens will have it: over the real service and SQL, and step
 // by step beside `openMemorySync`, which they are built on.
+import { getEventListeners } from 'node:events';
 import 'fake-indexeddb/auto';
 import { openDB } from 'idb';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -14,6 +15,7 @@ import {
   type Sync,
   type Tx,
 } from '../../src/sync/index.ts';
+import { either } from '../../src/sync/session.ts';
 import { STORE_VERSION } from '../../src/sync/store-version.ts';
 import { API, type ApiRoute } from '../app/routes.ts';
 import { asOwner, rows } from './harness.ts';
@@ -1327,5 +1329,17 @@ describe('what a phone writes into logs and addresses', () => {
     const written = JSON.stringify([said, s.logs, a.net.asked.map((r) => r.url)]);
     for (const secret of secrets) expect(written).not.toContain(secret);
     expect(a.net.asked.map((r) => r.url).filter((url) => url.includes('?'))).toEqual([]);
+  });
+});
+
+describe('either', () => {
+  it('is aborted by either one and then listens to neither', () => {
+    for (const first of [0, 1]) {
+      const both = [new AbortController(), new AbortController()];
+      const signal = either(both[0]!.signal, both[1]!.signal);
+      both[first]!.abort();
+      expect(signal.aborted).toBe(true);
+      for (const one of both) expect(getEventListeners(one.signal, 'abort')).toEqual([]);
+    }
   });
 });

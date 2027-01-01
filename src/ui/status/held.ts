@@ -3,8 +3,19 @@
 // that somebody is answering stays.
 import { useSnapshot, usePort, type AppPort, type SyncState } from '../port.ts';
 
+/** How often the connection has come back: that there was none is then no longer the last word. */
+let returns = 0;
+// One listener for all ports: one for each would keep the port, and its store, for good.
+globalThis.window?.addEventListener('online', () => returns++);
+
+interface Answer {
+  server: SyncState['server'];
+  /** `returns` when it was given. */
+  since: number;
+}
+
 /** The last answer of the server, by port; none after signing out. */
-const answers = new WeakMap<AppPort, SyncState['server'] | undefined>();
+const answers = new WeakMap<AppPort, Answer | undefined>();
 
 /** Follows the server's state for as long as the port lives, also where no page shows it. */
 export function followServer(port: AppPort): void {
@@ -13,22 +24,20 @@ export function followServer(port: AppPort): void {
     const { account, server } = port.getSnapshot().sync;
     // What was so for the one who left says nothing to who signs in next.
     if (account === 'out') answers.set(port, undefined);
-    else if (server !== 'syncing') answers.set(port, server);
+    else if (server !== 'syncing') answers.set(port, { server, since: returns });
   };
   answers.set(port, undefined);
   note();
   port.subscribe(note);
-  // The connection is back: that there was none is no longer the last word.
-  window.addEventListener('online', () => {
-    const held = answers.get(port);
-    if (held === 'offline' || held === 'unreachable') answers.set(port, undefined);
-  });
 }
 
 /** `sync` with the last server state that was an answer; "syncing" if there was none yet. */
 export function heldSync(port: AppPort, sync: SyncState): SyncState {
   followServer(port);
-  return sync.server === 'syncing' ? { ...sync, server: answers.get(port) ?? 'syncing' } : sync;
+  if (sync.server !== 'syncing') return sync;
+  const held = answers.get(port);
+  const cut = held?.server === 'offline' || held?.server === 'unreachable';
+  return { ...sync, server: held && !(cut && held.since < returns) ? held.server : 'syncing' };
 }
 
 export const useHeldSync = (): SyncState =>
