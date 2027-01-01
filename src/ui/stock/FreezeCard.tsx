@@ -7,7 +7,7 @@ import { Button, Card, showBar } from '../base/index.ts';
 import { diffDays } from '../model/logic.ts';
 import { newId, usePort, useSnapshot, useSnapshotIfAny, useToday } from '../port.ts';
 import { foodName, inSentence } from '../week/names.ts';
-import { DateForm } from './DateForm.tsx';
+import { DateForm, dateWords } from './DateForm.tsx';
 import { freezeLines, lineKey, storeLine, type Line, type LineKind } from './freezing.ts';
 import styles from './freeze.module.css';
 
@@ -60,8 +60,10 @@ function Lines({ quiet }: { quiet: boolean }) {
     try {
       await port.dispatch(change);
       setAsked(null);
-      const said = date || !hasButton(line.kind) ? 'stock.freeze.dateBar' : BUTTON[line.kind][1];
-      showBar({ message: t(said), undo: change.opId });
+      const message = date
+        ? t('stock.item.dateBar', { date: dateWords(date) })
+        : t(hasButton(line.kind) ? BUTTON[line.kind][1] : 'stock.freeze.dateBar');
+      showBar({ message, undo: change.opId });
     } catch {
       showBar({ message: t('stock.freeze.failed') });
     }
@@ -86,7 +88,8 @@ function Lines({ quiet }: { quiet: boolean }) {
       const { by, since, until } = line.dates!;
       const several = by === 'bought' && new Set(line.parts.map((part) => part.pack)).size > 1;
       const said = { what, since: dayName(since), until: dayName(until) };
-      return t(several ? 'stock.past.boughtPacks' : `stock.past.${by}`, said);
+      // Only raw and thawed food has such a line, and neither is ever guessed.
+      return t(several ? 'stock.past.boughtPacks' : `stock.past.${by === 'guess' ? 'bought' : by}`, said);
     }
     switch (line.kind) {
       case 'freeze':

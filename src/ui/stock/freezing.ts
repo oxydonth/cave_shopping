@@ -130,9 +130,8 @@ function calculate(s: Snapshot, today: DateStr): Line[] {
     if (past && item.grams < NEARLY) continue;
     const { by, pack, boughtOn, openedOn, thawedOn } = dates.get(item.id)!;
     const movedOn = s.lots.find((lot) => lot.id === item.id)!.movedOn;
-    const since = { bought: boughtOn, pack: boughtOn, opened: openedOn, thawed: thawedOn, freezer: movedOn }[
-      by
-    ];
+    const starts = { bought: boughtOn, guess: boughtOn, pack: boughtOn, opened: openedOn };
+    const since = { ...starts, thawed: thawedOn, freezer: movedOn }[by];
     const of = { by, boughtOn, since: since ?? boughtOn, until: item.useBy };
     if (past) {
       add('past', item, item.grams, { dates: of, pack });
