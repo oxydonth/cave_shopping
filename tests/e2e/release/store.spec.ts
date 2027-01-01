@@ -11,9 +11,9 @@ test('says in plain words that the home server is not there', async ({ page }) =
     dir: dist,
     override: (request, response) => {
       if (!request.url?.startsWith('/api/')) return false;
-      // As the service answers where its database is down.
-      const headers = { ...headersFor(rules, request.url), 'Content-Type': 'application/json' };
-      send(response, 503, headers, '{"error":"unavailable"}');
+      // As the network's proxy answers while the service is down.
+      const headers = { ...headersFor(rules, request.url), 'Content-Type': 'text/plain' };
+      send(response, 502, headers, 'Bad gateway');
       return true;
     },
   });
