@@ -66,6 +66,7 @@ describe('the reasons of a meal', () => {
   it('hold: without the thing that is named another dish wins', { timeout: 120_000 }, () => {
     const count = { useBy: 0, offer: 0, stock: 0 };
     const right = { ...count };
+    const spoils = { expected: 0, said: 0 };
     for (let seed = 8101; seed < 8101 + runs(40); seed++) {
       // Settled dishes must stay possible if nothing is at home: with room in the freezer they do.
       const given = { ...input(seed, { shops: 1, home: 0.35, known: [1] }), freezerGrams: 8000 };
@@ -88,6 +89,11 @@ describe('the reasons of a meal', () => {
       // Sometimes two dishes take the place of one.
       if (best.plan.batches.length !== plan.batches.length) continue;
       const { why, dish } = chosen(best);
+      const calm = run({ ...settled, spoilWeight: 0 }).best;
+      if (calm && calm.plan.batches.length === plan.batches.length && chosen(calm).dish !== dish) {
+        spoils.expected++;
+        if (why === 'useBy') spoils.said++;
+      }
       if (why === 'price' || why === 'kept') continue;
       const without = {
         useBy: { spoilWeight: 0 },
@@ -103,6 +109,9 @@ describe('the reasons of a meal', () => {
     expect(sum(count)).toBeGreaterThan(runs(40) / 5);
     // The reasons are found with the quick amounts, the dish with the exact ones.
     expect(sum(count) - sum(right)).toBeLessThanOrEqual(Math.max(1, 0.15 * sum(count)));
+    // And the other way round: what was chosen so that nothing spoils says so.
+    expect(spoils.expected).toBeGreaterThan(0);
+    expect(spoils.expected - spoils.said).toBeLessThanOrEqual(Math.max(1, 0.2 * spoils.expected));
   });
 
   it('follow the prices of another day', () => {

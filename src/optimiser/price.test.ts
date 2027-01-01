@@ -82,6 +82,59 @@ describe('meat that does not last until its day', () => {
   });
 });
 
+describe('frozen goods', () => {
+  const isFrozen = (id: Id) => base.ingredients.get(id)!.aisle === 'frozen';
+  /** One dinner for each of so many frozen foods, on one day after the other. */
+  const dishes = [
+    ...new Map(
+      [...base.recipes.values()].flatMap((recipe) => {
+        const frozen = recipe.items.filter((row) => isFrozen(row.ingredientId));
+        const isPlain = recipe.items.every((row) => !base.ingredients.get(row.ingredientId)!.stockUp);
+        return frozen.length === 1 && isPlain ? [[frozen[0]!.ingredientId, recipe.id] as const] : [];
+      }),
+    ).values(),
+  ];
+  const weekOf = (count: number): WeekPlan => {
+    const weeks = dishes.slice(0, count).map((id, day) => {
+      const { batches, meals } = weekWith(id, day);
+      return {
+        batches: batches.map((batch) => ({ ...batch, id: id, scale: 0.5 })),
+        meals: meals.map((meal) => ({ ...meal, batchId: id })),
+      };
+    });
+    return {
+      ...weekWith(dishes[0]!, 0),
+      batches: weeks.flatMap((week) => week.batches),
+      meals: weeks.flatMap((week) => week.meals),
+    };
+  };
+
+  it('must fit together, not only one by one', () => {
+    expect(dishes.length).toBeGreaterThanOrEqual(3);
+    const count = Math.min(dishes.length, 6);
+    const roomy = priced(weekOf(count), { freezerGrams: 20_000 });
+    expect(errors(roomy.problems)).toEqual([]);
+    const world = openWorld(base);
+    const packs = roomy.lines.filter((line) => isFrozen(line.ingredientId));
+    const rooms = packs.map(
+      (line) =>
+        world.foodOf(line.ingredientId).room *
+        line.packs.reduce((sum, one) => sum + one.grams * one.count, 0),
+    );
+    expect(packs.length).toBeGreaterThanOrEqual(3);
+    const together = rooms.reduce((sum, one) => sum + one, 0);
+    expect(roomy.freezerUsed).toBeGreaterThanOrEqual(together - 1e-6);
+
+    const limit = Math.max(...rooms);
+    for (const freezerGrams of [limit, Math.floor(roomy.freezerUsed) - 1]) {
+      const found = priced(weekOf(count), { freezerGrams });
+      if (found.freezerUsed > freezerGrams) expect(errors(found.problems)).toContain('freezerFull');
+    }
+    const tight = priced(weekOf(count), { freezerGrams: limit });
+    expect(errors(tight.problems)).toContain('freezerFull');
+  });
+});
+
 describe('the quick amounts', () => {
   it('agree with the real portions within 5% of the food cost', { timeout: 120_000 }, () => {
     const differences: number[] = [];
