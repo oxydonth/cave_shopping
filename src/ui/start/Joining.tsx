@@ -1,5 +1,5 @@
 // Between signing in and the questions: the first sync, the two names, "I am…".
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { Id } from '../../domain/types.ts';
 import { t } from '../../i18n/index.ts';
 import { getLang } from '../../i18n/lang.ts';
@@ -14,6 +14,8 @@ import { clearStart, markDone } from './progress.ts';
 
 /** After this long without all of it, the wait is explained. */
 export const SLOW_MS = 10_000;
+/** A tap shows for at least this long, also where the try fails at once. */
+export const SEEN_MS = 1_000;
 
 /** Nothing is asked before everything has arrived, or this phone would ask again what the other answered. */
 export function Waiting() {
@@ -21,8 +23,10 @@ export function Waiting() {
   const [slow, setSlow] = useState(false);
   /** Counted up when the connection returns: the time starts over. */
   const [returns, setReturns] = useState(0);
-  /** "Try again" was tapped: for the usual time another tap does nothing. */
+  /** "Try again" was tapped: until that try ends, at most the usual time, another tap does nothing. */
   const [trying, setTrying] = useState(false);
+  /** Of several tries only the last one may end the busy state. */
+  const taps = useRef(0);
   useEffect(() => {
     const late = setTimeout(() => setSlow(true), SLOW_MS);
     return () => clearTimeout(late);
@@ -50,7 +54,9 @@ export function Waiting() {
       onClick={() => {
         if (trying) return;
         setTrying(true);
-        port.retry();
+        const tap = ++taps.current;
+        const seen = new Promise((done) => setTimeout(done, SEEN_MS));
+        void Promise.allSettled([port.retry(), seen]).then(() => taps.current === tap && setTrying(false));
       }}
     >
       {t('ui.common.again')}
@@ -74,7 +80,10 @@ export function Waiting() {
         <StateCard id={stop} />
       ) : cut ? (
         <StateView
-          text={t(server === 'offline' ? 'ui.start.waitOffline' : 'ui.start.waitUnreachable')}
+          // "No internet" only where the phone says so too: no event need tell of its return.
+          text={t(
+            server === 'offline' && !navigator.onLine ? 'ui.start.waitOffline' : 'ui.start.waitUnreachable',
+          )}
           action={again}
         />
       ) : (

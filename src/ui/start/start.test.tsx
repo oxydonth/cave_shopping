@@ -10,7 +10,7 @@ import { RULES } from '../foods/rules.ts';
 import { LABELS } from '../model/logic.ts';
 import { PortProvider } from '../port.ts';
 import slot from '../slot.tsx';
-import { SLOW_MS } from './Joining.tsx';
+import { SEEN_MS, SLOW_MS } from './Joining.tsx';
 
 beforeEach(() => localStorage.clear());
 afterEach(() => {
@@ -316,6 +316,7 @@ describe('the second phone', () => {
     port.set({ sync: { lastSync: null, server: 'syncing' } });
     show(port);
     await onPage('One moment');
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     act(() => port.set({ sync: { server: 'offline' } }));
     expect(text()).toContain('No internet.');
     act(() => port.set({ sync: { server: 'ok', lastSync: `${FAKE_TODAY}T12:00:00Z` } }));
@@ -326,7 +327,9 @@ describe('the second phone', () => {
     vi.useFakeTimers();
     try {
       const port = createFakePort('secondPhone');
-      const retry = vi.spyOn(port, 'retry');
+      // A try that has no answer: it never ends.
+      const retry = vi.spyOn(port, 'retry').mockReturnValue(new Promise<void>(() => {}));
+      const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
       port.set({ sync: { lastSync: null, server: 'syncing' } });
       show(port);
       await act(() => vi.advanceTimersByTimeAsync(SLOW_MS - 500));
@@ -348,6 +351,7 @@ describe('the second phone', () => {
       tap();
       expect(retry).toHaveBeenCalledTimes(2);
       // No connection at all is said differently, with the same way on, also while asking again.
+      online.mockReturnValue(false);
       act(() => port.set({ sync: { server: 'offline' } }));
       act(() => port.set({ sync: { server: 'syncing' } }));
       expect(text()).toContain('No internet.');
@@ -358,10 +362,37 @@ describe('the second phone', () => {
       expect(screen.queryByText(/taking long to answer/)).toBeNull();
       act(() => port.set({ sync: { server: 'offline' } }));
       expect(text()).toContain('No internet.');
+      // Where the phone says that it is connected and no event told so, it is the server.
+      online.mockReturnValue(true);
+      act(() => port.set({ sync: { server: 'syncing' } }));
+      act(() => port.set({ sync: { server: 'offline' } }));
+      expect(text()).toContain('The home server is not reachable.');
+      expect(text()).not.toContain('No internet.');
       act(() => port.set({ sync: { server: 'ok', lastSync: `${FAKE_TODAY}T12:00:00Z` } }));
       await act(() => vi.advanceTimersByTimeAsync(100));
       expect(title()).toBe('I am…');
       expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stops looking busy as soon as the try has ended, but not before it was seen', async () => {
+    vi.useFakeTimers();
+    try {
+      const port = createFakePort('secondPhone');
+      const retry = vi.spyOn(port, 'retry').mockRejectedValue(new Error('no server'));
+      port.set({ sync: { lastSync: null, server: 'unreachable' } });
+      show(port);
+      await act(() => vi.advanceTimersByTimeAsync(100));
+      const button = screen.getByRole('button', { name: 'Try again' });
+      fireEvent.click(button);
+      await act(() => vi.advanceTimersByTimeAsync(SEEN_MS - 100));
+      expect(button.getAttribute('aria-busy')).toBe('true');
+      await act(() => vi.advanceTimersByTimeAsync(200));
+      expect(button.getAttribute('aria-busy')).toBe('false');
+      fireEvent.click(button);
+      expect(retry).toHaveBeenCalledTimes(2);
     } finally {
       vi.useRealTimers();
     }

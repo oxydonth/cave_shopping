@@ -357,6 +357,10 @@ describe('a phone without its server', () => {
     page.dispatchEvent(new Event('online'));
     expect(held).toHaveLength(12);
     expect(open()).toEqual([held[0], held[11]]);
+    // As when the phone wakes.
+    page.dispatchEvent(new Event('visibilitychange'));
+    expect(held).toHaveLength(13);
+    expect(open()).toEqual([held[0], held[12]]);
     // The answer to the first counts, and nothing stays open.
     net.hold = null;
     held[0]!.answer();

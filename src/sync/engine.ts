@@ -463,11 +463,9 @@ export async function createEngine(options: EngineOptions) {
     return { ...reply, received, took: Math.max(received - sent, Math.ceil(performance.now() - began)) };
   }
 
-  /** Each asks once more for one read that has had no answer yet. */
-  const asks = new Set<() => void>();
-  const askOnceMore = () => {
-    for (const ask of asks) ask();
-  };
+  /** Each asks once more for one read that has had no answer yet; settles with that request. */
+  const asks = new Set<() => Promise<void>>();
+  const askOnceMore = () => Promise.all([...asks].map((ask) => ask()));
 
   /**
    * A read that can be asked a second time beside the first. The first is not given up, so a
@@ -477,7 +475,7 @@ export async function createEngine(options: EngineOptions) {
   async function read(path: string, body?: object): Promise<Answered> {
     const first = new AbortController();
     let second: AbortController | undefined;
-    let more!: () => void;
+    let more!: () => Promise<void>;
     try {
       return await waited(
         (longer) =>
@@ -485,14 +483,14 @@ export async function createEngine(options: EngineOptions) {
             let open = 0;
             const ask = (stop: AbortController) => {
               open++;
-              timed(path, body, stop.signal).then(resolve, (error: unknown) => {
+              return timed(path, body, stop.signal).then(resolve, (error: unknown) => {
                 if (--open === 0) reject(error);
               });
             };
             more = () => {
               second?.abort();
               longer();
-              ask((second = new AbortController()));
+              return ask((second = new AbortController()));
             };
             asks.add(more);
             ask(first);
@@ -792,10 +790,13 @@ export async function createEngine(options: EngineOptions) {
     return running;
   }
 
-  /** "Try again": asks once more for what has had no answer, or starts a round. */
-  function askAnew(): void {
-    if (asks.size === 0) void sync().catch(() => {});
-    else askOnceMore();
+  /**
+   * "Try again": asks once more for what has had no answer, or starts a round. Settles when
+   * that request, or that round, has ended, however it ended.
+   */
+  async function askAnew(): Promise<void> {
+    if (asks.size > 0) await askOnceMore();
+    else await sync().catch(() => {});
   }
 
   // When to sync ------------------------------------------------------------------
@@ -835,16 +836,16 @@ export async function createEngine(options: EngineOptions) {
       else live?.check();
       later(0);
     };
-    // The connection is back: what was asked before it went may never be answered.
+    // The connection is back, or the phone woke: what was asked before may never be answered.
     const back = () => {
-      askOnceMore();
+      if (seen()) void askOnceMore();
       soon();
     };
     page.addEventListener('online', back);
-    page.addEventListener('visibilitychange', soon);
+    page.addEventListener('visibilitychange', back);
     stop = () => {
       page.removeEventListener('online', back);
-      page.removeEventListener('visibilitychange', soon);
+      page.removeEventListener('visibilitychange', back);
       if (timer !== null) clearTimeout(timer);
       timer = null;
       stop = null;

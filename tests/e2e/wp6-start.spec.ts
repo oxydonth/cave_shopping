@@ -330,6 +330,7 @@ for (const [lang, again, slow, cut] of [
     expect(await place()).toEqual(before);
     await shot(page, `first-load-trying-${lang}`);
     // No connection is said differently, with the same button.
+    await page.context().setOffline(true);
     await page.evaluate(() => {
       const { fakePort } = window as unknown as { fakePort: { set(patch: object): void } };
       fakePort.set({ sync: { lastSync: null, server: 'offline' } });
