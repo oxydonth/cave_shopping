@@ -1691,7 +1691,10 @@ describe('two phones and one pot that both cook offline', () => {
     for (const on of [a, b]) expect(shownOf(of, on)).toEqual(ofB);
     await take(b, later);
     await settle(a, b);
-    for (const on of [a, b]) expect(shownOf(of, on)).toEqual(ofA);
+    // The guests the other phone invited stay. The pot of that cooking has nothing for them, and says so.
+    const sitting = `${planOf(a, id).guests[0]!.date}|${planOf(a, id).guests[0]!.slot}`;
+    const told = { ...ofA, pot: { ...ofA.pot, short: [sitting], invited: { [sitting]: 3 } } };
+    for (const on of [a, b]) expect(shownOf(of, on)).toEqual(told);
   });
 
   it('keeps the dish and the products of the cooking that stands, whatever the other phone did', async () => {
