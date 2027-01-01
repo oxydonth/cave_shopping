@@ -1,3 +1,5 @@
+import { SHARE_TOLERANCE } from './limits.ts';
+
 /**
  * Divides one weighed group by share, unrounded. On later days divide each share by the sum of the
  * shares still in the pot. Throws `RangeError` if the numbers cannot be right.
@@ -14,6 +16,6 @@ export function plateGrams(
     sum += share;
     plates[mealKey] = (plates[mealKey] ?? 0) + netGrams * share;
   }
-  if (sum > 1 + 1e-9) throw new RangeError(`The shares add up to ${sum}`);
+  if (sum > 1 + SHARE_TOLERANCE) throw new RangeError(`The shares add up to ${sum}`);
   return plates;
 }

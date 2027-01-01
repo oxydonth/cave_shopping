@@ -103,6 +103,8 @@ export const BOUNDS = {
 
 /** So little beside a limit is a rounding error. The solver stays well within it, the validator accepts it. */
 export const ROUNDING = 1e-5;
+/** A share of a pot this small is none, and shares over a whole pot by less are the whole pot. */
+export const SHARE_TOLERANCE = 1e-6;
 
 /** Calories the planned meals of a day aim at; all tolerances and slot shares refer to it. */
 export function plannedKcal(person: Pick<Person, 'dailyKcal' | 'bufferKcal'>): number {

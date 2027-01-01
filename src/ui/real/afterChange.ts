@@ -18,6 +18,7 @@ import {
   createPortioner,
   deriveSwaps,
   guestShare,
+  SHARE_TOLERANCE,
   mealKey,
   shopOpen,
   validateWeek,
@@ -59,7 +60,7 @@ function check(
 }
 
 /** Less too much than this is a matter of rounding. */
-const TOO_MUCH = 1 + 1e-6;
+const TOO_MUCH = 1 + SHARE_TOLERANCE;
 
 const eatingFrom = (plan: WeekPlan, batchId: Id): Meal[] =>
   plan.meals.filter((meal) => meal.kind === 'batch' && meal.batchId === batchId);
@@ -123,7 +124,7 @@ export function portioned(
     let plan = stored;
     for (const batch of [...stored.batches].sort(inCookingOrder)) {
       if (batch.cooked || !(asked(stored, batch) > TOO_MUCH)) continue;
-      if (eatingFrom(stored, batch.id).some((meal) => meal.share === 0)) continue;
+      if (eatingFrom(stored, batch.id).some((meal) => (meal.share ?? 1) <= SHARE_TOLERANCE)) continue;
       portioner ??= createPortioner(people, recipes, ingredients);
       const solved = solveAround(plan, batch, portioner);
       const made = solved.batches.find((one) => one.id === batch.id)!;

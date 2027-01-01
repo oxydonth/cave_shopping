@@ -13,7 +13,7 @@ export {
 } from '../../logic/fit.ts';
 export { isKnown, unknownDishes, type UnknownDish } from '../../logic/fixed.ts';
 export { REGIONS, shopOpen, shoppingDayFor } from '../../logic/holidays.ts';
-export { BUFFER_MAX, LABELS, plannedKcal, SLOTS } from '../../logic/limits.ts';
+export { BUFFER_MAX, LABELS, plannedKcal, SHARE_TOLERANCE, SLOTS } from '../../logic/limits.ts';
 export { guestShare } from '../../logic/nutrition.ts';
 export {
   batchItems,

@@ -1,7 +1,7 @@
 // The record of one cooking of a pot: all that belongs to it (WP-6.md, "Pots marked as cooked").
 // It is written once, on the cooking's own rows, and the pot is shown from it.
 import type { Batch, DateStr, GuestMeal, Id, Meal, Swaps, WeekPlan } from '../domain/types.ts';
-import { SERVINGS_AT_SCALE_1 } from '../logic/limits.ts';
+import { SERVINGS_AT_SCALE_1, SHARE_TOLERANCE } from '../logic/limits.ts';
 import { guestShare, mealKey } from '../logic/nutrition.ts';
 
 export interface Cooking {
@@ -25,8 +25,9 @@ export interface Cooking {
 
 const sittingOf = ({ date, slot }: Pick<GuestMeal, 'date' | 'slot'>) => `${date}|${slot}`;
 const sum = (values: number[]) => values.reduce((all, one) => all + one, 0);
-/** By how much each must shrink so that together they are not more than `left`. */
-const fit = (asked: number, left: number) => (asked > left + 1e-9 ? left / asked : 1);
+/** By how much each must shrink so that together they are not more than `left`; 0 where nothing is. */
+const fit = (asked: number, left: number) =>
+  asked <= left + SHARE_TOLERANCE ? 1 : left > SHARE_TOLERANCE ? left / asked : 0;
 
 const eatersOf = (plan: WeekPlan, batchId: Id) => ({
   meals: plan.meals.filter((m) => m.kind === 'batch' && m.batchId === batchId),

@@ -1,5 +1,6 @@
 // privacy: sample-data
 import { describe, expect, it } from 'vitest';
+import { mealKey } from './nutrition.ts';
 import { addDays } from '../domain/dates.ts';
 import type { Id, Ingredient, Person, Problem, Recipe, Slot, WeekPlan } from '../domain/types.ts';
 import { SLOTS } from './limits.ts';
@@ -791,6 +792,17 @@ describe('what was fixed before', () => {
     one.people = [eater({ excludedLabels: ['gluten'] })];
     expect(summary(check(one))).toContain('excluded error');
   });
+});
+
+it.each([0, 4e-16])('says of a marked pot that a meal got nothing of it, share %s', (share) => {
+  const one = valid();
+  // The guests take the whole pot, so the shares add up.
+  one.plan.guests.push(guests(0, 'dinner', 'dinner0', 1));
+  mealOf(one, 'dinner0').share = share;
+  const said = () => check(one).some((problem) => problem.code === 'sharesWrong');
+  expect(said()).toBe(false);
+  batchOf(one, 'dinner0').marked = [mealKey(mealOf(one, 'dinner0'))];
+  expect(said()).toBe(true);
 });
 
 it('has nothing to say about nobody, and only open meals about an empty week', () => {

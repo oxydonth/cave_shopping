@@ -30,6 +30,7 @@ import {
   PLATE_GRAMS,
   PORTION,
   ROUNDING,
+  SHARE_TOLERANCE,
   SERVINGS_AT_SCALE_1,
   SLOTS,
   UNASSIGNED_MAX,
@@ -364,11 +365,11 @@ function checkBatch(
   // Somebody eats of a marked pot and gets nothing: it was handed out.
   const nothing =
     !!batch.marked &&
-    (meals.some((meal) => meal.share === 0) ||
-      plan.guests.some((guest) => guest.batchId === batch.id && guest.servings === 0));
+    (meals.some((meal) => (meal.share ?? NaN) <= SHARE_TOLERANCE) ||
+      plan.guests.some((guest) => guest.batchId === batch.id && guest.servings <= SHARE_TOLERANCE));
   // What is left of an amount that was fixed before is a fact.
-  const tooLittle = !fixed.batch(batch) && sum < 1 - UNASSIGNED_MAX - EPSILON;
-  if (bad || sum > 1 + EPSILON || tooLittle || nothing)
+  const tooLittle = !fixed.batch(batch) && sum < 1 - UNASSIGNED_MAX - SHARE_TOLERANCE;
+  if (bad || sum > 1 + SHARE_TOLERANCE || tooLittle || nothing)
     problems.push({
       code: 'sharesWrong',
       severity: allFixed ? 'warning' : 'error',

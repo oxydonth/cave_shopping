@@ -54,6 +54,12 @@ describe('the record of a cooking', () => {
     expect(handedOut(over)).toBeCloseTo(1, 9);
   });
 
+  it('gives a newcomer nothing where only a rounding error of the pot is left', () => {
+    // 0.7 + 0.2 + 0.1 is a hair under 1.
+    const cooking = recorded(plan([0.7, 0.2, 0.1]));
+    expect(shown(plan([0.7, 0.2, 0.1, 0.25]), cooking).meals[3]!.share).toBe(0);
+  });
+
   it('gives the household nothing of a pot that the guests eat up', () => {
     const over = shown(plan([0.5], 6));
     expect(shares(over)).toEqual([0]);
