@@ -247,7 +247,7 @@ async function cook(on: Phone, id: Id, batchId: Id, netGrams: number): Promise<v
 }
 
 describe('two phones', () => {
-  it('show the same amounts before, on and after the cooking day, and store what was shown', async () => {
+  it('show the same amounts before and on the cooking day, and store what was shown', async () => {
     const s = await serve();
     const { a, b, id } = await household(s);
     const [pot, other] = shared(planOf(a, id));
@@ -259,13 +259,25 @@ describe('two phones', () => {
     const shownOther = amounts(planOf(a, id), other!.id);
     expect(shown.asked).toBeLessThanOrEqual(1 + 1e-6);
     expect(shown.scale).toBeGreaterThan(amounts(storedPlan(a, id), pot!.id).scale);
-    for (const day of [addDays(pot!.cookDate, -1), pot!.cookDate, addDays(pot!.cookDate, 1)]) {
+    for (const day of [addDays(pot!.cookDate, -1), pot!.cookDate]) {
       today = day;
       for (const on of [a, b]) {
         await on.port.renew();
         expect(amounts(planOf(on, id), pot!.id), day).toEqual(shown);
       }
     }
+    // Once its day has passed, a pot that nobody marked is what is stored, and nothing is written.
+    const written = JSON.stringify(a.engine.snapshot().plans);
+    today = addDays(pot!.cookDate, 1);
+    for (const on of [a, b]) {
+      await on.port.renew();
+      expect(planOf(on, id).batches.find((batch) => batch.id === pot!.id)!.scale).toBe(
+        amounts(storedPlan(on, id), pot!.id).scale,
+      );
+      expect(amounts(planOf(on, id), pot!.id)).toEqual(amounts(storedPlan(on, id), pot!.id));
+    }
+    await settle(a, b);
+    expect(JSON.stringify(a.engine.snapshot().plans)).toBe(written);
     today = pot!.cookDate;
     await settle(a, b);
     await cook(a, id, pot!.id, 1500);
