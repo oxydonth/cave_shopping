@@ -21,7 +21,7 @@ export const NEUTRAL = set(`
   stückig stückige entsteint entkernt abgetropft tiefgefroren tiefgekühlt tk haltbar länger
   pasteurisiert homogenisiert ultrahocherhitzt haltbare konserve stichfest cremig cremige
   scheibe gewürfelt braun braune bunt mix auslese griechisch griechischer griechische
-  fettarm fettarme fettarmer fettarmes
+  fettarm fettarme fettarmer fettarmes delikatess premium qualitäts
 `);
 
 /** What may follow the cut word without saying that it is another product. */
@@ -140,10 +140,14 @@ export type Cut =
   | 'fillet'
   | 'thigh'
   | 'leg'
-  | 'loin';
+  | 'loin'
+  | 'medallion'
+  | 'hip';
 
 /** Endings of a word that name a cut. `salmon` is pork loin, not the fish. */
 export const CUTS: readonly [RegExp, Cut][] = [
+  [/(medaillons?|filetmedaillons?)$/, 'medallion'],
+  [/(hüftsteaks?|hüfte)$/, 'hip'],
   [/gulasch$/, 'goulash'],
   [/(hackfleisch|hack|gehacktes|mett)$/, 'mince'],
   [/rouladen?$/, 'roulade'],

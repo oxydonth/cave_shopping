@@ -27,6 +27,13 @@ export const meat = [
     prefixes: 'rostbrat grill thüringer',
   }),
   e('wiener-sausage', 'chilled', 'g piece', 'wiener wienerle', { phrases: 'wiener würstchen' }),
+  e('salami', 'chilled', 'g', 'salami', { prefixes: 'delikatess' }),
+  e('pork-tenderloin', 'chilled', 'g', 'schweinefilet schweinelende'),
+  e('pork-leg-roast', 'chilled', 'g', 'nussbraten', {
+    phrases: 'schweinebraten aus der nuss',
+    complements: 'vom schwein',
+  }),
+  e('beef-rump', 'chilled', 'g', 'hüftsteak hüftsteaks rinderhüfte', { prefixes: 'rinder' }),
   e('chicken-breast', 'chilled', 'g', 'hähnchenbrustfilet hähnchenbrust hähnchenfilet hähnchenbrustfilets'),
   e('chicken-breast-sliced', 'chilled', 'g', 'hähnchenaufschnitt', {
     phrases: 'hähnchenbrust aufschnitt|hähnchenbrustaufschnitt',

@@ -881,5 +881,52 @@
     "quality": "assumed",
     "count": 0,
     "asOf": "2027-01-01"
-  }
+  },
+  { "ingredientId": "avocado", "centsPerKg": 600, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "iceberg-lettuce",
+    "centsPerKg": 240,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "leaf-salad",
+    "centsPerKg": 1200,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "salami", "centsPerKg": 1300, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "pork-tenderloin",
+    "centsPerKg": 1200,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "pork-leg-roast",
+    "centsPerKg": 750,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "beef-rump", "centsPerKg": 2200, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  { "ingredientId": "skyr", "centsPerKg": 350, "quality": "assumed", "count": 0, "asOf": "2027-01-01" },
+  {
+    "ingredientId": "cottage-cheese",
+    "centsPerKg": 500,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  {
+    "ingredientId": "mountain-cheese",
+    "centsPerKg": 1500,
+    "quality": "assumed",
+    "count": 0,
+    "asOf": "2027-01-01"
+  },
+  { "ingredientId": "couscous", "centsPerKg": 280, "quality": "assumed", "count": 0, "asOf": "2027-01-01" }
 ]

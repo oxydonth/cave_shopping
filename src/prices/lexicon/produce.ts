@@ -34,6 +34,9 @@ export const produce = [
   e('broccoli', 'fresh', 'g piece', 'brokkoli broccoli'),
   e('brussels-sprouts', 'fresh', 'g', 'rosenkohl'),
   e('spinach', 'fresh', 'g', 'spinat', { prefixes: 'blatt baby wurzel' }),
+  e('avocado', 'fresh', 'g piece', 'avocado avocados', { prefixes: 'hass' }),
+  e('iceberg-lettuce', 'fresh', 'g piece', 'eisbergsalat'),
+  e('leaf-salad', 'fresh', 'g', 'pflücksalat blattsalat schnittsalat', { prefixes: 'baby misch' }),
   e('lettuce', 'fresh', 'g piece', 'kopfsalat'),
   e('cucumber', 'fresh', 'g piece', 'gurke gurken salatgurke salatgurken', {
     prefixes: 'schlangen',

@@ -972,5 +972,127 @@
         "note": "planning values; the pack date wins"
       }
     }
+  },
+  {
+    "id": "skyr",
+    "name": {
+      "de": "Skyr, natur",
+      "en": "Skyr, plain"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Skyr",
+      "en": "skyr"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 450,
+        "label": "Becher"
+      }
+    ],
+    "keepsDays": {
+      "closed": 21,
+      "opened": 5
+    },
+    "labels": ["lactose"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "cottage-cheese",
+    "name": {
+      "de": "Körniger Frischkäse",
+      "en": "Cottage cheese"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Körniger Frischkäse",
+      "en": "cottage cheese"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 200,
+        "label": "Becher"
+      }
+    ],
+    "keepsDays": {
+      "closed": 14,
+      "opened": 3
+    },
+    "labels": ["lactose"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "mountain-cheese",
+    "name": {
+      "de": "Bergkäse, 45 % Fett i. Tr.",
+      "en": "Mountain cheese, 45 % fat in dry matter"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Bergkäse 45 % Fett i. Tr.",
+      "en": "mountain cheese"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 200,
+        "label": "Stück"
+      },
+      {
+        "grams": 150,
+        "label": "Scheiben"
+      }
+    ],
+    "keepsDays": {
+      "closed": 30,
+      "opened": 14
+    },
+    "labels": ["lactose", "egg"],
+    "lactose": "ripened",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
   }
 ]

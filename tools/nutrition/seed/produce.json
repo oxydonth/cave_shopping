@@ -1972,5 +1972,136 @@
         "note": "planning values; the pack date wins"
       }
     }
+  },
+  {
+    "id": "avocado",
+    "name": {
+      "de": "Avocado",
+      "en": "Avocado"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Avocado roh",
+      "en": "avocado raw"
+    },
+    "edibleShare": 0.72,
+    "gramsPerPiece": 190,
+    "packs": [
+      {
+        "grams": 190,
+        "label": "lose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 5,
+      "opened": 1
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "iceberg-lettuce",
+    "name": {
+      "de": "Eisbergsalat",
+      "en": "Iceberg lettuce"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Eisbergsalat roh",
+      "en": "iceberg lettuce raw"
+    },
+    "edibleShare": 0.82,
+    "gramsPerPiece": 450,
+    "packs": [
+      {
+        "grams": 450,
+        "label": "lose"
+      }
+    ],
+    "keepsDays": {
+      "closed": 10,
+      "opened": 4
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "gramsPerPiece": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "leaf-salad",
+    "name": {
+      "de": "Pflücksalat, gemischter Blattsalat",
+      "en": "Mixed leaf salad"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Pflücksalat roh",
+      "en": "leaf lettuce raw"
+    },
+    "edibleShare": 0.9,
+    "packs": [
+      {
+        "grams": 125,
+        "label": "Schale"
+      },
+      {
+        "grams": 250,
+        "label": "Beutel"
+      }
+    ],
+    "keepsDays": {
+      "closed": 3,
+      "opened": 2
+    },
+    "labels": [],
+    "sources": {
+      "edibleShare": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
   }
 ]

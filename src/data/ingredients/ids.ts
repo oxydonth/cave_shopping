@@ -48,6 +48,9 @@ export const IDS_BY_AISLE: Readonly<Record<Aisle, readonly Id[]>> = {
     'lemon',
     'orange',
     'pomegranate',
+    'avocado',
+    'iceberg-lettuce',
+    'leaf-salad',
   ],
   bakery: ['mixed-rye-bread', 'wholemeal-bread', 'toast-bread', 'wheat-roll', 'flatbread', 'lavash'],
   meat: [
@@ -71,6 +74,10 @@ export const IDS_BY_AISLE: Readonly<Record<Aisle, readonly Id[]>> = {
     'chicken-thigh',
     'chicken-whole',
     'turkey-breast',
+    'salami',
+    'pork-tenderloin',
+    'pork-leg-roast',
+    'beef-rump',
   ],
   fish: ['salmon-fillet', 'trout', 'smoked-salmon'],
   dairy: [
@@ -106,6 +113,9 @@ export const IDS_BY_AISLE: Readonly<Record<Aisle, readonly Id[]>> = {
     'cream-cheese-lactose-free',
     'spaetzle-fresh',
     'potato-dumpling-dough',
+    'skyr',
+    'cottage-cheese',
+    'mountain-cheese',
   ],
   grains: [
     'basmati-rice',
@@ -123,6 +133,7 @@ export const IDS_BY_AISLE: Readonly<Record<Aisle, readonly Id[]>> = {
     'white-beans-dry',
     'mung-beans-dry',
     'pinto-beans-dry',
+    'couscous',
   ],
   cans: [
     'chickpeas-can',

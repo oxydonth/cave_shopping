@@ -22,9 +22,9 @@ describe('the fixed lists', () => {
       expect(IDS_BY_AISLE[aisle as keyof typeof IDS_BY_AISLE]).toHaveLength(Number(count));
   });
 
-  it('hold 211 different ids and no empty aisle', () => {
-    expect(INGREDIENT_IDS).toHaveLength(211);
-    expect(new Set(INGREDIENT_IDS).size).toBe(211);
+  it('hold 222 different ids and no empty aisle', () => {
+    expect(INGREDIENT_IDS).toHaveLength(222);
+    expect(new Set(INGREDIENT_IDS).size).toBe(222);
     for (const ids of Object.values(IDS_BY_AISLE)) expect(ids.length).toBeGreaterThan(0);
   });
 
@@ -44,7 +44,7 @@ describe('the fixed lists', () => {
     expect(FAMILIES).toHaveLength(27);
     const members = table.flatMap(([, , , list]) => list!.split(', '));
     expect(new Set(members).size).toBe(members.length);
-    expect(members).toHaveLength(71);
+    expect(members).toHaveLength(72);
     expect(members.filter((id) => !INGREDIENT_IDS.includes(id))).toEqual([]);
   });
 

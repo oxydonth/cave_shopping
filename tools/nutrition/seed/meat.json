@@ -912,5 +912,177 @@
         "note": "planning values; the pack date wins"
       }
     }
+  },
+  {
+    "id": "salami",
+    "name": {
+      "de": "Salami",
+      "en": "Salami"
+    },
+    "state": "ready",
+    "search": {
+      "de": "Salami",
+      "en": "salami"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 100,
+        "label": "Packung"
+      },
+      {
+        "grams": 200,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 30,
+      "opened": 7
+    },
+    "labels": ["pork", "meat", "gluten", "lactose"],
+    "lactose": "hidden",
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "pork-tenderloin",
+    "name": {
+      "de": "Schweinefilet",
+      "en": "Pork tenderloin"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Schwein Filet roh",
+      "en": "pork tenderloin raw"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 3,
+      "opened": 2,
+      "frozen": 180
+    },
+    "labels": ["pork", "meat"],
+    "rawAnimal": true,
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "pork-leg-roast",
+    "name": {
+      "de": "Schweinebraten aus der Nuss, ohne Knochen",
+      "en": "Pork leg roast, boneless"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Schwein Bratenfleisch Nuss roh",
+      "en": "pork leg roast raw"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 1000,
+        "label": "Stück"
+      }
+    ],
+    "keepsDays": {
+      "closed": 3,
+      "opened": 2,
+      "frozen": 180
+    },
+    "labels": ["pork", "meat"],
+    "rawAnimal": true,
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
+  },
+  {
+    "id": "beef-rump",
+    "name": {
+      "de": "Rinderhüftsteak",
+      "en": "Beef rump steak"
+    },
+    "state": "raw",
+    "search": {
+      "de": "Rind Hüfte roh",
+      "en": "beef rump raw"
+    },
+    "edibleShare": 1,
+    "packs": [
+      {
+        "grams": 400,
+        "label": "Packung"
+      },
+      {
+        "grams": 200,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 3,
+      "opened": 2,
+      "frozen": 180
+    },
+    "labels": ["meat"],
+    "family": "beef",
+    "rawAnimal": true,
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
   }
 ]

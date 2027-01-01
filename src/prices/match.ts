@@ -283,7 +283,15 @@ function lexiconFound(word: string, facts: Facts): Found {
 
 // ---------------------------------------------------------------- rule 6: meat
 
-const ALWAYS_MEAT: ReadonlySet<Cut> = new Set(['goulash', 'mince', 'roulade', 'steak', 'strips']);
+const ALWAYS_MEAT: ReadonlySet<Cut> = new Set([
+  'goulash',
+  'mince',
+  'roulade',
+  'steak',
+  'strips',
+  'medallion',
+  'hip',
+]);
 const MEAT_PREFIX =
   /^(rind|rinder|rinds|schwein|schweine|schweins|lamm|hähnchen|hühnchen|puten|jungbullen|misch)?(minuten|ober|unter)?$/;
 
@@ -297,10 +305,12 @@ const BY_CUT: Record<Cut, Partial<Record<Species, Id>>> = {
   neck: { pork: 'pork-neck' },
   shank: { lamb: 'lamb-shank' },
   breast: { chicken: 'chicken-breast', turkey: 'turkey-breast' },
-  fillet: { chicken: 'chicken-breast', turkey: 'turkey-breast' },
+  fillet: { chicken: 'chicken-breast', turkey: 'turkey-breast', pork: 'pork-tenderloin' },
   thigh: { chicken: 'chicken-thigh' },
   leg: { chicken: 'chicken-thigh' },
   loin: { pork: 'pork-loin' },
+  medallion: { turkey: 'turkey-breast', pork: 'pork-tenderloin' },
+  hip: { beef: 'beef-rump' },
 };
 
 function cutOf(word: string): { cut: Cut; before: string } | null {
