@@ -184,11 +184,26 @@ describe('a pot for which the ordinary one was bought', () => {
     const pots = week({ ...bought, swaps: held });
     const [plan] = asBought(pots.plans, { recipes, ingredients });
     expect(plan!.batches[0]!.swaps).toEqual({});
+    // A cooked one too: the other phone may have cooked it before it heard of the ordinary one.
+    const cooked = week({ ...bought, swaps: held, cooked: true, marked: [] });
+    expect(asBought(cooked.plans, { recipes, ingredients })[0]!.batches[0]!.swaps).toEqual({});
     // Nothing to take out: the very same, so that nothing is derived again.
     const fine = week({ ...bought });
     expect(asBought(fine.plans, { recipes, ingredients })).toBe(fine.plans);
     const other = week({ swaps: held });
     expect(asBought(other.plans, { recipes, ingredients })).toBe(other.plans);
+  });
+
+  it('leaves the rows of a pot alone that is shown from the record of its cooking', () => {
+    expect(writes(week({ ...bought, swaps: held, cooked: true, marked: [] }))).toEqual([]);
+  });
+
+  it('keeps that where a cooking is taken back and the dish is another one than the cooked', () => {
+    const cooked = week({ ...bought, cooked: true, marked: [] });
+    const print = swapsPrint(plain, [free], ['yoghurt']);
+    expect(writes(week({ ...bought, recipeId: plain, cookDate: TODAY }), cooked)).toEqual([
+      { id: 'pot', swaps: null, swapsFor: print },
+    ]);
   });
 
   it('ends that when its dish is picked anew, also on its day', () => {

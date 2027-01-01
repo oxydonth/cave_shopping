@@ -114,13 +114,17 @@ export function potWrites(
   return currentPlans(now).flatMap((plan) =>
     plan.batches.flatMap((batch): PotWrite[] => {
       const recipe = recipes.get(batch.recipeId);
-      if (!recipe) return [];
+      // A pot shown from the record of its cooking: the record stays as it was written, and the
+      // screens read it through `asBought`. Its rows are worked out once the cooking is taken back.
+      if (!recipe || batch.marked) return [];
       // A dish picked anew ends the choice of the ordinary product. A plan saved again as it was,
       // as after a meal out that is taken back, brings its own.
       const was = were?.get(batch.id)?.batch;
+      // Nobody picks the dish of a cooked pot: another one after it is that cooking taken back.
       const isAnew =
         !!batch.ordinary &&
         !!were &&
+        !was?.cooked &&
         was?.recipeId !== batch.recipeId &&
         String(was?.ordinary) === String(batch.ordinary);
       const pot: Batch = isAnew ? { ...batch, ordinary: [] } : batch;

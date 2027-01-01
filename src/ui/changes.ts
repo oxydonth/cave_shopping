@@ -13,7 +13,7 @@ import type { SyncData } from './contract.ts';
 import type { Catalogue } from './real/afterChange.ts';
 import { toWrites } from './model/inventory.ts';
 import { swapsPrint } from './model/logic.ts';
-import { potWrites, type Pots, type PotWrite } from './model/potSwaps.ts';
+import { asBought, potWrites, type Pots, type PotWrite } from './model/potSwaps.ts';
 import { mealKey } from './model/logic.ts';
 import { getListWriter, newId, UndoRefused, type Change, type Snapshot } from './port.ts';
 
@@ -158,6 +158,7 @@ function edit(
   data: SyncData,
   change: Exclude<Change, { kind: 'undo' }>,
   today: DateStr,
+  catalogue: Catalogue,
   shown: ShownPot[],
 ) {
   switch (change.kind) {
@@ -288,7 +289,9 @@ function edit(
         // All that belongs to this cooking: from now on the pot is shown from its record. Who was
         // said not to have eaten of the pot has a part in it again.
         tx.forgetNotCooked(batchId);
-        const plan = tx.view().plans.find((p) => p.batches.some((b) => b.id === batchId));
+        // The pot as the screens read it: the record names no version that was not bought.
+        const pots = asBought(tx.view().plans, catalogue);
+        const plan = pots.find((p) => p.batches.some((b) => b.id === batchId));
         const cooking = plan ? cookingOf(plan, batchId) : null;
         const own = logs.map(({ group, cookedOn, netGrams, potId }): Write => {
           const row = { batchId, group: ownCooking(change.opId, group) };
@@ -346,7 +349,7 @@ export async function applyChange(
     change.opId,
     (tx) => {
       const before = sync.snapshot();
-      edit(tx, before, change, today, shown);
+      edit(tx, before, change, today, catalogue, shown);
       answered = answers(tx.view()) !== answers(before);
       storePots(tx, potWrites(tx.view(), catalogue, today, before, refused));
     },

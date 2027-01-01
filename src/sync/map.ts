@@ -2,6 +2,7 @@
 // built again only when one of its tables changed, so it keeps its identity.
 import { AISLES } from '../data/ingredients/index.ts';
 import type {
+  Batch,
   Avoid,
   CookLog,
   DateStr,
@@ -242,6 +243,8 @@ interface Records {
   standing?: CookRecord;
   /** When the oldest that stands was written. */
   since?: string;
+  /** Foods of which a cooking that stands, any of them, took the ordinary product. */
+  ordinary: Id[];
 }
 
 /** By batch; a pot without an entry has no record and never had one. */
@@ -252,10 +255,11 @@ function recordsOf(tables: StoredTables): Map<Id, Records> {
     const row = columns('cook_logs', stored);
     const op = OWN_COOKING.exec(row.group ?? '')?.[1];
     if (!op) continue;
-    const of = found.get(row.batchId) ?? { ops: new Set<Id>() };
+    const of: Records = found.get(row.batchId) ?? { ops: new Set<Id>(), ordinary: [] };
     found.set(row.batchId, of);
     of.ops.add(op);
     if (stored.deleted) continue;
+    of.ordinary.push(...(row.cooking?.ordinary ?? []));
     const key = `${row.batchId}|${op}`;
     const record = standing.get(key)?.record ?? { op, rows: [], cooking: null, weighed: false, at: '' };
     standing.set(key, { batchId: row.batchId, record });
@@ -337,6 +341,15 @@ function plans(tables: StoredTables): WeekPlan[] {
       .filter((l) => NOT_COOKED.test(l.group ?? ''))
       .map((l) => `${l.batchId}|${l.group!.replace(NOT_COOKED, '')}`),
   );
+  // "Took the ordinary one" is the one thing that no record takes back: a phone that cooked may
+  // not have heard of it, and the warning stays (lactose-free.md, "Sold out").
+  const entered = new Map(batches.map((b) => [b.id, b.ordinary ?? []]));
+  const warned = (batch: Batch): Batch => {
+    const of = records.get(batch.id);
+    if (!of?.standing) return batch;
+    const ordinary = [...new Set([...(entered.get(batch.id) ?? []), ...of.ordinary])].sort();
+    return ordinary.length > 0 ? { ...batch, ordinary } : batch;
+  };
   // What was said of a pot holds only while it is not cooked: "cooked" wins, in either order.
   const left = (meal: Meal) =>
     meal.kind === 'batch' && !cooked.has(meal.batchId!) && said.has(`${meal.batchId}|${mealKey(meal)}`);
@@ -377,13 +390,14 @@ function plans(tables: StoredTables): WeekPlan[] {
     }))
     .map((plan) => {
       const meals = plan.meals.map((m) => (left(m) ? asSkipped(m) : m));
-      return plan.batches.reduce<WeekPlan>(
+      const cooked = plan.batches.reduce<WeekPlan>(
         (shown, { id }) => {
           const cooking = records.get(id)?.standing?.cooking;
           return cooking ? withCooking(shown, id, cooking) : shown;
         },
         { ...plan, meals },
       );
+      return { ...cooked, batches: cooked.batches.map(warned) };
     })
     .sort((a, b) => (a.weekStart < b.weekStart ? -1 : a.weekStart > b.weekStart ? 1 : byId(a, b)));
 }
