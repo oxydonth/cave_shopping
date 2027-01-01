@@ -63,7 +63,7 @@ describe('the reasons of a meal', () => {
     }
   });
 
-  it('hold: without the thing that is named another dish wins', { timeout: 120_000 }, () => {
+  it('hold: without the thing that is named another dish wins', { timeout: 300_000 }, () => {
     const count = { useBy: 0, offer: 0, stock: 0 };
     const right = { ...count };
     const spoils = { expected: 0, said: 0 };

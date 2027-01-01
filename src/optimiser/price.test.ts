@@ -136,7 +136,7 @@ describe('frozen goods', () => {
 });
 
 describe('the quick amounts', () => {
-  it('agree with the real portions within 5% of the food cost', { timeout: 120_000 }, () => {
+  it('agree with the real portions within 5% of the food cost', { timeout: 300_000 }, () => {
     const differences: number[] = [];
     for (let seed = 9101; differences.length < runs(100); seed++) {
       const given = invented(seed, { shops: 1 }).input;

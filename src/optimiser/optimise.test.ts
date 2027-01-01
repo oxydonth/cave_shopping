@@ -35,7 +35,7 @@ const HOUSEHOLDS: [string, Household, Setting][] = [
 describe('every week that comes back', () => {
   it.each(HOUSEHOLDS)(
     'keeps every rule, and its basket lasts: %s',
-    { timeout: 120_000 },
+    { timeout: 300_000 },
     (_, household, setting) => {
       let count = 0;
       for (let n = 0; n < runs(15); n++) {

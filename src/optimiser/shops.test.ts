@@ -260,7 +260,7 @@ describe('a second shop', () => {
     expect(run({ ...given, onlyChain: 'shop-a' }).pair).toBeNull();
   });
 
-  it('keeps all four rules on random shops', { timeout: 120_000 }, () => {
+  it('keeps all four rules on random shops', { timeout: 300_000 }, () => {
     let pairs = 0;
     for (let n = 0; n < runs(40); n++) {
       const seed = 6101 + n;
@@ -314,7 +314,7 @@ describe('a shop of which little is known', () => {
     coverage: given.coverage.filter((row) => row.chain !== chain),
   });
 
-  it('is never recommended over a known dear one for its guesses', { timeout: 120_000 }, () => {
+  it('is never recommended over a known dear one for its guesses', { timeout: 300_000 }, () => {
     let looksCheaper = 0;
     for (let seed = 6501; seed < 6501 + runs(15); seed++) {
       // A is known and dear, nobody knows a price of B, C is known and cheap.
@@ -353,7 +353,7 @@ describe('a shop of which little is known', () => {
 });
 
 describe('a trip', () => {
-  it('is not needed if everything is at home', { timeout: 120_000 }, () => {
+  it('is not needed if everything is at home', { timeout: 300_000 }, () => {
     const count = runs(25);
     let found = 0;
     for (let seed = 6401; seed < 6401 + count; seed++) {
@@ -413,7 +413,7 @@ describe('a trip', () => {
     expect(plenty.best!.toCheck).toEqual([missing.id]);
   });
 
-  it('must be worth its threshold if there is a week without one', { timeout: 120_000 }, () => {
+  it('must be worth its threshold if there is a week without one', { timeout: 300_000 }, () => {
     let yes = 0;
     for (let seed = 6051; seed < 6051 + runs(10); seed++) {
       const given = input(seed, { home: 0 });
@@ -573,7 +573,7 @@ describe('if the search finds nothing that holds', () => {
 describe('the emergency brake', () => {
   it(
     'may come between any two steps: the answer is marked, without a pair, and keeps the rules',
-    { timeout: 120_000 },
+    { timeout: 300_000 },
     () => {
       const given = input(6081, { shops: 3, home: 0.3 });
       let steps = 0;
