@@ -289,6 +289,7 @@ export function swapCandidates(input: SwapInput): Swaps {
     const fresh = { ...batch, id: own, recipeId: recipe.id };
     // What another dish used in the pot does not carry over.
     delete fresh.swaps;
+    delete fresh.ordinary;
     const batches = only
       ? [...plan.batches, { ...fresh, scale: batch.scale / 2 }]
       : open

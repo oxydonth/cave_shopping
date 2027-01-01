@@ -303,6 +303,7 @@ function edit(
       return tx.uncook(change.batchId);
     case 'rows':
       if (change.plan) savePlan(tx, data, change.plan, undefined);
+      if (change.listed) tx.auto((auto) => apply(auto, change.listed!));
       return apply(tx, change.puts);
   }
 }
@@ -376,7 +377,9 @@ export async function workOutPots(
     return potWrites(pots, catalogue, today, undefined, refused).flatMap((write) => {
       const over = seen.get(write.id);
       // A cleared one is always written: only a person's edit on an older app clears it.
-      const key = over === undefined ? null : `${write.id}|${write.swapsFor}|${over}`;
+      // Taking a version out of a pot that was bought as ordinary is never held back: done once, it stays.
+      const isFix = write.swapsFor === undefined;
+      const key = over === undefined || isFix ? null : `${write.id}|${write.swapsFor}|${over}`;
       return key !== null && written.has(key) ? [] : [{ write, key }];
     });
   };

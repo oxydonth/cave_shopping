@@ -27,3 +27,10 @@
 .line {
   display: block;
 }
+
+.ordinary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--gap);
+}

@@ -51,6 +51,7 @@ export {
   eatersOf,
   isDue,
   PRINT_VERSION,
+  asOrdinary,
   sameSwaps,
   swapsFor,
   swapsPrint,

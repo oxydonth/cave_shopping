@@ -143,3 +143,46 @@ describe('a person’s edit', () => {
     expect(writes(week(due), week({ ...due, recipeId: plain }))).toEqual([written]);
   });
 });
+
+describe('a pot for which the ordinary one was bought', () => {
+  const bought = { ordinary: ['yoghurt'] };
+  const held = { yoghurt: VERSION };
+  const print = swapsPrint(dish, [free], ['yoghurt']);
+
+  it('holds no version of it, whatever another phone wrote over it', () => {
+    expect(writes(week({ ...bought, swaps: held, swapsFor: now }))).toEqual([
+      { id: 'pot', swaps: null, swapsFor: print },
+    ]);
+  });
+
+  it('holds none also on its day and after cooking, where nothing else is worked out', () => {
+    for (const pot of [{ cookDate: TODAY }, { cooked: true }]) {
+      const seen = week({ ...bought, ...pot, swaps: held, swapsFor: now });
+      expect(writes(seen), JSON.stringify(pot)).toEqual([{ id: 'pot', swaps: null }]);
+    }
+  });
+
+  it('rests once it holds the ordinary one', () => {
+    expect(writes(week({ ...bought, swapsFor: print }))).toEqual([]);
+    expect(writes(week({ ...bought, cookDate: TODAY, swapsFor: now }))).toEqual([]);
+  });
+
+  it('gets no version where an eater or an answer changes', () => {
+    const before = week({ ...bought, swapsFor: swapsPrint(dish, [], ['yoghurt']) }, [free, other], ['b']);
+    expect(writes(week({ ...bought, swapsFor: swapsPrint(dish, [], ['yoghurt']) }), before)).toEqual([
+      { id: 'pot', swaps: null, swapsFor: print },
+    ]);
+  });
+
+  it('ends that when its dish is picked anew, also on its day', () => {
+    for (const pot of [{}, { cookDate: TODAY }]) {
+      const before = week({ ...bought, ...pot, recipeId: plain });
+      expect(writes(week({ ...bought, ...pot }), before)).toEqual([{ ...written, ordinary: null }]);
+    }
+    // Also a dish that takes no dairy at all: a later one must not be held by it.
+    const after = week({ ...bought, recipeId: plain });
+    expect(writes(after, week(bought))).toEqual([
+      { id: 'pot', swaps: null, swapsFor: swapsPrint(plain, [free]), ordinary: null },
+    ]);
+  });
+});

@@ -85,7 +85,8 @@ export type Change = { opId: Id } & (
     }
   // Not cooked after all: every cooking of the pot that this phone sees is taken back.
   | { kind: 'uncook'; batchId: Id }
-  | { kind: 'rows'; puts: Write[]; plan?: WeekPlan; silent?: true }
+  // `listed`: calculated rows of the list, written before `puts` as the app writes them itself.
+  | { kind: 'rows'; puts: Write[]; plan?: WeekPlan; silent?: true; listed?: Write[] }
   | { kind: 'undo'; of: Id }
 );
 

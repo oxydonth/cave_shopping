@@ -8,7 +8,7 @@ import { AISLES } from '../../data/ingredients/lists.ts';
 import { formatDate } from '../../i18n/format.ts';
 import { t, tn } from '../../i18n/index.ts';
 import { getLang } from '../../i18n/lang.ts';
-import type { Aisle, Id, ListItem } from '../../domain/types.ts';
+import type { Aisle, Id, Ingredient, ListItem, Write } from '../../domain/types.ts';
 import {
   Button,
   Card,
@@ -29,8 +29,9 @@ import { currentPlans, packsOf, openPlans, takenAlong, toFreeze } from '../model
 import { boughtActions } from '../model/inventory.ts';
 import { weekStartOf } from '../model/logic.ts';
 import { toCheckOnList } from '../model/lactose.ts';
+import { gotLactoseFree, potsWith, takeOrdinary, tookOrdinary } from '../model/ordinary.ts';
 import { mealsFor, sectionsOf, type Section } from '../model/shopping.ts';
-import { newId, usePort, useSnapshot, useToday, type Change } from '../port.ts';
+import { newId, usePort, useSnapshot, useToday, type Change, type Snapshot } from '../port.ts';
 import { gapsOf } from '../model/fixWeek.ts';
 import { unknownMeals } from '../model/unknown.ts';
 import { FixCards } from '../week/index.ts';
@@ -214,6 +215,23 @@ export function ListScreen() {
     void store(`take|${item.id}`, { opId, kind: 'addToTrip', itemId: item.id }, message);
   };
 
+  /** The ordinary one taken for a row, or the lactose-free one had after all: one edit with its Undo. */
+  const changePots = (
+    item: ListItem,
+    writes: (s: Snapshot) => { puts: Write[]; listed?: Write[] },
+    message: string,
+  ) => {
+    setMore(null);
+    touched(item.id);
+    // The row of the other one comes with this tap, and may show.
+    const food = ingredientOf(item);
+    keep(restOf({ ...item, ingredientId: food?.versionOf ?? item.ingredientId }));
+    const opId = newId();
+    // The card of the dishes that no longer fit comes with it: no news to be fetched.
+    const change: Change = { opId, kind: 'rows', ...writes(port.getSnapshot()) };
+    void store(opId, change, message).then((done) => done && setCards(null));
+  };
+
   /** "Done shopping": what is ticked becomes stock and leaves the list. */
   const finish = async (asked?: string) => {
     // As stored, not as drawn: the other phone may just have finished.
@@ -274,6 +292,11 @@ export function ListScreen() {
 
   const empty = visible.length === 0;
   const opened = more === null ? undefined : rows.find((r) => r.id === more);
+  // What "⋯" offers where a lactose-free version is concerned: the food of the row, and the ordinary one.
+  const openedFood = opened?.source === 'plan' ? ingredientOf(opened) : undefined;
+  const ordinaryFood =
+    openedFood?.lactose === 'free' ? ingredients.get(openedFood.versionOf ?? '') : undefined;
+  const named = (food: Ingredient) => food.name[getLang() === 'de' ? 'de' : 'en'];
   const openedPlan = opened && plans.find((p) => p.id === opened.weekPlanId);
   const meals =
     openedPlan && opened.ingredientId
@@ -417,6 +440,26 @@ export function ListScreen() {
           ingredient={ingredientOf(opened)}
           meals={meals}
           recipes={recipes}
+          onTake={
+            ordinaryFood && potsWith(snapshot, openedFood!.id, today).length > 0
+              ? () =>
+                  changePots(
+                    opened,
+                    (s) => takeOrdinary(s, opened, today),
+                    t('ui.list.tookOrdinary', { food: named(ordinaryFood) }),
+                  )
+              : undefined
+          }
+          onGotFree={
+            openedFood && tookOrdinary(snapshot, openedFood.id, today).length > 0
+              ? () =>
+                  changePots(
+                    opened,
+                    (s) => ({ puts: gotLactoseFree(s, openedFood.id, today) }),
+                    t('ui.foods.gotFreeDone', { food: named(openedFood) }),
+                  )
+              : undefined
+          }
           onClose={() => setMore(null)}
           onTaken={(packs) => {
             setMore(null);

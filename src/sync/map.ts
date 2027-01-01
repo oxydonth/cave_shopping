@@ -355,6 +355,7 @@ function plans(tables: StoredTables): WeekPlan[] {
           ...(cooked.has(b.id) ? { cooked: true } : {}),
           ...(b.swaps && Object.keys(b.swaps).length > 0 ? { swaps: b.swaps } : {}),
           ...(b.swapsFor ? { swapsFor: b.swapsFor } : {}),
+          ...(b.ordinary && b.ordinary.length > 0 ? { ordinary: b.ordinary } : {}),
         })),
       meals: meals
         .filter((m) => m.planId === plan.id)

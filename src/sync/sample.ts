@@ -95,6 +95,7 @@ const rows: Sampled = {
       cookDate: '2027-01-04',
       swaps: { yoghurt: 'yoghurt-lactose-free' },
       swapsFor: '1:abc',
+      ordinary: ['cream'],
     },
   },
   meals: {

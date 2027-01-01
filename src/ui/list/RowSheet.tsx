@@ -9,6 +9,7 @@ import { packsOf } from '../model/deriveList.ts';
 import { amountOf, pieceGrams, sizeOf, sizesOf, type MealUse } from '../model/shopping.ts';
 import { neededText, partText } from './amountText.ts';
 import { ItemName } from './ItemName.tsx';
+import { SoldOut } from './SoldOut.tsx';
 import styles from './list.module.css';
 
 type Packs = ListItem['packs'];
@@ -38,6 +39,14 @@ function Meals({ meals, recipes }: Uses) {
   );
 }
 
+/** What the row offers where a lactose-free version is concerned (`SoldOut.tsx`). */
+interface Ordinary {
+  /** The row asks for a version that pots still to be cooked hold. */
+  onTake?: (() => void) | undefined;
+  /** Pots were bought the ordinary one of this row's food: it can be taken back. */
+  onGotFree?: (() => void) | undefined;
+}
+
 /** What one step of a size is called: "Pack of 10 eggs", "1 tin, 240 g". */
 function sizeLabel(ingredient: Ingredient, grams: number): string {
   const size = sizeOf(ingredient, grams);
@@ -52,14 +61,17 @@ function Amount({
   ingredient,
   meals,
   recipes,
+  onTake,
+  onGotFree,
   onTaken,
   onClose,
-}: Uses & {
-  item: ListItem;
-  ingredient: Ingredient;
-  onTaken: (packs: Packs) => void;
-  onClose: () => void;
-}) {
+}: Uses &
+  Ordinary & {
+    item: ListItem;
+    ingredient: Ingredient;
+    onTaken: (packs: Packs) => void;
+    onClose: () => void;
+  }) {
   const start = packsOf(item);
   // Loose goods without a piece weight are weighed, everything else is counted.
   const weighed =
@@ -71,11 +83,19 @@ function Amount({
   const [weight, setWeight] = useState<number | null>(
     Math.round(start.reduce((sum, p) => sum + p.grams * p.count, 0)),
   );
+  const [isSoldOut, setSoldOut] = useState(false);
   const taken: Packs = weighed
     ? weight && weight > 0
       ? [{ grams: weight, count: 1 }]
       : []
     : sizesOf(ingredient, start).flatMap((grams) => (counts[grams] ? [{ grams, count: counts[grams] }] : []));
+  if (isSoldOut && onTake) {
+    return (
+      <Sheet open title={<ItemName item={item} ingredient={ingredient} />} onClose={onClose}>
+        <SoldOut version={ingredient.id} onLeave={onClose} onTake={onTake} />
+      </Sheet>
+    );
+  }
   return (
     <Sheet
       open
@@ -103,6 +123,8 @@ function Amount({
       {/* Under the steppers: with large text they have to be in sight. */}
       {item.neededGrams !== null && <p>{neededText(ingredient, item.neededGrams, 'ui.list.weekNeeds')}</p>}
       <Meals meals={meals} recipes={recipes} />
+      {onTake && <Button onClick={() => setSoldOut(true)}>{t('ui.list.onlyOrdinary')}</Button>}
+      {onGotFree && <Button onClick={onGotFree}>{t('ui.foods.gotFree')}</Button>}
       <SlotPanels place="ListItemMenu" props={{ item }} />
     </Sheet>
   );
@@ -113,18 +135,21 @@ export function RowSheet({
   ingredient,
   meals,
   recipes,
+  onTake,
+  onGotFree,
   onTaken,
   onText,
   onRemove,
   onClose,
-}: Uses & {
-  item: ListItem;
-  ingredient?: Ingredient;
-  onTaken: (packs: Packs) => void;
-  onText: (text: string) => void;
-  onRemove: () => void;
-  onClose: () => void;
-}) {
+}: Uses &
+  Ordinary & {
+    item: ListItem;
+    ingredient?: Ingredient;
+    onTaken: (packs: Packs) => void;
+    onText: (text: string) => void;
+    onRemove: () => void;
+    onClose: () => void;
+  }) {
   const [text, setText] = useState(item.text);
   const remove = item.source === 'manual' && (
     <Button variant="danger" onClick={onRemove}>
@@ -132,7 +157,7 @@ export function RowSheet({
     </Button>
   );
   if (ingredient && item.source === 'plan')
-    return <Amount {...{ item, ingredient, meals, recipes, onTaken, onClose }} />;
+    return <Amount {...{ item, ingredient, meals, recipes, onTake, onGotFree, onTaken, onClose }} />;
   return (
     <Sheet
       open

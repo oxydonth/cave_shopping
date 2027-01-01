@@ -114,3 +114,16 @@ div:has(> .actions) > [role='status']:empty {
   margin: 0;
   text-align: center;
 }
+
+/* Choices of which none is put forward: one under the other, all alike. */
+.choices {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--gap);
+}
+
+.choices > * {
+  min-block-size: var(--row);
+  text-align: center;
+}

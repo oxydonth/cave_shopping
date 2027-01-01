@@ -154,3 +154,102 @@ describe('check the pack', () => {
     await waitFor(() => expect(screen.getByText(CHECK)).toBeTruthy());
   });
 });
+
+describe('the ordinary one taken', () => {
+  const ONLY = 'Only the ordinary one there?';
+  const TAKE = 'Take the ordinary one anyway';
+  const BACK = 'Got the lactose-free one after all';
+  const NOT_FOR = /Careful: (not for|leave out for) /;
+  /** The page takes no tap right after something came up. */
+  const soon = () => new Promise((done) => setTimeout(done, TAP_MS));
+  const tap = async (name: string | RegExp, role: 'button' | 'link' = 'button') => {
+    await soon();
+    await userEvent.click(screen.getByRole(role, { name }));
+  };
+  const sheet = async () => {
+    const { port, answer } = household(['ripened']);
+    await answer();
+    show(port, '/list');
+    await tap(/^More for .?Laktosefreier Joghurt/);
+    await tap(ONLY);
+    return port;
+  };
+  const pots = (port: FakePort) => port.getSnapshot().plans[0]!.batches;
+  const bought = (port: FakePort) => pots(port).filter((batch) => batch.ordinary);
+
+  it('says first what it means, then offers the choices in their order, none chosen', async () => {
+    const port = await sheet();
+    const dialog = screen.getByRole('dialog');
+    const said = text();
+    expect(said).toMatch(/Then “[^”]+” on \w+[^.]* has yoghurt with lactose in it\./);
+    expect(said).toMatch(/(Not for|Leave it off the plate for) /);
+    const choices = [...dialog.querySelectorAll('button, a[href]')]
+      .map((one) => one.textContent ?? '')
+      .filter((label) => label !== 'Close' && !/^[✕×]?$/.test(label));
+    const at = (pattern: RegExp) => choices.findIndex((label) => pattern.test(label));
+    const order = [/Leave it open/, /Another dish/, /eats something else/, /Take the ordinary/].map(at);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(order[0]).toBe(0);
+    expect(order.at(-1)).toBe(choices.length - 1);
+    expect(dialog.querySelector('[aria-pressed="true"], [aria-checked="true"], :checked')).toBeNull();
+    expect(bought(port)).toEqual([]);
+  });
+
+  it('leaves everything as it was when it is left open', async () => {
+    const port = await sheet();
+    const before = port.changes.length;
+    await tap('Leave it open and look elsewhere');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(port.changes.length).toBe(before);
+    expect(screen.getByRole('checkbox', { name: /Laktosefreier Joghurt/ })).toBeTruthy();
+  });
+
+  it('warns at once on the list, the week, the dish and when cooking, and one Undo takes it back', async () => {
+    const port = await sheet();
+    const held = pots(port);
+    await tap(TAKE);
+    await waitFor(() => expect(bought(port).length).toBeGreaterThan(0));
+    // On the list without asking: this person did it.
+    await waitFor(() => expect(text()).toContain('These dishes no longer fit'));
+    expect(text()).toMatch(NOT_FOR);
+    expect(screen.queryByRole('checkbox', { name: /Laktosefreier Joghurt/ })).toBeNull();
+    const pot = bought(port).find((batch) =>
+      port.getSnapshot().plans[0]!.meals.some((m) => m.batchId === batch.id && m.personId === 'person-b'),
+    )!;
+    for (const path of ['/week', `/recipe/${pot.recipeId}?batch=${pot.id}`, `/cook/${pot.id}`]) {
+      show(port, path);
+      expect(text(), path).toMatch(NOT_FOR);
+    }
+    // Cooking records the ordinary one.
+    await tap('Mark as cooked');
+    await screen.findByText(/Cooked on/);
+    const cooked = port.changes.find((change) => change.kind === 'cookBatch')!;
+    expect(cooked.swaps?.[pot.id]?.yoghurt).toBeUndefined();
+
+    show(createFakePort(), '/list');
+    const second = await sheet();
+    await tap(TAKE);
+    await waitFor(() => expect(bought(second).length).toBeGreaterThan(0));
+    await tap('Undo');
+    await waitFor(() => expect(bought(second)).toEqual([]));
+    expect(pots(second).map((batch) => batch.swaps)).toEqual(held.map((batch) => batch.swaps));
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /Laktosefreier Joghurt/ })).toBeTruthy());
+  });
+
+  it('is said at the dish with the way back, which plans the version again', async () => {
+    const port = await sheet();
+    await tap(TAKE);
+    await waitFor(() => expect(bought(port).length).toBeGreaterThan(0));
+    const [pot] = bought(port);
+    for (const path of [`/recipe/${pot!.recipeId}?batch=${pot!.id}`, `/cook/${pot!.id}`]) {
+      show(port, path);
+      expect(text(), path).toContain('Bought with lactose for this dish: Yoghurt');
+      expect(screen.getByRole('button', { name: BACK })).toBeTruthy();
+    }
+    await tap(BACK);
+    await waitFor(() => expect(bought(port)).toEqual([]));
+    expect(pots(port).find((b) => b.id === pot!.id)!.swaps).toEqual({ yoghurt: 'yoghurt-lactose-free' });
+    expect(text()).not.toContain('Bought with lactose');
+    expect(text()).not.toMatch(NOT_FOR);
+  });
+});

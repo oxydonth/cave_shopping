@@ -19,6 +19,7 @@ import { context } from '../../src/ui/eating-out/meals.ts';
 import '../../src/ui/list/routes.tsx';
 import { boughtActions, cookUses, toWrites } from '../../src/ui/model/inventory.ts';
 import { affectedMeals } from '../../src/ui/model/affected.ts';
+import { takeOrdinary } from '../../src/ui/model/ordinary.ts';
 import {
   addDays,
   allocate,
@@ -1497,6 +1498,7 @@ const CHECKED: Record<string, string> = {
   'batches.scale': 'solve, eatOut and buildWeek, tried below',
   'batches.swaps': '`swapsFor`, tried below',
   'batches.swaps_for': '`swapsPrint`, tried below',
+  'batches.ordinary': 'foods of the catalogue, never empty, each once (`ordinary.ts`)',
   'chains.reader': 'the type',
   'cook_logs.cooking': '`cookingOf`, from a plan the server has taken, tried with the cooking below',
   'cook_logs.net_g': 'the scale reading must be above the pot',
@@ -2278,4 +2280,114 @@ describe('two phones, and pots cooked, answered about and taken back in any orde
       expect(done.get(what) ?? 0, ran).toBeGreaterThan(0);
     }
   }, 590_000);
+});
+
+describe('the ordinary one taken on one phone', () => {
+  const VERSION = 'yoghurt-3-5-lactose-free';
+  const potsOf = (on: Phone, id: Id) => [...storedPlan(on, id).batches, ...planOf(on, id).batches];
+  const saysFree = (batch: Batch) => Object.values(batch.swaps ?? {}).includes(VERSION);
+  /** The pot that both eat from holds the version; one of them takes lactose-free. */
+  const planned = async () => {
+    const s = await serve();
+    const { a, b, id } = await household(s);
+    const { id: potId } = shared(planOf(a, id))[0]!;
+    const plan = planOf(a, id);
+    const batches = plan.batches.map((batch) =>
+      batch.id === potId ? { ...batch, recipeId: 'mirza-ghasemi' } : batch,
+    );
+    await dispatch(a, { kind: 'savePlan', plan: { ...plan, batches }, chains: [] });
+    await dispatch(a, { kind: 'savePerson', id: personA, patch: { lactoseFree: { fine: [] } } });
+    await settle(a, b);
+    const held = planOf(a, id)
+      .batches.filter(saysFree)
+      .map((batch) => batch.id);
+    expect(held).toContain(potId);
+    return { a, b, id, potId, held };
+  };
+  /** As "⋯" of the row does it. */
+  const take = (on: Phone) => {
+    const shown = on.port.getSnapshot();
+    const row = shown.list.find((one) => one.ingredientId === VERSION && !one.checked)!;
+    return dispatch(on, { kind: 'rows', ...takeOrdinary(shown, row, today) });
+  };
+  const otherDish = [...recipes.values()].find(
+    (dish) => dish.id !== 'mirza-ghasemi' && dish.items.some((row) => row.ingredientId === 'yoghurt-3-5'),
+  )!;
+  const save = (on: Phone, id: Id, change: (batch: Batch) => Batch) => {
+    const plan = planOf(on, id);
+    return dispatch(on, {
+      kind: 'savePlan',
+      plan: { ...plan, batches: plan.batches.map(change) },
+      chains: [],
+    });
+  };
+
+  const CHANGES: Record<string, (b: Phone, id: Id, potId: Id) => Promise<unknown>> = {
+    'an answer': (b) =>
+      dispatch(b, { kind: 'savePerson', id: personA, patch: { lactoseFree: { fine: ['hidden'] } } }),
+    'another eater': (b) =>
+      dispatch(b, { kind: 'savePerson', id: personB, patch: { lactoseFree: { fine: [] } } }),
+    'the amount': (b, id, potId) =>
+      save(b, id, (batch) => (batch.id === potId ? { ...batch, scale: batch.scale * 1.5 } : batch)),
+    'the dish': (b, id, potId) =>
+      save(b, id, (batch) => (batch.id === potId ? { ...batch, recipeId: otherDish.id, swaps: {} } : batch)),
+    'it as cooked': (b, _, potId) =>
+      (b.engine as unknown as Sync).edit(newId(), (tx) => tx.put('batches', potId, { cookedOn: today })),
+    'the amount, on its day': (b, id, potId) => {
+      today = planOf(b, id).batches.find((batch) => batch.id === potId)!.cookDate;
+      return save(b, id, (batch) => (batch.id === potId ? { ...batch, scale: batch.scale * 1.5 } : batch));
+    },
+  };
+
+  for (const [what, change] of Object.entries(CHANGES))
+    for (const first of ['the take', 'the change'])
+      it(`leaves no pot lactose-free where the other changes ${what} offline, ${first} first`, async () => {
+        const { a, b, id, potId, held } = await planned();
+        a.online = false;
+        b.online = false;
+        const day = today;
+        // The other one comes later and wins what both wrote.
+        const taken = async () => {
+          const moved = today;
+          today = day;
+          await take(a);
+          today = moved;
+        };
+        if (first === 'the take') await taken();
+        await change(b, id, potId);
+        await written();
+        if (first === 'the change') await taken();
+        await settle(a, b);
+        await settle(a, b);
+        const sent = a.sent + b.sent;
+        await settle(a, b);
+        expect(a.sent + b.sent).toBe(sent);
+        for (const on of [a, b]) {
+          const taken = potsOf(on, id).filter((batch) => held.includes(batch.id));
+          expect(taken.filter(saysFree)).toEqual([]);
+        }
+      });
+
+  it('stays so after the next answers on both, and ends with a dish picked anew', async () => {
+    const { a, b, id, potId, held } = await planned();
+    await take(a);
+    await settle(a, b);
+    await dispatch(b, { kind: 'savePerson', id: personB, patch: { lactoseFree: { fine: [] } } });
+    await settle(a, b);
+    await dispatch(b, { kind: 'savePerson', id: personB, patch: { lactoseFree: undefined } });
+    await settle(a, b);
+    for (const on of [a, b])
+      expect(potsOf(on, id).filter((batch) => held.includes(batch.id) && saysFree(batch))).toEqual([]);
+    await save(b, id, (batch) =>
+      batch.id === potId ? { ...batch, recipeId: otherDish.id, swaps: {} } : batch,
+    );
+    await settle(a, b);
+    for (const on of [a, b]) {
+      const pot = potsOf(on, id).filter((batch) => batch.id === potId);
+      expect(pot.map((batch) => [saysFree(batch), batch.ordinary])).toEqual([
+        [true, undefined],
+        [true, undefined],
+      ]);
+    }
+  });
 });

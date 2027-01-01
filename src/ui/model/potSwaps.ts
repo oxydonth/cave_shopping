@@ -1,17 +1,19 @@
 // What a pot holds is what is stored (docs/plans/lactose-free.md, "The rule"). The swaps are
 // worked out here, as part of an edit: never while reading.
-import type { DateStr, Id, Swaps, WeekPlan } from '../../domain/types.ts';
+import type { Batch, DateStr, Id, Recipe, Swaps, WeekPlan } from '../../domain/types.ts';
 import type { Refused, SyncData } from '../contract.ts';
 import type { Catalogue } from '../real/afterChange.ts';
 import { currentPlans } from './deriveList.ts';
-import { eatersOf, isKnown, PRINT_VERSION, sameSwaps, swapsFor, swapsPrint } from './logic.ts';
+import { asOrdinary, eatersOf, isKnown, PRINT_VERSION, sameSwaps, swapsFor, swapsPrint } from './logic.ts';
 
 export type Pots = Pick<SyncData, 'plans' | 'planInfo' | 'people'>;
 
 export interface PotWrite {
   id: Id;
-  swaps: Swaps | null;
+  swaps?: Swaps | null;
   swapsFor?: string | null;
+  /** `null`: the dish was picked anew, and what was bought for the old one says nothing about it. */
+  ordinary?: null;
 }
 
 /**
@@ -28,6 +30,8 @@ const heldBack = (refused: Refused) =>
 /** Only a higher version is left alone: a lower one is an older app's, and is worked out anew. */
 const isNewer = (swapsFor: string | undefined) => Number(swapsFor?.split(':')[0]) > Number(PRINT_VERSION);
 
+const stored = (swaps: Swaps): Swaps | null => (Object.keys(swaps).length > 0 ? swaps : null);
+
 const potsById = (plans: readonly WeekPlan[]) =>
   new Map(plans.flatMap((plan) => plan.batches.map((batch) => [batch.id, { plan, batch }] as const)));
 
@@ -37,6 +41,9 @@ const potsById = (plans: readonly WeekPlan[]) =>
  * changed; the products of every other one stay as they were. Without it, all that were worked
  * out for something else, as after a sync or an Undo. `refused`: rows the server did not take; no
  * pot is worked out that somebody of those eats from.
+ *
+ * Of every pot, also a due or a cooked one: it says no version of a food of which the ordinary
+ * product was bought for it (`Batch.ordinary`), whatever another phone wrote meanwhile.
  */
 export function potWrites(
   now: Pots,
@@ -47,42 +54,57 @@ export function potWrites(
 ): PotWrite[] {
   const were = before && potsById(before.plans);
   const held = heldBack(refused);
+  /** What the dish, the eaters and their answers ask of this pot. */
+  const workedOut = (plan: WeekPlan, batch: Batch, recipe: Recipe): PotWrite[] => {
+    if (batch.cooked || !isKnown({ recipes, ingredients }, batch)) return [];
+    const eaters = eatersOf(batch, plan.meals, now.people);
+    const was = were?.get(batch.id);
+    if (eaters.some((person) => held.has(person.id))) {
+      // The edit may have put other food in, from an answer that only this phone has. No
+      // fingerprint may go on vouching for it: after the correction it is worked out anew.
+      const isOther =
+        !!were && (was?.batch.recipeId !== batch.recipeId || !sameSwaps(was.batch.swaps, batch.swaps));
+      const isVouched = batch.swapsFor !== undefined;
+      return isOther && isVouched ? [{ id: batch.id, swaps: batch.swaps ?? null, swapsFor: null }] : [];
+    }
+    const print = swapsPrint(batch.recipeId, eaters, batch.ordinary);
+    const isPicked = !!were && was?.batch.recipeId !== batch.recipeId;
+    let isChosen = false;
+    if (before && was && !isPicked) {
+      // The foods that a person chose, each version counted as what it replaces.
+      const chosen = (swaps?: Swaps) => swapsFor(recipe, [], ingredients, swaps);
+      isChosen = !sameSwaps(chosen(was.batch.swaps), chosen(batch.swaps));
+      const ate = eatersOf(was.batch, was.plan.meals, before.people);
+      if (!isChosen && swapsPrint(batch.recipeId, ate, was.batch.ordinary) === print) {
+        // A proposal may hold what this phone's food data says: that alone writes nothing.
+        if (sameSwaps(was.batch.swaps, batch.swaps)) return [];
+        return [{ id: batch.id, swaps: was.batch.swaps ?? null }];
+      }
+    }
+    if (!isPicked) {
+      // May be cooked by now, or worked out by a newer app.
+      if (batch.cookDate <= today) return [];
+      if (isNewer(batch.swapsFor)) return [];
+    }
+    if (batch.swapsFor === print && !isChosen) return [];
+    const swaps = swapsFor(recipe, eaters, ingredients, batch.swaps, batch.ordinary);
+    return [{ id: batch.id, swaps: stored(swaps), swapsFor: print }];
+  };
   return currentPlans(now).flatMap((plan) =>
     plan.batches.flatMap((batch): PotWrite[] => {
       const recipe = recipes.get(batch.recipeId);
-      if (!recipe || batch.cooked || !isKnown({ recipes, ingredients }, batch)) return [];
-      const eaters = eatersOf(batch, plan.meals, now.people);
-      const was = were?.get(batch.id);
-      if (eaters.some((person) => held.has(person.id))) {
-        // The edit may have put other food in, from an answer that only this phone has. No
-        // fingerprint may go on vouching for it: after the correction it is worked out anew.
-        const isOther =
-          !!were && (was?.batch.recipeId !== batch.recipeId || !sameSwaps(was.batch.swaps, batch.swaps));
-        const isVouched = batch.swapsFor !== undefined;
-        return isOther && isVouched ? [{ id: batch.id, swaps: batch.swaps ?? null, swapsFor: null }] : [];
-      }
-      const print = swapsPrint(batch.recipeId, eaters);
-      const isPicked = !!were && was?.batch.recipeId !== batch.recipeId;
-      let isChosen = false;
-      if (before && was && !isPicked) {
-        // The foods that a person chose, each version counted as what it replaces.
-        const chosen = (swaps?: Swaps) => swapsFor(recipe, [], ingredients, swaps);
-        isChosen = !sameSwaps(chosen(was.batch.swaps), chosen(batch.swaps));
-        const ate = eatersOf(was.batch, was.plan.meals, before.people);
-        if (!isChosen && swapsPrint(batch.recipeId, ate) === print) {
-          // A proposal may hold what this phone's food data says: that alone writes nothing.
-          if (sameSwaps(was.batch.swaps, batch.swaps)) return [];
-          return [{ id: batch.id, swaps: was.batch.swaps ?? null }];
-        }
-      }
-      if (!isPicked) {
-        // May be cooked by now, or worked out by a newer app.
-        if (batch.cookDate <= today) return [];
-        if (isNewer(batch.swapsFor)) return [];
-      }
-      if (batch.swapsFor === print && !isChosen) return [];
-      const swaps = swapsFor(recipe, eaters, ingredients, batch.swaps);
-      return [{ id: batch.id, swaps: Object.keys(swaps).length > 0 ? swaps : null, swapsFor: print }];
+      if (!recipe) return [];
+      // A dish picked anew ends the choice of the ordinary product.
+      const isAnew = !!batch.ordinary && !!were && were.get(batch.id)?.batch.recipeId !== batch.recipeId;
+      const pot: Batch = isAnew ? { ...batch, ordinary: [] } : batch;
+      const [write] = workedOut(plan, pot, recipe);
+      const swaps = write?.swaps !== undefined ? (write.swaps ?? {}) : (pot.swaps ?? {});
+      const kept = asOrdinary(recipe, swaps, pot.ordinary ?? [], ingredients);
+      const fixed = !sameSwaps(kept, swaps);
+      if (!write && !fixed && !isAnew) return [];
+      return [
+        { ...write, id: batch.id, ...(fixed && { swaps: stored(kept) }), ...(isAnew && { ordinary: null }) },
+      ];
     }),
   );
 }
