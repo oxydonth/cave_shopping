@@ -978,7 +978,8 @@ describe('two phones and the freezer', () => {
     const s = await serve();
     const { a, b, food } = await shopped(s);
     const estimate = dateOf(a, food);
-    const [first, second, third] = [addDays(today, 5), addDays(today, 8), addDays(today, 7)];
+    // Later than both, so that none of the two may be left over.
+    const [first, second, third] = [addDays(today, 5), addDays(today, 8), addDays(today, 9)];
     a.online = b.online = false;
     await typeDate(a, food, second);
     await typeDate(b, food, first);
