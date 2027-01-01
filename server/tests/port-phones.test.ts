@@ -21,6 +21,7 @@ import { boughtActions, cookUses } from '../../src/ui/model/inventory.ts';
 import { affectedMeals } from '../../src/ui/model/affected.ts';
 import {
   addDays,
+  allocate,
   createPortioner,
   eatersOf,
   eatOut,
@@ -29,10 +30,12 @@ import {
   notFor,
   swapsPrint,
 } from '../../src/ui/model/logic.ts';
-import { newId, UndoRefused, type Snapshot } from '../../src/ui/port.ts';
+import { newId, type Snapshot, UndoRefused } from '../../src/ui/port.ts';
 import type { Catalogue } from '../../src/ui/real/afterChange.ts';
 import { createRealPort, type Port } from '../../src/ui/real/port.ts';
 import { freezeLines, storeLine } from '../../src/ui/stock/freezing.ts';
+import { isLoose } from '../../src/logic/packs.ts';
+import { openPlans } from '../../src/ui/model/deriveList.ts';
 import { weekInput } from '../../src/ui/week/weekInput.ts';
 import { asOwner, rows } from './harness.ts';
 import {
@@ -819,6 +822,267 @@ describe('two phones and the freezer', () => {
       expect(meatAsked(on)).toEqual([]);
     }
   });
+});
+
+// Any order of taps ------------------------------------------------------------
+
+/** What was tapped, as the test saw it; from this alone it works out the strictest date. */
+interface Tapped {
+  lot: Id;
+  what: 'opened' | 'frozen' | 'thawed';
+  day: DateStr;
+  op: Id;
+  seq: number;
+}
+
+function history() {
+  const taps: Tapped[] = [];
+  /** By list row: the day of the tick. Two phones offline can both tick: the later one counts. */
+  const ticked = new Map<Id, DateStr>();
+  const born = new Map<Id, { from: Id; seq: number }>();
+  let dates: { lot: Id; date: DateStr; op: Id }[] = [];
+  let seq = 0;
+  const root = (lot: Id): Id => (born.has(lot) ? root(born.get(lot)!.from) : lot);
+  /** Its own, and what happened to the pack before it was divided from it. */
+  const of = (lot: Id, before = Infinity): Tapped[] => {
+    const from = born.get(lot);
+    const own = taps.filter((t) => t.lot === lot && t.seq < before);
+    return from ? [...own, ...of(from.from, Math.min(before, from.seq))] : own;
+  };
+  return {
+    ticked,
+    born: (lot: Id, from: Id) => born.set(lot, { from, seq: ++seq }),
+    add: (tap: Omit<Tapped, 'seq'>) => taps.push({ ...tap, seq: ++seq }),
+    packDate: (lot: Id, date: DateStr, op: Id) => dates.push({ lot: root(lot), date, op }),
+    undone(op: Id) {
+      for (let i = taps.length - 1; i >= 0; i--) if (taps[i]!.op === op) taps.splice(i, 1);
+      dates = dates.filter((d) => d.op !== op);
+    },
+    /** The last day it may be eaten, and the last day it may be put into the freezer. */
+    strictest(s: Snapshot, id: Id): { eat: DateStr; freeze: DateStr } {
+      const lot = s.lots.find((l) => l.id === id)!;
+      const keeps = s.ingredients.get(lot.ingredientId)!.keepsDays;
+      const pack = root(id);
+      const bought = s.lots.find((l) => l.id === pack)!;
+      const typed = dates.filter((d) => d.lot === pack).map((d) => d.date);
+      const closed = typed.sort().at(-1) ?? addDays(ticked.get(bought.ref)!, keeps.closed);
+      const days = (what: Tapped['what']) =>
+        of(id)
+          .filter((t) => t.what === what)
+          .map((t) => t.day)
+          .sort();
+      const [opened] = days('opened');
+      const fridge =
+        opened && addDays(opened, keeps.opened) < closed ? addDays(opened, keeps.opened) : closed;
+      const frozen = days('frozen');
+      const [thawed] = days('thawed');
+      let eat = fridge;
+      if (frozen.length && frozen[0]! > fridge) eat = fridge;
+      else if (thawed) {
+        const after = addDays(thawed, Math.min(2, keeps.closed));
+        // Out again the day it went in: it never froze.
+        const never = frozen.length > 0 && thawed <= frozen.at(-1)!;
+        eat = never && fridge < after ? fridge : after;
+      } else if (frozen.length && lot.place === 'freezer') eat = addDays(frozen[0]!, keeps.frozen ?? 90);
+      return { eat, freeze: thawed ? '' : fridge };
+    },
+  };
+}
+
+type History = ReturnType<typeof history>;
+
+const plansOf = (on: Phone) => openPlans(on.port.getSnapshot(), today);
+
+/** What the dishes still to cook take from the stock. */
+function reserved(on: Phone) {
+  const s = on.port.getSnapshot();
+  return plansOf(on).flatMap((plan) => {
+    const others = plansOf(on).filter((p) => p.id !== plan.id);
+    return allocate(plan, s.stock, s.recipes, s.ingredients, today, { open: others }).uses;
+  });
+}
+
+/** Nothing is kept, planned or frozen later than the strictest date of what was tapped. */
+function neverLater(on: Phone, known: History, step: string) {
+  const s = on.port.getSnapshot();
+  for (const item of s.stock) {
+    const { eat } = known.strictest(s, item.id);
+    expect(item.useBy! <= eat, `${step}: ${item.ingredientId} until ${item.useBy}, not ${eat}`).toBe(true);
+  }
+  for (const use of reserved(on)) {
+    const { eat, freeze } = known.strictest(s, use.stockId);
+    const what = `${step}: ${use.ingredientId} for ${use.date}`;
+    if (use.freeze) expect(today <= freeze, `${what}, frozen after ${freeze}`).toBe(true);
+    else expect(use.date <= eat, `${what}, good until ${eat}`).toBe(true);
+  }
+  for (const line of freezeLines(s, today)) {
+    if (line.kind !== 'freeze' && line.kind !== 'spare') continue;
+    for (const part of line.parts)
+      expect(today <= known.strictest(s, part.lotId).freeze, `${step}: ${line.kind}`).toBe(true);
+  }
+}
+
+const rawAsked = (on: Phone) =>
+  on.port
+    .getSnapshot()
+    .list.filter((r) => r.source === 'plan' && !r.checked && !r.finished)
+    .filter((r) => on.port.getSnapshot().ingredients.get(r.ingredientId!)?.rawAnimal)
+    .reduce((sum, r) => sum + (r.neededGrams ?? 0), 0);
+
+/** One tap on one phone, chosen by chance; what it did is written into `known`. */
+async function randomTap(
+  on: Phone,
+  mine: Id[],
+  known: History,
+  random: () => number,
+): Promise<{ what: string; listed?: boolean }> {
+  const pick = <T>(all: T[]): T => all[Math.floor(random() * all.length)]!;
+  const s = on.port.getSnapshot();
+  const opId = newId();
+  const send = (change: object) => on.port.dispatch({ opId, ...change } as Parameters<Port['dispatch']>[0]);
+  /** Lots divided by this step, by the lot they came from. */
+  const children = () => {
+    const was = new Set(s.lots.map((l) => l.id));
+    const made = on.port.getSnapshot().lots.filter((l) => !was.has(l.id) && l.fromLot !== null);
+    for (const lot of made) known.born(lot.id, lot.fromLot!);
+    return made;
+  };
+  const roll = random();
+
+  if (roll < 0.06) {
+    const open = s.list.filter((r) => r.source === 'plan' && !r.checked && !r.finished && r.ingredientId);
+    if (!open.length) return { what: 'nothing' };
+    const rows = random() < 0.6 ? open : [pick(open)];
+    for (const row of rows) {
+      await dispatch(on, { kind: 'checkItem', itemId: row.id, packs: row.packs });
+      known.ticked.set(row.id, today);
+    }
+    return { what: 'tick' };
+  }
+  if (roll < 0.12) {
+    const done = s.list.filter((r) => r.checked && !r.finished);
+    if (!done.length) return { what: 'nothing' };
+    const items = done.map((r) => ({ id: r.id, chain: r.chain }));
+    const actions = boughtActions(done, s.ingredients, today);
+    await send({ kind: 'finishShopping', items, on: today, actions });
+    mine.push(opId);
+    return { what: 'done' };
+  }
+  if (roll < 0.5) {
+    const lines = freezeLines(s, today).filter((l) => ['freeze', 'spare', 'thaw', 'past'].includes(l.kind));
+    if (!lines.length) return { what: 'nothing' };
+    const line = pick(lines);
+    const dated = line.past?.by === 'bought' || line.past?.by === 'pack';
+    const packDate = dated && random() < 0.6 ? addDays(today, Math.floor(random() * 4) - 1) : undefined;
+    const change = storeLine(s, today, line, opId, packDate);
+    if (typeof change === 'string') return { what: change };
+    await on.port.dispatch(change);
+    mine.push(opId);
+    if (packDate) {
+      known.packDate(line.parts[0]!.lotId, packDate, opId);
+      return { what: `pack date ${packDate}` };
+    }
+    if (line.kind === 'past') return { what: 'threw' };
+    const made = children();
+    const what = line.kind === 'thaw' ? 'thawed' : 'frozen';
+    for (const lotId of new Set(line.parts.map((p) => p.lotId))) {
+      const parts = made.filter((l) => l.fromLot === lotId);
+      for (const part of parts) known.add({ lot: part.id, what, day: today, op: opId });
+      const was = s.lots.find((l) => l.id === lotId)!.place;
+      const now = on.port.getSnapshot().lots.find((l) => l.id === lotId)!.place;
+      if (was !== now) known.add({ lot: lotId, what, day: today, op: opId });
+      if (parts.length && !isLoose(s.ingredients.get(line.ingredientId)!))
+        known.add({ lot: lotId, what: 'opened', day: today, op: opId });
+    }
+    return { what: line.kind, listed: true };
+  }
+  if (roll < 0.72) {
+    const plan = s.plans.find((p) => p.batches.some((b) => !b.cooked));
+    if (!plan) return { what: 'nothing' };
+    const open = plan.batches.filter((b) => !b.cooked).sort((x, y) => x.cookDate.localeCompare(y.cookDate));
+    // Mostly the next one, early or late; now and then any.
+    const batch = random() < 0.7 ? open[0]! : pick(open);
+    const cookedOn = batch.cookDate < today ? batch.cookDate : today;
+    const { stock, recipes, ingredients, lots } = s;
+    const others = s.plans.filter((p) => p.id !== plan.id);
+    const batches = cookUses(plan, [batch.id], others, stock, recipes, ingredients, today, {
+      on: cookedOn,
+      lots,
+    });
+    for (const use of batches[0]!.uses) {
+      const { eat } = known.strictest(s, use.lotId);
+      expect(cookedOn <= eat, `cooked on ${cookedOn}, good until ${eat}`).toBe(true);
+    }
+    const logs = [{ batchId: batch.id, group: null, cookedOn, netGrams: null, potId: null }];
+    await send({ kind: 'cookBatch', batches, logs });
+    mine.push(opId);
+    for (const use of batches[0]!.uses.filter((u) => u.opens)) {
+      const frozen = s.lots.find((l) => l.id === use.lotId)!.place === 'freezer';
+      known.add({ lot: use.lotId, what: frozen ? 'thawed' : 'opened', day: cookedOn, op: opId });
+    }
+    return { what: `cook ${batch.cookDate}` };
+  }
+  if (roll < 0.86 && mine.length) {
+    // Mostly the last one, as the bar offers it.
+    const of = random() < 0.7 ? mine.at(-1)! : pick(mine);
+    const done = await send({ kind: 'undo', of }).then(
+      () => true,
+      () => false,
+    );
+    if (done) known.undone(of);
+    mine.splice(mine.indexOf(of), 1);
+    return { what: done ? 'undo' : 'undo refused' };
+  }
+  today = addDays(today, 1);
+  return { what: 'next day' };
+}
+
+describe('two phones and any order of taps', () => {
+  it('never keep, plan or freeze food later than its strictest date, nor list what is reserved', async () => {
+    const done = new Map<string, number>();
+    for (let seed = 1; seed <= runs(10); seed++) {
+      const random = rng(seed);
+      const s = await serve();
+      const { a, b } = await household(s);
+      const known = history();
+      const mine = new Map([a, b].map((on) => [on, [] as Id[]]));
+      // The phones have the same data, and no clock of theirs is behind.
+      let together = true;
+      // The week's food is ticked; "Done shopping" comes on the same day or later.
+      for (const row of a.port.getSnapshot().list.filter((r) => r.source === 'plan' && r.list === 'week')) {
+        await dispatch(a, { kind: 'checkItem', itemId: row.id, packs: row.packs });
+        known.ticked.set(row.id, today);
+      }
+      if (random() < 0.5) today = addDays(today, 1);
+      const done0 = a.port.getSnapshot().list.filter((r) => r.checked);
+      const items = done0.map((r) => ({ id: r.id, chain: r.chain }));
+      const actions = boughtActions(done0, a.port.getSnapshot().ingredients, today);
+      await dispatch(a, { kind: 'finishShopping', items, on: today, actions });
+      await settle(a, b);
+      for (const one of [a, b]) neverLater(one, known, `seed ${seed}, bought`);
+      for (let n = 0; n < 40 && today < addDays(START, 8); n++) {
+        const on = random() < 0.5 ? a : b;
+        const asked = rawAsked(on);
+        const tapped = await randomTap(on, mine.get(on)!, known, random);
+        const step = `seed ${seed}, step ${n}, ${on === a ? 'a' : 'b'}: ${tapped.what} on ${today}`;
+        done.set(tapped.what.split(' ')[0]!, (done.get(tapped.what.split(' ')[0]!) ?? 0) + 1);
+        // What was frozen or thawed for a dish is not asked for again.
+        if (tapped.listed && together)
+          expect(rawAsked(on), `${step}: listed again`).toBeLessThanOrEqual(asked + 1);
+        // Offline now and then: the taps of both are put together later.
+        together = random() < 0.7;
+        if (together) {
+          await settle(a, b);
+          for (const one of [a, b]) neverLater(one, known, step);
+        } else a.online = b.online = false;
+      }
+      await settle(a, b);
+      for (const one of [a, b]) neverLater(one, known, `seed ${seed}, end`);
+      expect(stockOf(b)).toEqual(stockOf(a));
+    }
+    for (const what of ['tick', 'done', 'freeze', 'thaw', 'threw', 'pack', 'cook', 'undo'])
+      expect(done.get(what) ?? 0, `${what}: ${JSON.stringify([...done])}`).toBeGreaterThan(0);
+  }, 590_000);
 });
 
 // Every value the server checks ------------------------------------------------

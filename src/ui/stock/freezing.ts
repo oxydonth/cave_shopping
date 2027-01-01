@@ -4,7 +4,7 @@
 import type { DateStr, Id, StockAction, StockItem } from '../../domain/types.ts';
 import { freezerSpace, isFrozenGoods } from '../../logic/place.ts';
 import { openPlans } from '../model/deriveList.ts';
-import { canFreeze, frozenThisWeek, toWrites } from '../model/inventory.ts';
+import { canFreeze, frozenThisWeek, lotDates, toWrites, type LotDates } from '../model/inventory.ts';
 import { addDays, allocate } from '../model/logic.ts';
 import type { Change, Snapshot } from '../port.ts';
 
@@ -18,6 +18,8 @@ export interface Line {
   day?: DateStr;
   /** Its time in the fridge ends today. */
   lastDay?: true;
+  /** past: which day is over, and what set it. */
+  past?: Pick<LotDates, 'by' | 'pack'> & { since: DateStr; until: DateStr };
   parts: { lotId: Id; grams: number }[];
 }
 
@@ -44,9 +46,11 @@ function calculate(s: Snapshot, today: DateStr): Line[] {
   });
   const items = new Map(s.stock.map((item) => [item.id, item]));
   const lines = new Map<string, Line>();
-  const add = (kind: LineKind, item: StockItem, grams: number, day?: DateStr) => {
-    const key = `${kind}|${item.ingredientId}`;
+  const add = (kind: LineKind, item: StockItem, grams: number, day?: DateStr, past?: Line['past']) => {
+    // Each pack has its own date: what is past it gets a line of its own.
+    const key = past ? `${kind}|${past.pack}|${past.until}` : `${kind}|${item.ingredientId}`;
     const line = lines.get(key) ?? { kind, ingredientId: item.ingredientId, grams: 0, parts: [] };
+    if (past) line.past = past;
     lines.set(key, line);
     line.grams += grams;
     line.parts.push({ lotId: item.id, grams });
@@ -66,11 +70,11 @@ function calculate(s: Snapshot, today: DateStr): Line[] {
     return grams - fits;
   };
 
-  // For cooking: first what is cooked first, it gets the room.
+  // For cooking: first what is cooked first, it gets the room. Each dish gets a portion of its own.
   const wanted = new Map<string, { item: StockItem; date: DateStr; grams: number }>();
   for (const use of uses) {
     if (!use.freeze) continue;
-    const key = `${use.date}|${use.stockId}`;
+    const key = `${use.date}|${use.batchId}|${use.stockId}`;
     const one = wanted.get(key) ?? { item: items.get(use.stockId)!, date: use.date, grams: 0 };
     wanted.set(key, one);
     one.grams += use.grams;
@@ -84,13 +88,24 @@ function calculate(s: Snapshot, today: DateStr): Line[] {
   const taken = new Map<Id, number>();
   for (const use of uses) taken.set(use.stockId, (taken.get(use.stockId) ?? 0) + use.grams);
   const tomorrow = addDays(today, 1);
+  const dates = lotDates(s.lots, s.moves, s.ingredients);
   for (const item of s.stock) {
     const ingredient = s.ingredients.get(item.ingredientId)!;
     const isRaw = ingredient.rawAnimal;
     // No date: nobody knows how old it is. Nothing is said, and it is never frozen.
     if (item.useBy === null) continue;
     if ((isRaw || item.thawed) && item.useBy < today) {
-      if (item.grams >= NEARLY) add('past', item, item.grams);
+      if (item.grams < NEARLY) continue;
+      const { by, pack, boughtOn, openedOn, thawedOn } = dates.get(item.id)!;
+      const movedOn = s.lots.find((lot) => lot.id === item.id)!.movedOn;
+      const since = {
+        bought: boughtOn,
+        pack: boughtOn,
+        opened: openedOn,
+        thawed: thawedOn,
+        freezer: movedOn,
+      }[by];
+      add('past', item, item.grams, undefined, { by, pack, since: since ?? boughtOn, until: item.useBy });
       continue;
     }
     if (!isRaw || item.place === 'freezer' || item.useBy !== today) continue;
@@ -129,26 +144,46 @@ function actionsFor(line: Line, stock: StockItem[]): StockAction[] {
   if (line.kind === 'past') return line.parts.map((part) => ({ do: 'waste', ...part }));
   const place = line.kind === 'thaw' ? ('fridge' as const) : ('freezer' as const);
   const left = new Map(stock.map((item) => [item.id, item.grams]));
-  // One part per pack: two dishes can want the same one.
-  const perLot = new Map<Id, number>();
-  for (const { lotId, grams } of line.parts) perLot.set(lotId, (perLot.get(lotId) ?? 0) + grams);
-  return [...perLot].map(([lotId, grams]) =>
-    grams >= left.get(lotId)! - NEARLY ? { do: 'move', lotId, place } : { do: 'split', lotId, grams, place },
-  );
+  let { parts } = line;
+  // What comes out of the freezer comes out in one piece, although two dishes want it.
+  if (line.kind === 'thaw') {
+    const perLot = new Map<Id, number>();
+    for (const { lotId, grams } of parts) perLot.set(lotId, (perLot.get(lotId) ?? 0) + grams);
+    parts = [...perLot].map(([lotId, grams]) => ({ lotId, grams }));
+  }
+  return parts.map(({ lotId, grams }) => {
+    const there = left.get(lotId)!;
+    left.set(lotId, there - grams);
+    return grams >= there - NEARLY ? { do: 'move', lotId, place } : { do: 'split', lotId, grams, place };
+  });
 }
+
+/** Which line was tapped. */
+export type Tapped = Pick<Line, 'kind' | 'ingredientId' | 'past'>;
 
 /**
  * What the tap on a line stores, as one step. `s` is the newest data, not what the card
  * showed: what the other phone did first stays. `gone` if there is nothing left to store.
+ * With `packDate` the tap is "Wrong date": the pack says another day than we reckoned.
  */
 export function storeLine(
   s: Snapshot,
   today: DateStr,
-  { kind, ingredientId }: Pick<Line, 'kind' | 'ingredientId'>,
+  { kind, ingredientId, past }: Tapped,
   opId: Id,
+  packDate?: DateStr,
 ): Change | 'gone' | 'refused' {
-  const line = freezeLines(s, today).find((l) => l.kind === kind && l.ingredientId === ingredientId);
+  const line = freezeLines(s, today).find(
+    (l) =>
+      l.kind === kind &&
+      l.ingredientId === ingredientId &&
+      l.past?.pack === past?.pack &&
+      l.past?.until === past?.until,
+  );
   if (!line) return 'gone';
-  const puts = toWrites(actionsFor(line, s.stock), s.lots, s.moves, s.ingredients, opId, today);
+  const actions: StockAction[] = packDate
+    ? [{ do: 'date', lotId: line.parts[0]!.lotId, useBy: packDate }]
+    : actionsFor(line, s.stock);
+  const puts = toWrites(actions, s.lots, s.moves, s.ingredients, opId, today);
   return 'refused' in puts ? 'refused' : { opId, kind: 'rows', puts };
 }

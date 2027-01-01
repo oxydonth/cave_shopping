@@ -6,7 +6,19 @@ export default {
   'stock.freeze.useToday': 'Heute verbrauchen: {what}',
   'stock.freeze.noRoom': 'Kein Platz im Gefrierfach: {what} hält bis {day}.',
   'stock.freeze.thaw': 'Aus dem Gefrierfach in den Kühlschrank: {what}, für {day}',
-  'stock.freeze.past': 'Abgelaufen. Bitte wegwerfen: {what}',
+  'stock.past.bought':
+    '{what}: gekauft am {since}, nach unserer Schätzung haltbar bis {until}. Was steht auf der Packung?',
+  'stock.past.pack': '{what}: Das Datum auf der Packung, {until}, ist vorbei. Bitte wegwerfen.',
+  'stock.past.opened':
+    '{what}: geöffnet am {since}, nach unserer Schätzung haltbar bis {until}. Bitte wegwerfen.',
+  'stock.past.thawed':
+    '{what}: aufgetaut am {since}, nach unserer Schätzung haltbar bis {until}. Bitte wegwerfen.',
+  'stock.past.freezer':
+    '{what}: eingefroren seit {since}, nach unserer Schätzung haltbar bis {until}. Bitte wegwerfen.',
+  'stock.freeze.wrongDate': 'Datum stimmt nicht',
+  'stock.freeze.packDate': 'Datum auf der Packung',
+  'stock.freeze.saveDate': 'Datum speichern',
+  'stock.freeze.dateBar': 'Datum gespeichert.',
   'stock.freeze.frozen': 'Eingefroren',
   'stock.freeze.thawed': 'Im Kühlschrank',
   'stock.freeze.threw': 'Weggeworfen',
