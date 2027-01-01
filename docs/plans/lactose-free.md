@@ -6,16 +6,16 @@ Of the 85 dishes on `wp3-recipes`, 34 fit "No milk at all", 84 "Lactose-free is 
 
 ## 1. The foods
 
-**Assumed, not checked in shops.** The 36 foods with the label `lactose`:
+**Assumed, not checked in shops.** The 40 foods with the label `lactose`:
 
 | Group | Foods | Sure? |
 |---|---|---|
 | Has a version | `milk-1-5`, `milk-3-5`, `yoghurt-1-5`, `yoghurt-3-5`, `quark-low-fat`, `cream`, `sour-cream`, `cream-cheese`, `mozzarella`, `butter` | Very |
 | Has a version | `greek-yoghurt`, `creme-fraiche` | Fairly |
 | `butter` | `butter`, `ghee` (no version) | Little lactose: very |
-| `ripened` | `parmesan`, `emmental`, `gouda` (no version) | Very; young gouda fairly |
-| `hidden` | The other 18: bread, ham, sausage, broth powder, frozen vegetables and so on | Little; differs by brand |
-| None | `kashk`, `feta` | Kashk very, feta little |
+| `ripened` | `parmesan`, `emmental`, `gouda`, `mountain-cheese` (no version) | Very; young gouda fairly |
+| `hidden` | The other 19: bread, ham, sausage, broth powder, frozen vegetables and so on | Little; differs by brand |
+| None | `kashk`, `feta`, `skyr`, `cottage-cheese` | Kashk very, feta little |
 
 **A version is a product of its own:** 12 new ids, `<id>-lactose-free`, with `versionOf` and `lactose: 'free'`. Price, stock, offers and barcode are its own; all else is inherited unless known, also label and calories. WP2 looks for `greek-yoghurt`, `creme-fraiche` and `feta` in two chains.
 

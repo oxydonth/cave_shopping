@@ -105,6 +105,40 @@
         "ASH": 2.59
       }
     },
+    "C119200": {
+      "de": "Couscous (Hartweizen) roh",
+      "en": "Couscous (durum wheat) raw",
+      "values": {
+        "ENERCC": 350,
+        "PROT625": 11.692,
+        "FAT": 1.7,
+        "CHO": 68.92,
+        "FIBT": 6.17,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 11.05,
+        "ASH": 0.74
+      }
+    },
+    "C119232": {
+      "de": "Couscous (Hartweizen) gekocht",
+      "en": "Couscous (durum wheat) boiled",
+      "values": {
+        "ENERCC": 156,
+        "PROT625": 4.914,
+        "FAT": 0.68,
+        "CHO": 31.05,
+        "FIBT": 2.77,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 62.85,
+        "ASH": 0.28
+      }
+    },
     "C133000": {
       "de": "Hafer Flocken",
       "en": "Oat flakes",
@@ -479,6 +513,23 @@
         "ASH": 1.94
       }
     },
+    "F502100": {
+      "de": "Avocado roh",
+      "en": "Avocado raw",
+      "values": {
+        "ENERCC": 132,
+        "PROT625": 1.37,
+        "FAT": 12.5,
+        "CHO": 1.37,
+        "FIBT": 4.1,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 77.2,
+        "ASH": 1.28
+      }
+    },
     "F503100": {
       "de": "Banane roh",
       "en": "Banana raw",
@@ -649,6 +700,23 @@
         "ASH": 0.8
       }
     },
+    "G103100": {
+      "de": "Eisbergsalat roh",
+      "en": "Iceberg lettuce raw",
+      "values": {
+        "ENERCC": 15,
+        "PROT625": 0.8,
+        "FAT": 0.2,
+        "CHO": 1.62,
+        "FIBT": 1.8,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 96.03,
+        "ASH": 0.45
+      }
+    },
     "G105100": {
       "de": "Kopfsalat roh",
       "en": "Butterhead lettuce raw",
@@ -664,6 +732,23 @@
         "OLSAC": null,
         "WATER": 95.435,
         "ASH": 0.88
+      }
+    },
+    "G108100": {
+      "de": "Schnittsalat/Pflücksalat, roh",
+      "en": "Looseleaf lettuce raw",
+      "values": {
+        "ENERCC": 15,
+        "PROT625": 1.2,
+        "FAT": 0.1,
+        "CHO": 1.26,
+        "FIBT": 1.83,
+        "ALC": 0,
+        "OA": 0.188,
+        "POLYL": null,
+        "OLSAC": null,
+        "WATER": 96.1,
+        "ASH": 0.4
       }
     },
     "G211100": {
@@ -1992,6 +2077,23 @@
         "ASH": 0.59
       }
     },
+    "M302600": {
+      "de": "Bergkäse mind. 45 % Fett i. Tr.",
+      "en": "Bergkäse (Alpine cheese) min. 45 % fat in dry matter",
+      "values": {
+        "ENERCC": 395,
+        "PROT625": 28.9,
+        "FAT": 30.805,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0.651,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 38,
+        "ASH": 3.44
+      }
+    },
     "M304600": {
       "de": "Emmentaler mind. 45 % Fett i. Tr.",
       "en": "Emmentaler cheese min. 45 % fat in dry matter",
@@ -2043,6 +2145,23 @@
         "ASH": 4.18
       }
     },
+    "M710100": {
+      "de": "Skyr, Frischkäse < 10 % Fett i. Tr.",
+      "en": "Skyr Icelandic style strained yogurt < 10 % fat in dry matter",
+      "values": {
+        "ENERCC": 64,
+        "PROT625": 10.35,
+        "FAT": 0.84,
+        "CHO": 3.19,
+        "FIBT": 0.18,
+        "ALC": 0,
+        "OA": 0.586,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 83.85,
+        "ASH": 0.86
+      }
+    },
     "M710800": {
       "de": "Frischkäsezubereitung Natur, mind. 60 % Fett i. Tr.",
       "en": "Cream cheese preparation min. 60 % fat in dry matter",
@@ -2058,6 +2177,23 @@
         "OLSAC": null,
         "WATER": 65.6,
         "ASH": 1.28
+      }
+    },
+    "M711300": {
+      "de": "Körniger Frischkäse mind. 20 % Fett i. Tr.",
+      "en": "Cottage cheese min. 20 % fat in dry matter",
+      "values": {
+        "ENERCC": 109,
+        "PROT625": 13.3,
+        "FAT": 4.3,
+        "CHO": 3.64,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0.919,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 78.5,
+        "ASH": 0.86
       }
     },
     "M713100": {
@@ -2689,6 +2825,40 @@
         "ASH": 1.1
       }
     },
+    "U284100": {
+      "de": "Rind Hüfte, roh",
+      "en": "Beef rump, raw",
+      "values": {
+        "ENERCC": 110,
+        "PROT625": 22.1,
+        "FAT": 2.35,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 73.2,
+        "ASH": 0.9
+      }
+    },
+    "U575100": {
+      "de": "Schwein Bratenfleisch (Nuss) roh",
+      "en": "Pork meat for roasting (thick flank) raw",
+      "values": {
+        "ENERCC": 109,
+        "PROT625": 21.77,
+        "FAT": 2.43,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 75.31,
+        "ASH": 1.28
+      }
+    },
     "U578100": {
       "de": "Schwein Lachsbraten, roh",
       "en": "Pork meat for roasting (loin) raw",
@@ -2704,6 +2874,23 @@
         "OLSAC": null,
         "WATER": 73.18,
         "ASH": 1.33
+      }
+    },
+    "U611100": {
+      "de": "Schwein Filet/Lende, roh",
+      "en": "Pork tenderloin, raw",
+      "values": {
+        "ENERCC": 118,
+        "PROT625": 22.79,
+        "FAT": 2.97,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 73.09,
+        "ASH": 1.45
       }
     },
     "U632100": {
@@ -2857,6 +3044,23 @@
         "OLSAC": null,
         "WATER": 73.7,
         "ASH": 1.21
+      }
+    },
+    "W140000": {
+      "de": "Salami",
+      "en": "Salami",
+      "values": {
+        "ENERCC": 374,
+        "PROT625": 23.54,
+        "FAT": 30.9,
+        "CHO": 0,
+        "FIBT": 0,
+        "ALC": 0,
+        "OA": 0.594,
+        "POLYL": 0,
+        "OLSAC": null,
+        "WATER": 40.1,
+        "ASH": 4.93
       }
     },
     "W211200": {

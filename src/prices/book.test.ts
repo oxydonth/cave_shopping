@@ -92,12 +92,41 @@ describe('where a price comes from', () => {
     const other = book({
       points: [point({ chain: 'sued', priceCents: 300 }), point({ chain: 'west', priceCents: 100 })],
     });
-    expect(quote(other).find((q) => q.packGrams === 1000)).toMatchObject({
-      basis: 'estimate',
-      priceCents: 200,
-    });
+    expect(quote(other)).toMatchObject([{ basis: 'estimate', chain: 'nord', priceCents: 300 }]);
     const promo = book({ points: [point({ promo: true, priceCents: 10 })] });
     expect(quote(promo).every((q) => q.basis === 'estimate' && q.priceCents !== 10)).toBe(true);
+  });
+
+  it('takes the middle price of the other shops, with its pack, where a shop was never seen', () => {
+    const egg = (chain: string, packGrams: number, priceCents: number) =>
+      point({ ingredientId: 'egg', chain, packGrams, priceCents });
+    const b = book({
+      points: [egg('sued', 610, 160), egg('west', 366, 130), egg('ost', 610, 200)],
+    });
+    expect(b.quotes('egg', 'nord', today, [])).toMatchObject([
+      { basis: 'estimate', chain: 'nord', packGrams: 610, priceCents: 200 },
+    ]);
+  });
+
+  it('puts the own price of a shop, however old, before what others ask', () => {
+    const b = book({
+      points: [point({ seenOn: addDays(today, -100), priceCents: 180 }), point({ chain: 'sued' })],
+    });
+    expect(quote(b)).toMatchObject([{ basis: 'estimate', priceCents: 180, asOf: addDays(today, -100) }]);
+  });
+
+  it('ignores a receipt dated after today', () => {
+    const b = book({ points: [point({ seenOn: addDays(today, 3) })] });
+    for (const on of [today, addDays(today, 5)])
+      expect(quote(b, 'onion', on)).toMatchObject([{ basis: 'estimate', priceCents: 200 }]);
+  });
+
+  it('hands out what no caller can change', () => {
+    const b = book({ points: [point()] });
+    const quotes = quote(b);
+    expect(() => quotes.pop()).toThrow();
+    expect(() => Object.assign(quotes[0]!, { priceCents: 1 })).toThrow();
+    expect(quote(b)[0]!.priceCents).toBe(149);
   });
 
   it('is estimated for each size, rounded up, and one kg for loose goods', () => {
@@ -124,6 +153,8 @@ describe('where a price comes from', () => {
     const b = book({ offers: [offer({ condition: 'card' })] });
     expect(quote(b).some((q) => q.basis === 'offer')).toBe(false);
     expect(quote(b, 'onion', today, ['nord:app']).some((q) => q.basis === 'offer')).toBe(false);
+    // the card of another shop is no card of this one
+    expect(quote(b, 'onion', today, ['sued:card']).some((q) => q.basis === 'offer')).toBe(false);
     expect(quote(b, 'onion', today, ['nord:card']).some((q) => q.basis === 'offer')).toBe(true);
   });
 

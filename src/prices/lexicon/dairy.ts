@@ -35,6 +35,9 @@ export const dairy = [
   e('feta', 'chilled', 'g', 'feta'),
   e('mozzarella', 'chilled', 'g', 'mozzarella', { prefixes: 'büffel', refuse: 'büffelmozzarella' }),
   e('cream-cheese', 'chilled', 'g', 'frischkäse', { prefixes: 'doppelrahm', refuse: 'körniger kräuter' }),
+  e('skyr', 'chilled', 'g ml', 'skyr', { prefixes: 'natur' }),
+  e('cottage-cheese', 'chilled', 'g', 'hüttenkäse', { phrases: 'körniger frischkäse|cottage cheese' }),
+  e('mountain-cheese', 'chilled', 'g', 'bergkäse', { prefixes: 'alpen allgäuer' }),
   e('spaetzle-fresh', 'chilled', 'g', 'spätzle', { prefixes: 'eier' }),
   e('potato-dumpling-dough', 'chilled', 'g', 'kloßteig', {
     prefixes: 'kartoffel',

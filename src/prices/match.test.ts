@@ -36,6 +36,26 @@ describe('what is certain', () => {
     ['Hähnchen Geschnetzeltes', 'chicken-breast'],
     ['Hähnchen', 'chicken-whole'],
     ['Putenbrust', 'turkey-breast'],
+    ['Goldzwiebeln', 'onion'],
+    ['Delikatess-Champignons', 'mushrooms'],
+    ['Goldmais', 'sweetcorn-can'],
+    ['Avocado', 'avocado'],
+    ['Eisbergsalat', 'iceberg-lettuce'],
+    ['Blattsalat', 'leaf-salad'],
+    ['Skyr natur', 'skyr'],
+    ['Körniger Frischkäse', 'cottage-cheese'],
+    ['Alpen-Bergkäse', 'mountain-cheese'],
+    ['Couscous', 'couscous'],
+    ['Delikatess Salami', 'salami'],
+    ['Schweinefilet', 'pork-tenderloin'],
+    ['Schweine-Filetmedaillons', 'pork-tenderloin'],
+    ['Puten-Medaillons', 'turkey-breast'],
+    ['Nussbraten vom Schwein', 'pork-leg-roast'],
+    ['Rinder-Hüftsteak', 'beef-rump'],
+    ['Schweine-Minutensteaks', 'pork-loin'],
+    ['Kasseler-Lachsbraten', 'kassler'],
+    ['Kasseler Lachsbraten', 'kassler'],
+    ['Fettarmer Joghurt', 'yoghurt-1-5'],
     ['Puten-Geschnetzeltes', 'turkey-breast'],
     ['Mini-Cherry-Rispentomaten', 'cherry-tomato'],
     ['Kasseler Nacken', 'kassler'],
@@ -83,9 +103,15 @@ describe('what is never certain', () => {
     'Gulaschsuppe',
     'Hähnchenflügel',
     'Hähnchen Nuggets paniert',
-    'Schweinefilet',
+    'Schweinelende',
+    'Hüftsteak',
+    'Schweinefilet mariniert',
+    'Rumpsteak',
     'Milchreis',
-    'Schweine-Minutensteaks',
+    'Kasseler Aufschnitt',
+    'Kasseler Nacken mit Knochen',
+    'Hähnchen-Schenkel',
+    'Schweine-Minutensteaks aus dem Schinken',
     'Kalbsgulasch',
     'Schweinegulasch',
     'Gulasch',
@@ -96,7 +122,6 @@ describe('what is never certain', () => {
     'Hähnchenbrustfilet mariniert',
     'Geräucherte Forelle',
     'Frischkäse mit Kräutern',
-    'Körniger Frischkäse',
     'Joghurt mit Honig',
     'Milch Schokolade',
     'Buttermilch',
@@ -116,6 +141,22 @@ describe('what is never certain', () => {
     'Champignons in der Dose',
     'Gemüsebrühe Würfel',
     'Obstkorb',
+    'Mozzarella & Lachs',
+    'Lachs, Spinat',
+    'Salami, Rind',
+    'Pizza: Salami',
+    'Rindergulasch Dose',
+    'Rindergulasch tafelfertig',
+    'Delikatess Hähnchenbrust',
+    'Hackfleisch gemischt Lamm',
+    'Hackfleisch gemischt (Lamm)',
+    'Rindergulasch, Filet',
+    'Rindergulasch Lachs',
+    'Zwiebeln Rotwein',
+    'Couscous (enthält Nüsse)',
+    'Basilikum getrocknet',
+    'Hähnchenfilet, Hähnchen',
+    'Linsen, Rote Linsen und Xylofon',
   ])('%s', (title) => {
     expect(match(title).status).not.toBe('certain');
   });
@@ -140,6 +181,39 @@ describe('what is never certain', () => {
     expect(offer(149).status).toBe('certain');
     expect(offer(900).reason).toBe('price');
     expect(offer(20).reason).toBe('price');
+  });
+});
+
+describe('what stands in the pack text', () => {
+  it.each([
+    ['Mozzarella', '(mit Lachs)'],
+    ['Couscous', '500 g (enthält Nüsse)'],
+    ['Hackfleisch gemischt', '(Lamm)'],
+  ])('%s %s', (title, packText) => {
+    expect(match(title, { packText }).status).not.toBe('certain');
+  });
+});
+
+describe('what is not asked about', () => {
+  it.each([
+    'Fruchtsecco Granatapfel',
+    'Dessert-Ei',
+    'Orangen Spritz',
+    'Zitronenlimonade',
+    'Dino Nuggets',
+    'mit Butter',
+  ])('%s', (title) => {
+    expect(match(title).status).toBe('none');
+  });
+  it('nor a word that only ends like a food, without a weight', () => {
+    const unsized = (title: string, packText: string) =>
+      match(title, { source: 'auto', pack: null, packText });
+    expect(unsized('Knallerbsen', 'je Packung').status).toBe('none');
+    expect(unsized('Bunte Knallerbsen', 'je Packung').status).toBe('none');
+    expect(unsized('Faire Milch', 'je 1 I').status).toBe('ask');
+    expect(
+      match('Partygarnelen', { source: 'auto', pack: { amount: 100, unit: 'g', loose: false } }).status,
+    ).toBe('ask');
   });
 });
 

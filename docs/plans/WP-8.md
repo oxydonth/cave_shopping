@@ -59,8 +59,14 @@ interface LexiconEntry { id: Id; heads: string[]; prefixes: string[]; phrases?: 
   needs?: string[]; complements?: string[]; loose?: true; alsoWith?: { hint: string; ids: Id[] }[];
   state: 'fresh' | 'chilled' | 'frozen' | 'preserved' | 'dry'; sold: ('g' | 'ml' | 'piece')[]; pieceGrams?: Record<string, number> }
 ```
+### What a reader delivers
+
+`brand` apart from `title`: a brand left in the title is a neighbour of the food, so the offer is only asked about. A reader whose shop writes the brand in capitals in one line with the product uses `splitBrand` (`src/prices/brand.ts`). `pack` is `null` where the shop states no size; such an offer can price nothing.
+
 ### Matching rules
 German compounds carry their meaning at the end: "Rispentomaten" are tomatoes, "Tomatenketchup" is ketchup. So only the **end** of a word can name the ingredient, which settles most exclusions without a list. First rule that decides wins.
+
+**The rule over all steps: certain only if nothing is left over.** Every word of the title and of the pack text must be one that named the food, or one known to change nothing: packaging, sizes, origin, quality class, praise, the food's own state. One unknown or other word means `ask`, also before a colon or in brackets, where only the kind of the food may stand ("Reis: Basmatireis"). What is not in a list is not understood; a missing word costs one question, a wrong certain may hide what somebody must not eat. `generated.test.ts` puts every name beside every kind of neighbour and allows no certain; after a change to these rules, run it once with `EVERY = true`.
 
 0. **Remembered answer** for `chain` + `titleKey`: use it, then go to rule 8.
 1. **Clean:** `normalizeDigits` from `src/i18n/digits.ts`, NFKC, lower case, entities decoded, dashes unified. Remove a leading known brand (all `brand` values in stored offers), sizes (`XXL`), fat content, origin (`Span./ital.`), quality class. `bio`, `demeter`, `naturland` set `organic` and are removed.
@@ -129,13 +135,17 @@ interface Question { offerId: Id; titleKey: string; suggested: Id[]; reason: Mat
 `quotes` returns, cheapest per kg first, ties by pack size then id:
 1. **`offer`:** certain matches with `validFrom <= on <= validTo` and a known pack. Condition `card` or `app` needs `"<chain>:card"` or `"<chain>:app"` in `cards`. Multi-buy is one quote with `packCount`, priced for all packs.
 2. **`known`:** points of this chain without `promo`, within the age limit. For each combination of pack size, `loose` and `organic`, **the newest** counts, not the cheapest, so price rises show at once. `receipt` and `shelf` points beat `leafletUsual`, because they are what this household really buys; on the same day the cheaper one wins. One pack = `priceCents / packCount`, rounded up. Offers do not remove them, because WP9 may need only one pack.
-3. **`estimate`,** only if there is no `known` one, first hit wins: this chain's newest outdated point that is not `promo`; the median of other chains' known prices; the starter value; for own ingredients the median starter value of their aisle. The last three use the ingredient's `packs`, or 1 kg with `loose: true` if its entry is marked `loose`. Rounded up to whole cents.
+3. **`estimate`,** only if there is no `known` one, first hit wins: (a) this chain's own newest outdated point, with its `asOf`, so its age can be shown; (b) the median of the usual prices `known` at the other chains (one per chain, offers and `promo` left out, not organic where there is another), with the pack that belongs to it, of two middle ones the dearer; (c) the starter value, for own ingredients the median starter value of their aisle, with the ingredient's `packs`, or 1 kg with `loose: true` if its entry is marked `loose`. Rounded up to whole cents.
+
+**A guess must not win** (WP9 relies on this). An estimate is not a price. The comparison adds a margin for the estimated share of a trip.
 
 **Loose goods.** In all three tiers `loose: true` means price per kg (`packGrams` 1000) and any amount. A receipt line of 734 g is stored with its weight and becomes a point per kg, never a "734 g pack". Loose and packed prices are only compared per kg.
 
 **Not sold.** `not_sold` (`chain, ingredient_id, set_on`, derived id) is set by WP10's "never sold here", with undo, and handed to WP9 as `notSold`. A later receipt line for that ingredient in that shop lifts it.
 
 `quotes` is never empty for an ingredient with a pack, because a missing price would look free to the optimiser. An aisle median is very rough, so own ingredients without a real price come first in `gaps()` and the shelf round.
+
+**Dates and sharing.** A receipt or shelf point dated after today is ignored. What `quotes` returns is frozen.
 
 **Ageing.** `known` lasts 42 days for `produce`, 90 for meat, fish and dairy, 180 for the rest. Then the same value counts as `estimate`; after 365 days it is ignored. No inflation factor: it would pretend to know more than we do. The limits are first guesses, checked in WP10's trial.
 

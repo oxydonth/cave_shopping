@@ -21,5 +21,6 @@ export const grains = [
   e('kidney-beans-dry', 'dry', 'g', 'kidneybohnen'),
   e('white-beans-dry', 'dry', 'g', 'bohnen', { needs: 'weiße', phrases: 'weiße bohnen' }),
   e('mung-beans-dry', 'dry', 'g', 'mungbohnen'),
+  e('couscous', 'dry', 'g', 'couscous kuskus'),
   e('pinto-beans-dry', 'dry', 'g', 'wachtelbohnen pintobohnen'),
 ];

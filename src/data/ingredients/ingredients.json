@@ -677,6 +677,47 @@
       "labels": []
     },
     {
+      "id": "avocado",
+      "name": { "de": "Avocado", "en": "Avocado" },
+      "source": { "kind": "bls", "ref": "F502100" },
+      "per100g": { "kcal": 131.66, "protein": 1.37, "fat": 12.5, "carbs": 1.37, "fibre": 4.1, "alcohol": 0 },
+      "edibleShare": 0.72,
+      "gramsPerPiece": 190,
+      "packs": [{ "grams": 190, "label": "lose" }],
+      "keepsDays": { "closed": 5, "opened": 1 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "iceberg-lettuce",
+      "name": { "de": "Eisbergsalat", "en": "Iceberg lettuce" },
+      "source": { "kind": "bls", "ref": "G103100" },
+      "per100g": { "kcal": 15.08, "protein": 0.8, "fat": 0.2, "carbs": 1.62, "fibre": 1.8, "alcohol": 0 },
+      "edibleShare": 0.82,
+      "gramsPerPiece": 450,
+      "packs": [{ "grams": 450, "label": "lose" }],
+      "keepsDays": { "closed": 10, "opened": 4 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": []
+    },
+    {
+      "id": "leaf-salad",
+      "name": { "de": "Pflücksalat, gemischter Blattsalat", "en": "Mixed leaf salad" },
+      "source": { "kind": "bls", "ref": "G108100" },
+      "per100g": { "kcal": 14.964, "protein": 1.2, "fat": 0.1, "carbs": 1.26, "fibre": 1.83, "alcohol": 0 },
+      "edibleShare": 0.9,
+      "packs": [
+        { "grams": 125, "label": "Schale" },
+        { "grams": 250, "label": "Beutel" }
+      ],
+      "keepsDays": { "closed": 3, "opened": 2 },
+      "aisle": "produce",
+      "stockUp": false,
+      "labels": []
+    },
+    {
       "id": "mixed-rye-bread",
       "name": { "de": "Roggenmischbrot", "en": "Mixed rye bread" },
       "source": { "kind": "bls", "ref": "B271000" },
@@ -1118,6 +1159,65 @@
       "stockUp": false,
       "labels": ["meat"],
       "rawAnimal": true
+    },
+    {
+      "id": "salami",
+      "name": { "de": "Salami", "en": "Salami" },
+      "source": { "kind": "bls", "ref": "W140000" },
+      "per100g": { "kcal": 374.042, "protein": 23.54, "fat": 30.9, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 100, "label": "Packung" },
+        { "grams": 200, "label": "Packung" }
+      ],
+      "keepsDays": { "closed": 30, "opened": 7 },
+      "aisle": "meat",
+      "stockUp": false,
+      "labels": ["pork", "meat", "gluten", "lactose"],
+      "lactose": "hidden"
+    },
+    {
+      "id": "pork-tenderloin",
+      "name": { "de": "Schweinefilet", "en": "Pork tenderloin" },
+      "source": { "kind": "bls", "ref": "U611100" },
+      "per100g": { "kcal": 117.89, "protein": 22.79, "fat": 2.97, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 500, "label": "Packung" }],
+      "keepsDays": { "closed": 3, "opened": 2, "frozen": 180 },
+      "aisle": "meat",
+      "stockUp": false,
+      "labels": ["pork", "meat"],
+      "rawAnimal": true
+    },
+    {
+      "id": "pork-leg-roast",
+      "name": { "de": "Schweinebraten aus der Nuss, ohne Knochen", "en": "Pork leg roast, boneless" },
+      "source": { "kind": "bls", "ref": "U575100" },
+      "per100g": { "kcal": 108.95, "protein": 21.77, "fat": 2.43, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 1000, "label": "Stück" }],
+      "keepsDays": { "closed": 3, "opened": 2, "frozen": 180 },
+      "aisle": "meat",
+      "stockUp": false,
+      "labels": ["pork", "meat"],
+      "rawAnimal": true
+    },
+    {
+      "id": "beef-rump",
+      "name": { "de": "Rinderhüftsteak", "en": "Beef rump steak" },
+      "source": { "kind": "bls", "ref": "U284100" },
+      "per100g": { "kcal": 109.55, "protein": 22.1, "fat": 2.35, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 400, "label": "Packung" },
+        { "grams": 200, "label": "Packung" }
+      ],
+      "keepsDays": { "closed": 3, "opened": 2, "frozen": 180 },
+      "aisle": "meat",
+      "stockUp": false,
+      "labels": ["meat"],
+      "rawAnimal": true,
+      "family": "beef"
     },
     {
       "id": "salmon-fillet",
@@ -1679,6 +1779,53 @@
       "lactose": "hidden"
     },
     {
+      "id": "skyr",
+      "name": { "de": "Skyr, natur", "en": "Skyr, plain" },
+      "source": { "kind": "bls", "ref": "M710100" },
+      "per100g": {
+        "kcal": 63.838,
+        "protein": 10.35,
+        "fat": 0.84,
+        "carbs": 3.19,
+        "fibre": 0.18,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "packs": [{ "grams": 450, "label": "Becher" }],
+      "keepsDays": { "closed": 21, "opened": 5 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["lactose"]
+    },
+    {
+      "id": "cottage-cheese",
+      "name": { "de": "Körniger Frischkäse", "en": "Cottage cheese" },
+      "source": { "kind": "bls", "ref": "M711300" },
+      "per100g": { "kcal": 109.217, "protein": 13.3, "fat": 4.3, "carbs": 3.64, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [{ "grams": 200, "label": "Becher" }],
+      "keepsDays": { "closed": 14, "opened": 3 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["lactose"]
+    },
+    {
+      "id": "mountain-cheese",
+      "name": { "de": "Bergkäse, 45 % Fett i. Tr.", "en": "Mountain cheese, 45 % fat in dry matter" },
+      "source": { "kind": "bls", "ref": "M302600" },
+      "per100g": { "kcal": 394.798, "protein": 28.9, "fat": 30.805, "carbs": 0, "fibre": 0, "alcohol": 0 },
+      "edibleShare": 1,
+      "packs": [
+        { "grams": 200, "label": "Stück" },
+        { "grams": 150, "label": "Scheiben" }
+      ],
+      "keepsDays": { "closed": 30, "opened": 14 },
+      "aisle": "dairy",
+      "stockUp": false,
+      "labels": ["lactose", "egg"],
+      "lactose": "ripened"
+    },
+    {
       "id": "basmati-rice",
       "name": { "de": "Basmatireis", "en": "Basmati rice" },
       "source": { "kind": "bls", "ref": "C352000" },
@@ -1971,6 +2118,26 @@
       "aisle": "grains",
       "stockUp": false,
       "labels": []
+    },
+    {
+      "id": "couscous",
+      "name": { "de": "Couscous", "en": "Couscous" },
+      "source": { "kind": "bls", "ref": "C119200" },
+      "per100g": {
+        "kcal": 350.088,
+        "protein": 11.692,
+        "fat": 1.7,
+        "carbs": 68.92,
+        "fibre": 6.17,
+        "alcohol": 0
+      },
+      "edibleShare": 1,
+      "cookedFactor": 2.5,
+      "packs": [{ "grams": 500, "label": "Packung" }],
+      "keepsDays": { "closed": 730, "opened": 365 },
+      "aisle": "grains",
+      "stockUp": false,
+      "labels": ["gluten"]
     },
     {
       "id": "chickpeas-can",

@@ -2,7 +2,7 @@ import { entry as e } from './entry.ts';
 
 export const produce = [
   e('onion', 'fresh', 'g piece', 'zwiebel zwiebeln', {
-    prefixes: 'speise küchen gemüse haushalts',
+    prefixes: 'speise küchen gemüse haushalts suppen',
     refuse: 'röstzwiebeln',
     loose: true,
   }),
@@ -11,7 +11,7 @@ export const produce = [
   e('leek', 'fresh', 'g piece', 'lauch porree', { loose: true }),
   e('garlic', 'fresh', 'g piece', 'knoblauch', { refuse: 'granulat' }),
   e('potato-waxy', 'fresh', 'g', 'kartoffel kartoffeln', {
-    prefixes: 'speise speisefrüh früh salat deutsche',
+    prefixes: 'speise speisefrüh früh salat deutsche suppen',
     needs: 'festkochend salatkartoffel',
     loose: true,
   }),
@@ -34,6 +34,9 @@ export const produce = [
   e('broccoli', 'fresh', 'g piece', 'brokkoli broccoli'),
   e('brussels-sprouts', 'fresh', 'g', 'rosenkohl'),
   e('spinach', 'fresh', 'g', 'spinat', { prefixes: 'blatt baby wurzel' }),
+  e('avocado', 'fresh', 'g piece', 'avocado avocados', { prefixes: 'hass' }),
+  e('iceberg-lettuce', 'fresh', 'g piece', 'eisbergsalat'),
+  e('leaf-salad', 'fresh', 'g', 'pflücksalat blattsalat schnittsalat', { prefixes: 'baby misch' }),
   e('lettuce', 'fresh', 'g piece', 'kopfsalat'),
   e('cucumber', 'fresh', 'g piece', 'gurke gurken salatgurke salatgurken', {
     prefixes: 'schlangen',
