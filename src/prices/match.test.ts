@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ingredients } from '../data/ingredients/index.ts';
 import type { Ingredient, ProductText } from '../domain/types.ts';
 import { lexicon } from './lexicon/index.ts';
-import { decisionKey, matchOffer, titleKey } from './match.ts';
+import { classify, decisionKey, matchOffer, titleKey } from './match.ts';
 import { context } from './testing.ts';
 
 const ctx = context();
@@ -181,6 +181,56 @@ describe('what is never certain', () => {
     expect(offer(149).status).toBe('certain');
     expect(offer(900).reason).toBe('price');
     expect(offer(20).reason).toBe('price');
+  });
+});
+
+// one example for each thing `judge` refuses: only it stands against the certain
+describe('what alone makes a match uncertain', () => {
+  it.each<[string, string, Partial<ProductText>]>([
+    ['another food', 'Rindergulasch', { packText: 'Lauch' }],
+    ['an unknown word', 'Rindergulasch', { packText: 'Xylofon' }],
+    ['an allergen', 'Mozzarella', { packText: 'Nüsse' }],
+    ['a dish', 'Rindergulasch', { packText: 'Suppe' }],
+    ['a state', 'Rindergulasch', { packText: 'mariniert' }],
+    ['a state the reader saw', 'Rindergulasch', { hints: ['marinated'] }],
+    ['a second animal', 'Salami', { packText: 'Pute' }],
+    ['an animal the reader saw', 'Salami', { hints: ['turkey'] }],
+    ['an animal as brand', 'Rindergulasch', { brand: 'KANINCHEN' }],
+    ['an animal inside a brand', 'Rindergulasch', { brand: 'Pferdehof' }],
+    ['an exotic animal', 'Mozzarella', { packText: 'Ziege' }],
+    ['an allergen as brand', 'Mozzarella', { brand: 'NUSS' }],
+    ['a food as brand', 'Rindergulasch', { brand: 'Zwiebelhof' }],
+    ['a dish as brand', 'Rindergulasch', { brand: 'PIZZA' }],
+    ['half of something else', 'Mischhackfleisch Lamm', {}],
+    ['halves', 'Hackfleisch halb Lamm', {}],
+    ['lactose-free beside the ordinary', 'Butter laktosefrei und Butter', {}],
+    ['one version or another', 'Vollmilch oder laktosefrei', {}],
+    ['two fat contents', 'Gouda 30% 45%', {}],
+    ['a version in the pack text alone', 'Butter', { packText: 'laktosefrei' }],
+  ])('%s', (_, title, more) => {
+    expect(match(title, more).status).not.toBe('certain');
+  });
+
+  it.each(['Rindergulasch', 'Mozzarella', 'Salami', 'Butter'])('%s alone is certain', (title) => {
+    expect(match(title).status).toBe('certain');
+  });
+
+  it('gives every word of the four inputs a class', () => {
+    const found = { status: 'certain', ids: ['beef-stewing'], reason: 'rule', suggest: [] } as const;
+    const words = classify(
+      { brand: 'Musterhof', title: 'Rinder-Gulasch mariniert', packText: 'je 500-g-Packung (Lamm)' },
+      { ...found, ids: [...found.ids], suggest: [], used: ['rindergulasch'] },
+      ctx,
+    );
+    expect(words.map((w) => `${w.from} ${w.text} ${w.kind}`)).toEqual([
+      'brand musterhof brand',
+      'title rindergulasch food',
+      'title mariniert dish',
+      'packText je harmless',
+      'packText g number',
+      'packText packung harmless',
+      'packText lamm animal',
+    ]);
   });
 });
 

@@ -249,3 +249,20 @@ export const MEAT_NEUTRAL = set(`
   gemischt gemischtes gemischte halb filet filets natur mager magere fleisch
   jungbullen brust ober unterfilet küchenfertig und oder dem lachs
 `);
+
+// The three lists below only ever make a match ask. They are matched anywhere in
+// a word, for a brand also inside a compound.
+
+/** Animals beside `SPECIES`, in a title or pack text. */
+export const EXOTIC =
+  /^(kaninchen|hase$|hasen|pferd|fohlen|ziegen?($|fleisch|käse|milch)|schafs?($|fleisch|käse|milch)|büffel|strauß|känguru|wachtel|fasan|tauben?$|rentier|elch|bison|esel)/;
+
+/** Any animal inside a brand. */
+export const BRAND_ANIMALS =
+  /rind|kalb|schwein|lamm|hähnchen|hühn|huhn|pute|truthahn|kaninchen|pferd|fohlen|ziege|schaf|büffel|hirsch|wild|strauß|känguru|wachtel|fasan|rentier|bison|lachs|forelle|thunfisch|hering|^(reh|kuh|esel|elch|hase|hasen|ente|enten|gans|gänse)|(ente|gans)$/;
+
+export const ALLERGENS =
+  /nuss|nüsse|mandel|pistazie|cashew|sellerie|senf|soja|sesam|gluten|weizen|roggen|gerste|dinkel|hafer|milch|laktose|fisch|garnele|krebs|krabbe|muschel|weichtier|schalentier|lupine|sulfit|^ei$|^eier/;
+
+export const DISHES =
+  /pizza|salat|suppe|sauce|soße|sosse|kuchen|torte|eintopf|auflauf|pfanne|gratin|lasagne|knödel|spieß|aufstrich|^dip|dip$|pesto|dressing|creme|^mus$|mus$|^mus(?=hof)|saft|nektar|limonade|getränk|chips|riegel|pudding|dessert|likör|bonbon|^eis(?!e)|bratling|futter|püree|brötchen|burger|sandwich|marmelade|fertiggericht|snack|menü/;

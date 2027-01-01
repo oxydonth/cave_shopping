@@ -3,6 +3,7 @@
 // adds something that is not packaging has made another thing, and must be asked.
 // The neighbours are listed here and nowhere in the matcher's own lists.
 import { describe, expect, it } from 'vitest';
+import type { Hint } from '../../server/offers/hints.ts';
 import { lexicon } from './lexicon/index.ts';
 import { matchOffer } from './match.ts';
 import { context } from './testing.ts';
@@ -111,6 +112,12 @@ const shelves = Object.entries(KIND);
 const SAME: Record<string, readonly string[]> = {
   'pork-loin': ['Schwein'],
   kassler: ['Lachs', 'Schwein'],
+  bacon: ['Schwein'],
+  'ham-cooked': ['Schwein'],
+  salami: ['Schwein'],
+  bratwurst: ['Schwein'],
+  'wiener-sausage': ['Schwein'],
+  'pork-leg-roast': ['Schwein'],
   tahini: ['Sesam'],
   // "Hähnchen ... Filet" is the breast, which is certain rightly
   'chicken-whole': ['Filet'],
@@ -230,14 +237,45 @@ describe('a title with anything beside the food is never certain', () => {
     expect(bad).toEqual([]);
   });
 
-  it('with another meat or a food as the brand', () => {
+  const EXOTIC = `Kaninchen Pferd Ziege Hirsch Reh Büffel Strauß Känguru Wachtel Fasan`.split(' ');
+
+  it('in the brand', () => {
+    const brands = [...ALLERGENS, ...DISHES, ...MEATS, ...EXOTIC].filter(
+      (w) => w !== 'Fleisch' && w !== 'Filet',
+    );
+    const titles = forms.flatMap((a, i) => {
+      const others = [1, 31].map((step) => forms[(i + step) % forms.length]!.name);
+      return places(brands, i)
+        .concat(others)
+        .filter((word) => !a.name.includes(word))
+        .flatMap((word) => [word.toUpperCase(), ...(word === 'Ei' ? [] : [`${word}hof`])])
+        .map((brand) => ({ brand, title: a.name }));
+    });
+    const sure = titles.filter((t) => matchOffer({ ...t, source: 'auto' }, ctx).status === 'certain');
+    console.log('TITLES', titles.length);
+    expect(sure).toEqual([]);
+  });
+
+  it('in the hints of the reader', () => {
+    const animals: Hint[] = ['beef', 'veal', 'pork', 'lamb', 'chicken', 'turkey', 'duck', 'goose', 'game'];
+    const states: Hint[] = ['marinated', 'seasoned', 'breaded', 'vegan', 'refined', 'belly', 'assorted'];
+    // what these foods are of anyway
+    const of: Record<string, RegExp> = {
+      beef: /beef|mixed-mince/,
+      pork: /pork|mixed-mince|bacon|ham-cooked|salami|wiener|bratwurst|kassler/,
+      lamb: /lamb/,
+      chicken: /chicken|egg/,
+      turkey: /turkey/,
+      seasoned: /bratwurst|chicken-breast-sliced|gherkins|red-cabbage|sauerkraut/,
+      marinated: /gherkins/,
+    };
     const titles = forms.flatMap((a) =>
-      [...MEATS.filter((m) => m !== 'Wild' && m !== 'Fleisch'), 'Pizza', 'Salat'].map((brand) => ({
-        brand: brand.toUpperCase(),
-        title: a.name,
-      })),
+      [...animals, ...states]
+        .filter((hint) => !of[hint]?.test(a.entry.id))
+        .map((hint) => ({ title: a.name, hints: [hint] })),
     );
     const sure = titles.filter((t) => matchOffer({ ...t, source: 'auto' }, ctx).status === 'certain');
+    console.log('TITLES', titles.length);
     expect(sure).toEqual([]);
   });
 
