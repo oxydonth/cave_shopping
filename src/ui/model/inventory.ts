@@ -500,7 +500,8 @@ export function frozenThisWeek(
   ingredients: Ingredients,
   from: DateStr,
 ): number {
-  const out = new Set(moves.filter((m) => m.ref.startsWith('thawed|')).map((m) => m.lotId));
+  const thawed = moves.filter((m) => !m.deleted && m.ref.startsWith('thawed|'));
+  const out = new Set(thawed.map((m) => m.lotId));
   const fresh = new Set(
     lots
       .filter((l) => l.place === 'freezer' && !out.has(l.id) && (l.movedOn ?? l.gotOn) >= from)

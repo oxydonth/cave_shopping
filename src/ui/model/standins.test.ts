@@ -29,6 +29,16 @@ describe('the shared stand-ins', () => {
     expect(frozenThisWeek([lot], [move], [], s.ingredients, FAKE_TODAY)).toBe(300);
   });
 
+  it('counts the room of a pack again whose taking out was undone', () => {
+    const fixed = { gotOn: FAKE_TODAY, place: 'freezer' as const, movedOn: null };
+    const lot = { id: 'l', ingredientId: 'bread', ...fixed } as Lot;
+    const move = { lotId: 'l', kind: 'add', ref: 'r', op: 'o', grams: 100, stamp: '1' } as Move;
+    const out = { ...move, kind: 'use', ref: `thawed|${FAKE_TODAY}|l`, grams: 0, stamp: '2' } as Move;
+    const room = (taken: Move) => frozenThisWeek([lot], [move, taken], [], s.ingredients, FAKE_TODAY);
+    expect(room(out)).toBe(0);
+    expect(room({ ...out, deleted: true })).toBe(300);
+  });
+
   it('finds a food by its German name', () => {
     expect(searchItems('möhre', s.ingredients, {}, [])).toEqual([{ ingredientId: 'carrot' }]);
   });
