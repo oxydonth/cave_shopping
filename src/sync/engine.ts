@@ -27,7 +27,11 @@ const RETRY_MOST = 60 * 1000;
 export const SEND_LIMIT = 90 * 1000;
 
 /** One request to the service; it rejects when the server is not reached. */
-export type Send = (path: string, body?: object) => Promise<{ status: number; body: unknown }>;
+export type Send = (
+  path: string,
+  body?: object,
+  stop?: AbortSignal,
+) => Promise<{ status: number; body: unknown }>;
 
 export interface EngineOptions {
   store: Store;
@@ -425,16 +429,20 @@ export async function createEngine(options: EngineOptions) {
   /** Each gives up waiting for one request under way: at a sign-out. */
   const waits = new Set<(why: Stop) => void>();
 
-  /** What `fn` gives, unless a sign-out or `sendLimit` comes first. */
-  async function waited<T>(fn: () => Promise<T>): Promise<T> {
+  /** What `fn` gives, unless a sign-out or `sendLimit` comes first. `longer` starts the limit anew. */
+  async function waited<T>(fn: (longer: () => void) => Promise<T>): Promise<T> {
     let late: ReturnType<typeof setTimeout> | undefined;
     let giveUp!: (why: Stop) => void;
+    const limit = () => {
+      clearTimeout(late);
+      late = setTimeout(() => giveUp(new Stop('unreachable')), sendLimit);
+    };
     try {
       return await Promise.race([
-        fn(),
+        fn(limit),
         new Promise<never>((_, fail) => {
           waits.add((giveUp = fail));
-          late = setTimeout(() => fail(new Stop('unreachable')), sendLimit);
+          limit();
         }),
       ]);
     } catch (error) {
@@ -442,6 +450,58 @@ export async function createEngine(options: EngineOptions) {
     } finally {
       clearTimeout(late);
       waits.delete(giveUp);
+    }
+  }
+
+  async function timed(path: string, body?: object, stop?: AbortSignal): Promise<Answered> {
+    const sent = now();
+    const began = performance.now();
+    const reply = await send(path, body, stop);
+    const received = now();
+    // The longer of the two: the clock may be set during the request, and
+    // `performance.now` may sleep with the phone.
+    return { ...reply, received, took: Math.max(received - sent, Math.ceil(performance.now() - began)) };
+  }
+
+  /** Each asks once more for one read that has had no answer yet. */
+  const asks = new Set<() => void>();
+  const askOnceMore = () => {
+    for (const ask of asks) ask();
+  };
+
+  /**
+   * A read that can be asked a second time beside the first. The first is not given up, so a
+   * slow server is not made to start over; of the later ones only the newest stays. Whichever
+   * is answered first counts: all ask for the same, from the same place.
+   */
+  async function read(path: string, body?: object): Promise<Answered> {
+    const first = new AbortController();
+    let second: AbortController | undefined;
+    let more!: () => void;
+    try {
+      return await waited(
+        (longer) =>
+          new Promise<Answered>((resolve, reject) => {
+            let open = 0;
+            const ask = (stop: AbortController) => {
+              open++;
+              timed(path, body, stop.signal).then(resolve, (error: unknown) => {
+                if (--open === 0) reject(error);
+              });
+            };
+            more = () => {
+              second?.abort();
+              longer();
+              ask((second = new AbortController()));
+            };
+            asks.add(more);
+            ask(first);
+          }),
+      );
+    } finally {
+      asks.delete(more);
+      first.abort();
+      second?.abort();
     }
   }
 
@@ -454,13 +514,10 @@ export async function createEngine(options: EngineOptions) {
       // Asked once more only for the same account and person as at first.
       if (leaving || !ours() || (asked !== undefined && asked !== who())) throw new Stop(null);
       asked = who();
-      const sent = now();
-      const began = performance.now();
-      const reply = await waited(() => send(path, body?.()));
-      const received = now();
-      // The longer of the two: the clock may be set during the request, and
-      // `performance.now` may sleep with the phone.
-      return { ...reply, received, took: Math.max(received - sent, Math.ceil(performance.now() - began)) };
+      const made = body?.();
+      // Only what changes nothing on the server may be asked twice.
+      if (path === '/api/pull' || path === '/api/me') return read(path, made);
+      return waited(() => timed(path, made));
     }
     let reply = await once();
     if (reply.status === 401) {
@@ -735,10 +792,10 @@ export async function createEngine(options: EngineOptions) {
     return running;
   }
 
-  /** "Try again": no longer waits for the request under way, and asks anew. */
+  /** "Try again": asks once more for what has had no answer, or starts a round. */
   function askAnew(): void {
-    for (const fail of waits) fail(new Stop(null));
-    void sync().catch(() => {});
+    if (asks.size === 0) void sync().catch(() => {});
+    else askOnceMore();
   }
 
   // When to sync ------------------------------------------------------------------
@@ -778,10 +835,15 @@ export async function createEngine(options: EngineOptions) {
       else live?.check();
       later(0);
     };
-    page.addEventListener('online', soon);
+    // The connection is back: what was asked before it went may never be answered.
+    const back = () => {
+      askOnceMore();
+      soon();
+    };
+    page.addEventListener('online', back);
     page.addEventListener('visibilitychange', soon);
     stop = () => {
-      page.removeEventListener('online', soon);
+      page.removeEventListener('online', back);
       page.removeEventListener('visibilitychange', soon);
       if (timer !== null) clearTimeout(timer);
       timer = null;

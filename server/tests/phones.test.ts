@@ -1164,7 +1164,7 @@ describe('signing out', () => {
     answer();
   }, 10_000);
 
-  it('asks anew on "Try again", without waiting for the request that gets no answer', async () => {
+  it('asks once more on "Try again", and goes on with that answer while the first is still out', async () => {
     const s = await serve();
     const a = await device(s);
     const answer = hang(a);

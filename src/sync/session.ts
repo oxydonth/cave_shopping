@@ -65,10 +65,20 @@ async function within(done: Promise<unknown>, ms: number): Promise<void> {
   clearTimeout(late);
 }
 
+/** Aborted when one of the two is; `AbortSignal.any` is too new for some phones. */
+function either(a: AbortSignal, b: AbortSignal): AbortSignal {
+  const both = new AbortController();
+  for (const signal of [a, b]) {
+    if (signal.aborted) both.abort(signal.reason);
+    else signal.addEventListener('abort', () => both.abort(signal.reason), { once: true });
+  }
+  return both.signal;
+}
+
 export async function openSync(cfg: SyncConfig, env: SyncEnv = {}): Promise<OpenSync> {
   const request = env.fetch ?? ((input, init) => fetch(input, init));
 
-  async function send(path: string, body?: object, limit = SEND_LIMIT) {
+  async function send(path: string, body?: object, stop?: AbortSignal, limit = SEND_LIMIT) {
     const posted = body && {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -79,7 +89,7 @@ export async function openSync(cfg: SyncConfig, env: SyncEnv = {}): Promise<Open
       cache: 'no-store',
       // A sign-out is sent even where the app is closed right after.
       keepalive: path === '/api/signout',
-      signal: AbortSignal.timeout(limit),
+      signal: stop ? either(stop, AbortSignal.timeout(limit)) : AbortSignal.timeout(limit),
     });
     // A page of somebody else's, as in a hotel's network, is no answer.
     const answer: unknown = await response.json().catch((error: unknown) => {
@@ -111,7 +121,7 @@ export async function openSync(cfg: SyncConfig, env: SyncEnv = {}): Promise<Open
     inTurn(async () => {
       await engine.look();
       if (!engine.unended()) return;
-      const reply = await send('/api/signout', {}, SIGN_OUT_LIMIT);
+      const reply = await send('/api/signout', {}, undefined, SIGN_OUT_LIMIT);
       if (reply.status === 200) await engine.ended();
     }).catch(() => {});
 

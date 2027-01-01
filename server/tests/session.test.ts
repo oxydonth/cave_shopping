@@ -335,6 +335,34 @@ describe('a phone without its server', () => {
     expect(pots(a)).toEqual([...had, 'behind a portal']);
   });
 
+  it('asks once more on "Try again" and when the connection returns, never piling requests up', async () => {
+    const s = await serve();
+    const { sync, net, page } = await signedIn(s);
+    // A slow server: nothing is answered until the test lets it.
+    const held: { stop: AbortSignal; answer: () => void }[] = [];
+    net.made = new Map();
+    net.hold = (url) =>
+      url === '/api/pull'
+        ? new Promise<void>((answer) => held.push({ stop: net.made!.get(url)!.signal!, answer }))
+        : null;
+    const open = () => held.filter((one) => !one.stop.aborted);
+    const round = sync.sync();
+    await vi.waitFor(() => expect(held).toHaveLength(1));
+    for (let tap = 0; tap < 10; tap++) sync.retry();
+    expect(held).toHaveLength(11);
+    // The first, which a slow server will still answer, and the newest.
+    expect(open()).toEqual([held[0], held[10]]);
+    page.dispatchEvent(new Event('online'));
+    expect(held).toHaveLength(12);
+    expect(open()).toEqual([held[0], held[11]]);
+    // The answer to the first counts, and nothing stays open.
+    net.hold = null;
+    held[0]!.answer();
+    await round;
+    expect(sync.state().server).toBe('ok');
+    expect(open()).toEqual([]);
+  });
+
   it('starts signed out, and can sign in once there is one', async () => {
     const s = await serve();
     const a = await app(s);
