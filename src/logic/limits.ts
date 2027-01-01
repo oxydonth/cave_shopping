@@ -59,6 +59,22 @@ export const BUFFER_MAX = 0.5;
 /** Days thawed food keeps, unless its `keepsDays.closed` is shorter. */
 export const THAWED_DAYS = 2;
 
+/**
+ * Days from buying to the date printed on a fresh pack that is typed in: beyond `ask` the app asks
+ * once whether the pack really says so, beyond `refuse` it does not take it. Our own estimates,
+ * from no source, on the careful side: such food is sold chilled, in protective gas or vacuum.
+ * The kind is told by how long the food keeps once bought (`keepsDays.closed`): the first row
+ * that reaches it counts.
+ */
+export const PACK_DATE_DAYS = [
+  { closed: 1, ask: 10, refuse: 45 }, // mince and fresh fish
+  { closed: 2, ask: 12, refuse: 45 }, // poultry
+  { closed: 3, ask: 21, refuse: 90 }, // red meat in one piece: a vacuum pack keeps for weeks
+  { closed: Infinity, ask: 28, refuse: 120 }, // cured, not smoked
+] as const;
+/** The same for the frozen aisle, whose date counts for the freezer. */
+export const FROZEN_PACK_DATE_DAYS = { ask: 730, refuse: 1095 } as const;
+
 /** Room in the freezer in grams of compact food. Estimates, not measured. */
 export const FREEZER_FACTOR = { breadAndHerbs: 3, frozenVegetables: 1.5, other: 1 } as const;
 
