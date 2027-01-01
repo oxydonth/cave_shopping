@@ -36,6 +36,13 @@ describe('what is certain', () => {
     ['Hähnchen Geschnetzeltes', 'chicken-breast'],
     ['Hähnchen', 'chicken-whole'],
     ['Putenbrust', 'turkey-breast'],
+    ['Goldzwiebeln', 'onion'],
+    ['Delikatess-Champignons', 'mushrooms'],
+    ['Goldmais', 'sweetcorn-can'],
+    ['Schweine-Minutensteaks', 'pork-loin'],
+    ['Kasseler-Lachsbraten', 'kassler'],
+    ['Kasseler Lachsbraten', 'kassler'],
+    ['Fettarmer Joghurt', 'yoghurt-1-5'],
     ['Puten-Geschnetzeltes', 'turkey-breast'],
     ['Mini-Cherry-Rispentomaten', 'cherry-tomato'],
     ['Kasseler Nacken', 'kassler'],
@@ -85,7 +92,10 @@ describe('what is never certain', () => {
     'Hähnchen Nuggets paniert',
     'Schweinefilet',
     'Milchreis',
-    'Schweine-Minutensteaks',
+    'Kasseler Aufschnitt',
+    'Kasseler Nacken mit Knochen',
+    'Hähnchen-Schenkel',
+    'Schweine-Minutensteaks aus dem Schinken',
     'Kalbsgulasch',
     'Schweinegulasch',
     'Gulasch',
@@ -140,6 +150,25 @@ describe('what is never certain', () => {
     expect(offer(149).status).toBe('certain');
     expect(offer(900).reason).toBe('price');
     expect(offer(20).reason).toBe('price');
+  });
+});
+
+describe('what is not asked about', () => {
+  it.each([
+    'Fruchtsecco Granatapfel',
+    'Dessert-Ei',
+    'Orangen Spritz',
+    'Zitronenlimonade',
+    'Dino Nuggets',
+    'mit Butter',
+  ])('%s', (title) => {
+    expect(match(title).status).toBe('none');
+  });
+  it('nor a word that only ends like a food, without a weight', () => {
+    expect(match('Knallerbsen', { source: 'auto', pack: null }).status).toBe('none');
+    expect(
+      match('Partygarnelen', { source: 'auto', pack: { amount: 100, unit: 'g', loose: false } }).status,
+    ).toBe('ask');
   });
 });
 

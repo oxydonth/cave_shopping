@@ -26,6 +26,8 @@ import {
   MEAT_NEUTRAL,
   NEUTRAL,
   NEVER_FOOD,
+  NOT_COOKING,
+  PRAISE,
   ORGANIC,
   ORIGIN,
   PRESERVED,
@@ -167,6 +169,7 @@ function byName(text: string, family: readonly Id[]): Id | null {
     [/fettarme[rn]?[\s-]*(frisch)?milch/, 'milk-1-5'],
     [/magerquark|magerstufe|quark[,\s]+mager/, 'quark-low-fat'],
     [/griechisch/, 'greek-yoghurt'],
+    [/fettarme[rsn]?[\s-]*(natur)?jogh?urt/, 'yoghurt-1-5'],
   ];
   return names.find(([re, id]) => family.includes(id) && re.test(text))?.[1] ?? null;
 }
@@ -209,7 +212,8 @@ function lookUp(
     const all = index.heads.get(head);
     if (!all) continue;
     const before = word.slice(0, at).replace(/_$/, '');
-    return { entries: all.filter((e) => before === '' || e.prefixes.includes(before)), all, head };
+    const plain = before === '' || PRAISE.has(before);
+    return { entries: all.filter((e) => plain || e.prefixes.includes(before)), all, head };
   }
   return null;
 }
@@ -331,7 +335,8 @@ function meatFound(part: string[], all: string[], facts: Facts): Found | null {
   if (species.size > 1 && !mixed) return ask('species', suggest);
   const animal = [...species][0]!;
   let id: Id | undefined = mixed ? 'mixed-mince' : BY_CUT[cut][animal];
-  if (cut === 'steak' && animal === 'pork' && (all.some((w) => /lachs/.test(w)) || facts.hints.has('loin'))) {
+  const fromLoin = all.some((w) => /lachs|minuten/.test(w)) || facts.hints.has('loin');
+  if (cut === 'steak' && animal === 'pork' && fromLoin) {
     id = 'pork-loin';
   }
   // pork steaks may be from the loin we have, or from another cut
@@ -346,6 +351,18 @@ function meatFound(part: string[], all: string[], facts: Facts): Found | null {
   if (withBones && ['shoulder', 'neck', 'thigh'].includes(cut)) return ask('state', [id]);
   if (cut === 'leg' && !facts.hints.has('boneless')) return ask('complement', [id]);
   return certain([id]);
+}
+
+/** Cured pork is Kasseler, whichever of these cuts its name adds. */
+const KASSLER = /^kass?e?ler(lachs|lachsbraten|nacken|braten|rücken|kamm|kotelett)?$/;
+const KASSLER_CUT = /^(lachs|lachsbraten|nacken|braten|rücken|kamm|kotelett)$/;
+
+function kasslerFound(words_: string[], facts: Facts): Found | null {
+  const all = words_.flatMap((w) => w.split('_'));
+  if (!all.some((w) => KASSLER.test(w))) return null;
+  const other = all.filter((w) => !KASSLER.test(w) && !KASSLER_CUT.test(w) && !NEUTRAL.has(w));
+  if (other.length) return null;
+  return /mit knochen/.test(facts.full) ? ask('state', ['kassler']) : certain(['kassler']);
 }
 
 // ---------------------------------------------------------------- rules 2 to 5
@@ -505,6 +522,8 @@ function names(ingredients: ReadonlyMap<Id, Ingredient>): Map<string, Id[]> {
 
 function read(o: ProductText, ctx: MatchContext, cleaned: Cleaned): Found {
   let text = cleaned.text;
+  // "mit Butter" after the brand: the title names no product
+  if (CUT_WORDS.has(words(text)[0] ?? '')) return none();
   const packText = normal(o.packText ?? '');
   const full = `${cleaned.whole} ${packText}`;
   const hints = new Set<string>([...(o.hints ?? []), ...findHints([o.title, o.packText ?? ''])]);
@@ -534,7 +553,7 @@ function read(o: ProductText, ctx: MatchContext, cleaned: Cleaned): Found {
   let found: Found;
   // species split from its cut: "Rind, Hackfleisch", "Rinder- und Schweinehackfleisch"
   const oneCut = words(before).filter((w) => cutOf(w)).length <= 1;
-  const whole = oneCut ? meatFound(words(before), all, facts) : null;
+  const whole = kasslerFound(words(before), facts) ?? (oneCut ? meatFound(words(before), all, facts) : null);
   if (whole) found = whole;
   else if (parts.length === 0) {
     const plain = words(before);
@@ -615,6 +634,10 @@ export function matchOffer(o: ProductText, ctx: MatchContext): MatchResult {
   }
 
   let found = version(read(o, ctx, cleaned));
+  // what cannot be cooked with is not worth a question, nor is a word that only
+  // ends like a food ("Knallerbsen") on an offer without a weight to price
+  const unweighed = o.source === 'auto' && o.pack === null && found.reason === 'prefix';
+  if (NOT_COOKING.test(cleaned.whole) || unweighed) found = none(found.suggest);
   // drinks count only after an answer
   if (found.status !== 'none' && found.suggest.some((id) => ctx.ingredients.get(id)?.aisle === 'drinks')) {
     found = none(found.suggest);

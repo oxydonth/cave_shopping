@@ -82,9 +82,19 @@ export const ORIGIN = set(`
 export const ORGANIC = set('bio demeter naturland bioland');
 
 /** Nothing of these is a thing we cook with. */
-export const NEVER_FOOD = /panier|frittiert|gebraten|futter|\bchips\b|trinkjoghurt|fertiggericht/;
+export const NEVER_FOOD = /panier|frittiert|gebraten|futter|\bchips\b|trinkjoghurt|fertiggericht|nuggets/;
 
 export type State = 'marinated' | 'seasoned' | 'smoked' | 'cooked' | 'filled' | 'vegan' | 'sugared' | 'cured';
+
+/**
+ * Nobody cooks with these, whatever food their name holds: drinks and sweets.
+ * No question is worth asking about them.
+ */
+export const NOT_COOKING =
+  /secco|(?<![\p{L}])sekt|spritz|likör|aperitif|alkoholfrei|cocktail|limonade|schorle|dessert|pudding|praline|schokolade|bonbon|riegel/u;
+
+/** Before a food in one word these only praise it: "Goldmais", "Delikatessgurken". */
+export const PRAISE = set('gold delikatess premium speise tafel frisch frische qualitäts');
 
 /** Treatment that makes another product, unless the entry expects it. */
 export const STATES: Readonly<Record<State, RegExp>> = {
