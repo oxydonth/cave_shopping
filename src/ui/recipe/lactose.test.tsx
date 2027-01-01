@@ -156,7 +156,8 @@ describe('check the pack', () => {
   });
 });
 
-describe('the ordinary one taken', () => {
+// Each of these walks through several screens, and a fresh one ignores taps for half a second.
+describe('the ordinary one taken', { timeout: 20_000 }, () => {
   const ONLY = 'Only the ordinary one there?';
   const TAKE = 'Take the ordinary one anyway';
   const BACK = 'Got the lactose-free one after all';

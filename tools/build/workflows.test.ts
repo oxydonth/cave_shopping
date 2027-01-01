@@ -77,7 +77,7 @@ describe('ci.yml jobs', () => {
       e2e: 8,
       'e2e-webkit': 12,
       screens: 8,
-      db: "${{ github.event_name == 'pull_request' && 8 || 15 }}",
+      db: "${{ github.event_name == 'pull_request' && 12 || 15 }}",
     });
     expect(ci.jobs['e2e-webkit']!.if).toBe("github.event_name != 'pull_request'");
   });
