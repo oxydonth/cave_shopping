@@ -169,6 +169,44 @@ describe('what the app works out from a value', () => {
     p.edit((tx) => tx.put('batches', 'b', { scale: 2 }));
     expect(undoChanges(step, { read: () => row(), rows: () => [row()] }, createClock('bbbbbbbb'))).toBeNull();
   });
+
+  it('stands in the way of no Undo of a row that was there, unlike a person’s later change', () => {
+    const { p, row } = pot();
+    const step = p.edit((tx) => tx.put('batches', 'b', { scale: 2 }));
+    const store = { read: () => row(), rows: () => [row()] };
+    p.edit((tx) => tx.follow('batches', 'b', { swaps }));
+    expect(undoChanges(step, store, createClock('bbbbbbbb'))).not.toBeNull();
+    p.edit((tx) => tx.put('batches', 'b', { scale: 3 }));
+    expect(undoChanges(step, store, createClock('bbbbbbbb'))).toBeNull();
+  });
+
+  /** A step that changed something else, and with it the products of the pot. */
+  const withProducts = () => {
+    const made = pot();
+    const step = made.p.edit((tx) => {
+      tx.put('pots', 'one', { name: 'One' });
+      tx.follow('batches', 'b', { swaps });
+    });
+    return { ...made, step };
+  };
+
+  it('is put back by Undo as worked out, which a change on its way beats', () => {
+    const { p, step, row } = withProducts();
+    const life = row().stamps.life;
+    const then = parseStamp(row().stamps.what)!;
+    p.undo(step);
+    expect(row().swaps).toBeNull();
+    expect(parseStamp(row().stamps.what)).toMatchObject({ ms: then.ms, counter: then.counter + 1 });
+    expect(row().stamps.life).toBe(life);
+  });
+
+  it('stays where somebody has changed the row since, and the rest is undone', () => {
+    const { p, step, row } = withProducts();
+    p.edit((tx) => tx.put('batches', 'b', { cookedOn: '2027-01-04' }));
+    p.undo(step);
+    expect(row()).toMatchObject({ swaps, cookedOn: '2027-01-04' });
+    expect(p.rows.get('pots/one')!.deleted).toBe(true);
+  });
 });
 
 describe('undo of an automatic step', () => {

@@ -53,7 +53,8 @@ export interface Sync {
   onSynced(cb: (tables: ReadonlySet<TableName>) => void): Unsubscribe;
   /** Stored on this phone, all or nothing, one undo step. */
   edit(opId: Id, fn: (tx: Tx) => void, o?: { silent?: true }): Promise<void>;
-  undo(opId: Id): Promise<UndoReply>;
+  /** `then`: in the same edit, after what is put back; not run where nothing is. */
+  undo(opId: Id, then?: (tx: Tx) => void): Promise<UndoReply>;
   signIn(name: string, password: string, confirm?: true): Promise<SignInReply>;
   changePassword(current: string, next: string): Promise<Reply>;
   /** Rejects with `NotErased` where the entries could not be erased; it stays signed in. */

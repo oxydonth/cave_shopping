@@ -2,6 +2,7 @@
 // takes all of them or none. Used by the real engine and by openMemorySync.
 import type { CookLog, DateStr, Id, WeekPlan, Write } from '../domain/types.ts';
 import { idColumns, randomId, rowId } from './ids.ts';
+import { potsView, type SyncData } from './map.ts';
 import type { StoredRow } from './merge.ts';
 import {
   followStamp,
@@ -30,6 +31,8 @@ export interface Tx {
    * over it, and the step that wrote the value before can still be undone.
    */
   follow<T extends TableName>(table: T, id: Id, patch: Partial<Rows[T]>): void;
+  /** The weeks and people as this edit has left them so far. */
+  view(): Pick<SyncData, 'plans' | 'planInfo' | 'people'>;
   /** Changes the app makes by itself: they never beat a person's. */
   auto(fn: (tx: Tx) => void): void;
   saveWeek(plan: WeekPlan, chains: string[]): void;
@@ -49,6 +52,8 @@ export interface Change {
   groups: string[];
   /** Those of them that only `auto` wrote. */
   auto: string[];
+  /** Those of them that only `follow` wrote: Undo leaves them where the row has changed since. */
+  derived?: string[];
 }
 
 export interface RowReader {
@@ -100,6 +105,10 @@ export function runEdit(store: RowReader, clock: Clock, fn: (tx: Tx) => void): C
   function record(table: TableName, id: Id, after: StoredRow, groups: string[]) {
     const old = changes.get(key(table, id));
     const auto = old?.auto ?? [];
+    const fresh = groups.filter((group) => !old?.groups.includes(group));
+    const derived = following
+      ? [...(old?.derived ?? []), ...fresh]
+      : (old?.derived ?? []).filter((group) => !groups.includes(group));
     changes.set(key(table, id), {
       table,
       id,
@@ -107,9 +116,8 @@ export function runEdit(store: RowReader, clock: Clock, fn: (tx: Tx) => void): C
       after,
       groups: [...new Set([...(old?.groups ?? []), ...groups])],
       // What a person wrote in this step stays a person's.
-      auto: automatic
-        ? [...auto, ...groups.filter((group) => !old?.groups.includes(group))]
-        : auto.filter((group) => !groups.includes(group)),
+      auto: automatic ? [...auto, ...fresh] : auto.filter((group) => !groups.includes(group)),
+      ...(derived.length > 0 && { derived }),
     });
   }
 
@@ -260,6 +268,7 @@ export function runEdit(store: RowReader, clock: Clock, fn: (tx: Tx) => void): C
   const tx: Tx = {
     put: (table, idOrFixed, patch) => write(table, idOrFixed, patch),
     remove,
+    view: () => potsView(all),
     follow(table, id, patch) {
       const row = current(table, id);
       if (!row || row.deleted) return;
@@ -349,10 +358,15 @@ export function runEdit(store: RowReader, clock: Clock, fn: (tx: Tx) => void): C
  * The changes that take an edit back, or null if somebody changed one of its
  * groups since.
  */
-export function undoChanges(edit: Change[], store: RowReader, clock: Clock): Change[] | null {
+export function undoChanges(
+  edit: Change[],
+  store: RowReader,
+  clock: Clock,
+  then?: (tx: Tx) => void,
+): Change[] | null {
   let time: number | null = null;
   const out: Change[] = [];
-  for (const { table, id, before, after, groups, auto } of edit) {
+  for (const { table, id, before, after, groups, auto, derived = [] } of edit) {
     const def = defOf(table);
     // A lot stays: the other phone may use it. Its movements are taken back.
     if (!before && def.keepOnUndo) continue;
@@ -370,7 +384,8 @@ export function undoChanges(edit: Change[], store: RowReader, clock: Clock): Cha
     const changed = before
       ? touched.filter(since)
       : Object.keys(now.stamps).filter((group) => since(group) && (!drop || rankOf(now.stamps[group]) > 0));
-    if (changed.length > 0) return null;
+    // What only the app worked out is no reason to refuse: it stays as it is now.
+    if (changed.some((group) => !derived.includes(group))) return null;
     // A later edit of another group also restamps `life`: only its value counts.
     if (groups.includes('life') && now.deleted !== after.deleted) return null;
 
@@ -387,11 +402,13 @@ export function undoChanges(edit: Change[], store: RowReader, clock: Clock): Cha
       stamped = [...new Set([...ticked, 'what'])];
       automatic = auto.includes('what') ? auto : [...auto, 'what'];
     } else {
-      const restore = before ? touched : def.erase ? Object.keys(def.groups) : [];
+      const restore = (before ? touched : def.erase ? Object.keys(def.groups) : []).filter(
+        (group) => !changed.includes(group),
+      );
       for (const group of restore) {
         for (const column of groupsOf(table)[group]!) row[column] = before?.[column] ?? null;
       }
-      const ownStep = groups.every((group) => auto.includes(group));
+      const ownStep = groups.every((group) => auto.includes(group) || derived.includes(group));
       // The app's changes of a row that was there never touch `life`, neither
       // does taking them back: what was removed since stays removed.
       if (before && ownStep) {
@@ -403,9 +420,15 @@ export function undoChanges(edit: Change[], store: RowReader, clock: Clock): Cha
         if (ownStep) automatic = [...auto, 'life'];
       }
     }
+    if (stamped.length === 0) continue;
     time ??= clock.tick();
     for (const group of stamped) {
       const current = now.stamps[group];
+      // Worked out, and so put back as worked out: a change that is on its way still wins.
+      if (derived.includes(group)) {
+        row.stamps[group] = followStamp(current, clock.device);
+        continue;
+      }
       const rank = automatic.includes(group) ? 0 : (Math.max(1, rankOf(current)) as Rank);
       let stamp = makeStamp(rank, time, clock.device);
       // The app's own values go back below what a person wrote, so the rank may
@@ -418,5 +441,25 @@ export function undoChanges(edit: Change[], store: RowReader, clock: Clock): Cha
     }
     out.push({ table, id, before: now, after: row, groups: stamped, auto: automatic });
   }
-  return out;
+  return then ? andThen(out, store, clock, then) : out;
+}
+
+/** What `then` writes over the rows as `undone` leaves them, with each row named once. */
+function andThen(undone: Change[], store: RowReader, clock: Clock, then: (tx: Tx) => void): Change[] {
+  const key = (table: string, id: Id) => `${table}/${id}`;
+  const changes = new Map(undone.map((change) => [key(change.table, change.id), change]));
+  const left: RowReader = {
+    read: (table, id) => changes.get(key(table, id))?.after ?? store.read(table, id),
+    rows: (table) => {
+      const rows = new Map([...store.rows(table)].map((row) => [row.id, row]));
+      for (const change of undone) if (change.table === table) rows.set(change.id, change.after);
+      return rows.values();
+    },
+  };
+  for (const change of runEdit(left, clock, then)) {
+    const first = changes.get(key(change.table, change.id));
+    const groups = [...new Set([...(first?.groups ?? []), ...change.groups])];
+    changes.set(key(change.table, change.id), { ...change, before: first?.before ?? change.before, groups });
+  }
+  return [...changes.values()];
 }

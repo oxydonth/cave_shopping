@@ -121,8 +121,9 @@ interface Avoid {              // the food selector: what one person does not wa
 // dishes with it by 1, once and never below -1; a preference, never read by fitFor
 
 interface Batch { id: Id; recipeId: Id; scale: number; cookDate: DateStr; cooked?: boolean;   // recipeId, cooked and swaps merge together, cooked wins
-  swaps?: Record<Id, Id> }           // recipe's food -> food used instead, for the whole pot, same edible grams and marks. A person may choose one
-                                     // (another meat); lactose-free versions are derived afterwards by deriveSwaps. Fixed once cooked
+  swaps?: Record<Id, Id>;            // recipe's food -> food used instead, for the whole pot, same edible grams and marks. A person may choose one
+                                     // (another meat); lactose-free versions are worked out in the same edit. Fixed once cooked
+  swapsFor?: string }                // what the swaps were worked out from, a fingerprint, written with them (plans/lactose-free.md)
 interface Meal { personId: Id; date: DateStr; slot: Slot;            // these three are the key: at most one meal each
   kind: 'batch' | 'eatenOut' | 'skipped';
   batchId?: Id; share?: number;      // part of the batch, 0..1; the shares of a batch add up to at most 1.
@@ -253,7 +254,7 @@ swapsFor(recipe, eaters: Person[], ingredients, chosen?): Record<Id, Id>;       
                                // recipe opened without a batch (all people) and trial plans; batchItems takes it as optional last argument `swaps`
 deriveSwaps(plan, people, recipes, ingredients, today): { plan: WeekPlan; ask: { batchId: Id; foods: Id[] }[] };   // uncooked batches after today: swapsFor.
                                // Due today or earlier: stored swaps stay, `ask` names foods whose version would be new; no answer = ordinary.
-                               // Runs whenever the port calculates its snapshot; buildWeek, eatOut and WP9 call swapsFor for dishes they place
+                               // Reading takes only `ask` from it: stored swaps change in edits only (lactose-free.md); buildWeek, eatOut and WP9 call swapsFor for dishes they place
 notFor(recipe, swaps, person, ingredients): Id[];                                 // foods really in this pot that the person must not get; [] = fine
 validateWeek(plan, people, recipes, ingredients, opts: { tripDay?: DateStr | null; stock?: StockItem[]; freezerGrams?: number;
   open: WeekPlan[]; today: DateStr; keep?: Keep; from?: DateStr; timeLimits?: WeekInput['timeLimits']; cookDays?: number; meatDinners?: WeekInput['meatDinners'];

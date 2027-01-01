@@ -31,6 +31,7 @@ function watch(sync: MemorySync, tables: Set<TableName>): MemorySync {
     put: (table, id, patch) => (tables.add(table), tx.put(table, id, patch)),
     remove: (table, id) => (tables.add(table), tx.remove(table, id)),
     follow: (table, id, patch) => (tables.add(table), tx.follow(table, id, patch)),
+    view: () => tx.view(),
     auto: (fn) => tx.auto((inner) => fn(spy(inner))),
     saveWeek: (plan, chains) => {
       for (const t of ['week_plans', 'batches', 'meals', 'guest_meals'] as const) tables.add(t);
@@ -106,7 +107,7 @@ export function createFakePort(
     },
     async remote(change) {
       const tables = new Set<TableName>();
-      await applyChange(watch(sync, tables), change, today);
+      await applyChange(watch(sync, tables), change, today, catalogue);
       await port.synced(tables);
     },
     set(patch) {

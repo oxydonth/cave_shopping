@@ -12,7 +12,7 @@ import type {
 } from '../../domain/types.ts';
 import { openMemorySync, rowId, type MemorySync, type SampleRow } from '../../sync/index.ts';
 import type { Reply, Swaps, SyncState } from '../contract.ts';
-import { addDays, weekStartOf } from '../model/logic.ts';
+import { addDays, eatersOf, swapsPrint, weekStartOf } from '../model/logic.ts';
 import { recipes } from './data.ts';
 import { householdRows, listRows, lotRows, peopleRows, planRows } from './rows.ts';
 import { cookBefore, makeList, makeStock, makeWeek } from './week.ts';
@@ -228,6 +228,20 @@ export function openStore(s: FakeSetup, today: DateStr, now?: () => number): Mem
     rows: rowsOf(s, today),
     ...(now && { now }),
   });
+  // Weeks that the app saved: each pot says what its products were worked out from.
+  const { plans, people } = sync.snapshot();
+  const pots = plans.flatMap((plan) => plan.batches.map((batch) => ({ plan, batch })));
+  if (pots.length) {
+    void sync.edit(
+      'seed-pots',
+      (tx) =>
+        pots.forEach(({ plan, batch }) => {
+          const swapsFor = swapsPrint(batch.recipeId, eatersOf(batch, plan.meals, people));
+          tx.follow('batches', batch.id, { swapsFor });
+        }),
+      { silent: true },
+    );
+  }
   const rows = listRows(plannedList(s, today));
   // The memory store writes before the promise is returned.
   if (rows.length) {

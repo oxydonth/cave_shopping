@@ -9,7 +9,7 @@ import { itemsForBatch, mealKey, mealNutrition } from './nutrition.ts';
 import { potRecipe } from './pot.ts';
 import { createPortioner } from './portions.ts';
 import { allocate, stockAfterCooking } from './stock.ts';
-import { deriveSwaps, swapsFor } from './swaps.ts';
+import { deriveSwaps, swapsFor, swapsPrint } from './swaps.ts';
 import { FOODS, batch, day, dish, food, meal, person, recipeMap, stockItem, week } from './test/mini.ts';
 import { weekInput } from './test/inputs.ts';
 import { openKitchen } from './week/kitchen.ts';
@@ -491,5 +491,46 @@ describe('the week builder', () => {
     });
     expect(plan.batches[0]!.recipeId).toBe('plain');
     expect(plan.batches[0]!.swaps).toBeUndefined();
+  });
+});
+
+describe('what the swaps of a pot were worked out from', () => {
+  const free = person('a', {
+    lactoseFree: { fine: ['hidden', 'butter'] },
+    avoids: [
+      { what: { family: 'rice' }, when: 'raw' },
+      { what: { ingredientId: 'mince' }, when: 'always' },
+    ],
+  });
+  const print = swapsPrint('stew', [free]);
+
+  it('has the documented form, which every version of the app must keep', () => {
+    // "1:" and FNV-1a, 64 bit, of the JSON of [dish, answers]: per eater who takes lactose-free
+    // the JSON of [fine, avoided], both sorted, each avoided one the JSON of [kind, id, when].
+    expect(print).toBe('1:495aacd6ffe3094f');
+  });
+
+  it('is the same in any order, and for whoever changes no swap', () => {
+    const turned: Person = {
+      ...free,
+      id: 'b',
+      lactoseFree: { fine: ['butter', 'hidden'] },
+      avoids: [...free.avoids].reverse(),
+    };
+    const takesAll = person('c', { avoids: [{ what: { family: 'yoghurt' }, when: 'always' }] });
+    expect(swapsPrint('stew', [turned])).toBe(print);
+    expect(swapsPrint('stew', [takesAll, free, turned])).toBe(print);
+  });
+
+  it('is another for another dish, answer or avoided food', () => {
+    const others = [
+      swapsPrint('other', [free]),
+      swapsPrint('stew', []),
+      swapsPrint('stew', [{ ...free, lactoseFree: { fine: ['butter'] } }]),
+      swapsPrint('stew', [{ ...free, avoids: free.avoids.slice(1) }]),
+      swapsPrint('stew', [{ ...free, avoids: [{ ...free.avoids[0]!, when: 'always' }, free.avoids[1]!] }]),
+      swapsPrint('stew', [free, { ...free, lactoseFree: { fine: [] } }]),
+    ];
+    expect(new Set([print, ...others]).size).toBe(others.length + 1);
   });
 });

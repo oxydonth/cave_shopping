@@ -864,12 +864,12 @@ export async function createEngine(options: EngineOptions) {
       later(500);
     },
 
-    async undo(opId: Id): Promise<UndoReply> {
+    async undo(opId: Id, then?: (tx: Tx) => void): Promise<UndoReply> {
       let reply: UndoReply = { ok: false, reason: 'unknown' };
       await write((draft) => {
         const step = contents.undo.findLast((s) => s.opId === opId);
         if (!step) return;
-        const changes = undoChanges(step.changes, reader, clock);
+        const changes = undoChanges(step.changes, reader, clock, then);
         if (!changes) {
           reply = { ok: false, reason: 'changedSince' };
           return;

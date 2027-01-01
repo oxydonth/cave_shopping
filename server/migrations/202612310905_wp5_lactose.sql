@@ -38,12 +38,15 @@ alter table public.people
   add check ((milk is not distinct from 'lactoseFree') = (milk_fine is not null));
 
 -- With the dish and "cooked": an app that does not know of swaps clears them
--- where it changes those, and its pot counts as ordinary.
-alter table public.batches add column swaps jsonb check (private.is_swaps(swaps));
+-- where it changes those, and its pot counts as ordinary. With them what they
+-- were worked out from, a version and a fingerprint, which says nothing else.
+alter table public.batches
+  add column swaps jsonb check (private.is_swaps(swaps)),
+  add column swaps_for text check (swaps_for ~ '^[1-9][0-9]{0,2}:[0-9a-f]{1,64}$');
 
 update private.synced_tables set groups = groups || '{"milk": ["milk", "milk_fine"]}'
 where name = 'people';
-update private.synced_tables set groups = jsonb_set(groups, '{what}', (groups -> 'what') || '["swaps"]')
+update private.synced_tables set groups = jsonb_set(groups, '{what}', (groups -> 'what') || '["swaps", "swaps_for"]')
 where name = 'batches';
 select private.build_upsert('people'), private.build_upsert('batches');
 

@@ -171,7 +171,7 @@ interface Sync {
   state(): SyncState; onState(cb): Unsubscribe; snapshot(): SyncData; subscribe(cb): Unsubscribe;
   onSynced(cb: (tables: ReadonlySet<TableName>) => void): Unsubscribe;
   edit(opId: Id, fn: (tx: Tx) => void, o?: { silent?: true }): Promise<void>;   // stored here, all or nothing, one undo step
-  undo(opId: Id): Promise<{ ok: true } | { ok: false; reason: 'changedSince' | 'unknown' }>;
+  undo(opId: Id, then?: (tx: Tx) => void): Promise<{ ok: true } | { ok: false; reason: 'changedSince' | 'unknown' }>;   // `then`: in the same edit, after the undo
   signIn(name, password, confirm?: true): Promise<SignInReply>; changePassword(current, next): Promise<Reply>;   // `tooShort`: new password under 12
   signOut(o: { discardUnsent: boolean }): Promise<Reply>;      // refuses if entries are unsent and this is false; rejects with `NotErased`
   claimPerson(id): Promise<boolean>; setShare(on: boolean): Promise<boolean>; keepWeightHere(on: boolean): Promise<void>;   // the first two reject without a server
@@ -180,6 +180,7 @@ interface Sync {
   lookupBarcode(code): Promise<LookupReply | { status: 'offline' }> }            // sends unsent changes first
 interface Tx { put(table, idOrFixed, patch): Id; remove(table, id): void; auto(fn: (tx: Tx) => void): void;   // rank 0; its remove = dropped, list rows only
   follow(table, id, patch): void;   // worked out from other rows: the group's time counted one on, no `life`; any change wins, Undo still works
+  view(): Pick<SyncData, 'plans' | 'planInfo' | 'people'>;   // as this edit has left them so far
   saveWeek(plan: WeekPlan, chains: string[]): void; choosePlan(planId): void;
   finishShopping(items: { id: Id; chain: string | null; trip: number }[], on: DateStr, writes: Write[]): void;   // chain null: no shop set up yet
                                                                                  // sets `finished` and the shop; writes from WP11's toWrites

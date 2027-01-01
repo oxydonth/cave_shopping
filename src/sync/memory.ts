@@ -143,10 +143,10 @@ export function openMemorySync(sample: Sample = {}): MemorySync {
       if (!o?.silent && changes.length > 0) undo = [...undo, { opId, changes }].slice(-UNDO_STEPS);
       store(changes);
     },
-    async undo(opId) {
+    async undo(opId, then) {
       const step = undo.findLast((s) => s.opId === opId);
       if (!step) return { ok: false, reason: 'unknown' };
-      const changes = undoChanges(step.changes, reader, clock);
+      const changes = undoChanges(step.changes, reader, clock, then);
       if (!changes) return { ok: false, reason: 'changedSince' };
       undo = undo.filter((s) => s !== step);
       store(changes);

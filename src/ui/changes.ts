@@ -1,8 +1,10 @@
 // What a `Change` does to the store of WP5: the port runs it on whatever `Sync` it is given.
-import type { Batch, DateStr, Id, Label, Meal, Swaps, WeekPlan, Write } from '../domain/types.ts';
+import type { Batch, DateStr, Id, Label, Meal, WeekPlan, Write } from '../domain/types.ts';
 import { rowId, type Sync, type TableName, type Tx } from '../sync/index.ts';
 import type { SyncData } from './contract.ts';
+import type { Catalogue } from './real/afterChange.ts';
 import { toWrites } from './model/inventory.ts';
+import { potWrites, type PotWrite } from './model/potSwaps.ts';
 import { getListWriter, newId, UndoRefused, type Change, type Snapshot } from './port.ts';
 
 /** `tx.put` for a table known only at run time; the store checks table and columns. */
@@ -123,14 +125,14 @@ export interface ShownPot {
 }
 
 /**
- * The amounts and products of a pot and nothing else: a whole week saved here would take back what
- * the other phone did to it meanwhile. Nothing is written if the pot has another dish by now, or is cooked.
+ * The amounts of a pot and nothing else: a whole week saved here would take back what the other
+ * phone did to it meanwhile. Nothing is written if the pot has another dish by now, or is cooked.
  */
 function savePot(tx: Tx, data: SyncData, { planId, batch, meals }: ShownPot) {
   const plan = data.plans.find((p) => p.id === planId);
   const now = plan?.batches.find((b) => b.id === batch.id);
   if (!plan || !now || now.cooked || now.recipeId !== batch.recipeId) return;
-  tx.put('batches', batch.id, { scale: batch.scale, swaps: batch.swaps ?? null });
+  tx.put('batches', batch.id, { scale: batch.scale });
   for (const { personId, date, slot, share, without } of meals) {
     const eats = plan.meals.some(
       (m) => m.personId === personId && m.date === date && m.slot === slot && m.batchId === batch.id,
@@ -276,48 +278,51 @@ function edit(
   }
 }
 
-/** `shown`: pots to store as the screen showed them, in the same step as a `cookBatch`. */
+/** Beats nothing that a person changes, also a change that is still on its way. */
+function storePots(tx: Tx, writes: PotWrite[]) {
+  for (const { id, ...values } of writes) tx.follow('batches', id, values);
+}
+
+/**
+ * The change, with the products of the pots that it changes what they need, in the same step and
+ * the same Undo (`potWrites`). `shown`: pots to store as the screen showed them, in the same step
+ * as a `cookBatch`.
+ */
 export async function applyChange(
   sync: Sync,
   change: Change,
   today: DateStr,
+  catalogue: Catalogue,
   shown: ShownPot[] = [],
 ): Promise<void> {
   if (change.kind === 'undo') {
-    const reply = await sync.undo(change.of);
+    const reply = await sync.undo(change.of, (tx) => storePots(tx, potWrites(tx.view(), catalogue, today)));
     if (!reply.ok) throw new UndoRefused(reply.reason);
     return;
   }
   const silent = change.kind === 'rows' && change.silent;
   await sync.edit(
     change.opId,
-    (tx) => edit(tx, sync.snapshot(), change, today, shown),
+    (tx) => {
+      const before = sync.snapshot();
+      edit(tx, before, change, today, shown);
+      storePots(tx, potWrites(tx.view(), catalogue, today, before));
+    },
     silent ? { silent } : undefined,
   );
 }
 
 /**
- * Stores the products the later pots are shown and listed with (`deriveSwaps`), so that on its
- * day a pot has what was bought for it. The port calls it when what they follow from has changed
- * (`potInputs`): by a change here, an Undo or a sync. A write of its own and no Undo step: Undo
- * takes the change back, and this follows again. `false`: it threw and wrote nothing.
+ * Works out the pots that were worked out for something else than what people entered now: after
+ * a sync that joined two changes, or an older app cleared it. A write of its own and no Undo step.
+ * `false`: it threw and wrote nothing.
  */
-export async function storeSwaps(sync: Sync, snapshot: () => Snapshot): Promise<boolean> {
-  const differing = () => {
-    const stored = new Map(
-      sync
-        .snapshot()
-        .plans.flatMap((p) => p.batches)
-        .map((b) => [b.id, b]),
-    );
-    const shown = snapshot().plans.flatMap((p) => p.batches);
-    return shown.filter((b) => stored.has(b.id) && !sameSwaps(b.swaps, stored.get(b.id)!.swaps));
-  };
-  if (sync.state().account === 'out' || differing().length === 0) return true;
+export async function workOutPots(sync: Sync, catalogue: Catalogue, today: DateStr): Promise<boolean> {
+  // Without a write where there is nothing to do: each write starts a sync.
+  if (sync.state().account === 'out' || potWrites(sync.snapshot(), catalogue, today).length === 0)
+    return true;
   try {
-    const write = (tx: Tx) => {
-      for (const { id, swaps } of differing()) tx.follow('batches', id, { swaps: swaps ?? null });
-    };
+    const write = (tx: Tx) => storePots(tx, potWrites(tx.view(), catalogue, today));
     await sync.edit(newId(), write, { silent: true });
     return true;
   } catch (error) {
@@ -325,9 +330,6 @@ export async function storeSwaps(sync: Sync, snapshot: () => Snapshot): Promise<
     return false;
   }
 }
-
-const sameSwaps = (a: Swaps = {}, b: Swaps = {}): boolean =>
-  Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([food, to]) => b[food] === to);
 
 /**
  * Every port calls this after each change, an undo and what the other phone sent

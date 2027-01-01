@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { WeekPlan } from '../../domain/types.ts';
 import { openMemorySync, rowId, type MemorySync } from '../../sync/index.ts';
 import { applyChange } from '../changes.ts';
-import { ingredients } from '../fake/data.ts';
+import { ingredients, recipes } from '../fake/data.ts';
 import { createFakePort, FAKE_TODAY, type FakePort } from '../fake/index.tsx';
 import { rowsOf, setupOf } from '../fake/scenarios.ts';
 import { stockItems, toWrites } from '../model/inventory.ts';
@@ -309,7 +309,7 @@ describe('both phones mark the same pot offline', () => {
       signedIn: true,
       rows: rowsOf(setupOf('week', FAKE_TODAY), FAKE_TODAY),
     });
-    await applyChange(sync, mine, FAKE_TODAY);
+    await applyChange(sync, mine, FAKE_TODAY, { ingredients, recipes });
     return sync;
   };
   const stock = (sync: MemorySync) =>

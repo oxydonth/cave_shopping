@@ -228,6 +228,7 @@ function plans(tables: StoredTables): WeekPlan[] {
           cookDate: b.cookDate,
           ...(b.cookedOn ? { cooked: true } : {}),
           ...(b.swaps && Object.keys(b.swaps).length > 0 ? { swaps: b.swaps } : {}),
+          ...(b.swapsFor ? { swapsFor: b.swapsFor } : {}),
         })),
       meals: meals
         .filter((m) => m.planId === plan.id)
@@ -602,6 +603,21 @@ export function toSyncData(
       stale || field.from.some((table) => changed.has(table)) ? field.build(tables, context) : previous[name];
   }
   return out as unknown as SyncData;
+}
+
+/** What the products of the pots follow from, of rows as an edit has left them. */
+export function potsView(
+  rows: (table: TableName) => readonly StoredRow[],
+): Pick<SyncData, 'plans' | 'planInfo' | 'people'> {
+  const { plans, planInfo, people } = SYNC_FIELDS;
+  const from = [...plans.from, ...planInfo.from, ...people.from];
+  const tables = new Map(from.map((table) => [table, new Map(rows(table).map((row) => [row.id, row]))]));
+  const context = { me: null, keepsWeight: false };
+  return {
+    plans: plans.build(tables, context),
+    planInfo: planInfo.build(tables, context),
+    people: people.build(tables, context),
+  };
 }
 
 /** Two chosen plans for one week: both are kept until a person chooses. */

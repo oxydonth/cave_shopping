@@ -49,12 +49,41 @@ export function swapsFor(
   return swaps;
 }
 
-const isSame = (a: Swaps, b: Swaps = {}): boolean => {
+/** The form of `swapsPrint`, in front of each: another form is another number. */
+export const PRINT_VERSION = '1';
+
+/** FNV-1a, 64 bit, over the UTF-8 bytes. Not secret: it only says whether the input is the same. */
+function fnv(text: string): string {
+  let hash = 0xcbf29ce484222325n;
+  for (const byte of new TextEncoder().encode(text))
+    hash = BigInt.asUintN(64, (hash ^ BigInt(byte)) * 0x100000001b3n);
+  return hash.toString(16).padStart(16, '0');
+}
+
+/**
+ * What the swaps of a pot follow from, as `Batch.swapsFor` keeps it (lactose-free.md, "The rule"):
+ * the dish, and of each eater who takes lactose-free the answer and the avoided food. Only ids and
+ * answers, no food data: every version of the app writes the same for the same input.
+ */
+export function swapsPrint(recipeId: Id, eaters: readonly Person[]): string {
+  const answers = eaters.flatMap(({ lactoseFree, avoids }) => {
+    if (!lactoseFree) return [];
+    const named = avoids.map(({ what, when }) =>
+      JSON.stringify(
+        'family' in what ? ['family', what.family, when] : ['ingredient', what.ingredientId, when],
+      ),
+    );
+    return [JSON.stringify([[...lactoseFree.fine].sort(), named.sort()])];
+  });
+  return `${PRINT_VERSION}:${fnv(JSON.stringify([recipeId, [...new Set(answers)].sort()]))}`;
+}
+
+export const sameSwaps = (a: Swaps = {}, b: Swaps = {}): boolean => {
   const keys = Object.keys(a);
   return keys.length === Object.keys(b).length && keys.every((id) => a[id] === b[id]);
 };
 
-const eatersOf = (batch: Batch, meals: readonly Meal[], people: readonly Person[]): Person[] =>
+export const eatersOf = (batch: Batch, meals: readonly Meal[], people: readonly Person[]): Person[] =>
   people.filter((person) =>
     meals.some((meal) => meal.kind === 'batch' && meal.batchId === batch.id && meal.personId === person.id),
   );
@@ -79,7 +108,7 @@ export function withSwaps<Week extends Pick<WeekPlan, 'batches' | 'meals'>>(
     const recipe = recipes.get(batch.recipeId);
     if (!recipe || isSettled(batch)) return batch;
     const swaps = swapsFor(recipe, eatersOf(batch, plan.meals, people), ingredients, batch.swaps);
-    if (isSame(swaps, batch.swaps)) return batch;
+    if (sameSwaps(swaps, batch.swaps)) return batch;
     isChanged = true;
     const next: Batch = { ...batch, swaps };
     if (Object.keys(swaps).length === 0) delete next.swaps;

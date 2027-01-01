@@ -10,7 +10,7 @@ import { createFakePort, FAKE_TODAY } from '../fake/port.ts';
 import { openStore, setupOf, type Scenario } from '../fake/scenarios.ts';
 import '../list/routes.tsx';
 import { boughtActions, cookUses } from '../model/inventory.ts';
-import { validateWeek, weekStartOf } from '../model/logic.ts';
+import { swapsPrint, validateWeek, weekStartOf } from '../model/logic.ts';
 import { UndoRefused, type AppPort, type Change, type Snapshot } from '../port.ts';
 import { weekInput } from '../week/weekInput.ts';
 import { createRealPort } from './port.ts';
@@ -383,9 +383,9 @@ describe('the real port alone', () => {
     // The other phone swapped its dish, or gave one of its meals another pot.
     const otherDish = { planId, batch: { ...first!, recipeId: 'another', scale: 9 }, meals: of(first!.id) };
     const moved = { planId, batch: second!, meals: of(first!.id).map((m) => ({ ...m, share: 0.5 })) };
-    await applyChange(store, { ...cookNone, opId: op() }, today, [otherDish, moved]);
+    await applyChange(store, { ...cookNone, opId: op() }, today, invented, [otherDish, moved]);
     expect(stored()).toEqual(was[0]);
-    await applyChange(store, { ...cookNone, opId: op() }, today, [
+    await applyChange(store, { ...cookNone, opId: op() }, today, invented, [
       { planId, batch: { ...first!, scale: 9 }, meals: of(first!.id) },
     ]);
     expect(stored().batches.find((b) => b.id === first!.id)!.scale).toBe(9);
@@ -488,6 +488,38 @@ describe('the real port alone', () => {
     alike(under);
     await port.dispatch({ opId: op(), kind: 'undo', of: change.opId });
     expect(storedPot(store, id).swaps).toEqual({ yoghurt: LATER });
+    alike(under);
+  });
+
+  it('keeps a pot that is due with what it has, also when the answer is taken back', async () => {
+    const { port, store } = real();
+    await port.dispatch(lactoseFree(true));
+    const { id, cookDate } = later(port.getSnapshot())[0]!;
+    const before = storedPot(store, id);
+    const then = createRealPort(store, { today: () => cookDate, catalogue: invented });
+    await then.dispatch(lactoseFree(false));
+    expect(storedPot(store, id)).toEqual(before);
+  });
+
+  it('works a pot out anew with Undo, where what comes back no longer fits the answers', async () => {
+    const under = real();
+    const { port, store } = under;
+    await port.dispatch(lactoseFree(true));
+    const s = port.getSnapshot();
+    const { id, recipeId } = later(s)[0]!;
+    const meals = plan(s).meals.map(({ personId, date, slot, ...meal }) =>
+      personId === 'person-a' && meal.batchId === id
+        ? { personId, date, slot, kind: 'eatenOut' as const }
+        : { personId, date, slot, ...meal },
+    );
+    const change: Change = { opId: op(), kind: 'savePlan', plan: { ...plan(s), meals }, chains: [] };
+    await port.dispatch(change);
+    await port.dispatch(lactoseFree(false));
+    await port.dispatch({ opId: op(), kind: 'undo', of: change.opId });
+    // The meals are back, and the answer given since stays.
+    expect(plan(port.getSnapshot()).meals).toEqual(plan(s).meals);
+    expect(storedPot(store, id)).toMatchObject({ swapsFor: swapsPrint(recipeId, []) });
+    expect(storedPot(store, id).swaps).toBeUndefined();
     alike(under);
   });
 

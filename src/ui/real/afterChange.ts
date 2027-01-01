@@ -88,25 +88,16 @@ const inCookingOrder = (a: Batch, b: Batch): number =>
   a.cookDate.localeCompare(b.cookDate) || a.id.localeCompare(b.id);
 
 /**
- * The plans with every pot after today as its eaters need it (lactose-free.md), and what is to be
- * asked about pots that are due. Before amounts and list are worked out. It follows from the stored
- * rows and the day alone, so both phones show the same; saving a week stores it.
+ * What is to be asked about pots that are due (lactose-free.md): the foods whose version would be
+ * new. The stored products of the pots are shown as they are; only edits change them.
  */
-export function swapped(
+export function asks(
   data: Pick<Snapshot, 'plans' | 'planInfo'>,
   people: PlanningPerson[],
   { recipes, ingredients }: Catalogue,
   today: DateStr,
-): { plans: WeekPlan[]; ask: Ask[] } {
-  const ask: Ask[] = [];
-  const changed = new Map<Id, WeekPlan>();
-  for (const stored of currentPlans(data)) {
-    const made = deriveSwaps(stored, people, recipes, ingredients, today);
-    ask.push(...made.ask);
-    if (made.plan !== stored) changed.set(stored.id, made.plan);
-  }
-  const plans = changed.size === 0 ? data.plans : data.plans.map((plan) => changed.get(plan.id) ?? plan);
-  return { plans, ask };
+): Ask[] {
+  return currentPlans(data).flatMap((plan) => deriveSwaps(plan, people, recipes, ingredients, today).ask);
 }
 
 /**
@@ -164,23 +155,6 @@ export const problemsOf = (
   Object.fromEntries(
     running(data, today).map((plan) => [plan.id, check(plan, data, people, catalogue, today)]),
   );
-
-/**
- * What the stored swaps follow from, as far as people entered it: the answers about milk and the
- * avoided food, which dish a pot is and who eats from it. They are stored again only if this
- * differs from the last time, so that two phones with different food data, such as two versions of
- * the app, do not write over each other for ever.
- */
-export function potInputs(s: Pick<Snapshot, 'plans' | 'planInfo' | 'people'>): string {
-  return JSON.stringify([
-    s.people.map((p) => [p.id, p.lactoseFree, p.avoids]),
-    currentPlans(s).map((plan) => [
-      plan.id,
-      plan.batches.map((b) => [b.id, b.recipeId, b.cookDate, !!b.cooked]),
-      plan.meals.map((m) => [m.personId, m.kind === 'batch' ? m.batchId : null]),
-    ]),
-  ]);
-}
 
 /**
  * What the list depends on: what people entered, not what the app itself wrote. After a sync the

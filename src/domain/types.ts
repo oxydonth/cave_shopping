@@ -99,8 +99,10 @@ export interface Batch {
   cookDate: DateStr;
   cooked?: boolean;
   // Same edible grams and marks as the recipe's food. A person may choose one (another meat); lactose-free
-  // versions are derived afterwards by deriveSwaps. Fixed once cooked
+  // versions are worked out in the same edit. Fixed once cooked
   swaps?: Swaps;
+  // What the swaps were worked out from, a fingerprint (lactose-free.md, "The rule")
+  swapsFor?: string;
 } // recipeId, cooked and swaps merge together, cooked wins
 /** Foods, by the recipe's ids, whose version would be new in a pot due today or earlier: "Which did you use?" */
 export interface Ask {

@@ -46,5 +46,14 @@ export {
   type StockUse,
 } from '../../logic/stock.ts';
 export { potOf } from '../../logic/pot.ts';
-export { deriveSwaps, isDue, swapsFor, withSwaps } from '../../logic/swaps.ts';
+export {
+  deriveSwaps,
+  eatersOf,
+  isDue,
+  PRINT_VERSION,
+  sameSwaps,
+  swapsFor,
+  swapsPrint,
+  withSwaps,
+} from '../../logic/swaps.ts';
 export { checkPeople, validateWeek, type ValidateOptions } from '../../logic/validate.ts';

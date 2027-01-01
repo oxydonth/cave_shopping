@@ -6,14 +6,14 @@ import { ingredients } from '../../data/ingredients/index.ts';
 import { recipes } from '../../data/recipes/index.ts';
 import type { DateStr, WeekInput } from '../../domain/types.ts';
 import type { Sync, TableName } from '../../sync/index.ts';
-import { applyChange, storeSwaps, writeFollowing, type ShownPot } from '../changes.ts';
+import { applyChange, workOutPots, writeFollowing, type ShownPot } from '../changes.ts';
 import type { BuildResult } from '../contract.ts';
 import { currentPlans } from '../model/deriveList.ts';
 import { stockItems } from '../model/inventory.ts';
-import { allocate, deriveSwaps } from '../model/logic.ts';
+import { allocate } from '../model/logic.ts';
 import { planWeek } from '../planner/client.ts';
 import type { AppPort, Change, PlanningPerson, Snapshot } from '../port.ts';
-import { listInputs, portioned, potInputs, problemsOf, swapped, type Catalogue } from './afterChange.ts';
+import { asks, listInputs, portioned, problemsOf, type Catalogue } from './afterChange.ts';
 
 export interface PortOptions {
   today?: () => DateStr;
@@ -70,10 +70,10 @@ export function createRealPort(sync: Sync, options: PortOptions = {}): Port {
       people: PlanningPerson[],
       day: DateStr,
     ) => {
-      const made = swapped({ plans, planInfo }, people, catalogue, day);
-      const shown = portioned({ plans: made.plans, planInfo }, people, catalogue);
+      const shown = portioned({ plans, planInfo }, people, catalogue);
       const data = { plans: shown, planInfo, settings, stock };
-      return { plans: shown, ask: made.ask, problems: problemsOf(data, people, catalogue, day) };
+      const ask = asks({ plans, planInfo }, people, catalogue, day);
+      return { plans: shown, ask, problems: problemsOf(data, people, catalogue, day) };
     },
   );
   /** For the newest week: that is what the next trip is for. */
@@ -132,18 +132,13 @@ export function createRealPort(sync: Sync, options: PortOptions = {}): Port {
     return snapshot;
   };
 
-  /** What the swaps of the pots were last stored for. */
-  let storedFor: string | null = null;
   /** What the list was last derived from, and on which day. */
   let derivedFrom: string | null = null;
   let derivedOn: DateStr | null = null;
   async function follow(fromSync: boolean): Promise<void> {
     const day = today();
-    // First the pots: what is listed for them is stored with them.
-    const pots = potInputs(sync.snapshot());
-    const stored = pots === storedFor || (await storeSwaps(sync, getSnapshot));
-    // Signed out nothing is written, so there is nothing that it was stored for.
-    storedFor = stored && sync.state().account !== 'out' ? pots : null;
+    // First the pots: what is listed is made from what they hold.
+    const stored = await workOutPots(sync, catalogue, day);
     const inputs = listInputs(getSnapshot(), day);
     if (fromSync && !listOutOfDate && stored && inputs === derivedFrom) return;
     const failed = !(await writeFollowing(sync, getSnapshot, day)) || !stored;
@@ -191,7 +186,7 @@ export function createRealPort(sync: Sync, options: PortOptions = {}): Port {
       return () => void afterSync.delete(cb);
     },
     async dispatch(change) {
-      await applyChange(sync, withProducts(change), today(), shownInstead(change));
+      await applyChange(sync, change, today(), catalogue, shownInstead(change));
       await follow(false);
     },
     build: (input, signal) => build(input, signal),
@@ -207,17 +202,6 @@ export function createRealPort(sync: Sync, options: PortOptions = {}): Port {
     settleWipe: (password, keep) => sync.settleWipe(password, keep),
     lookupBarcode: (code) => sync.lookupBarcode(code),
   };
-
-  /**
-   * A week is saved with the products its later pots need, in the same step: one Undo takes
-   * both back, and nothing of the week is written again afterwards.
-   */
-  function withProducts(change: Change): Change {
-    if ((change.kind !== 'savePlan' && change.kind !== 'rows') || !change.plan) return change;
-    const { planningPeople, recipes, ingredients } = getSnapshot();
-    const { plan } = deriveSwaps(change.plan, planningPeople, recipes, ingredients, today());
-    return { ...change, plan };
-  }
 
   /**
    * The pots cooked now that are shown in other amounts than stored: what was cooked is what was

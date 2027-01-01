@@ -1,0 +1,129 @@
+// The rule for what a pot holds (lactose-free.md, "The rule"), case by case.
+import { describe, expect, it } from 'vitest';
+import type { Batch, Id, Meal, Person, WeekPlan } from '../../domain/types.ts';
+import { person } from '../../logic/test/mini.ts';
+import { ingredients, recipes } from '../fake/data.ts';
+import { swapsPrint } from './logic.ts';
+import { potWrites, type Pots } from './potSwaps.ts';
+
+const TODAY = '2027-01-04';
+const LATER = '2027-01-06';
+const VERSION = 'yoghurt-lactose-free';
+
+const dish = [...recipes.values()].find((r) => r.items.some((row) => row.ingredientId === 'yoghurt'))!.id;
+const plain = [...recipes.values()].find((r) => !r.items.some((row) => row.ingredientId === 'yoghurt'))!.id;
+
+const free = person('a', { lactoseFree: { fine: [] } });
+const other = person('b');
+
+const eats = (personId: Id): Meal => ({
+  personId,
+  date: LATER,
+  slot: 'dinner',
+  kind: 'batch',
+  batchId: 'pot',
+});
+
+/** One pot that both eat from, unless said otherwise. */
+function week(pot: Partial<Batch> = {}, people: Person[] = [free, other], eaters = ['a', 'b']): Pots {
+  const batch: Batch = { id: 'pot', recipeId: dish, scale: 2, cookDate: LATER, ...pot };
+  const plan: WeekPlan = {
+    id: 'week',
+    weekStart: '2027-01-03',
+    shoppingDay: '2027-01-02',
+    batches: [batch],
+    meals: eaters.map(eats),
+    guests: [],
+  };
+  return {
+    plans: [plan],
+    planInfo: new Map([['week', { chains: [], chosen: true, chosenAt: null }]]),
+    people,
+  };
+}
+
+const writes = (now: Pots, before?: Pots, catalogue = { recipes, ingredients }) =>
+  potWrites(now, catalogue, TODAY, before);
+const now = swapsPrint(dish, [free]);
+const written = { id: 'pot', swaps: { yoghurt: VERSION }, swapsFor: now };
+/** Food data of an app in which the product is gone. */
+const without = new Map(ingredients).set(VERSION, { ...ingredients.get(VERSION)!, retired: true });
+
+describe('a pot that is seen', () => {
+  it('is worked out once where nothing says what it was worked out from', () => {
+    expect(writes(week())).toEqual([written]);
+    expect(writes(week({ swaps: written.swaps, swapsFor: now }))).toEqual([]);
+  });
+
+  it('stays as it is for the same input, whatever this phone’s food data say', () => {
+    expect(writes(week({ swapsFor: now }))).toEqual([]);
+    const pot = week({ swaps: written.swaps, swapsFor: now });
+    expect(writes(pot, undefined, { recipes, ingredients: without })).toEqual([]);
+  });
+
+  it('is worked out for another input', () => {
+    expect(writes(week({ swapsFor: swapsPrint(dish, []) }))).toEqual([written]);
+  });
+
+  it('is left to the phone that knows the version in front', () => {
+    expect(writes(week({ swapsFor: '2:abc' }))).toEqual([]);
+  });
+
+  it('keeps what it has when it is due or cooked', () => {
+    expect(writes(week({ cookDate: TODAY }))).toEqual([]);
+    expect(writes(week({ cooked: true }))).toEqual([]);
+  });
+
+  it('is left alone where this phone does not know all of it', () => {
+    expect(writes(week({ recipeId: 'from-a-newer-app' }))).toEqual([]);
+    expect(writes(week({ swaps: { yoghurt: 'from-a-newer-app' } }))).toEqual([]);
+  });
+});
+
+describe('a person’s edit', () => {
+  const stored = { swaps: written.swaps, swapsFor: now };
+  const asWritten = (more: Partial<Batch> = {}) => week({ ...stored, ...more });
+
+  it('works the pot out where who eats from it changes', () => {
+    const alone = week(stored, [free, other], ['b']);
+    expect(writes(alone, asWritten())).toEqual([{ id: 'pot', swaps: null, swapsFor: swapsPrint(dish, []) }]);
+    expect(writes(asWritten(), alone)).toEqual([]);
+    const without = week({ swapsFor: swapsPrint(dish, []) });
+    expect(writes(without, week({ swapsFor: swapsPrint(dish, []) }, [free, other], ['b']))).toEqual([
+      written,
+    ]);
+  });
+
+  it('works the pot out where the avoided food changes', () => {
+    const avoiding = { ...free, avoids: [{ what: { family: 'rice' }, when: 'always' as const }] };
+    const [write] = writes(week(stored, [avoiding, other]), asWritten());
+    expect(write!.swapsFor).toBe(swapsPrint(dish, [avoiding]));
+    expect(write!.swapsFor).not.toBe(now);
+  });
+
+  it('leaves a pot alone that the change does not touch, worked out for it or not', () => {
+    const stale = { swapsFor: swapsPrint(dish, []) };
+    expect(writes(week(stale), week(stale))).toEqual([]);
+  });
+
+  it('puts back products that only the food data of a proposal changed', () => {
+    const newer = { recipes, ingredients: without };
+    expect(writes(week({ swapsFor: now }), asWritten(), newer)).toEqual([
+      { id: 'pot', swaps: written.swaps },
+    ]);
+  });
+
+  it('takes a product that a person chose, and works the rest out', () => {
+    const food = recipes.get(dish)!.items.find((row) => row.ingredientId !== 'yoghurt')!.ingredientId;
+    const picked = week({ swaps: { [food]: 'barley' }, swapsFor: now });
+    expect(writes(picked, asWritten())).toEqual([
+      { id: 'pot', swaps: { yoghurt: VERSION, [food]: 'barley' }, swapsFor: now },
+    ]);
+  });
+
+  it('works out a due pot only when its dish is picked anew', () => {
+    const due = { cookDate: TODAY };
+    expect(writes(week({ ...due, swapsFor: swapsPrint(dish, []) }, [free]), week(due, [other]))).toEqual([]);
+    expect(writes(week(due), week({ ...due, recipeId: plain }))).toEqual([written]);
+  });
+});
