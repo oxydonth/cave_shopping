@@ -206,6 +206,14 @@ describe('a pot for which the ordinary one was bought', () => {
     ]);
   });
 
+  it('leaves the rows as they are where a cooking with the ordinary one is taken back', () => {
+    // The record showed the ordinary one; the rows were worked out since, and their fingerprint holds.
+    const cooked = week({ cooked: true, marked: [] });
+    expect(writes(week({ swaps: written.swaps, swapsFor: now }), cooked)).toEqual([]);
+    // Where it does not, they are worked out as after a sync.
+    expect(writes(week({ swapsFor: '1:ab' }), cooked)).toEqual([written]);
+  });
+
   it('ends that when its dish is picked anew, also on its day', () => {
     for (const pot of [{}, { cookDate: TODAY }]) {
       const before = week({ ...bought, ...pot, recipeId: plain });

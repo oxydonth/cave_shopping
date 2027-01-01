@@ -2299,8 +2299,8 @@ describe('the ordinary one taken on one phone', () => {
     ...planOf(on, id).batches,
   ];
   const saysFree = (batch: Batch) => Object.values(batch.swaps ?? {}).includes(VERSION);
-  /** The pot that both eat from holds the version; one of them takes lactose-free. */
-  const planned = async () => {
+  /** A pot with yoghurt that both eat from, before anybody has answered about milk. */
+  const unasked = async () => {
     const s = await serve();
     const { a, b, id } = await household(s);
     const { id: potId } = shared(planOf(a, id))[0]!;
@@ -2309,6 +2309,13 @@ describe('the ordinary one taken on one phone', () => {
       batch.id === potId ? { ...batch, recipeId: 'mirza-ghasemi' } : batch,
     );
     await dispatch(a, { kind: 'savePlan', plan: { ...plan, batches }, chains: [] });
+    await dispatch(a, { kind: 'savePerson', id: personA, patch: { lactoseFree: undefined } });
+    await settle(a, b);
+    return { s, a, b, id, potId };
+  };
+  /** The pot that both eat from holds the version; one of them takes lactose-free. */
+  const planned = async () => {
+    const { s, a, b, id, potId } = await unasked();
     await dispatch(a, { kind: 'savePerson', id: personA, patch: { lactoseFree: { fine: [] } } });
     await settle(a, b);
     const held = planOf(a, id)
@@ -2661,6 +2668,23 @@ describe('the ordinary one taken on one phone', () => {
     // The lactose-free one went into the pot, by the phone that cooked.
     expect(shown.used.map((grams) => grams > 0)).toEqual([true, false]);
     expect([...(await recordsOf(s, potId)).values()]).toEqual([{ free: true, ordinary: [] }]);
+  });
+
+  // Taking back shows the rows again, which another phone may have worked out since.
+  it('is worked out from its rows again where a cooking with the ordinary one is taken back', async () => {
+    const { a, b, id, potId } = await unasked();
+    a.online = false;
+    await mark(a, id, potId);
+    await written();
+    await dispatch(b, { kind: 'savePerson', id: personA, patch: { lactoseFree: { fine: [] } } });
+    // Cooked and taken back by hand after it: from now on the row holds what this phone worked out.
+    await mark(b, id, potId);
+    await uncook(b, potId);
+    expect(await both(a, b, id, potId, 'cooked')).toMatchObject({ cooked: true, free: false, warned: true });
+    await uncook(b, potId);
+    expect(await both(a, b, id, potId, 'taken back')).toMatchObject({
+      ...{ cooked: false, free: true, warned: false },
+    });
   });
 
   for (const first of ['the tap', 'the cooking'])

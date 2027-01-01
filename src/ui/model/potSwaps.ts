@@ -91,7 +91,9 @@ export function potWrites(
     const print = swapsPrint(batch.recipeId, eaters, batch.ordinary);
     const isPicked = !!were && was?.batch.recipeId !== batch.recipeId;
     let isChosen = false;
-    if (before && was && !isPicked) {
+    // Shown from the record of its cooking, a pot did not show what its rows hold: where the edit takes
+    // the cooking back, there is nothing to put back, and the rows are judged by their fingerprint.
+    if (before && was && !isPicked && !was.batch.marked) {
       // The foods that a person chose, each version counted as what it replaces.
       const chosen = (swaps?: Swaps) => swapsFor(recipe, [], ingredients, swaps);
       isChosen = !sameSwaps(chosen(was.batch.swaps), chosen(batch.swaps));
