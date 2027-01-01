@@ -182,9 +182,13 @@ function edit(
       return setAvoid(tx, change.personId, change.set, change.clear, data);
     case 'setLabel':
       return setLabel(tx, data, change.personId, change.label, change.on);
-    case 'checkItem':
-      tx.put('list_items', change.itemId, { checked: change.packs !== null, checkedPacks: change.packs });
+    case 'checkItem': {
+      // The day it is first ticked is the day it was bought: an amount changed later keeps it.
+      const was = data.list.find((i) => i.id === change.itemId)?.checkedPacks?.[0]?.on;
+      const checkedPacks = change.packs?.map((pack) => ({ ...pack, on: was ?? today })) ?? null;
+      tx.put('list_items', change.itemId, { checked: checkedPacks !== null, checkedPacks });
       return;
+    }
     case 'saveItems':
       for (const id of change.remove) tx.remove('list_items', id);
       for (const item of change.add) {
@@ -256,7 +260,8 @@ function edit(
           data.moves,
           new Map(),
           change.opId,
-          today,
+          // The day it was cooked, not the day it was marked.
+          change.logs.find((l) => l.batchId === batchId)?.cookedOn ?? today,
         );
         if ('refused' in writes) throw new Error(writes.refused);
         const logs = change.logs.filter((l) => l.batchId === batchId);

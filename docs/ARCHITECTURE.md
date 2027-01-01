@@ -169,7 +169,7 @@ interface Need { ingredientId: Id; grams: number; firstUse: DateStr; refill?: tr
                                                                      // takenOverGrams: part of usedGrams that an older plan lists under `later`, not to be added again
 interface ListItem { id: Id; ingredientId: Id | null; text: string; packs: { grams: number; count: number }[];
   chain: string | null; list: 'week' | 'stockUp'; checked: boolean;
-  checkedPacks: { grams: number; count: number }[] | null;           // what was really taken; merges together with `checked`
+  checkedPacks: { grams: number; count: number; on?: DateStr }[] | null; // what was really taken, on = day ticked; merges with `checked`
   finished: { trip: number; on: DateStr } | null;   // bought and put away; stays stored, screens hide it. "Done shopping" sets it and
                                // the shop. trip = 1 + highest finished trip of this plan and chain, so two phones finishing offline
                                // write the same number. A trip = plan, chain, trip: one prediction, any number of receipts

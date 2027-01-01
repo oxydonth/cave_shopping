@@ -75,11 +75,15 @@ export function MarkCooked({
     const found = findBatch(s.plans, batchId);
     if (!found) return;
     const others = s.plans.filter((p) => p.id !== found.plan.id);
-    const batches = cookUses(found.plan, [batchId], others, s.stock, s.recipes, s.ingredients, today);
     const pots = logs ?? weighing?.cooked ?? [];
     // Marked late, the planned day counts: a kept portion must not look newer than it is.
     const planned = found.batch.cookDate;
     const cookedOn = !cookedNow && diffDays(planned, today) > 0 ? planned : today;
+    const { stock, recipes, ingredients, lots } = s;
+    const batches = cookUses(found.plan, [batchId], others, stock, recipes, ingredients, today, {
+      on: cookedOn,
+      lots,
+    });
     const opId = newId();
     setBusy(true);
     marked = batchId;

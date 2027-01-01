@@ -27,20 +27,104 @@ type Recipes = ReadonlyMap<Id, Recipe>;
 type Ingredients = ReadonlyMap<Id, Ingredient>;
 
 /**
- * The last day a lot is good (WP-11, "Calculated use-by"): most have no stated date, and
- * `null` would say that they keep. A lot somebody entered without a date keeps none here:
- * WP11 guesses one, or asks.
+ * The days a lot was opened, put into the freezer, taken out and divided are stored as
+ * movements of nothing, besides the fields of the lot: a field holds only the last tap, and of
+ * two phones the strictest day counts. Undo takes them back with the rest.
  */
-function useByOf(lot: Lot, ingredient: Ingredient): DateStr | null {
+type Mark = 'opened' | 'frozen' | 'thawed' | 'divided';
+type Marks = Record<Mark, DateStr[]>;
+const markRef = (mark: Mark, day: DateStr, lotId: Id) => `${mark}|${day}|${lotId}`;
+const MARK = /^(opened|frozen|thawed|divided)\|(\d{4}-\d{2}-\d{2})\|/;
+
+const earliest = (...days: (DateStr | null | undefined)[]): DateStr | null =>
+  days.filter((day): day is DateStr => !!day).sort()[0] ?? null;
+
+/** The dates of a lot and what sets the last day it is good. */
+export interface LotDates {
+  useBy: DateStr | null;
+  by: 'bought' | 'pack' | 'opened' | 'thawed' | 'freezer';
+  boughtOn: DateStr;
+  openedOn: DateStr | null;
+  thawedOn: DateStr | null;
+  /** The lot as bought, from which this one was divided: one pack, one printed date. */
+  pack: Id;
+}
+
+/**
+ * The calculated use-by (WP-11): most lots have no stated date, and `null` would say that they
+ * keep. A lot somebody entered without a date keeps none here: WP11 guesses one, or asks.
+ * Never more time than before by any order of taps.
+ */
+function datesOf(lot: Lot, root: Lot, ingredient: Ingredient, marks: Marks): LotDates {
   const { keepsDays } = ingredient;
-  if (lot.thawedOn) return addDays(lot.thawedOn, Math.min(THAWED_DAYS, keepsDays.closed));
-  if (lot.place === 'freezer' && lot.movedOn && !isFrozenGoods(ingredient))
-    return lot.useByFor === 'frozen' ? lot.useBy : addDays(lot.movedOn, keepsDays.frozen ?? 90);
-  const known = lot.origin !== 'entry';
-  const closed = lot.useBy ?? (known ? addDays(lot.gotOn, keepsDays.closed) : null);
-  if (!lot.openedOn || !(known || (ingredient.rawAnimal && closed))) return closed;
-  const opened = addDays(lot.openedOn, keepsDays.opened);
-  return closed !== null && closed < opened ? closed : opened;
+  const openedOn = earliest(lot.openedOn, ...marks.opened);
+  const thawedOn = earliest(lot.thawedOn, ...marks.thawed);
+  const dated = (useBy: DateStr | null, by: LotDates['by']) => ({
+    useBy,
+    by,
+    boughtOn: lot.gotOn,
+    openedOn,
+    thawedOn,
+    pack: root.id,
+  });
+  // The date on the pack is one for all that was divided from it.
+  const pack = root.useByFor === 'frozen' ? null : root.useBy;
+  const known = root.origin !== 'entry';
+  const closed = pack ?? (known ? addDays(lot.gotOn, keepsDays.closed) : null);
+  let fridge = dated(closed, pack ? 'pack' : 'bought');
+  if (openedOn && (known || (ingredient.rawAnimal && closed))) {
+    const opened = addDays(openedOn, keepsDays.opened);
+    // Also on the same day: then no date on the pack gives more time.
+    if (closed === null || opened <= closed) fridge = dated(opened, 'opened');
+  }
+  const frozen = [...marks.frozen, ...(lot.place === 'freezer' && lot.movedOn ? [lot.movedOn] : [])].sort();
+  // Frozen when its date had passed, which only two phones or a later "wrong date" can show.
+  if (frozen.length > 0 && fridge.useBy !== null && frozen[0]! > fridge.useBy) return fridge;
+  if (thawedOn) {
+    const after = openedOn && openedOn >= thawedOn ? addDays(openedOn, keepsDays.opened) : null;
+    const thawed = earliest(addDays(thawedOn, Math.min(THAWED_DAYS, keepsDays.closed)), after)!;
+    // Out again on the day it went in: it never froze.
+    const never = frozen.length > 0 && thawedOn <= frozen.at(-1)!;
+    return never && fridge.useBy !== null && fridge.useBy < thawed ? fridge : dated(thawed, 'thawed');
+  }
+  if (lot.place === 'freezer' && !isFrozenGoods(ingredient) && frozen.length > 0) {
+    if (lot.useByFor === 'frozen') return dated(lot.useBy, 'pack');
+    return dated(addDays(frozen[0]!, keepsDays.frozen ?? 90), 'freezer');
+  }
+  return fridge;
+}
+
+/** By lot id; lots of an unknown ingredient are left out. */
+export function lotDates(lots: Lot[], moves: Move[], ingredients: Ingredients): Map<Id, LotDates> {
+  const byId = new Map(lots.map((lot) => [lot.id, lot]));
+  const marked = new Map<Id, { mark: Mark; day: DateStr }[]>();
+  for (const move of moves) {
+    const found = move.deleted ? null : MARK.exec(move.ref);
+    if (!found) continue;
+    const list = marked.get(move.lotId) ?? [];
+    marked.set(move.lotId, list);
+    list.push({ mark: found[1] as Mark, day: found[2]! });
+  }
+  const result = new Map<Id, LotDates>();
+  for (const lot of lots) {
+    const ingredient = ingredients.get(lot.ingredientId);
+    if (!ingredient) continue;
+    const own = marked.get(lot.id) ?? [];
+    // What happened to the pack before this part was divided from it happened to the part.
+    const divided = earliest(...own.filter((m) => m.mark === 'divided').map((m) => m.day));
+    const all = [...own];
+    let root = lot;
+    for (let from = lot.fromLot; from !== null; from = root.fromLot) {
+      const source = byId.get(from);
+      if (!source) break;
+      root = source;
+      all.push(...(marked.get(from) ?? []).filter((m) => !divided || m.day <= divided));
+    }
+    const marks: Marks = { opened: [], frozen: [], thawed: [], divided: [] };
+    for (const { mark, day } of all) marks[mark].push(day);
+    result.set(lot.id, datesOf(lot, root, ingredient, marks));
+  }
+  return result;
 }
 
 export function stockItems(
@@ -76,22 +160,22 @@ export function stockItems(
     amounts.set(lot.id, grams);
     return grams;
   };
+  const dates = lotDates(lots, moves, ingredients);
   return lots.flatMap((lot) => {
     const grams = amountOf(lot);
-    const ingredient = ingredients.get(lot.ingredientId);
-    if (grams <= 1e-6 || !ingredient) return [];
-    const { id, ingredientId, place, openedOn, thawedOn } = lot;
-    const useBy = useByOf(lot, ingredient);
+    const of = dates.get(lot.id);
+    if (grams <= 1e-6 || !of) return [];
+    const { id, ingredientId, place } = lot;
     const item: StockItem = {
       id,
       ingredientId,
       grams,
-      opened: openedOn !== null,
-      useBy,
+      opened: of.openedOn !== null,
+      useBy: of.useBy,
       place,
       level: 'exact',
     };
-    return [thawedOn ? { ...item, thawed: true as const } : item];
+    return [of.thawedOn ? { ...item, thawed: true as const } : item];
   });
 }
 
@@ -106,7 +190,7 @@ export function canFreeze(
   return item.useBy < today ? 'pastDate' : true;
 }
 
-/** `enter`, `cook`, `move`, `split` and `waste`; the other actions come with WP11. */
+/** `enter`, `cook`, `move`, `split`, `waste` and `date`; the other actions come with WP11. */
 export function toWrites(
   actions: StockAction[],
   lots: Lot[],
@@ -120,6 +204,7 @@ export function toWrites(
   const put = (id: Id, patch: Record<string, unknown>) => writes.push({ table: 'stock_lots', id, patch });
   /** How often this call has divided a lot. */
   const divided = new Map<Id, number>();
+  const marked = new Set<string>();
   const numbers = new Map<string, number>();
   const move = (
     lotId: Id,
@@ -136,6 +221,13 @@ export function toWrites(
       patch: { ...fixed, toLot, grams, rough },
     });
   };
+  const mark = (lotId: Id, what: Mark, day: DateStr) => {
+    const ref = markRef(what, day, lotId);
+    if (!marked.has(ref)) move(lotId, 'use', ref, 0, false);
+    marked.add(ref);
+  };
+  /** Opened or thawed on `today`, unless the lot says an earlier day already. */
+  const since = (was: DateStr | null) => earliest(was, today)!;
   for (const action of actions) {
     if (action.do === 'cook') {
       for (const use of action.uses) {
@@ -143,9 +235,20 @@ export function toWrites(
         const lot = use.opens ? lotOf(use.lotId) : undefined;
         if (!lot) continue;
         // The rest of a frozen pack is thawed with it and goes into the fridge.
-        if (lot.place === 'freezer') put(lot.id, { place: 'fridge', movedOn: today, thawedOn: today });
-        else if (!lot.openedOn) put(lot.id, { openedOn: today });
+        if (lot.place === 'freezer') {
+          put(lot.id, { place: 'fridge', movedOn: today, thawedOn: since(lot.thawedOn) });
+          mark(lot.id, 'thawed', today);
+        } else {
+          if (since(lot.openedOn) !== lot.openedOn) put(lot.id, { openedOn: today });
+          mark(lot.id, 'opened', today);
+        }
       }
+    } else if (action.do === 'date') {
+      // The date on the pack, for all that was divided from it.
+      let root = lotOf(action.lotId);
+      while (root?.fromLot) root = lotOf(root.fromLot);
+      if (!root) return { refused: 'gone', lotId: action.lotId };
+      put(root.id, { useBy: action.useBy, useByFor: action.useBy ? 'closed' : null });
     } else if (action.do === 'waste') {
       move(action.lotId, 'waste', opId, action.grams, false);
     } else if (action.do === 'move' || action.do === 'split') {
@@ -158,9 +261,15 @@ export function toWrites(
         if (can !== true) return { refused: can, lotId: lot.id };
       }
       const thaws = lot.place === 'freezer' && action.place !== 'freezer';
-      const placed = { place: action.place, movedOn: today, ...(thaws && { thawedOn: today }) };
+      const what: Mark | null = action.place === 'freezer' ? 'frozen' : thaws ? 'thawed' : null;
+      const placed = {
+        place: action.place,
+        movedOn: today,
+        ...(thaws && { thawedOn: since(lot.thawedOn) }),
+      };
       if (action.do === 'move') {
         put(lot.id, placed);
+        if (what) mark(lot.id, what, today);
         continue;
       }
       // "Source lot + action + how many of those this phone knows", undone ones included.
@@ -169,13 +278,18 @@ export function toWrites(
       divided.set(lot.id, number + 1);
       const ref = `${start}${moves.filter((m) => m.kind === 'split' && m.ref.startsWith(start)).length + number}`;
       // Dividing a closed pack opens it, both parts of it.
-      const openedOn = lot.openedOn ?? (isLoose(ingredient) ? null : today);
+      const openedOn = lot.openedOn ?? (item.opened || isLoose(ingredient) ? null : today);
       const { ingredientId, gotOn, packGrams, useBy, useByFor, thawedOn } = lot;
       const fixed = { ref, ingredientId, origin: 'split' as const };
       const id = rowId('stock_lots', fixed);
       const dates = { gotOn, openedOn, useBy, useByFor, thawedOn };
       put(id, { ...fixed, number: 1, fromLot: lot.id, packGrams, ...dates, ...placed });
-      if (openedOn !== lot.openedOn) put(lot.id, { openedOn });
+      if (openedOn !== lot.openedOn) {
+        put(lot.id, { openedOn });
+        mark(lot.id, 'opened', today);
+      }
+      mark(id, 'divided', today);
+      if (what) mark(id, what, today);
       move(lot.id, 'split', ref, action.grams, false, id);
     } else if (action.do === 'enter') {
       const ref = action.ref ?? opId;
@@ -206,7 +320,10 @@ export function toWrites(
   return writes;
 }
 
-/** One `enter` per pack of each ticked row with an ingredient. */
+/**
+ * One `enter` per pack of each ticked row with an ingredient. It was bought on the day it was
+ * ticked, also if "Done shopping" comes later.
+ */
 export function boughtActions(items: ListItem[], ingredients: Ingredients, today: DateStr): StockAction[] {
   return items.flatMap((item) => {
     const ingredient = ingredients.get(item.ingredientId ?? '');
@@ -222,12 +339,16 @@ export function boughtActions(items: ListItem[], ingredients: Ingredients, today
         place: defaultPlace(ingredient, false),
         origin: 'bought',
         ref: item.id,
-        gotOn: today,
+        gotOn: item.checkedPacks?.[0]?.on ?? today,
       })),
     );
   });
 }
 
+/**
+ * Food is taken as it was on the day of cooking: for a dish of a past day its planned day,
+ * unless somebody says another (`on`). With `lots`, what came only later is left alone.
+ */
 export function cookUses(
   plan: WeekPlan,
   batchIds: Id[],
@@ -236,13 +357,23 @@ export function cookUses(
   recipes: Recipes,
   ingredients: Ingredients,
   today: DateStr,
+  { on, lots = [] }: { on?: DateStr; lots?: Lot[] } = {},
 ): CookUses {
+  const lotOf = new Map(lots.map((lot) => [lot.id, lot]));
   let left = stock.map((s) => ({ ...s }));
   const date = (id: Id) => plan.batches.find((b) => b.id === id)?.cookDate ?? '';
   return [...batchIds]
     .sort((a, b) => date(a).localeCompare(date(b)))
     .map((batchId) => {
-      const { uses } = allocate(plan, left, recipes, ingredients, today, { open, batchId });
+      const day = on ?? earliest(date(batchId), today) ?? today;
+      // Not bought yet, still in the freezer on that day, or frozen only since.
+      const there = left.filter((s) => {
+        const lot = lotOf.get(s.id);
+        if (!lot) return true;
+        if (lot.gotOn > day || (lot.thawedOn ?? day) > day) return false;
+        return !(lot.place === 'freezer' && lot.movedOn && lot.movedOn > day);
+      });
+      const { uses } = allocate(plan, there, recipes, ingredients, day, { open, batchId });
       left = left.map((s) => ({
         ...s,
         grams: s.grams - uses.filter((u) => u.stockId === s.id).reduce((a, u) => a + u.grams, 0),

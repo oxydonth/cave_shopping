@@ -47,7 +47,8 @@ export function YesterdayCard({ onStore }: { onStore: () => void }) {
       guests: plans.flatMap((p) => p.guests),
     };
     const ids = eaten.map((u) => u.batch.id);
-    const batches = cookUses(all, ids, [], now.stock, now.recipes, now.ingredients, today);
+    const { stock, recipes, ingredients, lots } = now;
+    const batches = cookUses(all, ids, [], stock, recipes, ingredients, today, { lots });
     const logs: CookLog[] = eaten.map(({ batch }) => ({
       batchId: batch.id,
       group: null,

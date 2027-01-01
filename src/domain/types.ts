@@ -217,7 +217,8 @@ export interface ListItem {
   chain: string | null;
   list: 'week' | 'stockUp';
   checked: boolean;
-  checkedPacks: { grams: number; count: number }[] | null; // what was really taken; merges together with `checked`
+  checkedPacks: { grams: number; count: number; on?: DateStr }[] | null; // what was really taken, `on` the day it
+  // was ticked: the day of purchase. Merges together with `checked`
   finished: { trip: number; on: DateStr } | null; // bought and put away; stays stored, screens hide it. "Done shopping" sets it and
   // the shop. trip = 1 + highest finished trip of this plan and chain, so two phones finishing offline
   // write the same number. A trip = plan, chain, trip: one prediction, any number of receipts
