@@ -17,6 +17,9 @@ export interface StoredRow {
  *
  * With the server's row as `base` and the phone's as `other`, columns and tables
  * that this version of the app does not know stay as the server sent them.
+ *
+ * A column that a row lacks, as one of an older app, means null: whoever reads a row
+ * must not tell the two apart, as which of them a merge leaves depends on its order.
  */
 export function mergeRow(table: string, base: StoredRow | undefined, other: StoredRow): StoredRow {
   // A table from a newer version of the app: never edited here.

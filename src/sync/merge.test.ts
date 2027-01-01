@@ -51,26 +51,36 @@ describe('mergeRow', () => {
     expect(mergeRow('from_a_newer_app', mine, unknownTable)).toBe(unknownTable);
   });
 
-  it('gives the same groups in any order and again', () => {
+  it('gives the same groups in any order and again', async () => {
     const stamp = fc.record({ ms: fc.nat(5), rank: fc.constantFrom<Rank>(0, 1, 2), side: fc.nat(1) });
-    const row = fc.record({ what: stamp, when: stamp, life: stamp }).map((g) => {
+    const row = fc.record({ what: stamp, when: stamp, life: stamp, lacks: fc.boolean() }).map((g) => {
       const value = (s: { ms: number; rank: Rank; side: number }) => at(s.ms, s.rank, `0000000${s.side}`);
+      // `swaps` came later: a change of side 0 is an older app's, which says nothing about it. Its
+      // row lacks the column on that phone, and has null as the server gives it.
+      const swaps = g.what.side === 1 ? value(g.what) : null;
       return batch(
-        { recipeId: value(g.what), cookDate: value(g.when), deleted: g.life.side === 1 },
+        {
+          recipeId: value(g.what),
+          cookDate: value(g.when),
+          deleted: g.life.side === 1,
+          ...(swaps === null && g.lacks ? {} : { swaps }),
+        },
         { what: value(g.what), when: value(g.when), life: value(g.life) },
       );
     });
+    // A column that a row lacks means null.
+    const read = (merged: StoredRow) => ({ swaps: null, ...merged });
     // Equal stamps mean equal values: they come from the same change.
     const consistent = (a: StoredRow, b: StoredRow) =>
       a.stamps.life !== b.stamps.life || a.deleted === b.deleted;
-    fc.assert(
+    await fc.assert(
       fc.property(row, row, row, (a, b, c) => {
         fc.pre(consistent(a, b) && consistent(b, c) && consistent(a, c));
         const ab = mergeRow('batches', a, b);
-        expect(mergeRow('batches', b, a)).toEqual(ab);
+        expect(read(mergeRow('batches', b, a))).toEqual(read(ab));
         expect(mergeRow('batches', ab, b)).toBe(ab);
-        expect(mergeRow('batches', mergeRow('batches', a, b), c)).toEqual(
-          mergeRow('batches', a, mergeRow('batches', b, c)),
+        expect(read(mergeRow('batches', mergeRow('batches', a, b), c))).toEqual(
+          read(mergeRow('batches', a, mergeRow('batches', b, c))),
         );
       }),
     );
