@@ -972,6 +972,8 @@ async function randomTap(
   mine: Id[],
   known: History,
   random: () => number,
+  /** Whether both phones had all taps when this one came. */
+  together: boolean,
 ): Promise<{ what: string; listed?: boolean }> {
   const pick = <T>(all: T[]): T => all[Math.floor(random() * all.length)]!;
   const s = on.port.getSnapshot();
@@ -1048,7 +1050,8 @@ async function randomTap(
     });
     for (const use of batches[0]!.uses) {
       const { eat } = known.strictest(s, use.lotId);
-      expect(cookedOn <= eat, `cooked on ${cookedOn}, good until ${eat}`).toBe(true);
+      // A phone that was offline does not know the other one's taps yet.
+      if (together) expect(cookedOn <= eat, `cooked on ${cookedOn}, good until ${eat}`).toBe(true);
     }
     const logs = [{ batchId: batch.id, group: null, cookedOn, netGrams: null, potId: null }];
     await send({ kind: 'cookBatch', batches, logs });
@@ -1079,6 +1082,13 @@ describe('two phones and any order of taps', () => {
     const done = new Map<string, number>();
     for (let seed = 1; seed <= runs(10); seed++) {
       const random = rng(seed);
+      // The same ids in every run, so that a sequence that fails fails again.
+      const bits = rng(seed + 1_000_000);
+      const hex = (n: number) =>
+        Array.from({ length: n }, () => Math.floor(bits() * 16).toString(16)).join('');
+      vi.spyOn(crypto, 'randomUUID').mockImplementation(
+        () => `${hex(8)}-${hex(4)}-4${hex(3)}-8${hex(3)}-${hex(12)}`,
+      );
       const s = await serve();
       const { a, b } = await household(s);
       const known = history();
@@ -1100,7 +1110,7 @@ describe('two phones and any order of taps', () => {
       for (let n = 0; n < 40 && today < addDays(START, 8); n++) {
         const on = random() < 0.5 ? a : b;
         const asked = rawAsked(on);
-        const tapped = await randomTap(on, mine.get(on)!, known, random);
+        const tapped = await randomTap(on, mine.get(on)!, known, random, together);
         const step = `seed ${seed}, step ${n}, ${on === a ? 'a' : 'b'}: ${tapped.what} on ${today}`;
         done.set(tapped.what.split(' ')[0]!, (done.get(tapped.what.split(' ')[0]!) ?? 0) + 1);
         // What was frozen or thawed for a dish is not asked for again.
@@ -1117,6 +1127,7 @@ describe('two phones and any order of taps', () => {
       for (const one of [a, b]) neverLater(one, known, `seed ${seed}, end`);
       expect(stockOf(b)).toEqual(stockOf(a));
     }
+    vi.restoreAllMocks();
     for (const what of ['tick', 'done', 'freeze', 'thaw', 'threw', 'pack', 'cook', 'undo'])
       expect(done.get(what) ?? 0, `${what}: ${JSON.stringify([...done])}`).toBeGreaterThan(0);
   }, 590_000);
