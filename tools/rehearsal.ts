@@ -17,6 +17,7 @@ import type { Database } from '../server/app/database.ts';
 import { databaseFor } from '../server/tests/app-database.ts';
 import { freshDatabase } from '../server/tests/harness.ts';
 import { createStaticHandler, listFiles, readRules } from './build/static.ts';
+import { rowId } from '../src/sync/ids.ts';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const out = process.env.OUT ?? mkdtempSync(path.join(tmpdir(), 'rehearsal-'));
@@ -891,6 +892,159 @@ async function stockPage(): Promise<void> {
   await same(robin, kim, 'stock');
 }
 
+// Offers and the choice of a shop -------------------------------------------------
+
+/** Made up, in the words and at the sizes of a leaflet: title, cents, grams. */
+const LEAFLETS: Record<string, { name: string; offers: [string, number, number][] }> = {
+  'aldi-nord': {
+    name: 'Aldi Nord',
+    offers: [
+      ['Speisezwiebeln', 149, 2500],
+      ['Möhren', 99, 1000],
+      ['Speisekartoffeln festkochend', 229, 2500],
+      ['Haferflocken', 49, 500],
+      ['Frische Eier Größe M, 10 Stück', 199, 600],
+      ['Joghurt mild 3,5 % Fett', 89, 500],
+    ],
+  },
+  kaufland: {
+    name: 'Kaufland',
+    offers: [
+      ['Möhren', 129, 1000],
+      ['Parboiled Reis', 199, 1000],
+      ['Gehackte Tomaten', 59, 400],
+    ],
+  },
+  penny: {
+    name: 'Penny',
+    offers: [
+      ['Speisezwiebeln', 179, 2500],
+      ['Rote Linsen', 179, 500],
+    ],
+  },
+};
+
+/** The shops of the household, which have no screen yet, and offers as the offer job writes them. */
+async function seedOffers(): Promise<void> {
+  const day = (plus: number) => new Date(Date.now() + plus * 86_400_000).toJSON().slice(0, 10);
+  const stamp = '0-0000000000001-0000-00000000';
+  const stamps = JSON.stringify(
+    Object.fromEntries(['name', 'enabled', 'branch', 'cards', 'life'].map((group) => [group, stamp])),
+  );
+  await database.transaction(async (query) => {
+    await db.exec('set session authorization postgres');
+    const [found] = await query<{ h: string }>('select household_id as h from public.people limit 1');
+    const home = found!.h;
+    // Past the merge rule, which asks for a session: the household has no screen for its shops yet.
+    await db.exec("set local session_replication_role = 'replica'");
+    for (const [slug, { name }] of Object.entries(LEAFLETS)) {
+      await query(
+        `insert into public.chains (household_id, id, slug, name, enabled, branch_code, reader,
+           has_card, has_app, deleted, stamps, seq, updated_at)
+         values ($1, $2, $3, $4, true, $5, 'auto', false, false, false, $6, private.next_seq($1), now())`,
+        [home, rowId('chains', { slug }), slug, name, slug === 'kaufland' ? 'DE1234' : null, stamps],
+      );
+    }
+    await db.exec("set local session_replication_role = 'origin'");
+    for (const [slug, { offers }] of Object.entries(LEAFLETS)) {
+      await query('select private.begin_offer_run($1, $2)', [home, slug]);
+      await query('select private.replace_offers($1, $2, $3)', [
+        home,
+        slug,
+        JSON.stringify({
+          state: 'ok',
+          at: new Date().toJSON(),
+          offers: offers.map(([title, priceCents, grams], n) => ({
+            id: String(n),
+            title,
+            priceCents,
+            usualCents: null,
+            pack: { amount: grams, unit: 'g', loose: false },
+            packCount: 1,
+            packText: `${grams} g`,
+            hints: [],
+            validFrom: day(-1),
+            validTo: day(13),
+            validToAssumed: false,
+            condition: 'none',
+          })),
+          coverage: Array.from({ length: 14 }, (_, n) => ({ validOn: day(n), status: 'complete' })),
+          withdrawIn: [],
+          counts: {},
+        }),
+      ]);
+    }
+  });
+}
+
+/** The list in both languages at both text sizes, on the small phone. */
+async function readList(p: Phone, what: string): Promise<void> {
+  for (const lang of ['de', 'en']) {
+    await p.page.goto('/#/list');
+    await p.page.evaluate((lang) => localStorage.setItem('cave_shopping:lang', lang), lang);
+    await reopen(p);
+    for (const size of [100, 200]) {
+      await boxes(p.page).first().waitFor();
+      await textSize(p.page, size);
+      await fits(p, `${what}-${lang}-${size}`);
+      await look(p, `${what}-${lang}-${size}`);
+    }
+  }
+  await reopen(p);
+}
+
+async function compareShops(): Promise<void> {
+  await seedOffers();
+  const { page } = robin;
+  for (const lang of ['de', 'en']) {
+    const say =
+      lang === 'de'
+        ? { compare: 'Läden vergleichen', build: 'Planen', use: 'Diesen Plan nehmen', offers: /^Angebote in/ }
+        : { compare: 'Compare shops', build: 'Build', use: 'Use this plan', offers: /^Offers in/ };
+    await page.goto('/#/offers');
+    await page.evaluate((lang) => localStorage.setItem('cave_shopping:lang', lang), lang);
+    await reopen(robin);
+    await tap(button(page, say.compare), button(page, say.build));
+    const from = performance.now();
+    await tap(button(page, say.build), button(page, say.use));
+    took(from, 'the shops compared');
+    for (const size of [100, 200]) {
+      await textSize(page, size);
+      await fits(robin, `answer-${lang}-${size}`);
+      await look(robin, `answer-${lang}-${size}`);
+    }
+    await tap(page.getByText(say.offers));
+    await fits(robin, `offers-${lang}`);
+    await look(robin, `offers-${lang}-200`);
+    await textSize(page, 100);
+    await look(robin, `offers-${lang}-100`);
+  }
+  console.log(`  the answer:\n${await words(page)}`);
+  await tap(button(page, 'Use this plan'));
+  const replace = button(page, 'Replace the plan');
+  if (await replace.isVisible()) await tap(replace);
+  await boxes(page).first().waitFor();
+  await same(robin, kim, 'week');
+  await same(robin, kim, 'list');
+  await readList(robin, 'shops-list');
+
+  // Kim finds that one offer is another thing.
+  await kim.page.goto('/#/list');
+  const offered = kim.page.locator('main li').filter({ hasText: 'Offer: ' });
+  await offered.first().waitFor();
+  const before = await offered.count();
+  console.log(`  rows with an offer: ${before}`);
+  await tap(offered.first().getByRole('button', { name: /^More for/ }), kim.page.getByRole('dialog'));
+  await look(kim, 'offer-row');
+  await tap(button(kim.page, 'Not this product'));
+  await kim.page.getByText('That offer is not counted any more.').waitFor();
+  await close(kim);
+  await same(robin, kim, 'list');
+  const after = await offered.count();
+  if (after >= before) problems.push(`${step}: the offer still stands on ${after} rows of ${before}`);
+  await numbers();
+}
+
 try {
   await run('first start', firstStart);
   await run('second phone joins', join);
@@ -910,6 +1064,8 @@ try {
   await run('reload', reload);
   await run('server stopped and started', serverAway);
   await run('the stock page', stockPage);
+  await run('compare the shops', compareShops);
+  await run('shop at the shop that was chosen', shop);
   await run('sign out and in', signOutAndIn);
 } finally {
   console.log(`first load and later requests: ${(traffic / 1024).toFixed(0)} kB`);
