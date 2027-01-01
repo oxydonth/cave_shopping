@@ -2,7 +2,7 @@
 
 Goal: choose the week's dishes and the shop together, so that food at home is used first and the rest costs little, without breaking any calorie, protein, variety or freezer rule. See section 4 of [PLAN.md](../PLAN.md); contracts in [ARCHITECTURE.md](../ARCHITECTURE.md).
 
-**Evidence.** All figures come from a prototype with exactly the score below, the 74 dishes of [WP-3](WP-3.md), and invented prices, offers, shops, stock and people. Keeping times are estimates, not WP2's final values. WP4's real portions were not connected. Unless stated otherwise the week starts on the day after shopping, and `freezerGrams` is 1,000.
+**Built** on 2027-01-01; where the code showed something better than this plan, the text was changed. **Evidence.** All figures come from a prototype with exactly the score below, the 74 dishes of [WP-3](WP-3.md), and invented prices, offers, shops, stock and people. Keeping times are estimates, not WP2's final values. WP4's real portions were not connected. Unless stated otherwise the week starts on the day after shopping, and `freezerGrams` is 1,000.
 
 ## 1. What is minimised
 
@@ -50,7 +50,7 @@ Cooking time is only a rule, through `timeLimits`. All constants, also the defau
 First row 30 weeks; the others 6 households over 10 weeks. Valuing leftovers at 50% or 100% moved the till by at most €2.40 a week.
 
 ## 2. Prices, packs, freezer
-- `collectQuotes` asks WP8's price book for every ingredient, shop and **the real shopping day** (`tripDay`, already moved off holidays). It always answers for an ingredient with a pack; a missing quote is `badInput`, never a free item. An offer quote not valid on that day is dropped and reported as `badInput`.
+- `collectQuotes` asks WP8's price book for every ingredient, shop and **the real shopping day** (`tripDay`, already moved off holidays). It always answers for an ingredient with a pack; a missing quote is a `badInput` warning, never a free item: that shop counts as not selling it. An offer quote not valid on that day is dropped with the same warning.
 - No second trip is planned for an offer that starts later. `reprice` prices a finished week for another day, for a moved shopping day or "Thursday would be €4 cheaper".
 - Card and app offers are already filtered by `quotes(..., cards)`. **Multi-buy:** only in whole sets of `packCount`. **Loose goods** are priced by the gram; on the list, rounded up to whole pieces if `gramsPerPiece` is set.
 - **Opened packs.** A pack that is not loose ends at first use + `opened`. Milk for the first and the last day of the week needs two packs, not one. Only items that are not frozen follow this.
@@ -66,7 +66,7 @@ First row 30 weeks; the others 6 households over 10 weeks. Valuing leftovers at 
 | `raw` and `plate` | `later`: bought on the last open day before its use | Usual price per gram, +50 cents |
 | Anything else | The dish is not possible on that day | |
 
-What an earlier plan left for this trip arrives in `carried`. It is bought in every shop compared, on top of the week's own food.
+What an earlier plan left for this trip arrives in `carried`. It is bought in every shop compared, on top of the week's own food. What the plans in `open` leave for it (`takenOverGrams`) is known already and counted once.
 
 **Freezer.** Three things add up to at most `freezerGrams` a week, **each counted with WP4's `freezerSpace`** (bread and herbs × 3, frozen vegetables and berries × 1.5): whole packs bought from the `frozen` aisle, fresh food frozen for a later day (bought or from home), and frozen portions. Food already in the freezer does not count. A week over the limit counts like a broken rule in the search, and is refused in the exact check. Combinations of frozen goods above the limit are removed before the search, so a cheap large pack or multi-buy that does not fit is no saving. A 750 g bag of frozen vegetables takes 1,125 and never fits into 1,000; a 450 g bag does.
 
@@ -80,8 +80,8 @@ What an earlier plan left for this trip arrives in `carried`. It is bought in ev
 ## 3. Food at home
 - `allocate` decides which item serves which meal. The search uses the same order: earliest date first, only while still good on the cooking day, sealed home packs ending at first use + `opened`.
 - **Rough amounts** (`plenty`, `some`) count with WP11's cautious grams, `low` with nothing. Every rough item the week relies on is listed in `toCheck`. If something is short but a rough lot is at home, the line gets `confirm: true` ("check at home first").
-- **Nothing to buy** is a normal result with its own search: dishes limited to those stock can cover, each missing ingredient counted like a broken rule. If a meal has no such dish, this step ends. It found 22 of 24 hidden weeks without shopping; the normal search found 5.
-- **Every trip must earn its way.** If a week without shopping exists, a shop is recommended only if its score is lower by `thresholdCents`. `trip` is `no`, `ifConfirmed` (only `confirm` lines) or `yes`.
+- **Nothing to buy** is a normal result with its own search: dishes limited to those stock can cover, each missing ingredient counted like a broken rule. If a meal has no such dish, this step ends. It starts from one more `buildWeek` that may only choose dishes for which there is food at home. Tests ask for 80% of the hidden weeks.
+- **Every trip must earn its way.** If a week without shopping exists, a shop is recommended only if its score is lower by `thresholdCents`. `trip` is `no`, `ifConfirmed` (only `confirm` lines) or `yes`. Scores are compared, so a dull week at home can lose to a more varied one from the shop; it stays in `ranked`.
 
 ## 4. Shops
 | Offer data for `tripDay` | Treatment |
@@ -92,9 +92,11 @@ What an earlier plan left for this trip arrives in `carried`. It is bought in ev
 
 With `useUsualPrices`, offers are ignored for all shops, and the result says `basis: 'usual'`. More than 5 shops is `badInput`. A shop goes to `noWeek` only if no starting week can be bought there (section 5, step 8).
 
-**Price error.** Between two options, `error = priceMargin × √(Σ d²)`. `d` is the difference in estimated cents for one ingredient in one shop, summed over all of them. Estimates are thus treated as independent; an estimate both options share cancels out. Offers with an assumed end date count as estimates.
+**Price error.** Two things can be wrong. First, single estimates: between two options, `error = priceMargin × √(Σ d²)`. `d` is the difference in estimated cents for one ingredient in one shop, summed over all of them. These are treated as independent; an estimate both options share cancels out. Offers with an assumed end date count as estimates.
 
-**Which shop.** Shops are ranked by score. An unknown shop looks average, so a small lead over a known one means nothing. All shops within `error` of the lowest score are therefore equal, and among them wins the smallest estimated share of the till (within 10 percentage points counts as equal), then `usualChain`, then the lowest score.
+Second, **all guesses of a shop at once,** as it may simply be a dear one. `guessedLead` asks: would the lead remain if the guessed prices were what the other shop asks on an ordinary day? What would be lost rests on guesses. This also covers a small pack that nobody has seen there. Example: A is known and dear, C known and cheap, B has no known price, so its estimates lie in the middle. B looks cheaper than A, only by guessing; without this rule it won over A in the first invented week tried.
+
+**Which shop.** Shops are ranked by score. An unknown shop looks average, so a small lead over a known one means nothing. All shops whose distance to the lowest score is at most `guessedLead + error` are therefore equal, with every shop ranked between them, and among them wins the smallest estimated share of the till (within 10 percentage points counts as equal), then `usualChain`, then the lowest score.
 
 `nearlySame` is true if more than one shop was equal. `choice` says what decided: `price`, `betterKnown` or `usual`; the screen gives that as the reason. In 60 weeks with three shops 85% known and one 5% known, 10% cheaper to 20% dearer, the lowest score alone led to the unknown shop 13 times, 5 times wrongly; with this rule 7 and 2 times. The true extra cost against the really best shop stayed about the same (32 and 35 cents a week).
 
@@ -102,7 +104,7 @@ With `useUsualPrices`, offers are ignored for all shops, and the result says `ba
 1. Both shops and the best single shop are `complete`; otherwise the saving could be an illusion.
 2. The best single shop was searched again starting from the pair's dishes, so the saving is not search luck.
 3. **Expected** food cost and score are lower by at least `thresholdCents` (`Settings.secondShopCents`, default 800).
-4. The pair still saves money if the estimates are wrong: `saving − error > 0`.
+4. The pair still saves money if the estimates are wrong: `saving − guessedLead − error > 0`. `errorCents` is the sum of both. Without offers (`useUsualPrices`) there is no pair, as no shop is `complete`.
 
 **In 160 weeks a threshold of 500 cents gave 19 pairs:** all really saved money, 15 really at least €5, on average €6.00. **At 800 cents there was none;** the largest expected saving was €7.06. (Four shops, median till €59, 40% to 100% of prices known.) Asking that the threshold survives when every estimate is wrong in the bad direction would keep 12 of the 19. Rule 4 removed none of these pairs; it guards against thin data and small thresholds.
 
@@ -119,12 +121,12 @@ Both people share a slot and its batches if at least 4 dishes suit both; otherwi
 
 **From `buildWeek` to slots.** Only the pattern is taken: cooking days, which batch serves which meal, who eats, kcal per meal. The dishes are chosen anew. Meals in `keep` are a fixed load and count for all limits; if one day of a pair is kept, eaten out, skipped or already past (start in the middle of a week), the slot covers the other day.
 
-**Fast amounts.** For recipe `r`, a person's part of the scale is `kcal of the meal ÷ kcal of r at scale 1`, without the `plate` items they avoid. Each guest serving adds half a scale. A `plate` item is bought only for those who eat it. Protein uses 97% of the minimum. A broken rule costs 1,000 cents plus an amount that grows with the miss, so the search can pass through but does not stay there.
+**Fast amounts.** For recipe `r`, a person's part of the scale is `kcal of the meal ÷ kcal of r at scale 1`, without the `plate` items they avoid. Each guest serving adds half a scale. A `plate` item is bought only for those who eat it. Protein uses 97% of the minimum. The exact check may make one meal larger and another smaller, so a day's calories count as a range, from the smallest to the largest portions, and only a target outside costs something. A broken rule costs 1,000 cents plus an amount that grows with the miss, so the search can pass through but does not stay there.
 
 **Method: repeated local search.**
 1. Start: fill the slots one by one with the dish that adds least, fewest options first.
 2. Improve: take out one slot, put in the best dish for it, until a full round changes nothing.
-3. Shake: replace 2 to 4 random slots by random dishes, improve again. Keep the result if it is at most `random × 60` cents worse; otherwise go back. Remember the 20 best different weeks.
+3. Shake: replace 2 to 4 random slots by random dishes, improve again. Keep the result if it is at most `random × 60` cents worse; otherwise go back. Remember the 60 best different weeks.
 
 | Method, same number of evaluations | Free slots of 60 small cases, 5,000: mean gap | 30 full weeks, 120,000: mean / worst gap |
 |---|---|---|
@@ -149,13 +151,13 @@ Small cases have 5 free slots, every combination tried (350,000 in the median, u
 **The clock is an emergency brake only.** `worker.ts` looks at it between steps and between seeds. After 10 seconds it skips the remaining steps and returns the best checked week with `finished: false` and no pair. Only such a result may differ between phones, and it is marked.
 
 **Order of work** (`medium`)
-1. **Patterns:** `buildWeek` with up to 6 seeds and `prefer`; WP4's rule for callers applies: stop at the first `proven: true`, and after two failures without a plan. When re-planning, `current` is one more pattern, with its dishes as a start.
+1. **Patterns:** `buildWeek` with up to 6 seeds and `prefer`; WP4's rule for callers applies: stop at the first `proven: true`, and after two failures without a plan. When re-planning, `current` is one more pattern, with its dishes as a start; so is the week made for the food at home.
 2. Price tables, once per shop.
 3. Without shopping (40,000).
 4. Every shop: each pattern (3,000), then the best one again (10,000).
-5. The best shop's week is tried in every other shop. The two leading shops continue (100,000 each). The others are searched less, so their cost can be a few percent too high.
+5. The best shop's week is tried in every other shop, and after the exact check the best real week again. The two leading shops continue (100,000 each). The others are searched less, so their cost can be a few percent too high.
 6. All pairs from the best single week (3,000 each), the best pair in depth (40,000), then rule 2 of section 4 (10,000).
-7. **Exact check** with WP4 for the week without shopping, the two leading shops and the pair: solve the remembered weeks and up to 5 alternatives per slot, at most 200 solves each. For weeks without errors only: choose packs, put them into the stock, call `allocate`; it must report no needs and stay within `freezerGrams`. Its `later` and `freeze` marks are the ones that count from here on. For the other shops, the first remembered week that passes, at most 20 solves each. Solved weeks are reused between shops.
+7. **Exact check** with WP4 for the week without shopping, the two leading shops and the pair: solve the first 20 remembered weeks, exchange single dishes (up to 5 others per slot) as long as that helps, then the other 40; at most 60 solves each. 200 found next to nothing more. For weeks without errors only: choose packs, put them into the stock, call `allocate`; it must report no needs and stay within `freezerGrams`. Its `later` and `freeze` marks are the ones that count from here on. `validateWeek` sees every week before it is taken. For the other shops, the first remembered week that passes, at most 10 solves each. Solved weeks are reused between shops.
 8. **Fallback.** If nothing passes, take the valid starting week from step 1, priced in this shop with the same checks, then the next pattern's. Only if none can be bought there does the shop go to `noWeek`, with the problems of the closest one.
 
 With portions shifted at random by up to 5%, the fast winner broke a rule in 2 of 30 weeks, at 10% in 5 of 30; some remembered week always passed. The result was then 1.5% (worst 6.7%) and 2.6% (worst 7.7%) behind a long search on the shifted portions, after 120 to 130 solves.
@@ -165,10 +167,11 @@ With portions shifted at random by up to 5%, the fast winner broke a rule in 2 o
 ## 6. Re-planning and explanations
 - Everything in `keep` stays. If this makes a week impossible, `problems` names the kept meals; none is dropped silently.
 - **After shopping,** what was bought is stock and costs nothing, so it is used first. `tripDay` is the next open day, or `null` for "use what is there"; freshness counts from it, also for a start in the middle of a week. Meals cooked before `tripDay` must be covered by stock. `stock` is already free of other open plans.
-- **Reasons per meal:** which stock it uses up (from `allocate.uses`), which offers it uses and what each saves against that shop's shelf price (`known` or `estimate`, else the offer's `usualCents`, which also covers all `packCount` packs), and `why`. `why` is found by testing: take away the use-by weight, then the offer, then the stock; the first one without which another dish would win is the reason.
+- **Reasons per meal:** which stock it uses up (from `allocate.uses`), which offers it uses and what each saves against that shop's shelf price (`known` or `estimate`, else the offer's `usualCents`, which also covers all `packCount` packs), and `why`. `why` is found by testing: take away the use-by weight, then the offer, then the stock; the first one without which another dish would win is the reason. Tested with the quick amounts: planning again without the named thing gave another dish in 22 of 24 cases.
+- **Why this shop:** `explainShop(input, option, other)`, pure, about 5 ms on the test machine. It splits the lead into food, spoiling and taste, and says how much rests on guesses (`guessedCents`), the error of single estimates, whether the lead is more than both (`isSure`), the estimated share of the till, the foods without a known price there, and what the other option buys that this shop does not sell.
 
 ## 7. Files and interfaces
-In `src/optimiser`: `limits.ts`, `quotes.ts` (`collectQuotes`), `packs.ts` (`coverWithQuotes`, tables, freezer use), `model.ts` (slots, fast amounts, score), `search.ts`, `shops.ts` (order of work, ties, pairs), `exact.ts`, `explain.ts`, `reprice.ts`, `index.ts` (`optimise`), `worker.ts`, `client.ts`. The types below live in `src/domain/types.ts` (WP1). No new dependency.
+In `src/optimiser`: `limits.ts`, `quotes.ts` (`collectQuotes`), `packs.ts` (`coverWithQuotes`, tables, freezer use), `world.ts` (what all weeks of a comparison share), `food-cost.ts` (quick cost of a food), `model.ts` (slots, fast amounts, score), `search.ts`, `price.ts` (real prices of a real week), `exact.ts` (portions and rules), `shops.ts` (order of work), `choice.ts` (ties, pairs), `explain.ts`, `reprice.ts`, `in-order.ts` (so that the order of rows does not matter), `index.ts` (`optimise`), `worker.ts`, `client.ts`. The types below live in `src/domain/types.ts` (WP1). No new dependency.
 
 ```ts
 interface OptimiseInput extends WeekInput { tripDay: DateStr | null; current?: WeekPlan;
@@ -199,12 +202,14 @@ coverWithQuotes(quotes: PriceQuote[], grams: number, opts?: { ingredient: Ingred
   uses: { date: DateStr; grams: number }[]; freezerLeft?: number }):
   { buys: { quote: PriceQuote; times: number }[]; packs: { grams: number; count: number }[];
     cents: number; estimatedCents: number; surplusGrams: number } | null;      // null: no quote, or nothing fits the freezer
-reprice(option, input, quotes): ShopOption;                       // same week, other prices
+reprice(option, input, quotes): ShopOption;    // same week, other prices; throws if it cannot be bought there that day
+explainShop(input, option, other): ShopReasons;                   // `ShopReasons` stands in explain.ts
 startOptimise(input, onProgress?): { result: Promise<OptimiseResult>; cancel(): void };      // client.ts, used by screens
 ```
 
 - `coverWithQuotes(quotes, grams)` takes the quotes of one ingredient in one shop and returns the lowest till price, then fewest packs. With `opts` it follows section 2: dated uses, value of leftovers, freezer limit. `cents` is always the till price; `times` counts whole sets.
 - `best` is the shop chosen in section 4, `ranked` is sorted by score, `runnerUp` is the lowest score besides `best`. `spoilingCents` is home food only; bought food that spoils is already in the food cost.
+- `onProgress` gets the part that is done, from 0 to 1.
 - `onlyChain` searches one shop: no runner-up, no pair. If every shop is unchecked, `best` is `null` unless no trip is needed.
 - **Cancel** ends the worker with `terminate()` and rejects with `AbortError`; the next run starts a new worker. Tried in Firefox: an `AbortSignal` cannot be sent to a worker (`DataCloneError`), a message is not read while the worker calculates, but progress messages arrive and `terminate()` works at once. The `signal` of `optimise` therefore only serves callers in the same thread.
 
