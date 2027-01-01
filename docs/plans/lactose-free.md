@@ -41,6 +41,7 @@ Written first, for the WP5 part of L1. All four are empty (`null`) by default; t
 | `people.milk` | text | `null` = not answered, `all`, `lactoseFree`, `none` | `milk`, with `milk_fine` |
 | `people.milk_fine` | text[] | `butter`, `ripened`, `hidden`, each at most once. A list, perhaps empty, exactly when `milk` is `lactoseFree`; else `null` | `milk` |
 | `batches.swaps` | jsonb | Object, food id → food id, both not empty and never the same. `null` and `{}` both mean "as in the recipe"; `map.ts` leaves the field out then | that of `recipe_id`, `scale`, `cooked_on` |
+| `batches.swaps_for` | text | What the swaps were worked out from, a version and hex digits (section 3); `null` = not said. No answer about milk is readable from it | that of `swaps` |
 | `household_items.made_of` | jsonb | `{ "recipeId": id, "swaps": object as above }`, `swaps` always there, perhaps `{}`. `null` = "contents unknown" | one of its own, `madeOf` |
 
 A food id is a slug or a UUID of the household's own food. It is not checked against the list: another phone may know more foods. `exclusions` refuses the label `lactose`.
@@ -55,9 +56,26 @@ A food id is a slug or a UUID of the household's own food. It is not checked aga
 1. Chosen food = the swap a person chose (another meat, see the cook-around plan), else the recipe's. A stored version counts as its ordinary food.
 2. If an eater needs it and that food has a version, use the version; otherwise keep the choice.
 
-`deriveSwaps` applies it to all pots **after today** whenever the port calculates its snapshot, before `solve`, `validateWeek` and `deriveList`; no tap needed. Saving the plan stores the result.
+### The rule: what is stored is what is in the pot
 
-**Pots due today or earlier keep their stored swaps,** because they may be cooked already. If a version would be new, the app asks "Which yoghurt did you use?": Ordinary / Lactose-free. Marking any pot as cooked asks too if the version is missing from its stored swaps or from the stock. **No answer is stored as ordinary.** A dish or meat picked today brings its version with the pick.
+1. The stored swaps are the only truth for a stored pot: it is shown, listed, weighed, cooked, checked and warned about from them. Nothing works them out while reading.
+2. Working them out is an edit. When a person changes what a pot's swaps follow from (its dish, who eats from it, their answer about milk, their avoided food, a chosen product), the same edit writes the new swaps, so that one Undo takes back both. A save that changes none of these leaves the pot's swaps as they are, whatever the food data of that phone says.
+3. `swaps_for` says what the swaps were worked out from, so that any phone can tell without food data whether that still holds, as after a change that came together from two phones:
+
+   | Stored | A phone that sees it |
+   |---|---|
+   | The fingerprint of what people entered now | Writes nothing, also if its food data would give other swaps |
+   | Another one of a version it knows, or `null` (an older app cleared it, or an old row) | Works the swaps out and writes once |
+   | A version it does not know | Never writes, only warns (6) |
+
+   Two phones that write at the same time write the same from the same input and food data; with different food data the later stamp wins and both then rest. Such a write wins over nothing a person changed (`Tx.follow`). So food data alone never writes.
+4. Undo restores dish, swaps and fingerprint together with what was changed. If the fingerprint then fits, they stay; else the same edit works them out anew. What somebody has changed at the pot since, such as marking it cooked, stays.
+5. A pot that is due (its day is today or past) and not marked as cooked may be cooked already: it keeps its swaps whatever is answered, and Undo only restores them. Only picking its dish anew works them out. A cooked pot is never touched.
+6. If by a phone's data a stored pot does not suit somebody who eats from it, or holds a product that this phone does not know, it says so at that pot, on the week, on the list and when cooking. It never changes it silently and never stays silent.
+
+**The fingerprint** is `1:` and 16 hex digits: FNV-1a, 64 bit, over the UTF-8 bytes of the JSON `[recipeId, eaters]`. `eaters` holds one text for each of those eating from the pot who take lactose-free: the JSON `[fine, avoids]`, with `fine` sorted and `avoids` the sorted texts of the JSON `["family" or "ingredient", its id, when]`. These texts are sorted, each there once. Nothing else changes a swap: guests have no rules, so they are not part, and who takes everything asks for no product. The swaps themselves, a chosen product among them, are not part either: they travel with the fingerprint in one merge group, and an app without the column clears it. Another form needs another number in front.
+
+**Due pots.** If a version would be new in a pot due today or earlier, the app asks "Which yoghurt did you use?": Ordinary / Lactose-free. Marking any pot as cooked asks too if the version is missing from its stored swaps or from the stock. **No answer is stored as ordinary.** A dish or meat picked today brings its version with the pick.
 
 *Traced:* dinner cooked with ordinary yoghurt → setting on → "Yesterday as planned?" → no answer → stored ordinary → leftovers give `lactose`, the kept portion says "Not for A".
 
@@ -67,8 +85,8 @@ A food id is a slug or a UUID of the household's own food. It is not checked aga
 - A pot with a swap that this phone does not know counts as an unknown dish.
 - Food that the person leaves off the plate anyway asks for no version.
 - Full lactose without a version (feta, kashk) counts as avoided; on the plate it is left off.
-- The port stores the swaps of later pots with a week that is saved, and again when an answer, an avoided food, a dish or who eats it has changed, here or by a sync (`storeSwaps`, `potInputs`). Such a write wins over nothing a person changed (`Tx.follow`). It is not repeated only because the other phone stored other products: two versions of the app would never stop.
-- "Cooked" stores what the pot was shown with; `swaps` says otherwise, `{}` meaning the ordinary food.
+- The rule is `potWrites` (`src/ui/model/potSwaps.ts`): `applyChange` runs it inside every edit and Undo, the port for what a sync brought (`workOutPots`). `buildWeek`, `eatOut` and the swap and repair screens work out the products of their proposals, which a save then stores.
+- "Cooked" keeps the stored swaps; `swaps` in the change says otherwise, `{}` meaning the ordinary food.
 - `ask.foods` and `Meal.without` hold the recipe's ids; `notFor`, `because` and `checkPack` what is in the pot.
 
 Without a batch, the recipe page calls `swapsFor` for everyone; WP11's trial plan ("Cook with this") for its eaters.
@@ -83,7 +101,7 @@ Without a batch, the recipe page calls `swapsFor` for everyone; WP11's trial pla
 - **Cooking.** "Use the ordinary one" names the meals affected, then stores `swaps` together with "cooked". `validateWeek` reports `lactose` for each: swap that meal, or leave the food out if it is `plate`.
 - **Cooked pots and kept portions.** `notFor` decides who may eat. Portions keep recipe and swaps (`HouseholdItem.madeOf`): "Not for A: ordinary yoghurt", never offered to that person, whenever the setting came. Typed notes say "contents unknown".
 - **Own and scanned products.** Milk contained, in traces or unconfirmed: does not fit, until a tap "The pack says lactose-free".
-- **Old app.** Step L4 raises `private.meta.min_client`; older apps get `upgrade` and keep their entries. A pot cooked there has no swaps and counts as ordinary.
+- **Old app.** Step L4 raises `private.meta.min_client`; older apps get `upgrade` and keep their entries. A pot it changes loses swaps and fingerprint, and a newer phone works them out, unless the pot is due or cooked: one cooked there counts as ordinary.
 
 ## 5. Steps
 
