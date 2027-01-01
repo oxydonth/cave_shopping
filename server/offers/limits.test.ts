@@ -192,6 +192,7 @@ describe('long pages in a small heap', () => {
     ['many descriptions that grow in NFKC a little', { refused: 'noData' }],
     ['many long descriptions', { refused: 'noData' }],
     ['many Kaufland descriptions', { refused: 'noData' }],
+    ['one Penny product in many sections', { offers: 0 }],
     ['a large list of one article', { offers: 1 }],
   ])(
     '%s',

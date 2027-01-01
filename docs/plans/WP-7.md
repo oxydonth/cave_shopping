@@ -53,6 +53,7 @@ Kaufland branch test with two branches in different regions, neither the househo
 | `server/offers/main.ts` | The program, argument `kaufland` or `aldi-nord`. Settings, due check, fetch, read, check, write. The only file with clock and database; only `fetch.ts` uses the network |
 | `server/offers/fetch.ts`, `robots.ts` | `fetchPage(url, opts): Promise<{ text } \| { reason }>` with all limits below; `visitShop(chain, opts)`, the requests of one run in order, `null` without a request for Kaufland without a branch code; `mayFetch(robotsText, path): boolean`. WP8's private evaluation uses both |
 | `server/offers/kaufland.ts`, `aldi.ts` | `readKaufland(html, branchList \| null, today): ReadResult`, `readAldi(html, week: 'current' \| 'next', today): ReadResult` |
+| `server/offers/penny.ts` | `readPenny(html, today): ReadResult` |
 | `server/offers/pack.ts` | `parsePack(text): Pack \| null`, `parseBase(text): Base \| null`; for the readers `resolvePack({ text, priceCents, packCount, base, drainedGrams? }): { pack, compared, agreed }`, which also does the pack rules that need a price. No imports; the entry screen uses it too |
 | `server/offers/hints.ts` | `HINTS`, `type Hint`, `findHints(texts: string[]): Hint[]`, `readFat(title: string, texts: string[]): number \| undefined`. No imports; WP8 and the entry screen use it too |
 | `server/offers/food.ts`, `health.ts`, `schedule.ts` | `isFood(chain, sections, item: { title, packText, base })`; `checkHealth(result, { foodCounts, today, week }): { reason: Reason \| null; thin: boolean }`; `isDue(state, today)`, `robotsDue(robotsAt, today)`, `coverage(page, thin, today): OfferCoverage[]`, one page at a time (`page` = `ReadResult` with `chain`, `week`, `checkedAt`), `withdrawIn(coverage)` |
@@ -114,6 +115,15 @@ The list holds article numbers and dates but no prices, so it cannot prove that 
 1. `https://www.aldi-nord.de/angebote.html`, then `…/angebote-vorschau.html`. If only the second fails, this week is stored with reason `preview`.
 2. Parse the `__NEXT_DATA__` script, then parse the string `props.pageProps.apiData` again. Take the entry named `OFFER_GET`. `req.week` must be `current` or `next` as expected, else `wrongWeek`.
 3. Products are in `res.algoliaDataMap`, sections in `res.categories[].content[]` (`title`, `productIds`); the section's `startDate` and `endDate` stand one level up, on `res.categories[]`. Some blocks have neither (banners), and some ids have no product. Skip both, and items with `isRecall` or without `isAvailable`.
+
+### Reading Penny
+One page, `https://www.penny.de/angebote`, holds this week and the next as JSON-LD: one `OfferCatalog` per section, each product with one `Offer`.
+
+- `name` holds brand and product in one line; `splitBrand` of `src/prices/brand.ts` takes the words in capitals as the brand. `description` is the pack text with the base price; "1 I" is read as "1 l".
+- The offer text "Nur mit App" gives `condition: 'app'`, never a normal price. Any other text is a condition that is not known: the price is left out and counted in `unreadDeals`.
+- No former price is on the page, so `usualCents` is `null`. The end is the earlier of `validThrough` and `priceValidUntil`.
+- No article number is given: `articleNo` is a short hash of the last part of the product's address.
+- The page is read without a chosen store and offers to choose one to see everything, so Penny is never `complete` and nothing is withdrawn. Next week is shown too and is `partial` like Kaufland's.
 
 ### Field mapping
 | `Offer` | Kaufland | Aldi Nord |

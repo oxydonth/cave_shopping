@@ -2,12 +2,15 @@
 // program of its own with a small heap: `node hostile.ts <case>`.
 import { readAldi } from '../aldi.ts';
 import { readKaufland } from '../kaufland.ts';
+import { readPenny } from '../penny.ts';
 import { ReadError, type ReadResult } from '../offer.ts';
 import {
   aldiPage,
   aldiProduct,
   kauflandOffer,
   kauflandPage,
+  pennyPage,
+  pennyProduct,
   type AldiDay,
   type AldiProduct,
 } from './pages.ts';
@@ -48,6 +51,11 @@ export const CASES: Record<string, () => ReadResult> = {
     aldi([day(products(1_500, { longDescription: '\ufdfa'.repeat(500) }))]),
   'many long descriptions': () => aldi([day(products(400, { longDescription: 'mit ohne '.repeat(1_100) }))]),
   'many Kaufland descriptions': () => kaufland(offers(400, { detailDescription: 'mit ohne '.repeat(1_100) })),
+  'one Penny product in many sections': () => {
+    const products = [pennyProduct({ description: 'a '.repeat(100_000) })];
+    const sections = many(4_900, (i) => ({ name: `Testregal ${i}`, products: [pennyProduct()] }));
+    return readPenny(pennyPage([...sections, { name: 'Kühlregal', products }]), TODAY);
+  },
   'a large list of one article': () => {
     const listed = JSON.stringify(
       many(20_000, () => ({ klNr: '1', dateFrom: '2029-01-01', dateTo: '2029-01-02' })),

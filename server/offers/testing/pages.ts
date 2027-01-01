@@ -149,3 +149,60 @@ const page = (script: string, filler: number) =>
   `<!doctype html><html lang="de"><head><title>Testangebote</title></head><body>${'<div></div>'.repeat(
     Math.ceil(filler / 11),
   )}${script}</body></html>`;
+
+export interface PennyProduct {
+  name: string; // the brand in capitals in front, where there is one
+  description: string;
+  url: string;
+  price?: string; // euros
+  condition?: string; // such as "Nur mit App"
+  validFrom: string;
+  validThrough?: string;
+}
+export interface PennySection {
+  name: string;
+  products: PennyProduct[];
+}
+
+export function pennyProduct(changes: Partial<PennyProduct> = {}): PennyProduct {
+  return {
+    name: 'MUSTERHOF Testjoghurt',
+    description: 'je 500 g (1 kg = 2.00)',
+    url: 'https://shop.test/angebote/kuehlregal/testjoghurt',
+    price: '1.00',
+    validFrom: '2030-03-04',
+    validThrough: '2030-03-09',
+    ...changes,
+  };
+}
+
+/** One JSON-LD block per section, as the shop's page has them. */
+export function pennyPage(sections: PennySection[], filler = 0): string {
+  const blocks = sections.map(({ name, products }) => {
+    const itemListElement = products.map((p, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      item: {
+        '@type': 'Product',
+        name: p.name,
+        description: p.description,
+        url: p.url,
+        offers: {
+          '@type': 'Offer',
+          price: p.price,
+          priceCurrency: 'EUR',
+          validFrom: p.validFrom,
+          validThrough: p.validThrough,
+          priceValidUntil: p.validThrough,
+          description: p.condition,
+        },
+      },
+    }));
+    const data = {
+      '@context': 'https://schema.org',
+      '@graph': [{ '@type': 'OfferCatalog', name, itemListElement }],
+    };
+    return `<script type="application/ld+json">${embed(data)}</script>`;
+  });
+  return page(blocks.join(''), filler);
+}
