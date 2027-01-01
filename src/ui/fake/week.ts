@@ -31,7 +31,8 @@ export function makeWeek(
         return fixed ?? { personId: p.id, date, slot, kind: 'batch', batchId, share: n === 0 ? 0.55 : 0.45 };
       });
       plan.meals.push(...meals);
-      if (meals.some((m) => m.batchId === batchId)) {
+      // A kept pot keeps its id, also where the other person's meal from it is new.
+      if (meals.some((m) => m.batchId === batchId) && !keep?.batches.some((b) => b.id === batchId)) {
         const recipeId = pool[(day + seed) % pool.length]!;
         plan.batches.push({ id: batchId, recipeId, scale: 1, cookDate: date });
       }

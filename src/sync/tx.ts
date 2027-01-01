@@ -3,6 +3,7 @@
 import type { CookLog, DateStr, Id, WeekPlan, Write } from '../domain/types.ts';
 import { idColumns, randomId, rowId } from './ids.ts';
 import { potsView, type SyncData } from './map.ts';
+import { mealKey } from '../logic/nutrition.ts';
 import type { StoredRow } from './merge.ts';
 import {
   followStamp,
@@ -88,6 +89,12 @@ interface Options {
   /** New stamps even where nothing changes: a choice made again, "cooked". */
   force?: boolean;
 }
+
+/** The columns of `now` that are not as in `was`. */
+const changed = <T extends object>(now: T, was: object): Partial<T> =>
+  Object.fromEntries(
+    Object.entries(now).filter(([column, value]) => !same(value, (was as Record<string, unknown>)[column])),
+  ) as Partial<T>;
 
 export function runEdit(store: RowReader, clock: Clock, fn: (tx: Tx) => void): Change[] {
   const changes = new Map<string, Change>();
@@ -294,34 +301,45 @@ export function runEdit(store: RowReader, clock: Clock, fn: (tx: Tx) => void): C
     },
     saveWeek(plan, chains) {
       const old = current('week_plans', plan.id);
+      // What is saved back as it is shown stays as it was entered: a cooked pot is shown from its
+      // record, with no more handed out than it holds.
+      const shown = potsView(all).plans.find((p) => p.id === plan.id);
+      const were = new Map((shown?.meals ?? []).map((meal) => [mealKey(meal), meal]));
       write('week_plans', plan.id, { weekStart: plan.weekStart, shoppingDay: plan.shoppingDay, chains });
       const kept = new Set<Id>();
       for (const batch of plan.batches) {
         const { id, recipeId, scale, cookDate } = batch;
         // "As in the recipe" is stored as null, whichever way it was said.
         const swaps = batch.swaps && Object.keys(batch.swaps).length > 0 ? batch.swaps : null;
-        kept.add(write('batches', id, { planId: plan.id, recipeId, scale, cookDate, swaps }));
+        const was = shown?.batches.find((one) => one.id === id);
+        const patch = { planId: plan.id, recipeId, scale, cookDate, swaps };
+        kept.add(
+          write('batches', id, was ? changed(patch, { ...was, planId: plan.id, swaps: was.swaps }) : patch),
+        );
       }
       for (const meal of plan.meals) {
-        const { personId, date, slot, kind } = meal;
-        kept.add(
-          write(
-            'meals',
-            { planId: plan.id, personId, date, slot },
-            {
-              kind,
-              batchId: meal.batchId ?? null,
-              // The solver's sum can miss 1 by the last bit, and the server takes 0 to 1 only.
-              share: meal.share === undefined ? null : Math.min(1, Math.max(0, meal.share)),
-              without: meal.without ?? null,
-              kcalAssumed: meal.kcalAssumed ?? null,
-            },
-          ),
-        );
+        const { personId, date, slot } = meal;
+        const choice = (one: typeof meal) => ({
+          kind: one.kind,
+          batchId: one.batchId ?? null,
+          share: one.share ?? null,
+          without: one.without ?? null,
+          kcalAssumed: one.kcalAssumed ?? null,
+        });
+        const was = were.get(mealKey(meal));
+        const now = choice(meal);
+        // Of another kind or pot it is a new choice, all of which is stored.
+        const patch: Partial<Rows['meals']> =
+          was && was.kind === meal.kind && was.batchId === meal.batchId ? changed(now, choice(was)) : now;
+        // The solver's sum can miss 1 by the last bit, and the server takes 0 to 1 only.
+        if (typeof patch.share === 'number') patch.share = Math.min(1, Math.max(0, patch.share));
+        kept.add(write('meals', { planId: plan.id, personId, date, slot }, patch));
       }
       for (const guest of plan.guests) {
         const { date, slot, batchId, servings } = guest;
-        kept.add(write('guest_meals', { planId: plan.id, date, slot, batchId }, { servings }));
+        const was = shown?.guests.find((g) => g.date === date && g.slot === slot && g.batchId === batchId);
+        const patch = was?.servings === servings ? {} : { servings };
+        kept.add(write('guest_meals', { planId: plan.id, date, slot, batchId }, patch));
       }
       // Guests and meals before the batches they eat from.
       for (const table of ['guest_meals', 'meals', 'batches'] as const) {
