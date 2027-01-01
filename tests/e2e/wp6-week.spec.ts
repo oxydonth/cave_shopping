@@ -19,7 +19,7 @@ const PHONES = [
 ];
 
 async function open(page: Page, { text = 100, scenario = 'week', route = 'week' } = {}) {
-  await page.goto(`/?today=2027-01-06&scenario=${scenario}#/${route}`);
+  await page.goto(`/?today=2027-01-06&shops=none&scenario=${scenario}#/${route}`);
   await expect(page.locator('html[data-app-ready]')).toBeAttached();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await page.evaluate((size) => (document.documentElement.style.fontSize = `${size}%`), text);

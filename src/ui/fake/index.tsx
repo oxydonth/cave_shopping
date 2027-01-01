@@ -9,13 +9,14 @@ import { isScenario } from './scenarios.ts';
 export { createFakePort, FAKE_TODAY, type FakePort } from './port.ts';
 export { SCENARIO_NAMES, type Scenario } from './scenarios.ts';
 
-/** `?scenario=offline&today=2027-01-06` before the `#` picks the state. */
+/** `?scenario=offline&today=2027-01-06` before the `#` picks the state, `&shops=none` switches all shops off. */
 export function FakeProvider({ children }: { children: ReactNode }) {
   const [value] = useState(() => {
     const query = new URLSearchParams(location.search);
     const name = query.get('scenario') ?? '';
     const today = query.get('today') ?? todayBerlin();
-    const port = createFakePort(isScenario(name) ? name : 'week', { today });
+    const shops = query.get('shops') === 'none' ? ('none' as const) : undefined;
+    const port = createFakePort(isScenario(name) ? name : 'week', { today, ...(shops && { shops }) });
     // So that a browser test can change what a server would, such as the connection.
     Object.assign(window, { fakePort: port });
     return { port, today };
