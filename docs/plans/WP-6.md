@@ -168,7 +168,7 @@ After each change a bar offers Undo for 8 seconds, longer while focused; ticking
 **"Yes" and "Not quite".** Eaten is what a person said last about their own meal, and an answer about a pot says nothing about it.
 - "Not quite" leaves the meal rows as they are and writes, for each past meal of the pot, a row of its own (`group` = `no|op|meal`). Such a meal counts as skipped only while the pot is not cooked.
 - So **"cooked" wins in either order**, offline or not: "Yes" before or after the other phone's "Not quite", the meals are eaten. What a person said about their own meal (eaten out, skipped) stays, whatever is said about the pot.
-- Marking the pot later, having seen "Not quite", takes those rows away. "Not cooked after all" removes every cooking and every such row that phone sees. Undo of a "Yes" gives back exactly what was there: the "Not quite" it took away is back, and can still be taken back by who said it. Undo never gives back an answer that its own author has taken back.
+- Marking the pot later, having seen "Not quite", takes those rows away. "Not cooked after all" removes every cooking and every such row that phone sees. Undo of a "Yes" gives back exactly what was there: the "Not quite" it took away is back, and can still be taken back by who said it. Undo never gives back an answer that its own author has taken back, nor one that a "Yes" took away whose cooking "Not cooked after all" has taken back since.
 
 **An app from before** stores no record. Where it used food for a pot, the pot stays cooked although every record is taken back. What it cooked without food from stock is then open again; no such app is in use when real data comes.
 

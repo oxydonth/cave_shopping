@@ -1996,6 +1996,52 @@ describe('two phones and one pot that both cook offline', () => {
     for (const on of phones) expect(all(on)).toEqual(before);
   });
 
+  // "Not cooked after all" forgets what was said of the pot before. An old "Yes" that is undone then
+  // has nothing of it to give back.
+  it('lets no old "Not quite" come back to a pot that was taken back and cooked again', async () => {
+    const of = await cooking(false);
+    const { a, b, id, pot } = of;
+    const { keys, say } = notQuite(of, a);
+    const eaten = ate(of, a, keys);
+    const both = async (what: string) => {
+      await settle(a, b);
+      for (const on of [a, b]) expect(ate(of, on, keys), what).toEqual(eaten);
+    };
+    await say();
+    await settle(a, b);
+    const yes = await mark(b, id, pot);
+    await settle(a, b);
+    await dispatch(b, { kind: 'uncook', batchId: pot });
+    await both('not cooked after all');
+    const again = await mark(a, id, pot);
+    await settle(a, b);
+    await take(b, yes);
+    await both('the old "Yes" taken back');
+    await take(a, again);
+    await both('the new cooking taken back too');
+  });
+
+  it('lets no old "Not quite" reach the week that has replaced its own', async () => {
+    const of = await cooking(false);
+    const { a, b, id, pot } = of;
+    const { say } = notQuite(of, a);
+    await say();
+    await settle(a, b);
+    const yes = await mark(b, id, pot);
+    await settle(a, b);
+    const next = await build(a, 5);
+    await settle(a, b);
+    const meals = planOf(a, next).meals;
+    await take(b, yes);
+    await settle(a, b);
+    for (const on of [a, b]) {
+      expect(planOf(on, next).meals).toEqual(meals);
+      expect(meals.map((m) => m.kind)).not.toContain('skipped');
+      const asked = unmarked(on.port.getSnapshot(), today).map((u) => u.plan.id);
+      expect(asked).not.toContain(id);
+    }
+  });
+
   it('lets a pot be cooked after all, by who saw "Not quite", with everybody eating of it', async () => {
     const of = await cooking(false);
     const { a, b, id, pot } = of;
