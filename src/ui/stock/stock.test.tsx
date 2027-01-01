@@ -8,6 +8,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ingredients } from '../../data/ingredients/index.ts';
 import type { DateStr, Lot, Move, StockAction, StockItem, Write } from '../../domain/types.ts';
 import { hideBar } from '../base/index.ts';
+import * as invented from '../fake/data.ts';
+// As in the app: after every change the list is worked out again, and written.
+import '../list/routes.tsx';
 import { createFakePort, FAKE_TODAY } from '../fake/index.tsx';
 import { openStore, setupOf } from '../fake/scenarios.ts';
 import { stockItems, toWrites } from '../model/inventory.ts';
@@ -400,6 +403,30 @@ describe('the other phone', () => {
     await user.click(screen.getByRole('button', { name: 'Close' }));
     await user.click(button);
     expect(text()).not.toContain('Gherkins');
+  });
+});
+
+describe('the other phone, on the real port', () => {
+  it('is waited for also while the app still works out what follows', async () => {
+    const memory = openStore(setupOf('week', FAKE_TODAY), FAKE_TODAY);
+    // As on a phone, where every write takes a while.
+    const edit: typeof memory.edit = async (...args) => {
+      await new Promise((done) => setTimeout(done, 30));
+      return memory.edit(...args);
+    };
+    const port = createRealPort({ ...memory, edit }, { today: () => FAKE_TODAY, catalogue: invented });
+    // Something of this phone's, so that the list has been worked out once.
+    await port.dispatch({ opId: op(), kind: 'saveSettings', patch: {} });
+    show(port, '/stock', FAKE_TODAY);
+    const before = rows().length;
+    // The other phone has used up the chicken, which the week needs: the list follows.
+    const gone = of(port, 'chicken')[0]!.id;
+    await act(async () => {
+      memory.receive([{ table: 'stock_lots', id: gone, patch: { deleted: true } }]);
+      await new Promise((done) => setTimeout(done, 300));
+    });
+    screen.getByRole('button', { name: '1 change · Show' });
+    expect(rows()).toHaveLength(before);
   });
 });
 
