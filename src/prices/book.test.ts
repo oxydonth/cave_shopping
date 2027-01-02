@@ -327,11 +327,11 @@ describe('prices a shop publishes itself', () => {
 });
 
 describe('a price others reported', () => {
-  const open = (seenOn: string, chain = 'nord') => [
+  const open = (seenOn: string, chain = 'nord', count = 3) => [
     {
       ingredientId: 'onion',
       centsPerKg: 90,
-      count: 3,
+      count,
       newest: seenOn,
       shops: { [chain]: { priceCents: 99, packGrams: 1000, loose: false, seenOn } },
     },
@@ -339,22 +339,69 @@ describe('a price others reported', () => {
   const told = (changes: Partial<PriceBookInput>) =>
     quote(book(changes)).map((q) => [q.basis, q.source, q.priceCents]);
 
-  it('is the shop’s price for ninety days', () => {
-    expect(told({ open: open(addDays(today, -90)) })).toEqual([['known', 'reported', 99]]);
+  it('is the shop’s price for ninety days, and says how many reports there are', () => {
+    const b = book({ open: open(addDays(today, -90)) });
+    expect(quote(b).find((q) => q.basis === 'known')).toMatchObject({ source: 'reported', reports: 3 });
     expect(told({ open: open(addDays(today, -91)) })[0]![0]).toBe('estimate');
+    expect(told({ open: open(addDays(today, 1)) })[0]![0]).toBe('estimate');
   });
 
-  it('gives way to what we know of the shop as new or newer', () => {
+  it('counts only from three reports on', () => {
+    expect(told({ open: open(today, 'nord', 2) })).toEqual(told({}));
+  });
+
+  it('never replaces a fresh price of our own, however old beside it', () => {
     const own = [['known', 'receipt', 149]];
-    expect(told({ open: open(today), points: [point()] })).toEqual(own);
-    const older = point({ seenOn: addDays(today, -7) });
-    expect(told({ open: open(today), points: [older] })).toEqual([['known', 'reported', 99]]);
+    const older = point({ seenOn: addDays(today, -40) });
+    expect(told({ open: open(today), points: [older] })).toEqual(own);
+  });
+
+  it('says something of its own size only and takes no other size away', () => {
+    const half = point({ chain: 'other', packGrams: 500, priceCents: 80 });
+    const sizes = quote(book({ open: open(today), points: [half] }));
+    expect(sizes.map((q) => [q.packGrams, q.basis]).sort()).toEqual(
+      [
+        [1000, 'known'],
+        [500, 'estimate'],
+      ].sort(),
+    );
   });
 
   it('is an estimate elsewhere, before our own invented one', () => {
     const [only] = quote(book({ open: open(today, 'other') }));
-    expect([only!.basis, only!.source, only!.asOf]).toEqual(['estimate', 'reported', today]);
+    expect([only!.basis, only!.source, only!.asOf, only!.reports]).toEqual([
+      'estimate',
+      'reported',
+      today,
+      3,
+    ]);
     const [invented] = quote(book());
     expect(only!.priceCents).toBeLessThan(invented!.priceCents);
+  });
+});
+
+describe('a shop that publishes nothing', () => {
+  const at = (chain: string, packGrams: number, priceCents: number, organic = false) =>
+    point({ chain, packGrams, priceCents, organic, ref: `${chain}${packGrams}${organic}` });
+  const best = (b: ReturnType<typeof book>, chain: string) =>
+    Math.min(...b.quotes('onion', chain, today, []).map((q) => q.priceCents / q.packGrams));
+  const everywhere = (points: PricePoint[]) => {
+    const b = book({ points });
+    return ['unseen', ...new Set(points.map((p) => p.chain))].map((chain) => best(b, chain));
+  };
+
+  it('gets all ordinary sizes of the middle shop', () => {
+    const b = book({ points: [at('a', 250, 50), at('a', 1250, 180)] });
+    const sizes = b.quotes('onion', 'unseen', today, []).map((q) => q.packGrams);
+    expect(sizes.sort()).toEqual([1250, 250].sort());
+  });
+
+  it.each([
+    ['one shop', [at('a', 250, 50), at('a', 1250, 180)]],
+    ['a shop we know one size of', [at('a', 250, 50), at('a', 1250, 180), at('b', 1250, 180)]],
+    ['organic being the cheapest', [at('a', 250, 75), at('a', 750, 90, true)]],
+  ])('is not dearer only because its prices are estimates: %s', (_, points) => {
+    const [unseen, ...shops] = everywhere(points);
+    expect(unseen).toBe(Math.min(...shops));
   });
 });

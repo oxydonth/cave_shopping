@@ -367,6 +367,7 @@ export interface PriceQuote {
   basis: 'offer' | 'known' | 'estimate';
   asOf: DateStr;
   source?: PricePoint['source']; // of a price seen in a shop: where from; `asOf` says how old
+  reports?: number; // of a reported price: how many reports of the food there are in all
   organic: boolean;
   offerId?: Id;
 }

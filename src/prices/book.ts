@@ -31,6 +31,8 @@ const KNOWN_DAYS_BY_AISLE: Partial<Record<Ingredient['aisle'], number>> = {
 const FORGOTTEN_DAYS = 365;
 /** A price someone reported counts as the shop's for this long. */
 const REPORTED_DAYS = 90;
+/** Below this many reports their price is worse than our own guess. */
+const FEWEST_REPORTS = 3;
 const LOOSE_GRAMS = 1000;
 const lexicon = new Map(entries.map((e) => [e.id, e]));
 
@@ -89,15 +91,30 @@ export function createPriceBook(input: PriceBookInput): PriceBook {
     holds,
   );
   const pointsOf = group(points, (p) => p.ingredientId);
-  const open = new Map((input.open ?? []).map((o) => [o.ingredientId, o]));
+  const open = new Map(
+    (input.open ?? []).filter((o) => o.count >= FEWEST_REPORTS).map((o) => [o.ingredientId, o]),
+  );
 
-  /** What others saw in this shop, unless what we know of it otherwise is newer. */
-  function reported(id: Id, chain: string, on: DateStr, known: PricePoint[]): PricePoint[] {
-    const seen = open.get(id)?.shops[chain];
-    if (!seen || diffDays(seen.seenOn, on) > REPORTED_DAYS || seen.seenOn > input.today) return [];
-    if (known.some((p) => p.seenOn >= seen.seenOn)) return [];
-    const point = { ingredientId: id, chain, ...seen, packCount: 1, organic: false };
-    return [{ ...point, source: 'reported', promo: false, titleKey: null, ref: `open:${id}:${chain}` }];
+  /** What others saw in this shop, unless what we saw there ourselves is as new. */
+  function reported(id: Id, chain: string, on: DateStr, own: PricePoint[]): PriceQuote | undefined {
+    const food = open.get(id);
+    const seen = food?.shops[chain];
+    if (!seen || diffDays(seen.seenOn, on) > REPORTED_DAYS || seen.seenOn > input.today) return undefined;
+    if (own.some((p) => p.seenOn >= seen.seenOn)) return undefined;
+    const { priceCents, packGrams: grams, loose, seenOn } = seen;
+    return {
+      ingredientId: id,
+      chain,
+      packGrams: grams,
+      packCount: 1,
+      loose,
+      priceCents,
+      basis: 'known',
+      asOf: seenOn,
+      source: 'reported',
+      reports: food.count,
+      organic: false,
+    };
   }
 
   const notSold = input.notSold
@@ -175,40 +192,34 @@ export function createPriceBook(input: PriceBookInput): PriceBook {
   });
 
   /**
-   * What a shop that was never seen with the food is taken to ask: the middle
-   * one of what is known elsewhere, with its pack. Of two middle ones the
-   * dearer, so that no shop wins by what we do not know.
+   * What a shop that was never seen with the food is taken to ask: everything
+   * ordinary of the middle one of the other shops, by their cheapest per gram,
+   * and what is organic there and cheaper still. Of two middle ones the dearer,
+   * so that no shop wins by what we do not know.
    */
-  function middle(list: PricePoint[]): PricePoint | undefined {
-    const plain = list.filter((p) => !p.organic);
-    const shops = [...group(plain.length ? plain : list, (p) => p.chain).values()].map(
-      (of) => newest(of).sort((a, b) => perGram(a) - perGram(b))[0]!,
-    );
-    return shops.sort((a, b) => perGram(a) - perGram(b))[shops.length >> 1];
+  function middle(list: PricePoint[]): PricePoint[] {
+    const anyPlain = list.some((p) => !p.organic);
+    const shops = [...group(list, (p) => p.chain).values()]
+      .flatMap((of) => {
+        const all = newest(of);
+        const sizes = all.filter((p) => !anyPlain || !p.organic);
+        return sizes.length ? [{ all, sizes, cheapest: Math.min(...sizes.map(perGram)) }] : [];
+      })
+      .sort((a, b) => a.cheapest - b.cheapest || a.sizes.length - b.sizes.length);
+    const at = shops[shops.length >> 1];
+    if (!at) return [];
+    // of several that ask the same, the one we know the most sizes of
+    const { all, sizes, cheapest } = shops.filter((s) => s.cheapest === at.cheapest).at(-1)!;
+    return [...sizes, ...all.filter((p) => !sizes.includes(p) && perGram(p) < cheapest)];
   }
 
-  /** Known prices, and only where there is none, an estimate. */
-  function usualQuotes(id: Id, chain: string, on: DateStr): PriceQuote[] {
+  /** What a shop without a fresh price of ours is taken to ask. */
+  function estimates(id: Id, chain: string, here: PricePoint[], elsewhere: PricePoint[]): PriceQuote[] {
     const food = foods.get(id);
-    // a receipt or shelf price of a day to come is a slip; a leaflet is printed ahead
-    const ordinary = (pointsOf.get(id) ?? []).filter(
-      (p) =>
-        !p.promo &&
-        diffDays(p.seenOn, on) <= FORGOTTEN_DAYS &&
-        (p.source.startsWith('leaflet') || p.seenOn <= input.today),
-    );
-    const limit = knownDays(id);
-    const fresh = (p: PricePoint) => diffDays(p.seenOn, on) <= limit;
-
-    const here = ordinary.filter((p) => p.chain === chain);
-    const known = newest(here.filter(fresh));
-    const newer = reported(id, chain, on, known);
-    if (newer.length) return newer.map((p) => fromPoint(p, 'known'));
-    if (known.length) return known.map((p) => fromPoint(p, 'known'));
     const outdated = newest(here);
     if (outdated.length) return outdated.map((p) => fromPoint(p, 'estimate'));
-    const other = middle(ordinary.filter(fresh));
-    if (other) return [{ ...fromPoint(other, 'estimate'), chain }];
+    const others = middle(elsewhere);
+    if (others.length) return others.map((p) => ({ ...fromPoint(p, 'estimate'), chain }));
     if (!food) return [];
 
     // what was really asked somewhere comes before our invented starting price
@@ -231,9 +242,32 @@ export function createPriceBook(input: PriceBookInput): PriceBook {
       priceCents: Math.max(1, Math.ceil((centsPerKg * grams) / 1000 - 1e-9)),
       basis: 'estimate' as const,
       asOf,
-      ...(seen ? { source: 'reported' as const } : {}),
+      ...(seen ? { source: 'reported' as const, reports: seen.count } : {}),
       organic: false,
     }));
+  }
+
+  /** Known prices, and only where there is none, an estimate. */
+  function usualQuotes(id: Id, chain: string, on: DateStr): PriceQuote[] {
+    // a receipt or shelf price of a day to come is a slip; a leaflet is printed ahead
+    const ordinary = (pointsOf.get(id) ?? []).filter(
+      (p) =>
+        !p.promo &&
+        diffDays(p.seenOn, on) <= FORGOTTEN_DAYS &&
+        (p.source.startsWith('leaflet') || p.seenOn <= input.today),
+    );
+    const limit = knownDays(id);
+    const fresh = (p: PricePoint) => diffDays(p.seenOn, on) <= limit;
+
+    const here = ordinary.filter((p) => p.chain === chain);
+    const known = newest(here.filter(fresh));
+    if (known.length) return known.map((p) => fromPoint(p, 'known'));
+    const guessed = estimates(id, chain, here, ordinary.filter(fresh));
+    const report = reported(id, chain, on, here);
+    if (!report) return guessed;
+    // it says something of one size only
+    const size = (q: PriceQuote) => `${q.packGrams}|${q.loose}|${q.organic}`;
+    return [report, ...guessed.filter((q) => size(q) !== size(report))];
   }
 
   const cache = new Map<string, PriceQuote[]>();
