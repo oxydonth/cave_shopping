@@ -7,6 +7,8 @@ export const HOSTS = new Set<string>([
   'bit.ly', // workbox: the address in an error message
   'creativecommons.org', // the licence of the food values, which must be linked
   'doi.org', // the nutrition table the food values come from
+  'opendatacommons.org', // the licence of the reported prices, which must be linked
+  'prices.openfoodfacts.org', // their source, named to the reader; the app asks it for nothing
   'json-schema.org', // zod: names of JSON Schema drafts
   'localhost', // react-router: a base for parsing relative addresses
   'react.dev', // React: addresses in error messages
