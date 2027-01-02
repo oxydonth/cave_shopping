@@ -1,7 +1,7 @@
 // What an offer or a receipt says about a shop's prices.
 import { ingredients as builtIn } from '../data/ingredients/index.ts';
 import { diffDays } from '../domain/dates.ts';
-import type { Id, Ingredient, MatchResult, Offer, PricePoint, Receipt } from '../domain/types.ts';
+import type { Id, Ingredient, MatchResult, Offer, PricePoint, Receipt, ShopPrice } from '../domain/types.ts';
 import { titleKey } from './match.ts';
 import { packGrams } from './units.ts';
 
@@ -11,6 +11,40 @@ const USUAL_AGAIN_DAYS = 30;
 export const perKg = (priceCents: number, grams: number) => Math.ceil((priceCents * 1000) / grams);
 
 const isOrganic = (key: string | null) => key?.split('|')[3] === 'bio';
+
+/** What the shop publishes, as prices of every food it is certainly. */
+export function pointsFromShop(
+  prices: ShopPrice[],
+  matches: ReadonlyMap<Id, MatchResult>,
+  foods: ReadonlyMap<Id, Ingredient> = builtIn,
+): PricePoint[] {
+  return prices.flatMap((product) => {
+    const match = matches.get(product.id);
+    const { pack } = product;
+    if (match?.status !== 'certain' || !pack) return [];
+    return match.ingredientIds.flatMap((ingredientId) => {
+      const food = foods.get(ingredientId);
+      const grams = food && packGrams(food, pack, product.title);
+      if (!grams) return [];
+      return [
+        {
+          ingredientId,
+          chain: product.chain,
+          packGrams: pack.loose ? 1000 : grams,
+          packCount: pack.loose ? 1 : product.packCount,
+          loose: pack.loose,
+          organic: match.organic,
+          priceCents: pack.loose ? perKg(product.priceCents, grams) : product.priceCents,
+          seenOn: product.seenOn,
+          source: 'shop' as const,
+          promo: false,
+          titleKey: titleKey(product),
+          ref: product.id,
+        },
+      ];
+    });
+  });
+}
 
 /** The offer price and the crossed-out price of every certain match. `known` holds the points already stored. */
 export function pointsFromOffers(

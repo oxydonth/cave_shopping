@@ -43,6 +43,7 @@ const SERVER_KEYS: Partial<Record<TableName, readonly string[]>> = {
   person_shares: ['personId', 'tableName'],
   offer_coverage: ['chain', 'validOn'],
   offer_sources: ['chain'],
+  shop_prices: ['chain'],
 };
 
 export function openMemorySync(sample: Sample = {}): MemorySync {

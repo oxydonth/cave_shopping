@@ -17,7 +17,7 @@ import type {
 } from '../domain/types.ts';
 import { lexicon as entries } from './lexicon/index.ts';
 import { decisionKey, matchOffer, titleKey } from './match.ts';
-import { perKg } from './observe.ts';
+import { perKg, pointsFromShop } from './observe.ts';
 import { packGrams } from './units.ts';
 
 /** How long a price seen in a shop counts as known. */
@@ -80,7 +80,12 @@ export function createPriceBook(input: PriceBookInput): PriceBook {
     const answer = decisions.get(decisionKey(p.chain, p.titleKey));
     return !answer || (answer.verdict === 'is' && answer.ingredientIds.includes(p.ingredientId));
   };
-  const points = input.points.filter(holds);
+  const shopMatches = new Map<Id, MatchResult>(
+    (input.shopPrices ?? []).map((p) => [p.id, matchOffer({ ...p, source: 'auto' }, context)]),
+  );
+  const points = [...input.points, ...pointsFromShop(input.shopPrices ?? [], shopMatches, foods)].filter(
+    holds,
+  );
   const pointsOf = group(points, (p) => p.ingredientId);
 
   const notSold = input.notSold
@@ -107,9 +112,11 @@ export function createPriceBook(input: PriceBookInput): PriceBook {
   function newest(list: PricePoint[]): PricePoint[] {
     return [...group(list, (p) => `${p.packGrams}|${p.loose}|${p.organic}`).values()].map((same) => {
       const seen = same.filter((p) => p.source !== 'leafletUsual');
-      return (seen.length ? seen : same).sort((a, b) =>
-        a.seenOn !== b.seenOn ? (a.seenOn < b.seenOn ? 1 : -1) : perGram(a) - perGram(b),
-      )[0]!;
+      return (seen.length ? seen : same).sort((a, b) => {
+        if (a.seenOn !== b.seenOn) return a.seenOn < b.seenOn ? 1 : -1;
+        // of one day, what the household saw itself counts before what the shop publishes
+        return Number(a.source === 'shop') - Number(b.source === 'shop') || perGram(a) - perGram(b);
+      })[0]!;
     });
   }
 
@@ -151,6 +158,7 @@ export function createPriceBook(input: PriceBookInput): PriceBook {
     priceCents: Math.ceil(p.priceCents / p.packCount),
     basis,
     asOf: p.seenOn,
+    source: p.source,
     organic: p.organic,
   });
 

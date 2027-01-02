@@ -1,13 +1,16 @@
-// The offer job as a program: `node offers.mjs <chain>`, started once a day at most
-// by a timer. The PG* variables name the database.
+// The offer and price jobs as a program: `node offers.mjs <chain>`, or `prices aldi-nord`
+// for the shop's own prices, which run once a week; started once a day at most by a timer. The PG* variables name the database.
 import { readFileSync } from 'node:fs';
 import pg from 'pg';
 import { isChain } from './fetch.ts';
 import { runOfferJob } from './job.ts';
+import { runPriceJob } from './prices.ts';
 
-const [chain] = process.argv.slice(2);
-if (!isChain(chain)) {
-  console.error('usage: offers kaufland | aldi-nord | penny');
+const args = process.argv.slice(2);
+const prices = args[0] === 'prices';
+const chain = args[prices ? 1 : 0];
+if (!isChain(chain) || (prices && chain !== 'aldi-nord')) {
+  console.error('usage: offers kaufland | aldi-nord | penny | prices aldi-nord');
   process.exit(2);
 }
 
@@ -41,10 +44,11 @@ client.on('error', () => {});
 
 try {
   await client.connect();
-  await runOfferJob(chain, {
+  const options = {
     query: async <R>(sql: string, params?: unknown[]) => (await client.query(sql, params)).rows as R[],
-    log: (line) => console.log(line),
-  });
+    log: (line: string) => console.log(line),
+  };
+  await (prices ? runPriceJob(options) : runOfferJob(chain, options));
 } catch {
   console.error(`${chain} failed`);
   process.exitCode = 1;

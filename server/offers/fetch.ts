@@ -21,7 +21,8 @@ const BOT_CHECK = /captcha|challenge|access (?:denied|refused)|zugriff (?:verwei
 export type Answer = { text: string } | { reason: Reason };
 
 export interface FetchOptions {
-  kind: 'page' | 'list' | 'robots';
+  kind: 'page' | 'list' | 'robots' | 'sitemap';
+  minBytes?: number; // of a page, where it is not an offers page
   marker?: string; // what a page with data holds
   cookie?: string;
   smallBefore?: boolean; // the last run ended with 'tooSmall'
@@ -29,7 +30,7 @@ export interface FetchOptions {
   timeoutMs?: number;
 }
 
-const TYPES = { page: 'text/html', list: 'json', robots: 'text/plain' };
+const TYPES = { page: 'text/html', list: 'json', robots: 'text/plain', sitemap: 'xml' };
 
 /** One request. A failure is a reason and nothing else: no address and no error text. */
 export async function fetchPage(url: string, options: FetchOptions): Promise<Answer> {
@@ -62,7 +63,7 @@ export async function fetchPage(url: string, options: FetchOptions): Promise<Ans
     const isHtml = type.includes('text/html');
     const hasData = marker !== undefined && text.includes(marker);
     // a small page is no page with data, even with a data block in it, as an error page may have
-    const small = kind === 'page' && bytes.length < LIMITS.minPageBytes;
+    const small = kind === 'page' && bytes.length < (options.minBytes ?? LIMITS.minPageBytes);
     if (isHtml && (!hasData || small) && BOT_CHECK.test(text)) return { reason: 'refused' };
     if (kind === 'robots' && status === 200 && isHtml && text.trim() !== '')
       return { reason: 'robotsUnread' };

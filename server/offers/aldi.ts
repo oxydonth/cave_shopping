@@ -242,7 +242,7 @@ function usualCents(promotion: Json): number | null {
 }
 
 // no such deal was seen; one that appears is not read, so it is not priced as a single pack
-function isDeal(labels: unknown): boolean {
+export function isDeal(labels: unknown): boolean {
   if (!isObject(labels)) return false;
   return Object.values(labels).some((value) => {
     const text = textOf(value);
@@ -255,13 +255,13 @@ function isDeal(labels: unknown): boolean {
 }
 
 // null: drained, but not one weight in grams, such as "g, 550 g oder 615 g"
-function drainedGrams(data: Json): number | null {
+export function drainedGrams(data: Json): number | null {
   const value = data.drainedWeightValue;
   return data.drainedWeightUnit === 'g' && typeof value === 'number' && value >= 1 ? value : null;
 }
 
 /** The printed price per kg or litre; several varieties give a range. */
-function readBase(value: unknown): Base | null {
+export function readBase(value: unknown): Base | null {
   const found: { unit: Base['unit']; price: number }[] = [];
   for (const entry of Array.isArray(value) ? value : []) {
     if (!isObject(entry) || typeof entry.basePriceValue !== 'number' || !(entry.basePriceValue > 0)) continue;

@@ -39,7 +39,10 @@ const run = (args: string[], node: string[] = [], at = 1) =>
 describe('the offer program', () => {
   it('wants a shop it can read', async () => {
     for (const args of [[], ['lidl'], ['toString']]) {
-      expect(await run(args)).toEqual({ code: 2, output: 'usage: offers kaufland | aldi-nord | penny\n' });
+      expect(await run(args)).toEqual({
+        code: 2,
+        output: 'usage: offers kaufland | aldi-nord | penny | prices aldi-nord\n',
+      });
     }
   });
 

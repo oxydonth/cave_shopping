@@ -206,3 +206,63 @@ export function pennyPage(sections: PennySection[], filler = 0): string {
   });
   return page(blocks.join(''), filler);
 }
+
+export interface RangeHit {
+  objectID: string;
+  name: string;
+  brandName?: string;
+  salesUnit: string;
+  price: number; // euros
+  strikePrice?: number;
+  strikePriceLabel?: string;
+  promoText?: string;
+  promoted?: boolean; // with an entry among the promotions
+  basePrice?: { basePriceValue: number; basePriceScale: string }[];
+  validFrom?: string;
+  validUntil?: string;
+  categories?: string[];
+  isAvailable?: boolean;
+  isDrainedWeight?: boolean;
+  drainedWeightValue?: number;
+  drainedWeightUnit?: string;
+}
+
+export function rangeHit(changes: Partial<RangeHit> = {}): RangeHit {
+  return {
+    objectID: '2000001',
+    name: 'Testquark',
+    brandName: 'Beispielgut',
+    salesUnit: '500-g-Becher',
+    price: 1,
+    basePrice: [{ basePriceValue: 2, basePriceScale: 'kg' }],
+    ...changes,
+  };
+}
+
+/** A category page of the range; `named` is how many the page says there are. */
+export function rangePage(hits: RangeHit[], filler = 0, named = hits.length): string {
+  const entries = hits.map((hit) => {
+    const { price, strikePrice, strikePriceLabel, promoText, promoted, basePrice } = hit;
+    const { validFrom = '2030-01-01', validUntil = '2031-12-31', categories, ...rest } = hit;
+    const current = {
+      priceValue: price,
+      basePrice,
+      validFrom: Date.parse(validFrom) / 1000,
+      validUntil: Date.parse(validUntil) / 1000,
+      ...(strikePrice ? { strikePrice: { strikePriceValue: strikePrice, strikePriceLabel } } : {}),
+      ...(promoText ? { priceTagLabels: { promoText1: promoText } } : {}),
+    };
+    return {
+      isAvailable: true,
+      isRecall: false,
+      ...rest,
+      currentPrice: current,
+      ...(promoted ? { promotionPrices: [current] } : {}),
+      hierarchicalCategories: { lvl0: categories ?? ['Milchprodukte'] },
+    };
+  });
+  const results = [{ hits: entries, nbHits: named }];
+  const algoliaState = { initialResults: { products: { results } } };
+  const data = { props: { pageProps: { algoliaState } } };
+  return page(`<script id="__NEXT_DATA__" type="application/json">${embed(data)}</script>`, filler);
+}

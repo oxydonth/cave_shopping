@@ -1,0 +1,168 @@
+// One category page of Aldi Nord's range: the prices the shop publishes itself. Only
+// the price that holds outside offers and seasons is taken. Pure.
+import type { ShopPrice } from '../../src/domain/types.ts';
+import { drainedGrams, isDeal, readBase } from './aldi.ts';
+import { findHints, readFat } from './hints.ts';
+import {
+  cleanText,
+  decodeText,
+  idOf,
+  isObject,
+  list,
+  MOST_PAGE,
+  object,
+  parseData,
+  ReadError,
+  textBudget,
+  textOf,
+  type Json,
+} from './offer.ts';
+import { resolvePack } from './pack.ts';
+
+export type RangeProduct = Omit<ShopPrice, 'id' | 'chain' | 'seenOn'> & { articleNo: string };
+
+export interface RangeResult {
+  products: RangeProduct[];
+  seen: number; // article numbers on the page
+  seasonal: number; // goods of a season
+  offerOnly: number; // an offer or a few days only, without the price that holds otherwise
+  noPrice: number;
+  noPack: number; // of the products
+  badItems: number; // also what the page counts and does not carry
+}
+
+// the real pages hold some 130 products at most
+const MOST_HITS = 1_000;
+// a price that holds for fewer days is not the usual one
+const FEWEST_DAYS = 28;
+const SEASON = /wintersortiment|sommersortiment|weihnacht|ostern|silvester/i;
+
+export function readRange(html: string): RangeResult {
+  const result: RangeResult = {
+    products: [],
+    seen: 0,
+    seasonal: 0,
+    offerOnly: 0,
+    noPrice: 0,
+    noPack: 0,
+    badItems: 0,
+  };
+  const count = textBudget();
+  const done = new Set<string>();
+  for (const hit of hits(html, result)) {
+    const articleNo = isObject(hit) ? idOf(hit.objectID) : '';
+    if (!isObject(hit) || !/^[A-Za-z0-9-]{1,20}$/.test(articleNo)) {
+      result.badItems++;
+      continue;
+    }
+    if (done.has(articleNo) || hit.isAvailable !== true || hit.isRecall === true) continue;
+    done.add(articleNo);
+    result.seen++;
+    if (isSeasonal(hit)) {
+      result.seasonal++;
+      continue;
+    }
+
+    const current = isObject(hit.currentPrice) ? hit.currentPrice : {};
+    const promotions = Array.isArray(hit.promotionPrices) ? hit.promotionPrices : [];
+    const offer = promotions.length > 0 || hit.isComingSoon === true || isShortOrLabelled(current);
+    const shown = cents(current.priceValue);
+    // "UVP" and other labels mean a price that is not the shop's own
+    const strike = isObject(current.strikePrice) ? current.strikePrice : {};
+    const old = strike.strikePriceLabel || current.strikePriceLabel ? null : cents(strike.strikePriceValue);
+    if (offer && (old === null || shown === null || old <= shown)) {
+      result.offerOnly++;
+      continue;
+    }
+    const priceCents = offer ? old! : shown;
+    if (priceCents === null || shown === null) {
+      result.noPrice++;
+      continue;
+    }
+
+    const name = cleanText(hit.name) ?? '';
+    const maker = cleanText(hit.brandName) ?? '';
+    // "BIO" and "GUT BIO" stand where the maker does and say that it is organic
+    const organic = /^(gut )?bio$/i.test(maker);
+    const title = organic && name && !/(?<!\p{L})bio(?!\p{L})/iu.test(name) ? `Bio ${name}` : name;
+    const brand = organic ? '' : maker;
+    const packText = cleanText(hit.salesUnit) ?? '';
+    if (!title || isDeal(current.priceTagLabels)) {
+      result.badItems++;
+      continue;
+    }
+    const drained = hit.isDrainedWeight === true ? drainedGrams(hit) : undefined;
+    // the base price belongs to the price shown, also where the older one is taken
+    const size = resolvePack({
+      text: packText,
+      priceCents: shown,
+      packCount: 1,
+      base: readBase(current.basePrice),
+      ...(drained ? { drainedGrams: drained } : {}),
+    });
+    const short = decodeText(hit.shortDescription);
+    const long = decodeText(hit.longDescription);
+    count(short);
+    count(long);
+    const hints = new Set(findHints([title, short ?? '', long ?? '', packText]));
+    if (hit.isFreezing === true) hints.add('frozen');
+    const fat = short === null || long === null ? undefined : readFat(title, [brand, short, long]);
+    const pack = drained === null ? null : size.pack;
+    if (!pack) result.noPack++;
+    result.products.push({
+      articleNo,
+      title,
+      ...(brand ? { brand } : {}),
+      priceCents,
+      pack,
+      packCount: 1,
+      packText,
+      hints: [...hints].sort(),
+      ...(fat === undefined ? {} : { fatPercent: fat }),
+    });
+  }
+  return result;
+}
+
+function hits(html: string, result: RangeResult): unknown[] {
+  if (html.length > MOST_PAGE) throw new ReadError('noData');
+  const marker = html.indexOf('id="__NEXT_DATA__"');
+  const start = marker < 0 ? -1 : html.indexOf('>', marker);
+  const end = start < 0 ? -1 : html.indexOf('</script>', start);
+  if (end < 0) throw new ReadError('noData');
+  const data = object(parseData(html.slice(start + 1, end)));
+  const state = object(object(object(data.props).pageProps).algoliaState);
+  const found: unknown[] = [];
+  for (const index of Object.values(object(state.initialResults))) {
+    const first = object(list(object(index).results)[0]);
+    const page = list(first.hits);
+    if (found.length + page.length > MOST_HITS) throw new ReadError('noData');
+    for (const hit of page) found.push(hit);
+    const named = typeof first.nbHits === 'number' ? first.nbHits : page.length;
+    result.badItems += Math.max(0, Math.min(MOST_HITS, Math.round(named) - page.length));
+  }
+  return found;
+}
+
+function isSeasonal(hit: Json): boolean {
+  const levels = isObject(hit.hierarchicalCategories) ? Object.values(hit.hierarchicalCategories) : [];
+  return levels.flat().some((name) => SEASON.test(textOf(name).slice(0, 200)));
+}
+
+function isShortOrLabelled(current: Json): boolean {
+  const labels = isObject(current.priceTagLabels) ? current.priceTagLabels : {};
+  if (textOf(labels.promoText1) || textOf(labels.promoText2)) return true;
+  const { validFrom, validUntil } = current;
+  return (
+    typeof validFrom === 'number' &&
+    typeof validUntil === 'number' &&
+    validUntil - validFrom < FEWEST_DAYS * 86_400
+  );
+}
+
+// null: none, or none a shop asks
+function cents(value: unknown): number | null {
+  if (typeof value !== 'number') return null;
+  const result = Math.round(value * 100);
+  return result >= 1 && result <= 50_000 ? result : null;
+}

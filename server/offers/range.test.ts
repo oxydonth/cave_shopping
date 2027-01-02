@@ -1,0 +1,97 @@
+// Every page is invented.
+import { describe, expect, it } from 'vitest';
+import { ReadError } from './offer.ts';
+import { readRange } from './range.ts';
+import { rangeHit, rangePage, type RangeHit } from './testing/pages.ts';
+
+let next = 0;
+const hit = (changes: Partial<RangeHit> = {}) => rangeHit({ objectID: `${3000 + next++}`, ...changes });
+const read = (...hits: RangeHit[]) => readRange(rangePage(hits));
+
+describe('a category page of the range', () => {
+  it('gives name, maker, price and pack, each product once', () => {
+    const one = hit();
+    expect(read(one, one).products).toEqual([
+      {
+        articleNo: one.objectID,
+        title: 'Testquark',
+        brand: 'Beispielgut',
+        priceCents: 100,
+        pack: { amount: 500, unit: 'g', loose: false },
+        packCount: 1,
+        packText: '500-g-Becher',
+        hints: [],
+      },
+    ]);
+  });
+
+  it.each([
+    ['4x125-g-Becher', 2, 'kg', { amount: 500, unit: 'g', loose: false }],
+    ['4×125-g-Packung', 2, 'kg', { amount: 500, unit: 'g', loose: false }],
+    ['1-Liter-Packung', 1, 'Liter', { amount: 1000, unit: 'ml', loose: false }],
+    ['10-Stück-Packung', null, '', { amount: 10, unit: 'piece', loose: false }],
+    ['4er-Netz', null, '', { amount: 4, unit: 'piece', loose: false }],
+    ['kg-Preis', 1, 'kg', { amount: 1000, unit: 'g', loose: true }],
+    ['Becher', 4, 'kg', { amount: 250, unit: 'g', loose: false }],
+    ['Packung', null, '', null],
+  ])('reads the pack "%s"', (salesUnit, base, basePriceScale, pack) => {
+    const basePrice = base === null ? [] : [{ basePriceValue: base, basePriceScale }];
+    const page = read(hit({ salesUnit, basePrice }));
+    expect(page.products.map((p) => p.pack)).toEqual([pack]);
+    expect(page.noPack).toBe(pack ? 0 : 1);
+  });
+
+  it('takes the drained weight of a tin', () => {
+    const tin = hit({
+      salesUnit: '640-g-Dose',
+      isDrainedWeight: true,
+      drainedWeightValue: 250,
+      drainedWeightUnit: 'g',
+      basePrice: [{ basePriceValue: 4, basePriceScale: 'kg (ATG)' }],
+    });
+    expect(read(tin).products[0]!.pack).toEqual({ amount: 250, unit: 'g', loose: false });
+  });
+
+  it('takes of an offer the old price only, and none without it', () => {
+    const offers = [
+      hit({ price: 0.5, strikePrice: 1, promoText: '-50 %' }),
+      hit({ price: 0.5, strikePrice: 1, promoted: true }),
+      hit({ price: 0.5, promoted: true }),
+      hit({ price: 0.5, strikePrice: 1, strikePriceLabel: 'UVP', promoted: true }),
+      hit({ price: 0.5, validFrom: '2030-03-04', validUntil: '2030-03-09' }),
+    ];
+    const page = read(...offers);
+    // the base price of the page is that of the price shown
+    expect(page.products.map((p) => p.priceCents)).toEqual([100, 100]);
+    expect(page.offerOnly).toBe(3);
+  });
+
+  it('takes a lasting lower price as the price', () => {
+    expect(read(hit({ price: 1, strikePrice: 2 })).products[0]!.priceCents).toBe(100);
+  });
+
+  it('leaves goods of a season out, and counts them and what it cannot read', () => {
+    const page = readRange(
+      rangePage(
+        [
+          hit({ categories: ['Milchprodukte', 'Wintersortiment'] }),
+          hit({ isAvailable: false }),
+          hit({ name: '' }),
+          hit({ price: 0 }),
+        ],
+        0,
+        6,
+      ),
+    );
+    expect(page).toMatchObject({ products: [], seasonal: 1, noPrice: 1, badItems: 3, seen: 3 });
+  });
+
+  it('says it of a page without its data', () => {
+    expect(() => readRange('<html></html>')).toThrow(ReadError);
+  });
+
+  it('says organic where the maker is only that', () => {
+    expect(read(hit({ brandName: 'BIO' })).products[0]).toMatchObject({ title: 'Bio Testquark' });
+    expect(read(hit({ brandName: 'GUT BIO', name: 'Bio-Quark' })).products[0]!.title).toBe('Bio-Quark');
+  });
+});

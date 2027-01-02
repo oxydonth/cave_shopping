@@ -16,6 +16,7 @@ import type {
   Offer,
   OfferCoverage,
   OfferSource,
+  ShopPrice,
   Person,
   PersonProfile,
   Pot,
@@ -55,6 +56,7 @@ export interface SyncData {
   offers: Offer[]; // offers and manual_offers
   coverage: OfferCoverage[]; // offer_coverage and manual_coverage
   sources: OfferSource[]; // offer_sources and chains
+  shopPrices: ShopPrice[];
   typedCoverage: {
     chain: string;
     validOn: DateStr;
@@ -459,6 +461,24 @@ function offers(tables: StoredTables): Offer[] {
   ].sort(byId);
 }
 
+function shopPrices(tables: StoredTables): ShopPrice[] {
+  return live(tables, 'shop_prices')
+    .map((row) => ({
+      id: row.id,
+      chain: row.chain,
+      title: row.title,
+      ...defined({ brand: row.brand ?? undefined }),
+      priceCents: row.priceCents,
+      pack: row.pack,
+      packCount: row.packCount ?? 1,
+      packText: row.packText ?? '',
+      hints: row.hints ?? [],
+      ...defined({ fatPercent: row.fatPercent ?? undefined }),
+      seenOn: row.seenOn,
+    }))
+    .sort(byId);
+}
+
 const RANK = { complete: 2, partial: 1, unchecked: 0 } as const;
 
 /** The better of both. Typed offers alone are at most `partial` until confirmed. */
@@ -642,6 +662,7 @@ export const SYNC_FIELDS: { [K in keyof SyncData]: Field<K> } = {
   offers: { from: ['offers', 'manual_offers'], build: offers },
   coverage: { from: ['offer_coverage', 'manual_coverage'], build: coverage },
   sources: { from: ['offer_sources', 'chains'], build: sources },
+  shopPrices: { from: ['shop_prices'], build: shopPrices },
   typedCoverage: {
     from: ['manual_coverage'],
     build: (tables) =>

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { ingredients } from '../data/ingredients/index.ts';
 import { addDays } from '../domain/dates.ts';
-import type { Offer, PriceBookInput, PricePoint, StarterPrice } from '../domain/types.ts';
+import type { Offer, PriceBookInput, PricePoint, ShopPrice, StarterPrice } from '../domain/types.ts';
 import { createPriceBook } from './book.ts';
 import { pointsFromOffers } from './observe.ts';
 import { decisionKey, titleKey } from './match.ts';
@@ -261,5 +261,59 @@ describe('prices from offers', () => {
     expect(again(addDays(today, -30))).toBe(1);
     expect(again(addDays(today, -31))).toBe(2);
     expect(again(today, 139)).toBe(2);
+  });
+});
+
+describe('prices a shop publishes itself', () => {
+  const shop = (changes: Partial<ShopPrice> = {}): ShopPrice => ({
+    id: 's1',
+    chain: 'nord',
+    title: 'Speisezwiebeln',
+    priceCents: 129,
+    pack: { amount: 1000, unit: 'g', loose: false },
+    packCount: 1,
+    packText: '1 kg',
+    hints: [],
+    seenOn: today,
+    ...changes,
+  });
+  const told = (b: ReturnType<typeof book>) => quote(b).map((q) => [q.basis, q.source, q.priceCents, q.asOf]);
+
+  it('is a known price of that shop, with where it is from and its day', () => {
+    expect(told(book({ shopPrices: [shop()] }))).toEqual([['known', 'shop', 129, today]]);
+  });
+
+  it('counts before our own receipt only where it is newer, and before any leaflet', () => {
+    const before = addDays(today, -7);
+    const older = point({ seenOn: before });
+    expect(told(book({ shopPrices: [shop()], points: [older] }))).toEqual([['known', 'shop', 129, today]]);
+    const own = [['known', 'receipt', 149, today]];
+    expect(told(book({ shopPrices: [shop({ seenOn: before })], points: [point()] }))).toEqual(own);
+    expect(told(book({ shopPrices: [shop()], points: [point()] }))).toEqual(own);
+    const leaflet = point({ source: 'leafletUsual', priceCents: 99 });
+    expect(told(book({ shopPrices: [shop({ seenOn: before })], points: [leaflet] }))).toEqual([
+      ['known', 'shop', 129, before],
+    ]);
+  });
+
+  it('takes the cheapest of several ordinary ones and keeps organic apart', () => {
+    const shopPrices = [
+      shop(),
+      shop({ id: 's2', priceCents: 99 }),
+      shop({ id: 's3', title: 'Bio-Speisezwiebeln', priceCents: 199 }),
+    ];
+    expect(quote(book({ shopPrices })).map((q) => [q.priceCents, q.organic])).toEqual([
+      [99, false],
+      [199, true],
+    ]);
+  });
+
+  it('is an estimate in a shop that publishes nothing, and goes out with age', () => {
+    const b = book({ shopPrices: [shop()] });
+    expect(b.quotes('onion', 'penny', today, []).map((q) => [q.basis, q.priceCents, q.chain])).toEqual([
+      ['estimate', 129, 'penny'],
+    ]);
+    const old = book({ shopPrices: [shop({ seenOn: addDays(today, -43) })] });
+    expect(quote(old).map((q) => q.basis)).toEqual(['estimate']);
   });
 });

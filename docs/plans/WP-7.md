@@ -276,6 +276,9 @@ Entries go through WP5's outbox, so this works offline. Target: 15 offers in 4 m
 - Only stored pages carry `counts.food`, the history of the health check. Offers that start more than 60 days from today are not handed in.
 - **The UUID namespace** in `offer.ts` is agreed with WP5 before the first real run: changing it later duplicates offers.
 
+### Aldi Nord's own range (added 2 January 2027)
+So that normal prices come by themselves, `node offers.mjs prices aldi-nord` reads once a week robots.txt, the sitemap and the category pages of food (some 45 requests, 6 s apart, the offer job's limits, stop at the first refusal, which stops the offer job too). Of each product the price outside offers is taken: a lasting price as it stands, of an offer only the shop's own old price, nothing of goods of a season or of a few days. The rows (`shop_prices`, written by the server) are matched on the phone like offers; certain ones are known prices of that shop with source `shop` and their day, after a receipt of a later day and before leaflets. Nothing is deleted for being missing: a price goes out by its age. A run with under 300 products or under 70 % of the usual number stores nothing. Open: questions about the unsure products, a timer for this job (WP-16), other shops.
+
 ## 3. Build steps
 1. **Gate, before any code:**
    - Search both sitemaps for a terms page and read it, read `robots.txt` again. If automated reading is forbidden, that chain gets no reader and appears as a manual shop.

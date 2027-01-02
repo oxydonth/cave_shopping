@@ -313,6 +313,20 @@ export interface Offer {
   source: 'auto' | 'manual';
   fetchedAt: string;
 }
+/** A price a shop publishes for its own range, as it held outside offers on `seenOn`. */
+export interface ShopPrice {
+  id: Id;
+  chain: string;
+  title: string;
+  brand?: string;
+  priceCents: number;
+  pack: Offer['pack'];
+  packCount: number;
+  packText: string;
+  hints: string[];
+  fatPercent?: number;
+  seenOn: DateStr;
+}
 export interface OfferCoverage {
   chain: string;
   validOn: DateStr;
@@ -343,6 +357,7 @@ export interface PriceQuote {
   priceCents: number; // for all packCount packs
   basis: 'offer' | 'known' | 'estimate';
   asOf: DateStr;
+  source?: PricePoint['source']; // of a price seen in a shop: where from; `asOf` says how old
   organic: boolean;
   offerId?: Id;
 }
@@ -545,7 +560,7 @@ export interface PricePoint {
   organic: boolean; // loose: packGrams 1000
   priceCents: number; // for all packs
   seenOn: DateStr;
-  source: 'receipt' | 'shelf' | 'leafletUsual' | 'leafletOffer';
+  source: 'receipt' | 'shelf' | 'leafletUsual' | 'leafletOffer' | 'shop'; // shop: published by it
   promo: boolean;
   titleKey: string | null;
   ref: Id;
@@ -559,6 +574,7 @@ export interface StarterPrice {
 }
 export interface PriceBookInput {
   offers: Offer[];
+  shopPrices?: ShopPrice[];
   points: PricePoint[];
   decisions: [string, Decision][];
   ingredients: Ingredient[];
