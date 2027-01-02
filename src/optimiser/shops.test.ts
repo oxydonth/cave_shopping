@@ -18,7 +18,7 @@ import { allowedFor } from '../logic/fit.ts';
 import { potOf } from '../logic/pot.ts';
 import { allocate } from '../logic/stock.ts';
 import { runs } from '../logic/test/random-week.ts';
-import { priceError } from './choice.ts';
+import { guessedLead, pairOf, priceError } from './choice.ts';
 import { createJudge, type Judge } from './exact.ts';
 import { inOrder } from './in-order.ts';
 import { optimise } from './index.ts';
@@ -280,6 +280,42 @@ describe('a second shop', () => {
     }
     expect(pairs).toBeGreaterThan(runs(40) / 5);
   });
+
+  it(
+    'is found if the week of one shop, simply bought in two, already saves enough',
+    { timeout: 300_000 },
+    () => {
+      let expected = 0;
+      for (let n = 0; n < runs(30); n++) {
+        const seed = 6171 + n;
+        const setting = { shops: 2 + (n % 3), known: [0.9, 1, 0.7, 0.95], level: [1, 1, 1, 1] };
+        const given = { ...split(seed, 0.12 + 0.02 * (n % 4), setting), thresholdCents: 300 };
+        const { pair, best, ranked } = run(given);
+        const world = openWorld(inOrder(given));
+        const guessOf = (one: ShopOption, other: ShopOption) => guessedLead(world, one, other);
+        const judge = createJudge(world);
+        const simple = ranked.flatMap((option) =>
+          given.chains.flatMap((a, at) =>
+            given.chains.slice(at + 1).flatMap((b) => {
+              const judged = judge.judgePlan(
+                option.plan,
+                [a, b].map((chain) => world.chains.indexOf(chain)),
+              );
+              const both: ShopOption = { ...option, ...judged.priced, chains: [a, b] };
+              return judged.isGood && judged.missed === 0 && pairOf(both, best!, ranked[0]!, given, guessOf)
+                ? [both.scoreCents]
+                : [];
+            }),
+          ),
+        );
+        if (simple.length === 0) continue;
+        expected++;
+        expect(pair, `seed ${seed}`).not.toBeNull();
+        expect(pair!.option.scoreCents, `seed ${seed}`).toBeLessThanOrEqual(Math.min(...simple));
+      }
+      expect(expected).toBeGreaterThan(runs(30) / 5);
+    },
+  );
 });
 
 describe('a shop of which little is known', () => {

@@ -108,6 +108,8 @@ So the recommended shop is never surely dearer than any other, and none wins by 
 3. **Expected** food cost and score are lower by at least `thresholdCents` (`Settings.secondShopCents`, default 800).
 4. The pair still saves money if the estimates are wrong: `saving − guessedLead − error > 0`. `errorCents` is the sum of both. Without offers (`useUsualPrices`) there is no pair, as no shop is `complete`.
 
+**Two shops are never worse than one.** The best week of every shop is also simply bought in each two shops. Of all good weeks in two shops, the one with the lowest score that holds all four rules is returned, not the lowest score alone: that one may save too little on food. It misses no more calories than the week in one shop.
+
 **In 160 weeks a threshold of 500 cents gave 19 pairs:** all really saved money, 15 really at least €5, on average €6.00. **At 800 cents there was none;** the largest expected saving was €7.06. (Four shops, median till €59, 40% to 100% of prices known.) Asking that the threshold survives when every estimate is wrong in the bad direction would keep 12 of the 19. Rule 4 removed none of these pairs; it guards against thin data and small thresholds.
 
 ## 5. Search
@@ -158,7 +160,7 @@ Small cases have 5 free slots, every combination tried (350,000 in the median, u
 3. Without shopping (40,000).
 4. Every shop: each pattern (3,000), then the best one again (10,000).
 5. The best shop's week is tried in every other shop, and after the exact check the best real week again. The two leading shops continue (100,000 each). The others are searched less, so their cost can be a few percent too high.
-6. All pairs from the best single week (3,000 each), the best pair in depth (40,000), then rule 2 of section 4 (10,000).
+6. All pairs from the best single week (3,000 each), the best pair in depth (40,000), then rule 2 of section 4 (10,000). After the exact check of the single shops, their best weeks are tried in every pair.
 7. **Exact check** with WP4 for the week without shopping, the two leading shops and the pair: solve the first 20 remembered weeks, exchange single dishes (up to 5 others per slot) as long as that helps, then the other 40; at most 40 solves each. Pairs of dishes that change places (the 10 best) are tried as well. **A dish to blame:** the quick amounts can be a few grams off, and then every one of their best weeks fails for the same dish. After three refusals for a dish on its day, and no good week with it, the search looks for weeks without it (10,000 each, at most three times a shop). 80 solves make a week 0.2% cheaper on average and take a fifth more time, so it stays at 40. For weeks without errors only: choose packs, put them into the stock on the day of the trip, ask `decide` of WP4 again, and buy what is missing now, until nothing changes. In the end one place looks at **every** use of the week: it is served, it may wait for `later` (section 2), it is on the list for speciality items, or the week has a problem that names the food. This matters because what is bought takes room in the freezer, and then food from home may not last until its day. `validateWeek` sees every week before it is taken. For the other shops, the first remembered week that passes, at most 10 solves each. Solved weeks are reused between shops.
 8. **Fallback.** If nothing passes, take the valid starting week from step 1, priced in this shop with the same checks, then the next pattern's. Only if none can be bought there does the shop go to `noWeek`, with the problems of the closest one.
 
@@ -246,6 +248,7 @@ Seeds used for tuning are listed in the test folder; tests use others. Long runs
 | Missing data never ranked as complete | Same week with a shop as complete, partial, unchecked and without a row: the last two never appear in `ranked`, `best`, `runnerUp` or `pair`, even as the cheapest; partial is always marked and never part of a pair |
 | Under 5 seconds on a phone | CI: evaluations and solves stay within the tier. By hand, on both phones: 5 shops, 20 weeks, worst under 5 s and **`finished: true` in all 20**. Both phones return the same weeks |
 | Emergency stop | A clock moved forward between any two steps gives `finished: false`, no pair and a week that passes `validateWeek` |
+| No pair is missed | 30 weeks with two to four shops: if the best week of a shop, bought in two, holds the rules, there is a pair, and it is not dearer |
 | No second shop below the threshold | 300 random inputs: `pair` implies the four rules. Boundary cases at 799 and 800 cents; a saving of 800 with an error of 801 gives no pair; a larger margin only ever removes pairs |
 | Choice of shop | Unknown shop 1 cent cheaper: the known one wins with `betterKnown`. Equal shares: `usualChain` wins. A lead larger than the error: `price`. 20,000 random sets of up to five options keep the three sentences below the rule in section 4 |
 | Fallback | A stub solver refuses every remembered week: the starting week comes back, priced, and the shop is not in `noWeek`. With one of its foods in `notSold` the next pattern is used |

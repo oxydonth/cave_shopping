@@ -63,6 +63,8 @@ interface Contender {
   shops: number[];
   found: Found[];
   best: Settled | null;
+  /** All good weeks, for two shops only: the one with the lowest score may save too little on food. */
+  good: Settled[];
   /** Of the week that came closest, if none is good. */
   problems: Problem[];
   /** How often a dish on its day was the reason to refuse a week; -Infinity once a week with it was good. */
@@ -159,6 +161,7 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
     shops,
     found: [],
     best: null,
+    good: [],
     problems: [],
     refused: new Map(),
   });
@@ -226,18 +229,16 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
 
   const isComplete = (one: Contender): boolean =>
     !isUsual && one.shops.every((shop) => statusOf(chains[shop]!) === 'complete');
+  /** Two shops of which all offers are known. */
+  const pairs = chains
+    .flatMap((_, a) => chains.slice(a + 1).map((_, more) => contender([a, a + 1 + more])))
+    .filter((both) => input.onlyChain === undefined && isComplete(both));
+  /** The one that is searched deeper. */
   let pair: Contender | null = null;
   const source = inFront(leading)[0];
-  if (input.onlyChain === undefined && source && isComplete(source)) {
+  if (source && isComplete(source)) {
     const { pattern, week } = source.found[0]!;
-    const pairs: Contender[] = [];
-    for (let a = 0; a < chains.length; a++)
-      for (let b = a + 1; b < chains.length; b++) {
-        const both = contender([a, b]);
-        if (!isComplete(both) || !goesOn()) continue;
-        look(both, pattern, tier.pair, week.chosen);
-        pairs.push(both);
-      }
+    for (const both of pairs) if (goesOn()) look(both, pattern, tier.pair, week.chosen);
     pair = inFront(pairs)[0] ?? null;
     if (pair) {
       goDeeper(pair, tier.bestPair);
@@ -252,6 +253,7 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
   /** Takes a week if it is good and cheaper than what is there. */
   const consider = (one: Contender, found: Settled): void => {
     const { plan, priced, isGood, errors } = found.judged;
+    if (isGood && one.shops.length === 2) one.good.push(found);
     if (isGood && one.best && costOf(found.judged) >= costOf(one.best.judged)) return;
     // No week is taken that the validator of all other plans has not seen.
     const broken = isGood ? judge.rules(plan) : [...errors, ...priced.problems];
@@ -291,7 +293,7 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
     consider(one, { judged, from: { pattern, chosen } });
     return true;
   };
-  const tryPlan = (one: Contender, { plan }: Pattern): void => {
+  const tryPlan = (one: Contender, { plan }: { plan: WeekPlan }): void => {
     judgedCount++;
     consider(one, { judged: judge.judgePlan(plan, one.shops), from: null });
   };
@@ -343,15 +345,28 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
     for (const pattern of patterns) if (!one.best) tryPlan(one, pattern);
   };
 
+  /** What is good in one place, tried in another one. */
+  const tryIn = (one: Contender, { from, judged }: Settled): void => {
+    if (from) tryWeek(one, from.pattern, from.chosen);
+    else tryPlan(one, judged);
+  };
+
   settle(atHome, solves.leading, true);
-  if (pair && finished) settle(pair, solves.leading, true);
   for (const one of leading) settle(one, solves.leading, true);
   for (const one of singles) if (!leading.includes(one)) settle(one, solves.other, false);
-  // What is good in one place is tried in the others, so that no shop loses by a shorter search.
-  for (const other of [...leading, ...(pair ? [pair] : [])]) {
-    const from = other.best?.from;
-    if (from)
-      for (const one of singles) if (one !== other && goesOn()) tryWeek(one, from.pattern, from.chosen);
+  // So that no shop loses by a shorter search.
+  for (const other of leading)
+    if (other.best?.from) for (const one of singles) if (one !== other && goesOn()) tryIn(one, other.best);
+  /** Two shops are never worse than one of them: each best week of one shop, simply bought in two. */
+  const buyInTwo = (weeks: readonly (Settled | null)[]): void => {
+    for (const both of pairs) for (const week of weeks) if (week && goesOn()) tryIn(both, week);
+  };
+  const before = singles.map(({ best }) => best);
+  buyInTwo(before);
+  if (pair && finished) {
+    settle(pair, solves.leading, true);
+    if (pair.best?.from) for (const one of singles) if (goesOn()) tryIn(one, pair.best);
+    buyInTwo(singles.map(({ best }) => best).filter((best) => !before.includes(best)));
   }
   // A week for which nothing has to be bought needs no shop.
   for (const one of singles) {
@@ -363,10 +378,16 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
   // ---------------------------------------------------------------- the answer
   const reasonsFor = createReasons(world);
   const warnings = new Map<ShopOption, Problem[]>();
-  const optionOf = (one: Contender): ShopOption[] => {
-    if (!one.best) return [];
-    const option = toOption(world, one.best.judged, one.shops, isUsual ? null : statusOf, reasonsFor);
-    warnings.set(option, one.best.judged.priced.problems);
+  const withoutReasons = ({ judged }: Settled, at: readonly number[]): ShopOption =>
+    toOption(world, judged, at, isUsual ? null : statusOf);
+  const withReasons = ({ judged }: Settled, at: readonly number[], option: ShopOption): ShopOption => ({
+    ...option,
+    meals: reasonsFor(judged.plan, judged.priced, at, keptIn(world, judged.plan)),
+  });
+  const optionOf = ({ best, shops: at }: Contender): ShopOption[] => {
+    if (!best) return [];
+    const option = withReasons(best, at, withoutReasons(best, at));
+    warnings.set(option, best.judged.priced.problems);
     return [option];
   };
   const shops = singles.flatMap(optionOf).sort(byScore);
@@ -380,7 +401,20 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
     !home || (chosen !== null && chosen.option.scoreCents <= home.scoreCents - input.thresholdCents);
   const best = needsTrip ? (chosen?.option ?? null) : home;
   const ranked = [...shops, ...(home ? [home] : [])].sort(byScore);
-  const two = pair && finished && needsTrip && best ? (optionOf(pair)[0] ?? null) : null;
+  /** The cheapest week in two shops that is worth it, and misses no more calories than the one in one shop. */
+  const pairFor = (single: ShopOption): OptimiseResult['pair'] => {
+    const { missed } = singles.find(({ shops: [at] }) => chains[at!] === single.chains[0])!.best!.judged;
+    const all = pairs
+      .flatMap(({ good, shops: at }) => good.map((week) => ({ week, at, option: withoutReasons(week, at) })))
+      .filter(({ week }) => week.judged.missed <= missed)
+      .sort((a, b) => byScore(a.option, b.option));
+    for (const { week, at, option } of all) {
+      const found = pairOf(option, single, shops[0]!, input, guessOf);
+      if (found && judge.rules(option.plan).length === 0)
+        return { ...found, option: withReasons(week, at, option) };
+    }
+    return null;
+  };
   const problems = [
     ...world.problems(),
     ...(best ? warnings.get(best)! : []),
@@ -395,7 +429,7 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
       ranked,
       choice: needsTrip && chosen ? chosen.choice : 'price',
       nearlySame: needsTrip && !!chosen?.nearlySame,
-      pair: two && best ? pairOf(two, best, shops[0]!, input, guessOf) : null,
+      pair: finished && needsTrip && best ? pairFor(best) : null,
       trip: !needsTrip
         ? 'no'
         : best && best.lines.length > 0 && best.lines.every((line) => line.confirm)
@@ -532,12 +566,12 @@ function dishesAtHome(world: World): ReadonlyMap<Id, Recipe> | null {
 
 // ---------------------------------------------------------------- one option
 
+/** All but the reasons of its meals, which take longer than the rest. */
 function toOption(
   world: World,
   { plan, priced }: Judged,
   shops: readonly number[],
   statusOf: ((chain: string) => OfferCoverage['status']) | null,
-  reasonsFor: ReturnType<typeof createReasons>,
 ): ShopOption {
   const { input, chains } = world;
   const mine = shops.map((shop) => chains[shop]!);
@@ -562,6 +596,6 @@ function toOption(
         : mine.every((chain) => statusOf(chain) === 'complete')
           ? 'complete'
           : 'partial',
-    meals: reasonsFor(plan, priced, shops, keptIn(world, plan)),
+    meals: [],
   };
 }
