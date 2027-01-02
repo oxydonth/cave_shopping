@@ -342,8 +342,8 @@ describe('a price others reported', () => {
   it('is the shop’s price for ninety days, and says how many reports there are', () => {
     const b = book({ open: open(addDays(today, -90)) });
     expect(quote(b).find((q) => q.basis === 'known')).toMatchObject({ source: 'reported', reports: 3 });
-    expect(told({ open: open(addDays(today, -91)) })[0]![0]).toBe('estimate');
-    expect(told({ open: open(addDays(today, 1)) })[0]![0]).toBe('estimate');
+    expect(told({ open: open(addDays(today, -91)) }).map((q) => q[0])).not.toContain('known');
+    expect(told({ open: open(addDays(today, 1)) }).map((q) => q[0])).not.toContain('known');
   });
 
   it('counts only from three reports on', () => {
