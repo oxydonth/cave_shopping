@@ -75,7 +75,10 @@ function Item({ row, onClose, onStale }: { row: StockRow; onClose: () => void; o
   };
 
   /** On the newest data, and only while it is still there. */
-  const act = async (actions: (now: StockRow) => StockAction[], said: string) => {
+  const act = async (
+    actions: (now: StockRow) => StockAction[],
+    said: string | ((after: Snapshot) => string),
+  ) => {
     const done = await store((s) => {
       const now = find(s, lot.id);
       return now ? actions(now) : null;
@@ -217,7 +220,10 @@ function Item({ row, onClose, onStale }: { row: StockRow; onClose: () => void; o
             onSave={(date) =>
               void act(
                 () => [{ do: 'date', lotId: lot.id, useBy: date }],
-                t('stock.item.dateBar', { date: dateWords(date) }),
+                (after) => {
+                  const now = find(after, lot.id)!;
+                  return t('stock.item.dateBar', { date: dateText(now, today, dateWords) });
+                },
               )
             }
           />

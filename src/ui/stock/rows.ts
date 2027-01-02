@@ -45,6 +45,12 @@ export function stockRows(s: Snapshot): StockRow[] {
   });
 }
 
+/** Of these lots the one that ends first: what a message about several says. */
+export const firstToEnd = (s: Snapshot, isOne: (lotId: string) => boolean): StockRow | undefined =>
+  stockRows(s)
+    .filter((row) => isOne(row.lot.id) && row.item.useBy !== null)
+    .sort((a, b) => a.item.useBy!.localeCompare(b.item.useBy!))[0];
+
 export interface Sections {
   soon: StockRow[];
   fridge: StockRow[];
@@ -100,11 +106,18 @@ export const isPast = ({ item }: StockRow, today: DateStr): boolean =>
 export const isOver = (row: StockRow, today: DateStr): boolean =>
   isPast(row, today) && (!!row.ingredient.rawAnimal || !!row.item.thawed);
 
-/** Until when it keeps, as far as the app knows: a date from the pack or an estimate of ours. */
-export function dateText(row: StockRow, today: DateStr): string {
+/**
+ * Until when it keeps, as far as the app knows: a date from the pack or an estimate of ours. Rows
+ * and messages both say it with this; `say` writes the day.
+ */
+export function dateText(
+  row: StockRow,
+  today: DateStr,
+  say: (date: DateStr, today: DateStr) => string = dayName,
+): string {
   const { item, dates, ingredient } = row;
   if (item.useBy === null) return t(ingredient.rawAnimal ? 'stock.row.needed' : 'stock.row.noDate');
-  const day = dayName(item.useBy, today);
+  const day = say(item.useBy, today);
   const onPack = dates.by === 'pack';
   if (isPast(row, today)) {
     const passed = t(onPack ? 'stock.row.passedPack' : 'stock.row.passedEstimate', { day });

@@ -26,7 +26,16 @@ import { addDays } from '../model/logic.ts';
 import { usePort, useSnapshot, useToday } from '../port.ts';
 import { foodName } from '../week/names.ts';
 import { DateForm, dateWords } from './DateForm.tsx';
-import { amountText, byPiece, dateText, mustBeCold, PLACES, stockRows, type Place } from './rows.ts';
+import {
+  amountText,
+  byPiece,
+  dateText,
+  firstToEnd,
+  mustBeCold,
+  PLACES,
+  stockRows,
+  type Place,
+} from './rows.ts';
 import styles from './stock.module.css';
 import { useStore } from './store.ts';
 
@@ -223,10 +232,14 @@ function Amount({
         before = new Set(s.lots.map((lot) => lot.id));
         return actions;
       },
-      // A date from a pack is said back in words.
-      useBy && !longFrozen
-        ? t('stock.enter.addedDateBar', { food, date: dateWords(useBy) })
-        : t('stock.enter.addedBar', { food }),
+      // The date that counts, as the row says it, with its month as a word: an opened pack keeps
+      // less than its date, and a mistyped one shows.
+      (after) => {
+        const first = firstToEnd(after, (id) => !before.has(id));
+        return first
+          ? t('stock.enter.addedDateBar', { food, date: dateText(first, today, dateWords) })
+          : t('stock.enter.addedBar', { food });
+      },
     );
     if (done) onAdded(port.getSnapshot().lots.flatMap((lot) => (before.has(lot.id) ? [] : [lot.id])));
   };

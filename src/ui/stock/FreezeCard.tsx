@@ -9,6 +9,7 @@ import { newId, usePort, useSnapshot, useSnapshotIfAny, useToday } from '../port
 import { foodName, inSentence } from '../week/names.ts';
 import { DateForm, dateWords } from './DateForm.tsx';
 import { freezeLines, lineKey, storeLine, type Line, type LineKind } from './freezing.ts';
+import { dateText, firstToEnd } from './rows.ts';
 import styles from './freeze.module.css';
 
 const BUTTON = {
@@ -60,9 +61,13 @@ function Lines({ quiet }: { quiet: boolean }) {
     try {
       await port.dispatch(change);
       setAsked(null);
-      const message = date
-        ? t('stock.item.dateBar', { date: dateWords(date) })
-        : t(hasButton(line.kind) ? BUTTON[line.kind][1] : 'stock.freeze.dateBar');
+      // A typed date is said back as the row of that food now has it.
+      const row = date
+        ? firstToEnd(port.getSnapshot(), (id) => line.parts.some((part) => part.lotId === id))
+        : undefined;
+      const message = row
+        ? t('stock.item.dateBar', { date: dateText(row, today, dateWords) })
+        : t(!date && hasButton(line.kind) ? BUTTON[line.kind][1] : 'stock.freeze.dateBar');
       showBar({ message, undo: change.opId });
     } catch {
       showBar({ message: t('stock.freeze.failed') });

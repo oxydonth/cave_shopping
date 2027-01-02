@@ -145,7 +145,7 @@ describe('entering food', () => {
     expect(of(port, 'beef-mince')[0]!.useBy).toBe(addDays(TODAY, 1));
     expect(text()).toContain('until tomorrow, as on the pack');
     // The date is said back in words, and one tap takes it all back.
-    expect(text()).toMatch(/Added: Beef mince.*, until Thursday, 7 January 2027\./);
+    expect(text()).toMatch(/Added: Beef mince.* · until Thursday, 7 January 2027, as on the pack/);
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     expect(stock(port)).toEqual([]);
     await choose(user, 'minced beef');
@@ -157,6 +157,20 @@ describe('entering food', () => {
     expect(text()).toMatch(/That day has passed\. Does the pack really say/);
     expect(of(port, 'beef-mince')).toHaveLength(1);
     expect(text()).not.toMatch(/safe(?!ty advice)/i);
+  });
+
+  it('says in the bar the date the row says, also where it is shorter than the pack', async () => {
+    const port = household();
+    const { user } = show(port, '/stock/enter/all');
+    await choose(user, 'minced beef');
+    await user.click(screen.getByRole('checkbox', { name: 'Opened' }));
+    await user.type(screen.getByLabelText('Date on the pack'), addDays(TODAY, 5));
+    await user.click(screen.getByRole('button', { name: 'Add with this date' }));
+    // Opened mince keeps one day, whatever the pack says.
+    expect(of(port, 'beef-mince')[0]!.useBy).toBe(addDays(TODAY, 1));
+    expect(rows()[0]).toContain('about until tomorrow, our estimate');
+    expect(text()).toContain('· about until Thursday, 7 January 2027, our estimate');
+    expect(text()).not.toContain('11 January');
   });
 
   it('does not forget a food that was chosen and not added without saying so', async () => {
@@ -392,7 +406,7 @@ describe('a tap on a thing', () => {
     await user.type(sheet().getByLabelText('Date on the pack'), addDays(TODAY, 3));
     await tap('Save date');
     expect(stock(port)[0]!.useBy).toBe(addDays(TODAY, 3));
-    expect(text()).toContain('Saved: until Saturday, 9 January 2027.');
+    expect(text()).toContain('Saved: until Saturday, 9 January 2027, as on the pack');
     await undo();
   });
 
