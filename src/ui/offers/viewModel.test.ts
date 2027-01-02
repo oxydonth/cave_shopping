@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { OptimiseInput, OptimiseResult, ShopOption } from '../../domain/types.ts';
 import type { ShopReasons } from '../../optimiser/explain.ts';
-import { inputKey, reasons, toRecommendation, usedFood } from './viewModel.ts';
+import { inputKey, reasons, toRecommendation, usedFood, type Reason } from './viewModel.ts';
 
 const why = (patch: Partial<ShopReasons> = {}): ShopReasons => ({
   chains: ['shop-a'],
@@ -20,30 +20,43 @@ const why = (patch: Partial<ShopReasons> = {}): ShopReasons => ({
 
 describe('the reasons', () => {
   it('claim no saving that guessed prices could explain', () => {
-    expect(reasons(why({ foodCents: 600, guessedCents: 400, errorCents: 199 }), 'price', false)).toEqual([
-      { kind: 'food', cents: 600, other: 'shop-b' },
-    ]);
-    expect(reasons(why({ foodCents: 600, guessedCents: 400, errorCents: 200 }), 'price', false)).toEqual([
-      { kind: 'little', other: 'shop-b' },
-    ]);
+    const parts = why({ foodCents: 600 });
+    expect(reasons(parts, 'price', false, 'dearer')).toEqual([{ kind: 'food', cents: 600, other: 'shop-b' }]);
+    expect(reasons(parts, 'price', false, 'unsure')).toEqual([{ kind: 'guess' }]);
   });
 
   it('say nothing of less than a euro', () => {
-    expect(reasons(why({ foodCents: 99, spoilingCents: 99, tasteCents: 99 }), 'price', false)).toEqual([
-      { kind: 'little', other: 'shop-b' },
-    ]);
+    const parts = why({ foodCents: 99, spoilingCents: 99, tasteCents: 99 });
+    expect(reasons(parts, 'price', false, 'same')).toEqual([{ kind: 'little', other: 'shop-b' }]);
   });
 
   it('name at most two, the largest first, and say when the winner costs more', () => {
     const parts = why({ foodCents: -200, spoilingCents: 500, tasteCents: 100 });
-    expect(reasons(parts, 'price', false)).toEqual([{ kind: 'spoil', dearerCents: 200 }, { kind: 'taste' }]);
+    expect(reasons(parts, 'price', false, 'cheaper')).toEqual([
+      { kind: 'spoil', dearerCents: 200 },
+      { kind: 'taste' },
+    ]);
+    // By how much it is dearer is only said where that is known.
+    expect(reasons(parts, 'price', false, 'unsure')).toEqual([
+      { kind: 'spoil', dearerCents: 0 },
+      { kind: 'taste' },
+    ]);
   });
 
   it('claim nothing where the shop was taken for another cause', () => {
     const big = why({ foodCents: 900, spoilingCents: 900 });
-    expect(reasons(big, 'betterKnown', true)).toEqual([{ kind: 'betterKnown', other: 'shop-b' }]);
-    expect(reasons(big, 'usual', false)).toEqual([{ kind: 'usual', other: 'shop-b' }]);
-    expect(reasons(big, 'price', true)).toEqual([{ kind: 'nearlySame', other: 'shop-b' }]);
+    expect(reasons(big, 'betterKnown', true, 'same')).toEqual([{ kind: 'betterKnown', other: 'shop-b' }]);
+    expect(reasons(big, 'usual', false, 'same')).toEqual([{ kind: 'usual', other: 'shop-b' }]);
+    expect(reasons(why(), 'price', true, 'same')).toEqual([{ kind: 'nearlySame', other: 'shop-b' }]);
+  });
+
+  it('name no shop as costing the same where that cannot be told', () => {
+    for (const compared of ['unsure', 'dearer', 'cheaper'] as const) {
+      expect(reasons(why(), 'betterKnown', true, compared)).toEqual([{ kind: 'betterKnown', other: null }]);
+      expect(reasons(why(), 'usual', false, compared)).toEqual([{ kind: 'usual', other: null }]);
+    }
+    expect(reasons(why(), 'price', true, 'unsure')).toEqual([{ kind: 'guess' }]);
+    expect(reasons(why({ foodCents: -150 }), 'price', true, 'cheaper')).toEqual([{ kind: 'overall' }]);
   });
 });
 
@@ -122,9 +135,74 @@ describe('the recommendation', () => {
     const sure = toRecommendation(answer(), input(), now, explain(0));
     expect(sure.others).toMatchObject([{ chain: 'shop-b', kind: 'dearer', cents: 600, about: true }]);
     const unsure = toRecommendation(answer(), input(), now, explain(700));
-    // "A little ahead of Shop B" is all that is said of it.
-    expect(unsure.reasons).toEqual([{ kind: 'little', other: 'shop-b' }]);
-    expect(unsure.others).toEqual([]);
+    // Nothing says "ahead of Shop B" while the line below cannot tell which is cheaper.
+    expect(unsure.reasons).toEqual([{ kind: 'guess' }]);
+    expect(unsure.others).toMatchObject([{ chain: 'shop-b', kind: 'unsure' }]);
+  });
+
+  /** Every reason beside every remark: the page never says two things that cannot both be true. */
+  it('agrees with itself, whatever decided and whatever is known of the other shop', () => {
+    const seen = new Set<string>();
+    for (const choice of ['price', 'betterKnown', 'usual'] as const)
+      for (const nearlySame of [false, true])
+        for (const food of [-600, -50, 0, 50, 600])
+          for (const guessedCents of [0, 10_000])
+            for (const estimatedCents of [600, 6000])
+              for (const spoilingCents of [0, 500])
+                for (const tasteCents of [0, 500]) {
+                  const best = option(['shop-a'], { estimatedCents });
+                  const other = option(['shop-b'], { foodCostCents: 5000 + food, estimatedCents });
+                  const view = toRecommendation(
+                    answer({ best, runnerUp: other, ranked: [best, other], choice, nearlySame }),
+                    input(),
+                    now,
+                    (_, a, b) => ({
+                      ...explain(guessedCents)(_, a, b),
+                      spoilingCents,
+                      tasteCents,
+                    }),
+                  );
+                  const remark = view.others.find((one) => one.chain === 'shop-b');
+                  const asSame = (reason: Reason) => 'other' in reason && reason.other !== null;
+                  expect(view.reasons.length).toBeGreaterThan(0);
+                  for (const reason of view.reasons) {
+                    seen.add(`${reason.kind} ${remark?.kind ?? 'silent'}`);
+                    if (reason.kind === 'food') {
+                      expect(remark).toMatchObject({ kind: 'dearer', cents: reason.cents });
+                    } else if (asSame(reason)) {
+                      // "About the same as Shop B": the costs can be told apart from nothing.
+                      expect([remark, Math.abs(food) < 100, estimatedCents]).toEqual([undefined, true, 600]);
+                    } else if (reason.kind === 'spoil' && reason.dearerCents) {
+                      expect(remark).toMatchObject({ kind: 'cheaper', cents: reason.dearerCents });
+                    } else if (reason.kind === 'guess') {
+                      expect(remark?.kind).toBe('unsure');
+                    }
+                  }
+                }
+    // Every reason was met, each beside what it may stand beside.
+    expect([...seen].sort()).toEqual([
+      'betterKnown cheaper',
+      'betterKnown dearer',
+      'betterKnown silent',
+      'betterKnown unsure',
+      'food dearer',
+      'guess unsure',
+      'little silent',
+      'nearlySame silent',
+      'overall cheaper',
+      'spoil cheaper',
+      'spoil dearer',
+      'spoil same',
+      'spoil unsure',
+      'taste cheaper',
+      'taste dearer',
+      'taste same',
+      'taste unsure',
+      'usual cheaper',
+      'usual dearer',
+      'usual silent',
+      'usual unsure',
+    ]);
   });
 
   it('claims nothing where every price is guessed, or no shop has offers', () => {
@@ -135,7 +213,7 @@ describe('the recommendation', () => {
     const all = answer({ best: guessed[0]!, runnerUp: guessed[1]!, ranked: guessed });
     const none = toRecommendation(all, input(), now, explain(0));
     expect(none.others).toMatchObject([{ kind: 'unsure' }]);
-    expect(none.reasons).toEqual([]);
+    expect(none.reasons).toEqual([{ kind: 'guess' }]);
     const usual = toRecommendation(answer({ basis: 'usual' }), input(), now, explain(0));
     expect([usual.others, usual.reasons]).toEqual([[], []]);
     expect(usual.unchecked).toEqual(['shop-a', 'shop-b']);

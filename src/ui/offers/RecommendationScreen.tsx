@@ -113,7 +113,11 @@ function Head({ view }: { view: RecommendationView }) {
                     : t('offers.why.spoil')
                   : reason.kind === 'taste'
                     ? t('offers.why.taste')
-                    : t(`offers.why.${reason.kind}`, { shop: names.shop(reason.other) })}
+                    : reason.kind === 'guess' || reason.kind === 'overall'
+                      ? t(`offers.why.${reason.kind}`)
+                      : reason.other === null
+                        ? t(`offers.why.${reason.kind as 'betterKnown' | 'usual'}Alone`)
+                        : t(`offers.why.${reason.kind}`, { shop: names.shop(reason.other) })}
             </li>
           ))}
         </ul>
