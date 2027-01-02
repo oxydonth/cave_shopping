@@ -389,7 +389,13 @@ describe('a shop of which little is known', () => {
       );
       if (b!.scoreCents < a!.scoreCents - priceError(a!, b!, given.priceMargin)) looksCheaper++;
       expect(found.best!.chains, `seed ${seed}`).toEqual(['shop-a']);
-      expect(found).toMatchObject({ choice: 'betterKnown', nearlySame: true, pair: null });
+      // A lead that is only guessed: nobody says that they cost the same, or which one is cheaper.
+      expect(found).toMatchObject({
+        choice: 'betterKnown',
+        others: [{ chain: 'shop-b', kind: 'unsure' }],
+        nearlySame: false,
+        pair: null,
+      });
       expect(b!.estimatedCents).toBe(b!.tillCents);
       // Nor if it is the usual one.
       expect(run({ ...without, usualChain: 'shop-b' }).best!.chains).toEqual(['shop-a']);
@@ -693,6 +699,18 @@ describe('the emergency brake', () => {
     const found = run(less);
     expect(found).toMatchObject({ finished: true, noWeek: [], notSearched: [] });
     expect(chainsOf(found.ranked)).toEqual(['shop-a', 'shop-b']);
+  });
+
+  it('leaves no other shop surely dearer, as its week was perhaps only the first one', () => {
+    const given = input(6083, { shops: 3, home: 0, known: [1, 1, 1], level: [0.7, 1, 1.3] });
+    expect(run(given).others.map((one) => one.kind)).toEqual(['dearer', 'dearer']);
+    const { best, others } = run(given, { ...SMALL, isLate: () => true });
+    expect(best!.chains).toEqual(['shop-a']);
+    expect(others).toMatchObject([
+      { chain: 'shop-b', kind: 'unsure' },
+      { chain: 'shop-c', kind: 'unsure' },
+    ]);
+    expect(others[0]!.foodCents).toBeGreaterThan(0);
   });
 });
 

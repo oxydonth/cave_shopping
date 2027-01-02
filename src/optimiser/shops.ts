@@ -14,7 +14,7 @@ import type {
 import { buildWeek } from '../logic/build.ts';
 import { SLOTS } from '../logic/limits.ts';
 import { mealKey } from '../logic/nutrition.ts';
-import { byScore, chooseShop, guessedLead, pairOf } from './choice.ts';
+import { byScore, chooseShop, compareFood, guessedLead, isSurelyBetter, pairOf } from './choice.ts';
 import { costOf, createJudge, keptIn, type Judge, type Judged } from './exact.ts';
 import { createReasons, dishesOf } from './explain.ts';
 import { inOrder } from './in-order.ts';
@@ -107,6 +107,7 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
     best: null,
     runnerUp: null,
     ranked: [],
+    others: [],
     choice: 'price',
     nearlySame: false,
     pair: null,
@@ -402,6 +403,15 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
     !home || (chosen !== null && chosen.option.scoreCents <= home.scoreCents - input.thresholdCents);
   const best = needsTrip ? (chosen?.option ?? null) : home;
   const ranked = [...shops, ...(home ? [home] : [])].sort(byScore);
+  const runnerUp = input.onlyChain === undefined ? (ranked.find((option) => option !== best) ?? null) : null;
+  // A search that was stopped may have found a far too dear week there: only a cheaper one says something.
+  const others =
+    needsTrip && best
+      ? shops
+          .filter((option) => option !== best)
+          .map((option) => compareFood(best, option, input, guessOf))
+          .map((one) => (finished || one.kind === 'cheaper' ? one : { ...one, kind: 'unsure' as const }))
+      : [];
   /** The cheapest week in two shops that is worth it, and misses no more calories than the one in one shop. */
   const pairFor = (single: ShopOption): OptimiseResult['pair'] => {
     const { missed } = singles.find(({ shops: [at] }) => chains[at!] === single.chains[0])!.best!.judged;
@@ -426,10 +436,15 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
     result: {
       ...empty,
       best,
-      runnerUp: input.onlyChain === undefined ? (ranked.find((option) => option !== best) ?? null) : null,
+      runnerUp,
       ranked,
+      others,
       choice: needsTrip && chosen ? chosen.choice : 'price',
-      nearlySame: needsTrip && !!chosen?.nearlySame,
+      nearlySame:
+        !!best &&
+        !!runnerUp &&
+        others.some((one) => one.chain === runnerUp.chains[0] && one.kind === 'same') &&
+        !isSurelyBetter(best, runnerUp, input, guessOf),
       pair: finished && needsTrip && best ? pairFor(best) : null,
       trip: !needsTrip
         ? 'no'

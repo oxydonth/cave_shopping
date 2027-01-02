@@ -158,9 +158,10 @@ describe('why this shop', () => {
     const quotes = known.quotes.map((quote) =>
       quote.chain === 'shop-a' ? { ...quote, basis: 'estimate' as const } : quote,
     );
-    const unsure = { ...known, quotes };
+    const unsure = { ...known, quotes, usualChain: null };
     const found = run(unsure);
-    expect(found).toMatchObject({ choice: 'betterKnown', nearlySame: true });
+    expect(found).toMatchObject({ choice: 'betterKnown', others: [{ chain: 'shop-a', kind: 'unsure' }] });
+    expect(sure.others).toMatchObject([{ chain: 'shop-b', kind: 'dearer' }]);
     expect(found.best!.chains).toEqual(['shop-b']);
     const lead = found.best!.scoreCents - found.runnerUp!.scoreCents;
     const why = explainShop(unsure, found.runnerUp!, found.best!);
@@ -168,6 +169,50 @@ describe('why this shop', () => {
     expect(why).toMatchObject({ isSure: false, estimatedShare: 1 });
     expect(why.guessedCents).toBeGreaterThan(0.8 * lead);
     expect(why.guessed).toHaveLength(found.runnerUp!.lines.length);
+  });
+
+  it('is never said of one shop what does not hold for it', { timeout: 300_000 }, () => {
+    const count = { dearer: 0, cheaper: 0, same: 0, unsure: 0, nearlySame: 0 };
+    for (let n = 0; n < runs(120); n++) {
+      const known = [
+        [0.95, 0.1, 0.7],
+        [0.5, 0.4, 0.6],
+        [1, 1, 1],
+      ][n % 3]!;
+      const shift = (at: number) => 1 + 0.06 * (((n * (at + 2)) % 5) - 2);
+      const given = input(8301 + n, { shops: 3, known, level: [0, 1, 2].map(shift) });
+      const { best, runnerUp, ranked, others, nearlySame, trip } = run(given);
+      if (trip === 'no') {
+        expect([others, nearlySame]).toEqual([[], false]);
+        continue;
+      }
+      const shops = ranked.filter((one) => one.chains.length === 1 && one !== best);
+      expect(others.map((one) => one.chain)).toEqual(shops.map((one) => one.chains[0]));
+      for (const [at, other] of shops.entries()) {
+        const { kind, foodCents } = others[at]!;
+        const say = `seed ${8301 + n}, ${best!.chains[0]} and ${other.chains[0]}: ${kind}`;
+        const here = explainShop(given, best!, other);
+        const there = explainShop(given, other, best!);
+        // Whatever is said of the food, the recommended shop is never surely the worse one.
+        expect(there.isSure, say).toBe(false);
+        expect(foodCents, say).toBe(here.foodCents);
+        const holds = {
+          dearer: foodCents >= 100 && foodCents > here.guessedCents + here.errorCents,
+          cheaper: -foodCents >= 100 && -foodCents > there.guessedCents + there.errorCents,
+          same:
+            Math.abs(foodCents) + here.errorCents + Math.max(here.guessedCents, there.guessedCents) <= 300,
+        };
+        const isBlind = here.estimatedShare === 1 && there.estimatedShare === 1;
+        if (kind === 'unsure')
+          expect(isBlind || !(holds.dearer || holds.cheaper || holds.same), say).toBe(true);
+        else expect(holds[kind] && !isBlind, say).toBe(true);
+        count[kind]++;
+        if (other !== runnerUp) continue;
+        expect(nearlySame, say).toBe(kind === 'same' && !here.isSure);
+        if (nearlySame) count.nearlySame++;
+      }
+    }
+    for (const [what, times] of Object.entries(count)) expect(times, what).toBeGreaterThan(0);
   });
 
   it('names what the shop does not sell', () => {

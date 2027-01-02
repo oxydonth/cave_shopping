@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { rng } from '../domain/random.ts';
 import type { PlannedLine, ShopOption } from '../domain/types.ts';
-import { byScore, chooseShop, pairOf, priceError } from './choice.ts';
+import { byScore, chooseShop, compareFood, pairOf, priceError } from './choice.ts';
 import { PRICE_MARGIN, SAME_SHARE } from './limits.ts';
 
 /** `lines`: food, shop, cents, and how much of that is estimated. */
@@ -40,7 +40,6 @@ describe('the shop', () => {
     const found = chooseShop([unknown, known], rules)!;
     expect(found.option).toBe(known);
     expect(found.choice).toBe('betterKnown');
-    expect(found.nearlySame).toBe(true);
   });
 
   it('is the unknown one if its lead is larger than the error', () => {
@@ -48,7 +47,7 @@ describe('the shop', () => {
     expect(error).toBeCloseTo(0.15 * Math.hypot(2500, 2499), 6);
     const at = (score: number) => chooseShop([{ ...unknown, scoreCents: score }, known], rules)!;
     expect(at(Math.ceil(5000 - error)).option).toBe(known);
-    expect(at(Math.floor(5000 - error) - 1)).toMatchObject({ choice: 'price', nearlySame: false });
+    expect(at(Math.floor(5000 - error) - 1)).toMatchObject({ choice: 'price' });
     expect(at(Math.floor(5000 - error) - 1).option.chains).toEqual(['shop-b']);
   });
 
@@ -121,7 +120,6 @@ describe('the shop', () => {
     expect(chooseShop(options, rules)).toMatchObject({
       option: options[0],
       choice: 'price',
-      nearlySame: true,
     });
     expect(chooseShop([], rules)).toBeNull();
   });
@@ -198,6 +196,49 @@ describe('the shop', () => {
     ]);
     expect(priceError(a, b, 0.5)).toBe(200);
     expect(priceError(b, a, 0.5)).toBe(200);
+  });
+});
+
+describe('what is said of another shop', () => {
+  const best = option(5000, [['a', 'shop-a', 5000, 0]]);
+  const other = (food: number, estimated = 0) => option(food, [['a', 'shop-b', food, estimated]]);
+  const kindOf = (food: number, estimated = 0, guessOf?: (one: ShopOption, other: ShopOption) => number) =>
+    compareFood(best, other(food, estimated), rules, guessOf).kind;
+
+  it('is about the money for food, not about the score', () => {
+    const dear = { ...other(5600), scoreCents: 4990 };
+    expect(compareFood(best, dear, rules)).toEqual({ chain: 'shop-b', kind: 'dearer', foodCents: 600 });
+    const cheap = { ...other(4300), scoreCents: 5010 };
+    expect(compareFood(best, cheap, rules)).toEqual({ chain: 'shop-b', kind: 'cheaper', foodCents: -700 });
+  });
+
+  it('is surely dearer or cheaper only from 100 cents, and beyond all doubt', () => {
+    expect([4900, 4901, 5099, 5100].map((food) => kindOf(food))).toEqual([
+      'cheaper',
+      'same',
+      'same',
+      'dearer',
+    ]);
+    // 0.15 of 3000 is 450: what single prices may be wrong by. The rest is the guess for all of them.
+    expect([kindOf(5450, 3000), kindOf(5451, 3000)]).toEqual(['unsure', 'dearer']);
+    expect([kindOf(5650, 3000, () => 200), kindOf(5651, 3000, () => 200)]).toEqual(['unsure', 'dearer']);
+  });
+
+  it('is "about the same" only if they cannot be 3 euros apart', () => {
+    // The doubt is 200 cents, or 200 with the guesses of only one of them.
+    const oneWay = (one: ShopOption) => (one === best ? 0 : 200);
+    expect([kindOf(5100, 0, () => 200), kindOf(5101, 0, () => 200)]).toEqual(['same', 'unsure']);
+    expect([kindOf(5090, 0, oneWay), kindOf(4900, 0, oneWay), kindOf(4899, 0, oneWay)]).toEqual([
+      'same',
+      'same',
+      'unsure',
+    ]);
+  });
+
+  it('is nothing if no price of either is known', () => {
+    const blind = option(5000, [['a', 'shop-a', 5000, 5000]]);
+    expect(compareFood(blind, other(5000, 5000), rules).kind).toBe('unsure');
+    expect(compareFood(blind, other(9000, 9000), { priceMargin: 0 }).kind).toBe('unsure');
   });
 });
 

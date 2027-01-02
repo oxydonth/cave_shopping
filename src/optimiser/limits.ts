@@ -12,6 +12,10 @@ export const SPOIL_WEIGHT = 2;
 export const MOST_SHOPS = 5;
 /** Shops whose estimated part of the till differs by less are equally well known. */
 export const SAME_SHARE = 0.1;
+/** A smaller difference between two shops is never called one. */
+export const WORTH_SAYING = 100;
+/** Two shops cost about the same if they cannot be further apart, also with wrong guesses. */
+export const ABOUT_THE_SAME = 300;
 
 // ---------------------------------------------------------------- what is left over
 

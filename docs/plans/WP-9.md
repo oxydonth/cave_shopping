@@ -100,7 +100,20 @@ Second, **all guesses of a shop at once,** as it may simply be a dear one. `gues
 
 So the recommended shop is never surely dearer than any other, and none wins by guesses over a better known one that is not beaten itself. A shop that does not win turns two others round in two cases only: it is better itself than the one that won before, or it is surely cheaper than a better known one that kept the new winner out. "Than any other" matters: compared with the lowest only, an unknown shop let the dearer of two known ones win.
 
-`nearlySame` is true if more than one shop was equal. `choice` says what decided: `price`, `betterKnown` or `usual`; the screen gives that as the reason. In 60 weeks with three shops 85% known and one 5% known, 10% cheaper to 20% dearer, the lowest score alone led to the unknown shop 13 times, 5 times wrongly; with this rule 7 and 2 times (measured with its first form). The true extra cost against the really best shop stayed about the same (32 and 35 cents a week).
+`choice` says what decided: `price` (the lowest score), `betterKnown` (than the shop with the lowest score) or `usual`.
+
+**What is said of each other shop:** `others` has one statement for every other shop in `ranked`, in the same order, made with the doubts of `explainShop`: `doubt = guessedLead + error`. It is about the money for food, not the score, and holds also if the prices are wrong by all of that. `foodCents` is the food cost there less that in the recommended shop.
+
+| `kind` | True if | May be said |
+|---|---|---|
+| `dearer` | `foodCents` is at least 100 and more than the doubt | "food about €6 more" |
+| `cheaper` | the same the other way round; the shop was chosen for food about to spoil, or for the dishes | "food about €2 less" |
+| `same` | both are at most 300 cents apart, doubt included | "about the same" |
+| `unsure` | none of these, or no price of either is known | "cannot be said". After the brake (`finished: false`) everything but `cheaper` is `unsure`, as that shop was perhaps searched less: then do not name guessed prices as the reason |
+
+`nearlySame` speaks of `runnerUp` only: its statement is `same`, and the recommended shop is not surely better in the score either. `choice` alone never means "about the same": only the statement of that shop says so. A shop in `couldBeCheaper` keeps its statement, which then counts the known offers only.
+
+In 60 weeks with three shops 85% known and one 5% known, 10% cheaper to 20% dearer, the lowest score alone led to the unknown shop 13 times, 5 times wrongly; with this rule 7 and 2 times (measured with its first form). The true extra cost against the really best shop stayed about the same (32 and 35 cents a week).
 
 **Second shop.** Each ingredient is bought in one of the two. A pair is returned only if all of this holds:
 1. Both shops and the best single shop are `complete`; otherwise the saving could be an illusion.
@@ -209,6 +222,7 @@ interface ShopOption { chains: string[];          // [] = nothing to buy
   later: Need[]; laterCents: number; stockUp: Need[]; coverage: 'complete' | 'partial' | null;
   meals: MealReason[]; unusedStock: { stockId: Id; grams: number; useBy: DateStr; cents: number }[]; toCheck: Id[] }
 interface OptimiseResult { best: ShopOption | null; runnerUp: ShopOption | null; ranked: ShopOption[];
+  others: { chain: string; kind: 'dearer' | 'cheaper' | 'same' | 'unsure'; foodCents: number }[];   // `ShopComparison`, section 4
   choice: 'price' | 'betterKnown' | 'usual'; nearlySame: boolean;
   pair: { option: ShopOption; savingCents: number; errorCents: number } | null;
   trip: 'no' | 'ifConfirmed' | 'yes'; basis: 'offers' | 'usual'; finished: boolean;
@@ -249,6 +263,7 @@ Seeds used for tuning are listed in the test folder; tests use others. Long runs
 | Missing data never ranked as complete | Same week with a shop as complete, partial, unchecked and without a row: the last two never appear in `ranked`, `best`, `runnerUp` or `pair`, even as the cheapest; partial is always marked and never part of a pair |
 | Under 5 seconds on a phone | CI: evaluations and solves stay within the tier. By hand, on both phones: 5 shops, 20 weeks, worst under 5 s and **`finished: true` in all 20**. Both phones return the same weeks |
 | Emergency stop | A clock moved forward between any two steps gives `finished: false`, no pair and a week that passes `validateWeek`; a shop without a week is in `notSearched`, never in `noWeek`. The worker itself runs with a clock that the test turns: 10 seconds are not late, a millisecond more is |
+| What is said of a shop | 120 comparisons: each statement is true by `explainShop` in both directions, and the recommended shop is never surely the worse one |
 | No pair is missed | 30 weeks with two to four shops: if the best week of a shop, bought in two, holds the rules, there is a pair, and it is not dearer |
 | No second shop below the threshold | 300 random inputs: `pair` implies the four rules. Boundary cases at 799 and 800 cents; a saving of 800 with an error of 801 gives no pair; a larger margin only ever removes pairs |
 | Choice of shop | Unknown shop 1 cent cheaper: the known one wins with `betterKnown`. Equal shares: `usualChain` wins. A lead larger than the error: `price`. 20,000 random sets of up to five options keep the three sentences below the rule in section 4 |

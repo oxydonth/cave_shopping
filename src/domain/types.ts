@@ -669,12 +669,20 @@ export interface ShopOption {
   unusedStock: { stockId: Id; grams: number; useBy: DateStr; cents: number }[];
   toCheck: Id[];
 }
+/** What is true of another shop, beside the recommended one: of the food cost of its own week. */
+export interface ShopComparison {
+  chain: string;
+  // surely dearer or cheaper by about `foodCents`; within 3 euros either way; or it cannot be said
+  kind: 'dearer' | 'cheaper' | 'same' | 'unsure';
+  foodCents: number; // food there less food in the recommended shop
+}
 export interface OptimiseResult {
   best: ShopOption | null;
   runnerUp: ShopOption | null;
   ranked: ShopOption[];
-  choice: 'price' | 'betterKnown' | 'usual';
-  nearlySame: boolean;
+  others: ShopComparison[]; // every other shop in `ranked`, in that order; [] without a shop to go to
+  choice: 'price' | 'betterKnown' | 'usual'; // why `best` and not the shop with the lowest score
+  nearlySame: boolean; // of `runnerUp`: its food costs about the same, and nothing else is surely better here
   pair: { option: ShopOption; savingCents: number; errorCents: number } | null;
   trip: 'no' | 'ifConfirmed' | 'yes';
   basis: 'offers' | 'usual';

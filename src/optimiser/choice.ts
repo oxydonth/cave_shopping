@@ -1,7 +1,14 @@
 // Which shop it is, once every shop has its week: what a lead is worth if prices are only estimated, and
 // when a second shop pays. See docs/plans/WP-9.md, section 4.
-import type { Id, OptimiseInput, OptimiseResult, PriceQuote, ShopOption } from '../domain/types.ts';
-import { SAME_SHARE } from './limits.ts';
+import type {
+  Id,
+  OptimiseInput,
+  OptimiseResult,
+  PriceQuote,
+  ShopComparison,
+  ShopOption,
+} from '../domain/types.ts';
+import { ABOUT_THE_SAME, SAME_SHARE, WORTH_SAYING } from './limits.ts';
 import { bestFor, unitsOf } from './packs.ts';
 import type { World } from './world.ts';
 
@@ -87,6 +94,32 @@ export function isSurelyBetter(
 }
 
 /**
+ * What can be said of another shop beside the recommended one: of the money for food, and with the same doubts
+ * as in `explainShop`. Each statement holds also if the guessed prices are wrong by all of that.
+ */
+export function compareFood(
+  best: ShopOption,
+  other: ShopOption,
+  rules: Rules,
+  guessOf: GuessOf = noGuess,
+): ShopComparison {
+  const foodCents = other.foodCostCents - best.foodCostCents;
+  const apart = Math.abs(foodCents);
+  const doubt = (one: ShopOption, two: ShopOption): number => {
+    const { guessedCents, errorCents } = doubtOf(one, two, rules, guessOf);
+    return guessedCents + errorCents;
+  };
+  const [cheap, dear] = foodCents >= 0 ? [best, other] : [other, best];
+  const kindOf = (): ShopComparison['kind'] => {
+    // Where every price is a guess, nothing is known about either.
+    if ([best, other].every((one) => shareOf(one) >= 1)) return 'unsure';
+    if (apart >= WORTH_SAYING && apart > doubt(cheap, dear)) return foodCents > 0 ? 'dearer' : 'cheaper';
+    return apart + Math.max(doubt(cheap, dear), doubt(dear, cheap)) <= ABOUT_THE_SAME ? 'same' : 'unsure';
+  };
+  return { chain: other.chains[0]!, kind: kindOf(), foodCents };
+}
+
+/**
  * The rule: of the shops that are not surely dearer than any other, those whose prices are known about as well
  * as the best known one's come into question, and of these the usual shop wins, else the one with the lowest
  * score.
@@ -95,7 +128,7 @@ export function chooseShop(
   options: readonly ShopOption[],
   rules: Pick<OptimiseInput, 'priceMargin' | 'usualChain'>,
   guessOf: GuessOf = noGuess,
-): { option: ShopOption; choice: OptimiseResult['choice']; nearlySame: boolean } | null {
+): { option: ShopOption; choice: OptimiseResult['choice'] } | null {
   const ranked = [...options].sort(byScore);
   const lowest = ranked[0];
   if (!lowest) return null;
@@ -107,7 +140,7 @@ export function chooseShop(
   const known = open.filter((option) => shareOf(option) <= least + SAME_SHARE);
   const option = known.find(({ chains }) => chains[0] === rules.usualChain) ?? known[0]!;
   const choice = option === lowest ? 'price' : known[0] === lowest ? 'usual' : 'betterKnown';
-  return { option, choice, nearlySame: open.length > 1 };
+  return { option, choice };
 }
 
 /** Two shops, only if the saving is worth a second trip and does not rest on estimates. */
