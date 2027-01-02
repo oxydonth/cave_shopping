@@ -7,8 +7,9 @@ import { Button, Card, showBar } from '../base/index.ts';
 import { diffDays } from '../model/logic.ts';
 import { newId, usePort, useSnapshot, useSnapshotIfAny, useToday } from '../port.ts';
 import { foodName, inSentence } from '../week/names.ts';
-import { DateForm } from './DateForm.tsx';
-import { freezeLines, storeLine, type Line, type LineKind } from './freezing.ts';
+import { DateForm, dateWords } from './DateForm.tsx';
+import { freezeLines, lineKey, storeLine, type Line, type LineKind } from './freezing.ts';
+import { dateText, firstToEnd } from './rows.ts';
 import styles from './freeze.module.css';
 
 const BUTTON = {
@@ -18,8 +19,6 @@ const BUTTON = {
   past: ['stock.freeze.threw', 'stock.freeze.threwBar'],
 } as const;
 const hasButton = (kind: LineKind): kind is keyof typeof BUTTON => kind in BUTTON;
-const keyOf = ({ kind, ingredientId, dates }: Line) =>
-  [kind, ingredientId, dates?.pack, dates?.until].filter(Boolean).join('-');
 
 export const useHasFreezeLines = (): boolean => {
   const today = useToday();
@@ -62,8 +61,14 @@ function Lines({ quiet }: { quiet: boolean }) {
     try {
       await port.dispatch(change);
       setAsked(null);
-      const said = date || !hasButton(line.kind) ? 'stock.freeze.dateBar' : BUTTON[line.kind][1];
-      showBar({ message: t(said), undo: change.opId });
+      // A typed date is said back as the row of that food now has it.
+      const row = date
+        ? firstToEnd(port.getSnapshot(), (id) => line.parts.some((part) => part.lotId === id))
+        : undefined;
+      const message = row
+        ? t('stock.item.dateBar', { date: dateText(row, today, dateWords) })
+        : t(!date && hasButton(line.kind) ? BUTTON[line.kind][1] : 'stock.freeze.dateBar');
+      showBar({ message, undo: change.opId });
     } catch {
       showBar({ message: t('stock.freeze.failed') });
     }
@@ -86,13 +91,18 @@ function Lines({ quiet }: { quiet: boolean }) {
     }
     if (line.kind === 'past') {
       const { by, since, until } = line.dates!;
-      return t(`stock.past.${by}`, { what, since: dayName(since), until: dayName(until) });
+      const several = by === 'bought' && new Set(line.parts.map((part) => part.pack)).size > 1;
+      const said = { what, since: dayName(since), until: dayName(until) };
+      // Only raw and thawed food has such a line, and neither is ever guessed, nor still frozen
+      // at home (`onlyTaste`).
+      const kind = by === 'guess' || by === 'freezer' ? 'bought' : by;
+      return t(several ? 'stock.past.boughtPacks' : `stock.past.${kind}`, said);
     }
     switch (line.kind) {
       case 'freeze':
         return t(line.lastDay ? 'stock.freeze.lastFor' : 'stock.freeze.today', { what, day });
       case 'spare':
-        return t('stock.freeze.last', { what });
+        return t(line.lastDay ? 'stock.freeze.last' : 'stock.freeze.spare', { what });
       default:
         return t(`stock.freeze.${line.kind}`, { what, day });
     }
@@ -102,7 +112,7 @@ function Lines({ quiet }: { quiet: boolean }) {
     <Card>
       <ul className={styles.lines}>
         {lines.map((line) => {
-          const key = keyOf(line);
+          const key = lineKey(line);
           const { kind, dates, ingredientId } = line;
           // Only where the printed date can give more or less time than we reckoned.
           const typed = kind === 'dated' || dates?.by === 'bought' || dates?.by === 'pack';

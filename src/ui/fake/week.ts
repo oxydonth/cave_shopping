@@ -66,9 +66,9 @@ const lot = (ingredientId: Id, grams: number, more?: Partial<StockItem>): StockI
 });
 
 export const makeStock = (today: string): StockItem[] => [
-  lot('rice', 800, { opened: true }),
-  lot('oats', 300, { opened: true }),
-  lot('oil', 500, { opened: true }),
+  lot('rice', 800),
+  lot('oats', 300),
+  lot('oil', 500),
   lot('lentils', 500),
   // A little of a speciality item: it is refilled.
   lot('barberry', 25),

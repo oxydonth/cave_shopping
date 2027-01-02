@@ -252,6 +252,11 @@ for (const lang of ['en', 'de'] as const) {
         expect(said.y).toBeGreaterThanOrEqual(0);
         expect(said.y + said.height).toBeLessThanOrEqual(640);
         expect(await bar(page).evaluate((b) => b.scrollHeight - b.clientHeight)).toBeLessThanOrEqual(1);
+        // The two buttons stand under the words, which have the whole width.
+        const sentence = (await bar(page).locator('p').boundingBox())!;
+        const button = (await bar(page).getByRole('button', { name: words[lang].change }).boundingBox())!;
+        expect(button.y).toBeGreaterThanOrEqual(sentence.y + sentence.height - 1);
+        expect(sentence.width).toBeGreaterThan(240);
         expect(await sizes(page), `bar ${text}`).toEqual([]);
         expect(await accessibility(page), `bar ${text}`).toEqual([]);
         await shot(page, `${name}-bar`);

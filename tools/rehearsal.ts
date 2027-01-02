@@ -120,14 +120,18 @@ async function phone(name: string, password: string, width: number, lang = 'en-G
   page.on('request', (r) => {
     if (new URL(r.url()).pathname.startsWith('/api/')) made.asked += 1;
   });
+  // A signed-out phone asks whether the server is there, and is told that it is not known.
+  const expected = (status: number, url: string) => status === 401 && url.endsWith('/api/me');
   page.on('console', (m) => {
     // Being unreachable is part of the rehearsal; the browser notes each try.
     if (/ERR_INTERNET_DISCONNECTED|ERR_CONNECTION_REFUSED/.test(m.text())) return;
+    if (m.text().includes('401') && expected(401, m.location().url)) return;
     if (m.type() === 'error' || m.type() === 'warning') problems.push(`${step} ${name}: ${m.text()}`);
   });
   page.on('pageerror', (e) => problems.push(`${step} ${name}: ${e.message}`));
   page.on('response', (r) => {
-    if (r.status() >= 400) problems.push(`${step} ${name}: ${r.status()} ${new URL(r.url()).pathname}`);
+    if (r.status() >= 400 && !expected(r.status(), r.url()))
+      problems.push(`${step} ${name}: ${r.status()} ${new URL(r.url()).pathname}`);
     void r.body().then(
       (body) => (traffic += body.length),
       () => {},
@@ -161,6 +165,10 @@ const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name, exact: typeof name === 'string' });
 
+/** The passwords made up for this run are written into no file and no log. */
+const unsaid = (text: string): string =>
+  phones.reduce((left, p) => left.replaceAll(p.password, '(password)'), text);
+
 let shots = 0;
 /** A screenshot and the page's words and controls, for reading afterwards. */
 async function look(p: Phone, name: string): Promise<void> {
@@ -169,7 +177,8 @@ async function look(p: Phone, name: string): Promise<void> {
   // A sheet lies over the window only: the whole page would show it half-way down.
   const sheet = await p.page.locator('dialog[open]').count();
   await p.page.screenshot({ path: `${file}.png`, fullPage: sheet === 0 });
-  writeFileSync(`${file}.txt`, `${p.page.url()}\n${await p.page.locator('body').ariaSnapshot()}\n`);
+  const said = await p.page.locator('body').ariaSnapshot();
+  writeFileSync(`${file}.txt`, unsaid(`${p.page.url()}\n${said}\n`));
 }
 
 /** What a page says, without what passes: the bar that offers "Undo". */
@@ -204,12 +213,18 @@ async function same(a: Phone, b: Phone, route: string): Promise<string> {
     await p.page.goto(`/#/${route}`);
   }
   if (route === 'week') for (const p of [a, b]) await thisWeek(p);
-  for (const p of [a, b]) {
-    const show = button(p.page, /changes? · Show$/);
-    if (!(await show.isVisible())) continue;
-    console.log(`  ${p.name}: ${route} had "${await show.innerText()}"`);
-    await tap(show);
-  }
+  // Also what comes after the first look waits behind "Show": a late tick is no difference.
+  const showChanges = async () => {
+    for (const p of [a, b]) {
+      const show = button(p.page, /changes? · Show$/);
+      if (!(await show.isVisible())) continue;
+      console.log(`  ${p.name}: ${route} had "${await show.innerText()}"`);
+      // It goes by itself if what waited is taken back meanwhile.
+      await tap(show).catch(async (error: unknown) => {
+        if (await show.isVisible()) throw error;
+      });
+    }
+  };
   const from = Date.now();
   // Each phone names its own person first, and "You" is that person: so lines, not their order.
   const read = async (p: Phone) => {
@@ -219,8 +234,10 @@ async function same(a: Phone, b: Phone, route: string): Promise<string> {
   };
   let texts = ['', ''];
   let told = false;
+  let again = false;
   while (Date.now() - from < 20_000) {
     await a.page.waitForTimeout(250);
+    await showChanges();
     texts = [await read(a), await read(b)];
     if (texts[0] === texts[1] && texts[0] !== '') break;
     // What had not arrived at the first look.
@@ -237,6 +254,14 @@ async function same(a: Phone, b: Phone, route: string): Promise<string> {
       };
       console.log(`  ${route} differs: ${JSON.stringify([more(x!, y!), more(y!, x!)]).slice(0, 300)}`);
     }
+    // A tick of the other phone that arrived late stays in its place until the list is opened anew.
+    if (route === 'list' && !again && Date.now() - from > 4000) {
+      again = true;
+      for (const p of [a, b]) {
+        await p.page.goto('/#/more');
+        await p.page.goto(`/#/${route}`);
+      }
+    }
   }
   const took = Date.now() - from;
   const equal = texts[0] === texts[1];
@@ -251,14 +276,19 @@ async function same(a: Phone, b: Phone, route: string): Promise<string> {
 async function run(name: string, fn: () => Promise<void>): Promise<void> {
   step = name;
   const from = Date.now();
+  let why: string;
   try {
     await fn();
     console.log(`ok ${name} (${Date.now() - from} ms)`);
+    return;
   } catch (error) {
-    console.log(`FAILED ${name}: ${(error as Error).message.split('\n').slice(0, 12).join('\n')}`);
-    for (const p of phones) await look(p, `failed-${name}`).catch(() => {});
-    throw error;
+    why = unsaid((error as Error).message);
   }
+  console.log(`FAILED ${name}: ${why.split('\n').slice(0, 12).join('\n')}`);
+  for (const p of phones) await look(p, `failed-${name}`).catch(() => {});
+  problems.push(`${name}: failed`);
+  // Not the error itself, whose log of the calls may hold a password.
+  throw new Error(`The rehearsal stopped at "${name}"`);
 }
 
 const robin = await phone('robin', first!.password, 320);
@@ -415,6 +445,16 @@ async function tick(p: Phone, box: Locator, what: string): Promise<void> {
   await tap(box);
 }
 
+/** The first box from the nth on that is not ticked: a tap on a ticked one would take it back. */
+async function unticked(page: Page, n: number): Promise<Locator> {
+  await boxes(page).first().waitFor();
+  const at = await boxes(page).evaluateAll(
+    (all, n) => all.findIndex((b, i) => i >= n && !(b as HTMLInputElement).checked),
+    n,
+  );
+  return boxes(page).nth(at);
+}
+
 async function shop(): Promise<void> {
   for (const p of phones) await p.page.goto('/#/list');
   for (const p of phones) await p.page.waitForTimeout(1500);
@@ -470,16 +510,25 @@ const kept = <R>(sql: string) =>
 async function numbers(): Promise<{ cooked: number; lots: number; grams: number; list: number }> {
   // One step counts once per lot, also where both phones took it. What a split took from a
   // lot lies in the lot it made.
-  const once = `with once as (select distinct on (lot_id, kind, ref) lot_id, kind, ref, to_lot, grams
+  // A counted lot holds what was counted, and what came after that; the app never shows less
+  // than nothing of it, also where one phone counted and the other threw away.
+  const once = `with once as (select distinct on (lot_id, kind, ref) lot_id, kind, ref, to_lot, grams,
+        substr(coalesce(stamps->>'amount', stamps->>'life'), 3) collate "C" as at
       from stock_moves where not deleted order by lot_id, kind, ref, op),
-    moves as (select lot_id, case when kind = 'add' then grams else -grams end as g from once
-      union all select to_lot, grams from once where kind = 'split' and to_lot is not null),
-    under as (select lot_id from moves group by lot_id having sum(g) < -0.5)`;
+    counted as (select lot_id, max(at) as at from once where kind = 'count' group by lot_id),
+    moves as (select o.lot_id, case when o.kind in ('add', 'count') then o.grams else -o.grams end as g
+        from once o left join counted c on c.lot_id = o.lot_id
+        where c.at is null or o.at > c.at or (o.kind = 'count' and o.at = c.at)
+      union all select o.to_lot, o.grams from once o left join counted c on c.lot_id = o.to_lot
+        where o.kind = 'split' and o.to_lot is not null and (c.at is null or o.at > c.at)),
+    per as (select lot_id, case when lot_id in (select lot_id from counted)
+        then greatest(sum(g), 0) else sum(g) end as g from moves group by lot_id),
+    under as (select lot_id from per where g < -0.5)`;
   const [found] = await kept<{ cooked: number; lots: number; grams: number; list: number; below: number }>(
     `${once} select
        (select count(*)::int from cook_logs where not deleted) as cooked,
        (select count(*)::int from stock_lots where not deleted) as lots,
-       (select coalesce(round(sum(g)), 0)::int from moves) as grams,
+       (select coalesce(round(sum(g)), 0)::int from per) as grams,
        (select count(*)::int from list_items where not deleted and finished is null and not dropped) as list,
        (select count(*)::int from under) as below`,
   );
@@ -659,10 +708,9 @@ async function ticked(p: Phone): Promise<number> {
 
 async function reload(): Promise<void> {
   await robin.page.goto('/#/list');
-  const box = boxes(robin.page).nth(2);
-  await box.waitFor();
+  await boxes(robin.page).nth(2).waitFor();
   const before = await ticked(robin);
-  await tick(robin, box, 'row 3');
+  await tick(robin, await unticked(robin.page, 2), 'row 3');
   // At once, as somebody who puts the phone away.
   const from = performance.now();
   await reopen(robin);
@@ -679,8 +727,8 @@ async function serverAway(): Promise<void> {
   const before = await ticked(robin);
   await stop();
   for (const p of phones) p.asked = 0;
-  await tick(robin, boxes(robin.page).nth(3), 'row 4');
-  await tick(kim, boxes(kim.page).nth(4), 'row 5');
+  await tick(robin, await unticked(robin.page, 3), 'row 4');
+  await tick(kim, await unticked(kim.page, 4), 'row 5');
   await robin.page.waitForTimeout(20_000);
   console.log(`  requests in 20 s without the server: ${phones.map((p) => `${p.name} ${p.asked}`)}`);
   for (const p of phones) await look(p, 'server-away');
@@ -739,6 +787,110 @@ async function swap(): Promise<void> {
   await numbers();
 }
 
+const textSize = (page: Page, percent: number) =>
+  page.evaluate((size) => (document.documentElement.style.fontSize = `${size}%`), percent);
+
+async function fits(p: Phone, what: string): Promise<void> {
+  if (await p.page.evaluate(() => document.documentElement.scrollWidth > innerWidth))
+    problems.push(`${step} ${p.name}: ${what} scrolls sideways`);
+}
+
+const stockRows = (page: Page) => page.locator('main li button');
+
+/** The Stock tab's screens, as they look in both languages at both text sizes. */
+async function readStock(p: Phone): Promise<void> {
+  const { page } = p;
+  for (const lang of ['de', 'en']) {
+    await page.goto('/#/stock');
+    await page.evaluate((lang) => localStorage.setItem('cave_shopping:lang', lang), lang);
+    await reopen(p);
+    for (const size of [100, 200]) {
+      const name = `stock-${lang}-${size}`;
+      const seen = async (what: string) => {
+        await fits(p, `${name}-${what}`);
+        await look(p, `${name}-${what}`);
+      };
+      await page.goto('/#/stock');
+      await stockRows(page).first().waitFor();
+      await textSize(page, size);
+      await seen('page');
+      await tap(stockRows(page).first(), page.getByRole('dialog'));
+      await seen('sheet');
+      await close(p);
+      await page.goto('/#/stock/enter/all');
+      for (const [what, word] of [
+        ['raw', lang === 'de' ? 'Rinderhack' : 'beef mince'],
+        ['rice', lang === 'de' ? 'Reis' : 'rice'],
+      ] as const) {
+        await page.getByRole('searchbox').fill(word);
+        await seen(`search-${what}`);
+        await tap(stockRows(page).first(), page.locator('main form'));
+        await seen(`amount-${what}`);
+      }
+      // A food chosen and not added: "Done" asks first.
+      await tap(button(page, lang === 'de' ? 'Fertig' : 'Done'), page.getByRole('dialog'));
+      await seen('not-added');
+      await tap(button(page, lang === 'de' ? 'Ohne das gehen' : 'Leave without it'));
+      await stockRows(page).first().waitFor();
+    }
+  }
+  await reopen(p);
+}
+
+async function enterFood(p: Phone, words: string[]): Promise<void> {
+  await p.page.goto('/#/stock/enter/all');
+  for (const word of words) {
+    await p.page.getByRole('searchbox').fill(word);
+    await tap(stockRows(p.page).first(), p.page.locator('main form'));
+    await tap(button(p.page, 'Add'), p.page.getByRole('heading', { name: 'Entered just now' }));
+    // Stored: the field is empty for the next one.
+    await p.page.waitForFunction(
+      () => !document.querySelector<HTMLInputElement>('input[type=search]')!.value,
+    );
+  }
+  await look(p, 'entered');
+}
+
+/**
+ * The first thing on the Stock page that can be used up, and what is tapped in its sheet: the
+ * same one on both phones. Raw food past its date can only be thrown away.
+ */
+async function change(p: Phone, what: string): Promise<void> {
+  await tap(stockRows(p.page).filter({ hasNotText: 'Throw it away' }).first(), p.page.getByRole('dialog'));
+  await tap(p.page.getByRole('dialog').getByRole('button', { name: what, exact: true }));
+  await p.page.getByRole('dialog').waitFor({ state: 'hidden' });
+}
+
+async function stockPage(): Promise<void> {
+  await readStock(robin);
+  await enterFood(kim, ['Reis', 'Möhre', 'Passata']);
+  await same(robin, kim, 'stock');
+  await change(robin, 'Used up');
+  await look(robin, 'used-up');
+  await tap(button(robin.page, 'Undo'));
+  await same(robin, kim, 'stock');
+  // The same thing, changed on both without a network.
+  const before = await numbers();
+  for (const p of phones) await offline(p, true);
+  await change(robin, 'Used up');
+  await change(kim, 'Threw away');
+  for (const p of phones) await offline(p, false);
+  await same(robin, kim, 'stock');
+  const after = await numbers();
+  if (after.grams > before.grams) problems.push(`${step}: there is more than before after two changes`);
+  // Kim is reading while Robin changes something: nothing moves by itself.
+  for (const p of phones) await p.page.goto('/#/stock');
+  await stockRows(kim.page).first().waitFor();
+  const read = await words(kim.page);
+  await change(robin, 'Threw away');
+  await button(kim.page, /changes? · Show$/).waitFor({ timeout: 30_000 });
+  await look(kim, 'stock-waiting');
+  const still = (await words(kim.page)).split('\n');
+  if (!read.split('\n').every((line) => still.includes(line)))
+    problems.push(`${step}: the page moved under a reader`);
+  await same(robin, kim, 'stock');
+}
+
 try {
   await run('first start', firstStart);
   await run('second phone joins', join);
@@ -757,13 +909,16 @@ try {
   await run('added by hand on both', addByHand);
   await run('reload', reload);
   await run('server stopped and started', serverAway);
+  await run('the stock page', stockPage);
   await run('sign out and in', signOutAndIn);
 } finally {
   console.log(`first load and later requests: ${(traffic / 1024).toFixed(0)} kB`);
   const slowest = times.sort(([a], [b]) => b - a).map(([ms, what]) => `${ms} ms ${what}`);
   console.log(['slowest of all that was waited for:', ...slowest.slice(0, 6)].join('\n  '));
-  console.log(['problems:', ...problems].join('\n  '));
-  console.log(['server said:', ...new Set(log)].slice(0, 30).join('\n  '));
+  console.log(unsaid(['problems:', ...problems].join('\n  ')));
+  console.log(unsaid(['server said:', ...new Set(log)].slice(0, 30).join('\n  ')));
+  // For whoever runs it: anything found is a failure.
+  if (problems.length > 0) process.exitCode = 1;
   console.log(`pictures and texts: ${out}`);
   await browser.close();
   await stop();

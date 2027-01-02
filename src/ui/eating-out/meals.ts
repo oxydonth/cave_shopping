@@ -5,7 +5,7 @@ import type { DateStr, Id, Slot, StockItem, WeekPlan } from '../../domain/types.
 import { t } from '../../i18n/index.ts';
 import { hideBar, showBar } from '../base/index.ts';
 import { openPlans } from '../model/deriveList.ts';
-import { frozenThisWeek } from '../model/inventory.ts';
+import { askToFreeze, frozenThisWeek } from '../model/inventory.ts';
 import { mealKey, stockAfterShopping, type EatOutContext, type EatOutOption } from '../model/logic.ts';
 import { planAt } from '../model/plans.ts';
 import { planEatOut } from '../planner/client.ts';
@@ -99,10 +99,13 @@ async function ask(port: AppPort, today: DateStr, request: Request, base?: WeekP
   throw new Error('No week to change, or it kept changing');
 }
 
-async function store(port: AppPort, plan: WeekPlan): Promise<Id> {
+/** With an answer, what it says to freeze goes along: one step, one "Undo". */
+async function store(port: AppPort, plan: WeekPlan, freeze?: EatOutOption['freeze']): Promise<Id> {
   const opId = newId();
-  const chains = port.getSnapshot().planInfo.get(plan.id)?.chains ?? [];
-  await port.dispatch({ opId, kind: 'savePlan', plan, chains });
+  const { planInfo, lots } = port.getSnapshot();
+  const chains = planInfo.get(plan.id)?.chains ?? [];
+  const puts = askToFreeze(freeze ?? [], lots, opId);
+  await port.dispatch({ opId, kind: 'savePlan', plan, chains, ...(puts.length > 0 && { puts }) });
   return opId;
 }
 
@@ -155,7 +158,7 @@ export const eatOutNow = (port: AppPort, today: DateStr, request: Request): Prom
     const { options, plan, given } = await ask(port, today, request);
     const [best] = options;
     if (JSON.stringify(best!.plan) === JSON.stringify(plan)) return;
-    const opId = await store(port, best!.plan);
+    const opId = await store(port, best!.plan, best!.freeze);
     const saved = stored(port.getSnapshot(), request.date);
     const bought = trolley(port.getSnapshot());
     announce(port, {
@@ -249,7 +252,7 @@ export const changeChoice = (
     }
     let opId: Id;
     try {
-      opId = await store(port, options[chosen]!.plan);
+      opId = await store(port, options[chosen]!.plan, options[chosen]!.freeze);
     } catch (error) {
       console.error(error);
       return putBack(port, today, done);
@@ -261,7 +264,8 @@ export const changeChoice = (
 /** The new choice could not be saved after the first was taken back: the first is saved again. */
 async function putBack(port: AppPort, today: DateStr, done: Done): Promise<void> {
   try {
-    const opId = await store(port, done.options[done.chosen]!.plan);
+    const { plan, freeze } = done.options[done.chosen]!;
+    const opId = await store(port, plan, freeze);
     last = { ...done, opId, saved: stored(port.getSnapshot(), done.request.date) };
     tell();
     showBar({ message: t('ui.eatingOut.notSaved'), undo: opId, actions: [offerChange()] });

@@ -1,0 +1,67 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+.section h2 {
+  margin: 0;
+  font-size: var(--text-heading);
+}
+
+.over {
+  font-weight: 700;
+}
+
+.note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+.block p {
+  margin: 0;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap);
+}
+
+.buttons > * {
+  flex: 1 1 8rem;
+}
+
+/* A field and the button that takes it. */
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--gap);
+}
+
+.line > div {
+  flex: 1 1 8rem;
+  min-inline-size: 0;
+}
+
+.tick {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  min-block-size: var(--row);
+}
+
+.tick input {
+  inline-size: 24px;
+  block-size: 24px;
+  flex: none;
+  accent-color: var(--action);
+}

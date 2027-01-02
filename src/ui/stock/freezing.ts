@@ -5,6 +5,7 @@ import type { DateStr, Id, StockAction, StockItem } from '../../domain/types.ts'
 import { freezerSpace, isFrozenGoods } from '../../logic/place.ts';
 import { openPlans } from '../model/deriveList.ts';
 import {
+  askedToFreeze,
   canFreeze,
   frozenThisWeek,
   lotDates,
@@ -14,6 +15,7 @@ import {
 } from '../model/inventory.ts';
 import { addDays, allocate } from '../model/logic.ts';
 import type { Change, Snapshot } from '../port.ts';
+import { onlyTaste } from './rows.ts';
 
 /** `dated`: no alarm, only the date of a pack that gives more time than we would. */
 export type LineKind = 'freeze' | 'spare' | 'thaw' | 'useToday' | 'noRoom' | 'past' | 'dated';
@@ -26,11 +28,22 @@ export interface Line {
   day?: DateStr;
   /** Its time in the fridge ends today. */
   lastDay?: true;
-  /** past, dated: the last day of the pack, and what set it. */
-  dates?: Pick<LotDates, 'by' | 'pack' | 'boughtOn'> & { since: DateStr; until: DateStr };
-  /** `for`: the dish that takes this part. */
-  parts: { lotId: Id; grams: number; for?: Id }[];
+  /** past, dated: the last day of the packs, and what set it. */
+  dates?: Pick<LotDates, 'by' | 'boughtOn'> & { since: DateStr; until: DateStr };
+  /** `for`: the dish that takes this part. `pack`: of which bought pack it is, on lines with `dates`. */
+  parts: { lotId: Id; grams: number; for?: Id; pack?: Id }[];
 }
+
+/**
+ * One line, one question: by kind and food, and what is about a date also by its days, so that
+ * two packs of the same food with the same date are asked about once.
+ */
+export const lineKey = ({
+  kind,
+  ingredientId,
+  dates,
+}: Pick<Line, 'kind' | 'ingredientId' | 'dates'>): string =>
+  [kind, ingredientId, dates?.by, dates?.boughtOn, dates?.since, dates?.until].filter(Boolean).join('|');
 
 /** Less than this is not worth a line: the rest of adding fractions of grams. */
 const NEARLY = 0.5;
@@ -59,18 +72,17 @@ function calculate(s: Snapshot, today: DateStr): Line[] {
     kind: LineKind,
     item: StockItem,
     grams: number,
-    { day, dates, dish }: { day?: DateStr; dates?: Line['dates']; dish?: Id } = {},
+    { day, dates, pack, dish }: { day?: DateStr; dates?: Line['dates']; pack?: Id; dish?: Id } = {},
   ) => {
-    // Each pack has its own date: what is about a date gets a line of its own.
-    const key = dates ? `${kind}|${dates.pack}|${dates.until}` : `${kind}|${item.ingredientId}`;
+    const key = lineKey({ kind, ingredientId: item.ingredientId, ...(dates && { dates }) });
     const line = lines.get(key) ?? { kind, ingredientId: item.ingredientId, grams: 0, parts: [] };
     if (dates) line.dates = dates;
     lines.set(key, line);
     line.grams += grams;
-    line.parts.push({ lotId: item.id, grams, ...(dish && { for: dish }) });
+    line.parts.push({ lotId: item.id, grams, ...(dish && { for: dish }), ...(pack && { pack }) });
     // Cooking days come in order; of what cannot be frozen the first to end counts.
     if (day !== undefined && (line.day === undefined || day < line.day)) line.day = day;
-    if (kind === 'freeze' && item.useBy === today) line.lastDay = true;
+    if ((kind === 'freeze' || kind === 'spare') && item.useBy === today) line.lastDay = true;
   };
 
   let room = roomLeft(s, today);
@@ -109,34 +121,41 @@ function calculate(s: Snapshot, today: DateStr): Line[] {
   for (const use of uses) taken.set(use.stockId, (taken.get(use.stockId) ?? 0) + use.grams);
   const tomorrow = addDays(today, 1);
   const dates = lotDates(s.lots, s.moves, s.ingredients);
+  const asked = askedToFreeze(s.moves);
   for (const item of s.stock) {
     const ingredient = s.ingredients.get(item.ingredientId)!;
     const isRaw = ingredient.rawAnimal;
     // No date: nobody knows how old it is. Nothing is said, and it is never frozen.
     if (item.useBy === null) continue;
-    const past = (isRaw || item.thawed) && item.useBy < today;
-    if (past && item.grams < NEARLY) continue;
     const { by, pack, boughtOn, openedOn, thawedOn } = dates.get(item.id)!;
+    // Frozen food past its time is nothing to throw away.
+    const past = (isRaw || item.thawed) && item.useBy < today && !onlyTaste(item, by, ingredient);
+    if (past && item.grams < NEARLY) continue;
     const movedOn = s.lots.find((lot) => lot.id === item.id)!.movedOn;
-    const since = { bought: boughtOn, pack: boughtOn, opened: openedOn, thawed: thawedOn, freezer: movedOn }[
-      by
-    ];
-    const of = { by, pack, boughtOn, since: since ?? boughtOn, until: item.useBy };
+    const starts = { bought: boughtOn, guess: boughtOn, pack: boughtOn, opened: openedOn };
+    const since = { ...starts, thawed: thawedOn, freezer: movedOn }[by];
+    const of = { by, boughtOn, since: since ?? boughtOn, until: item.useBy };
     if (past) {
-      add('past', item, item.grams, { dates: of });
+      add('past', item, item.grams, { dates: of, pack });
       continue;
     }
     // A date from the pack that gives more time than we would can still be a typing mistake.
     const longer = by === 'pack' && item.useBy > addDays(boughtOn, ingredient.keepsDays.closed);
     if (isRaw && longer && item.place !== 'freezer' && item.grams >= NEARLY)
-      add('dated', item, item.grams, { dates: of });
-    if (!isRaw || item.place === 'freezer' || item.useBy !== today) continue;
-    // What no dish takes: its last day.
-    const spare = item.grams - (taken.get(item.id) ?? 0);
+      add('dated', item, item.grams, { dates: of, pack });
+    if (item.place === 'freezer') continue;
+    // What no dish takes: raw food on its last day, and what a meal out left to freeze.
+    const lastDay = !!isRaw && item.useBy === today;
+    const can = canFreeze(item, ingredient, today) === true;
+    const wanted = can ? (asked.get(item.id) ?? 0) : 0;
+    const free = item.grams - (taken.get(item.id) ?? 0);
+    const spare = lastDay ? free : Math.min(free, wanted);
     if (spare < NEARLY) continue;
     const frozen = ingredient.keepsDays.frozen !== undefined;
-    const rest = frozen && canFreeze(item, ingredient, today) === true ? fill('spare', item, spare) : spare;
-    if (rest >= NEARLY) add('useToday', item, rest);
+    const rest = frozen && can ? fill('spare', item, spare) : spare;
+    if (rest < NEARLY) continue;
+    if (lastDay) add('useToday', item, rest);
+    else add('noRoom', item, rest, { day: item.useBy });
   }
 
   // Out of the freezer the day before; what is for today and still there, too.
@@ -168,7 +187,7 @@ export function freezeLines(s: Snapshot, today: DateStr): Line[] {
 
 /** The tap on a line: a part of a pack leaves it, all of it moves as it is. */
 function actionsFor(line: Line, stock: StockItem[]): StockAction[] {
-  if (line.kind === 'past') return line.parts.map((part) => ({ do: 'waste', ...part }));
+  if (line.kind === 'past') return line.parts.map(({ lotId, grams }) => ({ do: 'waste', lotId, grams }));
   const place = line.kind === 'thaw' ? ('fridge' as const) : ('freezer' as const);
   const left = new Map(stock.map((item) => [item.id, item.grams]));
   let { parts } = line;
@@ -201,20 +220,16 @@ export type Tapped = Pick<Line, 'kind' | 'ingredientId' | 'dates'>;
 export function storeLine(
   s: Snapshot,
   today: DateStr,
-  { kind, ingredientId, dates }: Tapped,
+  tapped: Tapped,
   opId: Id,
   packDate?: DateStr,
 ): Change | 'gone' | 'refused' {
-  const line = freezeLines(s, today).find(
-    (l) =>
-      l.kind === kind &&
-      l.ingredientId === ingredientId &&
-      l.dates?.pack === dates?.pack &&
-      l.dates?.until === dates?.until,
-  );
+  const line = freezeLines(s, today).find((l) => lineKey(l) === lineKey(tapped));
   if (!line) return 'gone';
+  // A typed date counts for every pack of the line.
+  const packs = [...new Map(line.parts.map((part) => [part.pack, part.lotId])).values()];
   const actions: StockAction[] = packDate
-    ? [{ do: 'date', lotId: line.parts[0]!.lotId, useBy: packDate }]
+    ? packs.map((lotId) => ({ do: 'date', lotId, useBy: packDate }))
     : actionsFor(line, s.stock);
   const puts = toWrites(actions, s.lots, s.moves, s.ingredients, opId, today);
   return 'refused' in puts ? 'refused' : { opId, kind: 'rows', puts };

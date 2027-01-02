@@ -14,7 +14,14 @@ import { TAP_MS } from '../base/tapGuard.ts';
 import { openStore, setupOf } from '../fake/scenarios.ts';
 import '../list/routes.tsx';
 import { ingredients } from '../../data/ingredients/index.ts';
-import { boughtActions, canFreeze, cookUses, judgePackDate, toWrites } from '../model/inventory.ts';
+import {
+  askToFreeze,
+  boughtActions,
+  canFreeze,
+  cookUses,
+  judgePackDate,
+  toWrites,
+} from '../model/inventory.ts';
 import { addDays, allocate, itemsForBatch } from '../model/logic.ts';
 import { PortProvider, type AppPort, type Snapshot } from '../port.ts';
 import { MarkCooked } from '../recipe/MarkCooked.tsx';
@@ -342,6 +349,55 @@ describe('the freezer card', () => {
   });
 });
 
+describe('what a meal out says to freeze today', () => {
+  const ask = async (under: Under, opId: string) => {
+    const [mince] = lotsOf(under, 'beef-mince');
+    const { lots } = under.port.getSnapshot();
+    const puts = askToFreeze([{ stockId: mince!.id, grams: mince!.grams }], lots, opId);
+    await under.port.dispatch({ opId, kind: 'rows', puts });
+    return mince!;
+  };
+
+  it('has its button at once, although the meat still keeps until tomorrow', async () => {
+    const under = await built(LATE_MINCE);
+    await shop(under);
+    await dropMince(under);
+    expect(kinds(under, 'spare', 'useToday')).toEqual([]);
+    const mince = await ask(under, 'out');
+    // The other phone answers the same meal out: asked once.
+    await ask(under, 'out-too');
+    expect(mince.useBy! > under.day).toBe(true);
+    const [line] = kinds(under, 'spare');
+    expect(line).toMatchObject({ ingredientId: 'beef-mince', grams: mince.grams });
+    expect(line!.lastDay).toBeUndefined();
+    const opId = await tap(under, line!);
+    expect(lotsOf(under, 'beef-mince').map((i) => i.place)).toEqual(['freezer']);
+    expect(kinds(under, 'spare')).toEqual([]);
+    await under.port.dispatch({ opId: op(), kind: 'undo', of: opId });
+    expect(kinds(under, 'spare')).toHaveLength(1);
+    // With the meal out undone, nothing is asked any more.
+    await under.port.dispatch({ opId: op(), kind: 'undo', of: 'out' });
+    await under.port.dispatch({ opId: op(), kind: 'undo', of: 'out-too' });
+    expect(kinds(under, 'spare')).toEqual([]);
+  });
+
+  it('asks for no more than was asked and is not in the freezer yet', async () => {
+    const under = await built(LATE_MINCE);
+    await shop(under);
+    await dropMince(under);
+    const [mince] = lotsOf(under, 'beef-mince');
+    const { lots } = under.port.getSnapshot();
+    const puts = askToFreeze([{ stockId: mince!.id, grams: 100 }], lots, 'out');
+    await under.port.dispatch({ opId: 'out', kind: 'rows', puts });
+    const [line] = kinds(under, 'spare');
+    expect(line!.grams).toBe(100);
+    await tap(under, line!);
+    // The rest of the pack stays in the fridge, and nothing is said about it today.
+    expect(lotsOf(under, 'beef-mince')).toHaveLength(2);
+    expect(kinds(under, 'spare')).toEqual([]);
+  });
+});
+
 describe('the card on the screen', () => {
   it('stands on the week and above the list, one tap stores it and Undo takes it back', async () => {
     const under = await built(LATE_MINCE);
@@ -581,7 +637,7 @@ describe('past its date is our estimate', () => {
     };
     await ask();
     await type('2027-01-06');
-    screen.getByText('Date saved.');
+    screen.getByText(/^Saved: .*Wednesday, 6 January 2027/);
     // Only a quiet line is left: until when, and why.
     expect(screen.getByText(/Beef mince/).textContent).toMatch(/, as on the pack$/);
     expect(lotsOf(under, 'beef-mince')[0]!.useBy).toBe('2027-01-06');
@@ -591,6 +647,34 @@ describe('past its date is our estimate', () => {
     await ask();
     await type(WEEK);
     screen.getByText(/Beef mince.*: the date on the pack, .Sunday., has passed\. Throw it away\.$/);
+  });
+
+  it('asks once about two packs with the same date, and one answer counts for both', async () => {
+    const under = await built(LATE_MINCE);
+    await shop(under);
+    const second = {
+      ...{ do: 'enter' as const, ingredientId: 'beef-mince', grams: 400, packGrams: 400 },
+      ...{ rough: false, opened: false, place: 'fridge' as const, origin: 'bought' as const },
+    };
+    await act1(under, second);
+    under.day = '2027-01-04';
+    const packs = lotsOf(under, 'beef-mince');
+    expect(packs).toHaveLength(2);
+    const grams = packs[0]!.grams + packs[1]!.grams;
+    expect(kinds(under, 'past').map((l) => l.grams)).toEqual([grams]);
+    show(under);
+    screen.getByText(/What do the packs say\? If they differ, give the earlier date\.$/);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Wrong date', description: /Beef mince/ }));
+    await user.type(screen.getByLabelText('Date on the pack'), '2027-01-06');
+    await user.click(screen.getByRole('button', { name: 'Save date' }));
+    expect(lotsOf(under, 'beef-mince').map((i) => i.useBy)).toEqual(['2027-01-06', '2027-01-06']);
+    expect(screen.getByText(/Beef mince/).textContent).toMatch(/, as on the pack$/);
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(lotsOf(under, 'beef-mince').map((i) => i.useBy)).toEqual(packs.map((i) => i.useBy));
+    // "Threw away" takes both.
+    await tap(under, kinds(under, 'past')[0]!);
+    expect(lotsOf(under, 'beef-mince')).toEqual([]);
   });
 
   it('is not asked where the date on the pack cannot count', async () => {
@@ -701,7 +785,7 @@ describe('a date typed from a pack', () => {
     // Not above the list, where it would move the rows.
     cleanup();
     card(under, 'ListHeader');
-    expect(screen.queryByText(/as on the pack/)).toBeNull();
+    expect(screen.queryByText(/^.Beef mince.*as on the pack/)).toBeNull();
   });
 
   it('is asked back where it lies before the purchase', async () => {

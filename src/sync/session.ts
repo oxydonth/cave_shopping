@@ -185,17 +185,16 @@ export async function openSync(cfg: SyncConfig, env: SyncEnv = {}): Promise<Open
 
   const page = env.page ?? globalThis.window;
   /** Whether the server is there, asked without the cookie: asking must not renew a session. */
-  const reach = () =>
-    void engine
-      .reach(() =>
-        request(`${cfg.baseUrl}/api/me`, {
-          credentials: 'omit',
-          cache: 'no-store',
-          keepalive: false,
-          signal: AbortSignal.timeout(KNOCK_LIMIT),
-        }),
-      )
-      .catch(() => {});
+  const knock = async () => {
+    const response = await request(`${cfg.baseUrl}/api/me`, {
+      credentials: 'omit',
+      cache: 'no-store',
+      keepalive: false,
+      signal: AbortSignal.timeout(KNOCK_LIMIT),
+    });
+    return { status: response.status, body: (await response.json().catch(() => null)) as unknown };
+  };
+  const reach = () => void engine.reach(knock).catch(() => {});
   const retry = () => {
     void endSession();
     reach();

@@ -27,7 +27,7 @@ export interface PortOptions {
 export interface Port extends AppPort {
   /** Something beside the store changed: the next snapshot is new. */
   invalidate(): void;
-  /** The other phone's changes are in: derive what follows, then tell `onSynced`. */
+  /** The other phone's changes are in: tell `onSynced`, derive what follows, and tell it again if that changed something. */
   synced(tables: ReadonlySet<TableName>): Promise<void>;
   /** Derives the list again if the day has changed since it was last derived, or it never was. */
   renew(): Promise<void>;
@@ -95,7 +95,10 @@ export function createRealPort(sync: Sync, options: PortOptions = {}): Port {
   const listeners = new Set<() => void>();
   const afterSync = new Set<(tables: ReadonlySet<string>) => void>();
 
+  /** Counts the new snapshots, to see whether deriving brought one. */
+  let made = 0;
   const invalidate = () => {
+    made += 1;
     snapshot = null;
     for (const listener of listeners) listener();
   };
@@ -158,8 +161,16 @@ export function createRealPort(sync: Sync, options: PortOptions = {}): Port {
   }
 
   async function synced(tables: ReadonlySet<TableName>): Promise<void> {
+    const tell = () => {
+      for (const listener of afterSync) listener(tables);
+    };
+    // At once: a page that holds the other phone's changes back asks right away whose a
+    // change is, and deriving can take longer than that.
+    tell();
+    const before = made;
     await follow(true);
-    for (const listener of afterSync) listener(tables);
+    // What was derived from it is the other phone's too.
+    if (made !== before) tell();
   }
 
   sync.subscribe(invalidate);

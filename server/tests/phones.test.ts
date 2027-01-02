@@ -1041,11 +1041,18 @@ describe('signing out', () => {
       },
     };
   }
-  /** A reply that does not come until the test lets it. */
+  /**
+   * A reply that does not come until the test lets it. A request counts in `calls` before the
+   * server has answered it: `held` waits until the reply is there to be let, and letting it
+   * earlier fails instead of leaving the round waiting for good.
+   */
   function hang(d: Device) {
-    let answer = () => {};
+    let answer: (() => void) | undefined;
     d.during = () => new Promise<void>((done) => (answer = done));
-    return () => answer();
+    return {
+      held: () => vi.waitFor(() => expect(answer).toBeDefined()),
+      answer: () => answer!(),
+    };
   }
   const twoTabs = async (s: Served) => {
     const a = await device(s);
@@ -1090,12 +1097,12 @@ describe('signing out', () => {
     const s = await serve();
     const [a, tab] = await twoTabs(s);
     tab.calls.length = 0;
-    const answer = hang(tab);
+    const reply = hang(tab);
     const round = tab.engine.sync();
-    await vi.waitFor(() => expect(tab.calls.length).toBe(1));
+    await reply.held();
     await a.engine.forget();
     expect([...a.store.contents.records.keys()]).toEqual([]);
-    answer();
+    reply.answer();
     await round;
   }, 10_000);
 
@@ -1107,16 +1114,16 @@ describe('signing out', () => {
     await edit(b, (tx) => void tx.put('pots', id, { name: 'first' }));
     await b.engine.sync();
     tab.calls.length = 0;
-    const answer = hang(tab);
+    const reply = hang(tab);
     const round = tab.engine.sync();
-    await vi.waitFor(() => expect(tab.calls.length).toBe(1));
+    await reply.held();
     await edit(b, (tx) => void tx.put('pots', id, { name: 'second' }));
     await b.engine.sync();
     await a.engine.forget();
     expect(await a.signIn()).toBe(true);
     await a.engine.sync();
     tab.during = null;
-    answer();
+    reply.answer();
     await round;
     await a.engine.sync();
     expect(row(a, 'pots', id)?.name).toBe('second');
@@ -1130,14 +1137,14 @@ describe('signing out', () => {
     const s = await serve();
     const a = await device(s);
     a.calls.length = 0;
-    const answer = hang(a);
+    const reply = hang(a);
     const round = a.engine.sync();
-    await vi.waitFor(() => expect(a.calls.length).toBe(1));
+    await reply.held();
     await a.engine.forget();
     await round;
     expect(a.engine.state().account).toBe('out');
     expect([...a.store.contents.records.keys()]).toEqual([]);
-    answer();
+    reply.answer();
   });
 
   it('sends nothing more of a round once it has begun', async () => {
@@ -1159,36 +1166,36 @@ describe('signing out', () => {
   it('says that the server does not answer where a request gets none', async () => {
     const s = await serve();
     const a = await device(s, 'person-a', { sendLimit: 2 * 1000 });
-    const answer = hang(a);
+    const reply = hang(a);
     await a.engine.sync();
     expect(a.engine.state().server).toBe('unreachable');
-    answer();
+    await reply.held();
+    reply.answer();
   }, 10_000);
 
   it('asks once more on "Try again", and goes on with that answer while the first is still out', async () => {
     const s = await serve();
     const a = await device(s);
-    const answer = hang(a);
+    const reply = hang(a);
     a.calls.length = 0;
     const round = a.engine.sync();
-    await vi.waitFor(() => expect(a.calls.length).toBe(1));
+    await reply.held();
     a.during = null;
     a.engine.retry();
     await round;
     expect(a.engine.state().server).toBe('ok');
     expect(a.calls.length).toBeGreaterThan(1);
-    answer();
+    reply.answer();
   }, 10_000);
 
   /** A round whose first request waits for `answer`; the later ones are answered at once. */
   async function held(a: Device) {
-    let answer: (() => void) | undefined;
-    a.during = () => new Promise<void>((done) => (answer = done));
+    const reply = hang(a);
     a.calls.length = 0;
     const round = a.engine.sync();
-    await vi.waitFor(() => expect(answer).toBeDefined());
+    await reply.held();
     a.during = null;
-    return { round, answer: () => answer!() };
+    return { round, answer: reply.answer };
   }
 
   it.each([

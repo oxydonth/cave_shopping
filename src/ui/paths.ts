@@ -29,6 +29,6 @@ export const targetPath = (personId: Id) => `/settings/person/${encodeURICompone
 export const START_PATH = '/start';
 /** Signing in again while the entries here can still be used. */
 export const SIGN_IN_PATH = '/start/sign-in';
-export type StatusFrom = 'week' | 'list' | 'settings';
+export type StatusFrom = 'week' | 'list' | 'stock' | 'settings';
 /** "How things stand"; `from`: the page that "Back" leads to. */
 export const statusPath = (from: StatusFrom) => `/status${query({ from })}`;

@@ -201,6 +201,10 @@ a.button.main {
   overflow: hidden;
 }
 
+.sheetBar .undo .barActions {
+  flex-wrap: nowrap;
+}
+
 .sheetBar .undo .button {
   padding-inline: var(--gap);
 }
@@ -438,6 +442,19 @@ label.rowMain {
 .undo p {
   flex: 1 1 4rem;
   margin: 0;
+}
+
+/* Two buttons leave a narrow phone no column for the text: they go under it. */
+.undo:where([data-many]) p {
+  flex-basis: 12rem;
+}
+
+.barActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  column-gap: var(--gap);
+  margin-inline-start: auto;
 }
 
 .sync,

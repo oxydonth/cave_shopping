@@ -64,7 +64,8 @@ const earliest = (...days: (DateStr | null | undefined)[]): DateStr | null =>
 /** The dates of a lot and what sets the last day it is good. */
 export interface LotDates {
   useBy: DateStr | null;
-  by: 'bought' | 'pack' | 'opened' | 'thawed' | 'freezer';
+  /** `guess`: entered by hand without a date, so half the usual time (WP-11, "Unknown age"). */
+  by: 'bought' | 'pack' | 'opened' | 'thawed' | 'freezer' | 'guess';
   boughtOn: DateStr;
   openedOn: DateStr | null;
   thawedOn: DateStr | null;
@@ -95,26 +96,35 @@ function datesOf(lot: Lot, root: Lot, ingredient: Ingredient, marks: Marks, type
   // The date on the pack is one for all that was divided from it.
   const pack = typed ?? (root.useByFor === 'frozen' ? null : root.useBy);
   const known = root.origin !== 'entry';
-  const closed = pack ?? (known ? addDays(lot.gotOn, keepsDays.closed) : null);
-  let fridge = dated(closed, pack ? 'pack' : 'bought');
-  if (openedOn && (known || (ingredient.rawAnimal && closed))) {
-    const opened = addDays(openedOn, keepsDays.opened);
+  // Of unknown age: half the usual time, as a guess. Never for raw meat and fish, and no date
+  // at all for what keeps half a year.
+  const guessed = !known && !ingredient.rawAnimal;
+  const half = (days: number) => Math.ceil(days / 2);
+  const guess = guessed && keepsDays.closed < 180 ? addDays(lot.gotOn, half(keepsDays.closed)) : null;
+  const closed = pack ?? (known ? addDays(lot.gotOn, keepsDays.closed) : guess);
+  let fridge = dated(closed, pack ? 'pack' : known ? 'bought' : 'guess');
+  if (openedOn && (known || guessed || closed)) {
+    const opened = addDays(openedOn, guessed ? half(keepsDays.opened) : keepsDays.opened);
     // Also on the same day: then no date on the pack gives more time.
-    if (closed === null || opened <= closed) fridge = dated(opened, 'opened');
+    if (closed === null || opened <= closed) fridge = dated(opened, guessed ? 'guess' : 'opened');
   }
   const frozen = [...marks.frozen, ...(lot.place === 'freezer' && lot.movedOn ? [lot.movedOn] : [])].sort();
+  // Frozen goods came frozen: out of the freezer only the thawed time holds, whatever the pack says.
+  const bought = isFrozenGoods(ingredient);
   // Frozen when its date had passed, which only two phones or a later "wrong date" can show.
-  if (frozen.length > 0 && fridge.useBy !== null && frozen[0]! > fridge.useBy) return fridge;
+  if (!bought && frozen.length > 0 && fridge.useBy !== null && frozen[0]! > fridge.useBy) return fridge;
   if (thawedOn) {
     const after = openedOn && openedOn >= thawedOn ? addDays(openedOn, keepsDays.opened) : null;
     const thawed = earliest(addDays(thawedOn, Math.min(THAWED_DAYS, keepsDays.closed)), after)!;
     // Out again on the day it went in: it never froze.
-    const never = frozen.length > 0 && thawedOn <= frozen.at(-1)!;
+    const never = !bought && frozen.length > 0 && thawedOn <= frozen.at(-1)!;
     return never && fridge.useBy !== null && fridge.useBy < thawed ? fridge : dated(thawed, 'thawed');
   }
   if (lot.place === 'freezer' && !isFrozenGoods(ingredient) && frozen.length > 0) {
-    if (lot.useByFor === 'frozen' && !typed) return dated(lot.useBy, 'pack');
-    return dated(addDays(frozen[0]!, keepsDays.frozen ?? 90), 'freezer');
+    // Said for the frozen food when it was entered: "frozen this month".
+    if (lot.useByFor === 'frozen' && !typed) return dated(lot.useBy, 'freezer');
+    const days = keepsDays.frozen ?? 90;
+    return dated(addDays(frozen[0]!, guessed && !pack ? half(days) : days), 'freezer');
   }
   return fridge;
 }
@@ -255,7 +265,10 @@ export function canFreeze(
   return item.useBy < today ? 'pastDate' : true;
 }
 
-/** `enter`, `cook`, `open`, `move`, `split`, `waste` and `date`; the other actions come with WP11. */
+/**
+ * `enter`, `cook`, `open`, `move`, `split`, `count`, `use`, `waste` and `date`; the other actions
+ * come with WP11.
+ */
 export function toWrites(
   actions: StockAction[],
   lots: Lot[],
@@ -326,8 +339,10 @@ export function toWrites(
         move(root.id, 'use', `replaced|${one.move}|${root.id}`, 0, false);
       if (action.useBy) move(root.id, 'use', `dated|${action.useBy}|${root.id}`, 0, false);
       else put(root.id, { useBy: null, useByFor: null });
-    } else if (action.do === 'waste') {
-      move(action.lotId, 'waste', opId, action.grams, false);
+    } else if (action.do === 'count') {
+      move(action.lotId, 'count', opId, action.grams, action.rough);
+    } else if (action.do === 'waste' || action.do === 'use') {
+      move(action.lotId, action.do, opId, action.grams, false);
     } else if (action.do === 'move' || action.do === 'split') {
       const lot = lotOf(action.lotId);
       const ingredient = lot && ingredients.get(lot.ingredientId);
@@ -377,6 +392,11 @@ export function toWrites(
       numbers.set(same, number);
       const fixed = { ref, ingredientId: action.ingredientId, packGrams: action.packGrams, number };
       const id = rowId('stock_lots', { ...fixed, origin: action.origin });
+      const food = ingredients.get(action.ingredientId);
+      const frozenAs = action.origin === 'entry' && action.place === 'freezer';
+      const raw = food?.rawAnimal && action.useBy && !frozenAs;
+      if (raw && judgePackDate(food, action.gotOn ?? today, action.useBy!) === 'refused')
+        return { refused: 'date', lotId: id };
       writes.push({
         table: 'stock_lots',
         id,
@@ -386,17 +406,60 @@ export function toWrites(
           fromLot: null,
           gotOn: action.gotOn ?? today,
           place: action.place,
-          movedOn: null,
-          thawedOn: null,
+          // Found in the freezer: in it since today at the latest.
+          movedOn: frozenAs ? today : null,
+          // Frozen goods that are not in the freezer have thawed.
+          thawedOn:
+            food && isFrozenGoods(food) && action.place !== 'freezer' ? (action.gotOn ?? today) : null,
           openedOn: action.opened ? today : null,
           useBy: action.useBy ?? null,
-          useByFor: action.useBy ? 'closed' : null,
+          useByFor: !action.useBy ? null : frozenAs && food && !isFrozenGoods(food) ? 'frozen' : 'closed',
         },
       });
       move(id, 'add', ref, action.grams, action.rough);
     } else throw new Error(`The stand-in cannot "${action.do}" yet`);
   }
   return writes;
+}
+
+/**
+ * Food that the answer to a meal out says to freeze today: asked for on its lot, as a movement of
+ * nothing, so that the Undo of that step takes it back. Food still in the trolley has no lot yet.
+ */
+export function askToFreeze(rows: { stockId: Id; grams: number }[], lots: Lot[], opId: Id): Write[] {
+  const there = new Set(lots.map((lot) => lot.id));
+  return rows
+    .filter(({ stockId }) => there.has(stockId))
+    .map(({ stockId: lotId, grams }) => {
+      const fixed = { lotId, kind: 'use' as const, ref: `asked|${Math.round(grams)}|${lotId}`, op: opId };
+      const patch = { ...fixed, toLot: null, grams: 0, rough: false };
+      return { table: 'stock_moves' as const, id: rowId('stock_moves', fixed), patch };
+    });
+}
+
+const ASKED = /^asked\|(\d+)\|/;
+
+/** By lot: what was asked to be frozen and has not gone into the freezer since. */
+export function askedToFreeze(moves: Move[]): Map<Id, number> {
+  const live = moves.filter((m) => !m.deleted);
+  const frozen = new Set(live.filter((m) => m.ref.startsWith('frozen|')).map((m) => m.lotId));
+  const asked = new Map<Id, Map<string, Move>>();
+  // Two phones that answer the same meal out ask once.
+  for (const move of live) {
+    if (!ASKED.test(move.ref)) continue;
+    const refs = asked.get(move.lotId) ?? new Map<string, Move>();
+    asked.set(move.lotId, refs.set(move.ref, move));
+  }
+  return new Map(
+    [...asked].map(([lotId, refs]) => {
+      const first = [...refs.values()].map((m) => m.stamp).sort()[0]!;
+      const since = live.filter(
+        (m) => m.kind === 'split' && m.lotId === lotId && m.stamp > first && frozen.has(m.toLot!),
+      );
+      const grams = [...refs.keys()].reduce((sum, ref) => sum + Number(ASKED.exec(ref)![1]), 0);
+      return [lotId, grams - since.reduce((sum, m) => sum + m.grams, 0)];
+    }),
+  );
 }
 
 /**
@@ -520,8 +583,13 @@ export function searchItems(
   aliases: Record<Id, string[]>,
   notes: HouseholdItem[],
 ): { ingredientId?: Id; noteId?: Id }[] {
-  const word = query.trim().toLowerCase();
-  const has = (text: string) => text.toLowerCase().includes(word);
+  // "kase" finds "Käse", and "kaese" does too.
+  const plain = (text: string) =>
+    text.toLowerCase().replaceAll('ß', 'ss').normalize('NFD').replace(/\p{M}/gu, '');
+  const spelled = (text: string) =>
+    plain(text.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue'));
+  const word = plain(query.trim());
+  const has = (text: string) => plain(text).includes(word) || spelled(text).includes(word);
   return [
     ...[...ingredients.values()]
       .filter((i) => !i.retired && [i.name.de, i.name.en, ...(aliases[i.id] ?? [])].some(has))

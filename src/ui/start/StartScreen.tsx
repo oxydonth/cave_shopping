@@ -164,7 +164,12 @@ function StepPage({ at }: { at: StartStep }) {
       submits = false;
       label = t('ui.start.skip');
       more = (
-        <LinkButton variant="main" to="/stock/enter/cupboard" onClick={() => markDone('home')}>
+        <LinkButton
+          variant="main"
+          to="/stock/enter/all"
+          state={{ from: 'start' }}
+          onClick={() => markDone('home')}
+        >
           {t('ui.start.homeEnter')}
         </LinkButton>
       );
