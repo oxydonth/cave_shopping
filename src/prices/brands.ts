@@ -1,65 +1,32 @@
+import type { Aisle } from '../data/ingredients/index.ts';
+
 /**
- * Names of food makers that stand on the offer pages saved for the reader tests
- * and trials. A brand is not read as a product, so only a name that is known to
- * be one may be passed over. None is here that is or holds a food, an animal or
- * a dish. A name that a household confirms comes in `MatchContext.brands`.
+ * What a maker's name may stand beside: ids, aisles, or everything. A brand is
+ * passed over only there; beside any other food the offer is asked about, as
+ * the maker may sell another thing under that food's name (a vegan one, a meal
+ * kit, margarine). Each entry names what the saved offer page shows of the
+ * maker that is a food of ours as it is. "all" and aisles are for shops' own
+ * brands of plain food, never for their special lines.
  */
-export const KNOWN_BRANDS: readonly string[] = [
-  'Almette',
-  'Andiamo',
-  'Barilla',
-  'Bel Brands',
-  'Ben’s Original',
-  'Bergner',
-  'Berida',
-  'Berlinki',
-  'Best Moments',
-  'Birkel',
-  'Bonduelle',
-  'Bononia',
-  'Danone',
-  'Develey',
-  'Dittmann',
-  'Dr. Oetker',
-  'Dreistern',
-  'Ehrmann',
-  'Fol Epi',
-  'Food for Future',
-  'Gervais',
-  'Géramont',
-  'Handl Tyrol',
-  'Heinz',
-  'Hellmann’s',
-  'Herta',
-  'Iglo',
-  'Kerrygold',
-  'Kiri',
-  'Knorr',
-  'Kölln',
-  'Kühne',
-  'Landfreund',
-  'Le Rustique',
-  'Maggi',
-  'Meica',
-  'Milprima',
-  'Miree',
-  'Mirácoli',
-  'Mühlenhof',
-  'Mühlhäuser',
-  'Müller',
-  'Naturgut',
-  'Nestlé',
-  'Penny Ready',
-  'Popp',
-  'Rama',
-  'Rügenwalder Mühle',
-  'San Fabio',
-  'Tillman’s',
-  'Vossko',
-  'Wagner',
-  'Weihenstephan',
-  'Wiesbauer',
-  'Wiltmann',
-  'Zentis',
-  'Zott',
-];
+export const KNOWN_BRANDS: Readonly<Record<string, 'all' | readonly (Aisle | string)[]>> = {
+  Almette: ['cream-cheese'],
+  Barilla: ['spaghetti', 'short-pasta'],
+  Berida: ['prawns-frozen', 'tuna-can'],
+  Bonduelle: ['sweetcorn-can'],
+  'Food for Future': ['oat-drink'],
+  Gervais: ['cottage-cheese'],
+  Heinz: ['mayonnaise'],
+  Herta: ['ham-cooked'],
+  Iglo: ['spinach-frozen'],
+  Kiri: ['cream-cheese'],
+  Kölln: ['rolled-oats'],
+  Kühne: ['gherkins'],
+  Meica: ['wiener-sausage'],
+  Milprima: ['dairy'],
+  Miree: ['cream-cheese'],
+  Mühlenhof: ['meat'],
+  Naturgut: 'all',
+  'Tillman’s': ['pork-tenderloin'],
+  Wiltmann: ['salami'],
+  Zentis: ['jam'],
+};

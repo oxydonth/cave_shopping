@@ -469,8 +469,22 @@ const NOT_JOINED =
 
 const entriesOf = (ids: Id[]) => lexicon.filter((e) => ids.includes(e.id));
 
-const knownBrands = (ctx: MatchContext): string[] =>
-  [...KNOWN_BRANDS, ...ctx.brands].map(normal).sort((a, b) => b.length - a.length);
+/** Every name that is cut off a title before the food is looked for. */
+const brandNames = (ctx: MatchContext): string[] => [...Object.keys(KNOWN_BRANDS), ...ctx.brands];
+
+/** The known brands that may stand beside every one of these foods. */
+const brandsFor = (ids: Id[], ctx: MatchContext): string[] =>
+  Object.entries(KNOWN_BRANDS)
+    .filter(
+      ([, sells]) =>
+        sells === 'all' ||
+        ids.every((id) => {
+          const food = ctx.ingredients.get(id);
+          return sells.includes(food?.versionOf ?? id) || sells.includes(food?.aisle ?? '');
+        }),
+    )
+    .map(([name]) => normal(name))
+    .sort((a, b) => b.length - a.length);
 
 /**
  * The phrases that may stand beside these foods, each as a whole: a word like
@@ -516,7 +530,7 @@ export function classify(o: ProductText, found: Found, ctx: MatchContext): Word[
     if (family) families.add(family);
   }
   const phrases = phrasesOf(ids);
-  const brands = knownBrands(ctx);
+  const brands = brandsFor(ids, ctx);
 
   const kindOf = (w: string, from: Word['from'], shelf: boolean, dashed: boolean): Kind => {
     if (shelf && families.has(w)) return 'form';
@@ -625,10 +639,55 @@ const HINT_FITS: Readonly<Record<string, RegExp>> = {
   soupPasta: /egg-noodles/,
 };
 
+/** Grams up to which a pack is a small one. */
+const SMALL_PACK = 200;
 /** Also sold cooked and sliced, in small packs. */
 const SLICED_TOO = new Set(['chicken-breast', 'turkey-breast', 'pork-loin', 'pork-leg-roast', 'kassler']);
 /** A dish and a food by the same name: rice pudding in cups is not rice. */
 const DISH_TOO = new Set(['milchreis']);
+
+type Offered = { text: string; pack: ProductText['pack'] };
+const said = (words: RegExp) => (o: Offered) => words.test(o.text);
+const counted = (o: Offered) => !!o.pack && (o.pack.loose || o.pack.unit === 'piece');
+const herb = (o: Offered) => counted(o) || /bund|topf|frisch/u.test(o.text);
+
+/**
+ * Names of a food that also name another thing a supermarket sells. Such a name
+ * is certain only where this holds; else the offer is asked about.
+ */
+const ALSO_ANOTHER: Readonly<Record<string, (o: Offered) => boolean>> = {
+  // pastry
+  hörnchen: said(/nudel|teigware|pasta/u),
+  // a roast of nuts
+  nussbraten: said(/schwein/u),
+  // Wiener Boden, Wiener Schnitzel
+  wiener: said(/würstchen/u),
+  // the spice
+  paprika: (o) =>
+    counted(o) ||
+    (!!o.pack && o.pack.unit === 'g' && o.pack.amount >= 250) ||
+    /(?<![\p{L}])(rot|rote|gelb|gelbe|grün|grüne|bunt|bunte|mix)(?![\p{L}])/u.test(o.text),
+  // pickles in a jar
+  gurke: counted,
+  gurken: counted,
+  // a dish
+  chili: (o) => counted(o) || /schote|rot|grün/u.test(o.text),
+  chilis: (o) => counted(o) || /schote|rot|grün/u.test(o.text),
+  // dry maize
+  mais: said(PRESERVED),
+  // grilled, or any part of a chicken
+  hähnchen: (o) => o.pack?.unit === 'piece' || /ganz/u.test(o.text),
+  // the fresh root
+  kurkuma: (o) => /gemahlen/u.test(o.text) || (!!o.pack && o.pack.unit === 'g' && o.pack.amount <= 100),
+  // dried in a jar, or the seed
+  koriander: herb,
+  dill: herb,
+  petersilie: herb,
+  basilikum: herb,
+  minze: herb,
+  pfefferminze: herb,
+  schnittlauch: herb,
+};
 
 /** A choice or a ratio that no word shows: "Rind/Schwein", "50:50". */
 const CHOICE_SIGN = /[&+/]|\d\s*:\s*\d|\p{Extended_Pictographic}/u;
@@ -666,9 +725,24 @@ function judge(found: Found, o: ProductText, ctx: MatchContext): Found {
   };
   if (![...hints].every(agrees)) return ask('state', ids);
   const { pack } = o;
-  if (pack && !pack.loose && pack.unit === 'g' && pack.amount <= 200 && ids.some((id) => SLICED_TOO.has(id)))
+  if (
+    pack &&
+    !pack.loose &&
+    pack.unit === 'g' &&
+    pack.amount <= SMALL_PACK &&
+    ids.some((id) => SLICED_TOO.has(id))
+  )
     return ask('state', ids);
   if (o.source !== 'manual' && title.some((w) => DISH_TOO.has(w.text))) return ask('state', ids);
+
+  const offered: Offered = { text: full, pack: o.pack };
+  const open = title.some(
+    (w) =>
+      w.kind === 'food' &&
+      ALSO_ANOTHER[w.text]?.(offered) === false &&
+      (w.text !== 'hähnchen' || ids.includes('chicken-whole')),
+  );
+  if (o.source !== 'manual' && open) return ask('shared', ids);
 
   const unknown = words_.filter((w) => w.kind === 'unknown');
   if (unknown.length) {
@@ -764,6 +838,9 @@ export function titleKey(o: ProductText): string {
     // `observe.ts` reads the organic mark here
     clean(o.title, o.brand, []).organic ? 'bio' : '',
     o.fatPercent ?? '',
+    // A cup and a tub may be two foods (a fruit yoghurt, sliced turkey), so a small
+    // pack has answers of its own. Other sizes of the same words are the same food.
+    o.pack && !o.pack.loose && o.pack.unit === 'g' && o.pack.amount <= SMALL_PACK ? 'small' : '',
     ...[...(o.hints ?? [])].sort(),
   ].join('|');
 }
@@ -850,7 +927,7 @@ function priced(o: ProductText, ctx: MatchContext, ids: Id[], level: number | nu
 }
 
 export function matchOffer(o: ProductText, ctx: MatchContext): MatchResult {
-  const cleaned = clean(o.title, o.brand, [...KNOWN_BRANDS, ...ctx.brands]);
+  const cleaned = clean(o.title, o.brand, brandNames(ctx));
   const result = (found: Found, suggest = found.suggest): MatchResult => ({
     status: found.status,
     ingredientIds: found.ids,

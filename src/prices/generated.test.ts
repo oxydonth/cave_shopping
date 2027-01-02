@@ -21,7 +21,17 @@ const certainIds = (title: string, packText?: string) => {
 };
 
 /** What a food may need beside its name to be certain at all. */
-const QUALIFIERS = ['', ' getrocknet', ' Dose', ' Glas', ' tiefgefroren', ' 1,5% Fett', ' 3,5% Fett'];
+const QUALIFIERS = [
+  '',
+  ' getrocknet',
+  ' Dose',
+  ' Glas',
+  ' tiefgefroren',
+  ' 1,5% Fett',
+  ' 3,5% Fett',
+  ' Bund',
+  ' gemahlen',
+];
 
 /** How a food may have to be written: with the word it needs, and a qualifier. */
 const written = (entry: (typeof lexicon)[number], name: string): string[] => {

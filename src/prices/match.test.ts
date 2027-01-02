@@ -17,7 +17,7 @@ describe('what is certain', () => {
   it.each([
     ['Speisezwiebeln', 'onion'],
     ['Rote Zwiebeln', 'red-onion'],
-    ['Musterhof Bio Karotten 1 kg', 'carrot'],
+    ['Naturgut Bio Karotten 1 kg', 'carrot'],
     ['Speisekartoffeln vorwiegend festkochend', 'potato-waxy potato-floury'],
     ['Kartoffeln, mehligkochend', 'potato-floury'],
     ['Span. Rispentomaten', 'tomato'],
@@ -34,7 +34,7 @@ describe('what is certain', () => {
     ['Lammhaxen', 'lamb-shank'],
     ['Hähnchen-Brustfilet', 'chicken-breast'],
     ['Hähnchen Geschnetzeltes', 'chicken-breast'],
-    ['Hähnchen', 'chicken-whole'],
+    ['Ganzes Hähnchen', 'chicken-whole'],
     ['Putenbrust', 'turkey-breast'],
     ['Goldzwiebeln', 'onion'],
     ['Delikatess-Champignons', 'mushrooms'],
@@ -220,6 +220,19 @@ describe('what alone makes a match uncertain', () => {
     ['a picture of something else', 'Mozzarella 🐟', {}],
     ['a share of meat that is not called fat', 'Rinderhackfleisch 60 %', {}],
     ['a second one of the food', 'Vollmilch laktosefrei - Vollmilch', {}],
+    [
+      'a small pack of what is also sold sliced',
+      'Putenbrust',
+      { pack: { amount: 150, unit: 'g', loose: false } },
+    ],
+    ['a version listed beside the food', 'Vollmilch, laktosefrei', {}],
+    ['a brand outside its foods', 'Mozzarella', { brand: 'Food for Future' }],
+    ['a brand outside its foods, in the title', 'RAMA Butter', {}],
+    ['a pastry by the name of a pasta', 'Frische Hörnchen', {}],
+    ['a nut roast by the name of a pork roast', 'Nussbraten', {}],
+    ['any part of a chicken', 'Hähnchen', {}],
+    ['pickles by the name of cucumbers', 'Gurken', {}],
+    ['a brand the household has only seen', 'Butter', { brand: 'Musterhof' }],
     ['a brand that is not known', 'Butter', { brand: 'GEFLÜGEL' }],
     ['another brand that is not known', 'Butter', { brand: 'VEGGIE' }],
     ['a known brand with more beside it', 'Butter', { brand: 'Herta Pony' }],
@@ -237,7 +250,9 @@ describe('what alone makes a match uncertain', () => {
   });
 
   it.each<[string, Partial<ProductText>]>([
-    ['Butter', { brand: 'HERTA' }],
+    ['Kochschinken', { brand: 'HERTA' }],
+    ['Nudeln: Hörnchen', {}],
+    ['Nussbraten', { packText: 'vom Schwein' }],
     ['Rinderhackfleisch', { packText: '20 % Fett' }],
     ['Hackfleisch', { packText: 'vom Rind und Schwein' }],
     ['Rinder- und Schweinehackfleisch', {}],
@@ -251,12 +266,12 @@ describe('what alone makes a match uncertain', () => {
   it('gives every word of the four inputs a class', () => {
     const found = { status: 'certain', ids: ['beef-stewing'], reason: 'rule', suggest: [] } as const;
     const words = classify(
-      { brand: 'Musterhof', title: 'Rinder-Gulasch mariniert', packText: 'je 500-g-Packung (Lamm)' },
+      { brand: 'Mühlenhof', title: 'Rinder-Gulasch mariniert', packText: 'je 500-g-Packung (Lamm)' },
       { ...found, ids: [...found.ids], suggest: [], used: ['rindergulasch'] },
       ctx,
     );
     expect(words.map((w) => `${w.from} ${w.text} ${w.kind}`)).toEqual([
-      'brand musterhof brand',
+      'brand mühlenhof brand',
       'title rindergulasch food',
       'title mariniert unknown',
       'packText je harmless',
@@ -326,7 +341,7 @@ describe('fat content', () => {
     expect(of('Naturjoghurt', fat)).toBe(expected);
   });
   it('reads it from the title or the name', () => {
-    expect(of('Musterhof Vollmilch')).toBe('milk-3-5');
+    expect(of('Milprima Vollmilch')).toBe('milk-3-5');
     expect(of('Fettarme Milch')).toBe('milk-1-5');
     expect(of('Joghurt 3,5 % Fett')).toBe('yoghurt-3-5');
     expect(of('Magerquark')).toBe('quark-low-fat');

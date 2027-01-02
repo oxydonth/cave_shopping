@@ -35,7 +35,7 @@ export const HARMLESS = set(`
   deutsch deutsche deutscher deutsches regional regionale heimisch heimische
   klein kleine kleiner groß große großer fein feine feiner zart zarte saftig saftige
   reif reife knackig knackige natur naturbelassen pur original
-  premium qualität auslese unbehandelt ungespritzt gold delikatess qualitäts
+  premium qualität auslese unbehandelt ungespritzt delikatess qualitäts
 `);
 
 /** What a pack text may say beside sizes; "1 I" is a litre misprinted. */
