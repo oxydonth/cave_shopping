@@ -43,7 +43,7 @@ const stampOf = (plan: WeekPlan | null, input: WeekInput): string => {
 };
 
 /** Every day of the new week with its dishes and both calorie sums. */
-function PreviewDays({ plan, days }: { plan: WeekPlan; days: DateStr[] }) {
+export function PreviewDays({ plan, days }: { plan: WeekPlan; days: DateStr[] }) {
   const s = useSnapshot((snapshot) => snapshot);
   const colour = useColour();
   return days.map((date) => (

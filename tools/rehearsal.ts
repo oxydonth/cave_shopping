@@ -25,14 +25,21 @@ mkdirSync(out, { recursive: true });
 // The server -------------------------------------------------------------------
 
 // Time: the server's clock, and with it the database's, is moved together with the phones'.
-let ahead = 0;
+// It starts on a Friday morning whatever the day is: the steps name days of that week.
 const Real = Date;
+let ahead = Real.parse('2027-01-01T10:00:00+01:00') - Real.now();
+// Playwright keeps to the real time: a page that opens replays what Playwright told its clock,
+// and counts on from how long ago that was. With the made-up time it would be at today again.
+const time = (): number => {
+  const caller = new Error().stack!.split('\n')[3] ?? '';
+  return Real.now() + (caller.includes('node_modules/playwright') ? 0 : ahead);
+};
 globalThis.Date = class extends Real {
   constructor(...args: unknown[]) {
-    super(...((args.length ? args : [Real.now() + ahead]) as [number]));
+    super(...((args.length ? args : [time()]) as [number]));
   }
   static override now(): number {
-    return Real.now() + ahead;
+    return time();
   }
 } as DateConstructor;
 
@@ -108,7 +115,7 @@ async function phone(name: string, password: string, width: number, lang = 'en-G
     // As Tailscale names the phone's network account.
     extraHTTPHeaders: { 'tailscale-user-login': `${name}@rehearsal.invalid` },
   });
-  await context.clock.install();
+  await context.clock.install({ time: Date.now() });
   // Without a network card the browser says "offline" all the time: the script says it.
   await context.addInitScript(() => {
     Object.defineProperty(navigator, 'onLine', {
@@ -147,6 +154,9 @@ const times: [ms: number, what: string][] = [];
 /** As somebody who has read what is new on the page: the app swallows a tap that comes sooner. */
 async function tap(target: Locator, then?: Locator): Promise<void> {
   const label = String(target).slice(0, 80);
+  // A person taps what has been in sight for a moment. What the bar at the bottom covers is in
+  // sight only when it has gone, and the list loses a tap where the bar stood just now.
+  await target.click({ trial: true, timeout: 10_000 });
   await target.page().waitForTimeout(600);
   await target.click({ timeout: 10_000 });
   const from = performance.now();
@@ -461,6 +471,8 @@ async function shop(): Promise<void> {
   for (const p of phones) await waiting(p, 'opening the list');
   const all = await things(robin.page);
   console.log(`  on the list: ${all.length}`);
+  // What was ticked in the steps before is in the trolley already.
+  const had = (await button(robin.page, /^Done shopping/).count()) ? await ticked(robin) : 0;
   const ticks = async (p: Phone, names: string[]) => {
     for (const name of names) {
       const box = p.page.getByRole('checkbox', { name: new RegExp(`^${escape(name)}`) });
@@ -482,11 +494,11 @@ async function shop(): Promise<void> {
       all.filter((_, i) => i % 2 === 1),
     ),
   ]);
-  const done = (p: Phone) => button(p.page, new RegExp(`^Done shopping \\(${all.length}\\)`));
+  const done = (p: Phone) => button(p.page, new RegExp(`^Done shopping \\(${had + all.length}\\)`));
   const from = performance.now();
   for (const p of phones) await done(p).waitFor();
   console.log(
-    `  both have all ${all.length} in the trolley after ${Math.round(performance.now() - from)} ms`,
+    `  both have all ${had + all.length} in the trolley after ${Math.round(performance.now() - from)} ms`,
   );
   for (const p of phones) await waiting(p, 'after ticking');
   await same(robin, kim, 'list');
@@ -891,6 +903,199 @@ async function stockPage(): Promise<void> {
   await same(robin, kim, 'stock');
 }
 
+// Offers and the choice of a shop -------------------------------------------------
+
+/** Made up, in the words and at the sizes of a leaflet: title, cents, grams. */
+const LEAFLETS: Record<string, { name: string; offers: [string, number, number][] }> = {
+  'aldi-nord': {
+    name: 'Aldi Nord',
+    offers: [
+      ['Speisezwiebeln', 149, 2500],
+      ['Möhren', 99, 1000],
+      ['Speisekartoffeln festkochend', 229, 2500],
+      ['Haferflocken', 49, 500],
+      ['Frische Eier Größe M, 10 Stück', 199, 600],
+      ['Joghurt mild 3,5 % Fett', 89, 500],
+    ],
+  },
+  kaufland: {
+    name: 'Kaufland',
+    offers: [
+      ['Möhren', 129, 1000],
+      ['Parboiled Reis', 199, 1000],
+      ['Gehackte Tomaten', 59, 400],
+    ],
+  },
+  penny: {
+    name: 'Penny',
+    offers: [
+      ['Speisezwiebeln', 179, 2500],
+      ['Rote Linsen', 179, 500],
+    ],
+  },
+};
+
+/** Robin switches the three shops on, as a household does before it can compare them. */
+async function chooseShops(): Promise<void> {
+  const { page } = robin;
+  await page.goto('/#/settings');
+  await tap(page.getByRole('link', { name: /^Your shops/ }), heading(page).filter({ hasText: 'Shops' }));
+  for (const { name } of Object.values(LEAFLETS)) {
+    const here = page.getByRole('region', { name }).getByRole('checkbox', { name: /We shop here/ });
+    await tap(here, page.getByRole('region', { name }).getByRole('checkbox', { name: /their card/ }));
+  }
+  const kaufland = page.getByRole('region', { name: 'Kaufland' });
+  await tap(kaufland.getByRole('checkbox', { name: /their card/ }));
+  await kaufland.getByRole('textbox', { name: 'Branch code' }).fill('DE0000');
+  await tap(button(page, 'Save the code'), kaufland.getByText(/None have arrived yet/));
+  await look(robin, 'shops');
+  await same(robin, kim, 'settings');
+  const from = Date.now();
+  const on = () => kept('select 1 from public.chains where enabled and not deleted');
+  while ((await on()).length < 3 && Date.now() - from < 30_000) await page.waitForTimeout(500);
+  if ((await on()).length < 3) problems.push(`${step}: the shops did not reach the server`);
+}
+
+/**
+ * Offers of the three shops, written by the functions that the offer job calls. They reach some days
+ * back, as runs of the days before would have left them: the shopping day may be past.
+ */
+async function seedOffers(): Promise<void> {
+  const day = (plus: number) => new Date(Date.now() + plus * 86_400_000).toJSON().slice(0, 10);
+  await database.transaction(async (query) => {
+    await db.exec('set session authorization postgres');
+    const [found] = await query<{ h: string }>('select household_id as h from public.people limit 1');
+    const home = found!.h;
+    for (const [slug, { offers }] of Object.entries(LEAFLETS)) {
+      await query('select private.begin_offer_run($1, $2)', [home, slug]);
+      await query('select private.replace_offers($1, $2, $3)', [
+        home,
+        slug,
+        JSON.stringify({
+          state: 'ok',
+          at: new Date().toJSON(),
+          offers: offers.map(([title, priceCents, grams], n) => ({
+            id: String(n),
+            title,
+            priceCents,
+            usualCents: null,
+            pack: { amount: grams, unit: 'g', loose: false },
+            packCount: 1,
+            packText: `${grams} g`,
+            hints: [],
+            validFrom: day(-3),
+            validTo: day(13),
+            validToAssumed: false,
+            condition: 'none',
+          })),
+          coverage: Array.from({ length: 17 }, (_, n) => ({ validOn: day(n - 3), status: 'complete' })),
+          withdrawIn: [],
+          counts: {},
+        }),
+      ]);
+    }
+  });
+}
+
+/** Less food at home: everything in the store is gone, as if it had been eaten or thrown away. */
+async function emptyStore(): Promise<void> {
+  const gone = `2-${String(Date.now()).padStart(13, '0')}-0000-00000000`;
+  await database.transaction(async (query) => {
+    await db.exec('set session authorization postgres');
+    // Past the merge rule, which asks for a session: nobody taps through a hundred things.
+    await db.exec("set local session_replication_role = 'replica'");
+    await query(
+      `update public.stock_lots set deleted = true, stamps = stamps || jsonb_build_object('life', $1::text),
+         seq = private.next_seq(household_id), updated_at = now() where not deleted`,
+      [gone],
+    );
+    await query("select pg_notify('caveshop', 'household:' || household_id) from public.people limit 1");
+  });
+}
+
+/** The list in both languages at both text sizes, on the small phone. */
+async function readList(p: Phone, what: string): Promise<void> {
+  for (const lang of ['de', 'en']) {
+    await p.page.goto('/#/list');
+    await p.page.evaluate((lang) => localStorage.setItem('cave_shopping:lang', lang), lang);
+    await reopen(p);
+    for (const size of [100, 200]) {
+      await boxes(p.page).first().waitFor();
+      await textSize(p.page, size);
+      await fits(p, `${what}-${lang}-${size}`);
+      await look(p, `${what}-${lang}-${size}`);
+    }
+  }
+  await reopen(p);
+}
+
+/** Asks for a comparison on the Offers page, opened anew. */
+async function compare(p: Phone, lang: 'en' | 'de'): Promise<void> {
+  const say =
+    lang === 'de'
+      ? { compare: 'Läden vergleichen', build: 'Planen', use: 'Diesen Plan nehmen' }
+      : { compare: 'Compare shops', build: 'Build', use: 'Use this plan' };
+  await p.page.goto('/#/offers');
+  await p.page.evaluate((lang) => localStorage.setItem('cave_shopping:lang', lang), lang);
+  await reopen(p);
+  await tap(button(p.page, say.compare), button(p.page, say.build));
+  const from = performance.now();
+  await tap(button(p.page, say.build), button(p.page, say.use));
+  took(from, 'the shops compared');
+}
+
+/** With the store full of two weeks' shopping there is nothing worth a trip, and it says so. */
+async function compareFull(): Promise<void> {
+  const { page } = robin;
+  await compare(robin, 'en');
+  await look(robin, 'nothing-to-buy');
+  if (!(await page.getByRole('heading', { name: 'Nothing to buy' }).isVisible()))
+    problems.push(`${step}: a full store, and still something to buy:\n${await words(page)}`);
+}
+
+async function compareShops(): Promise<void> {
+  await emptyStore();
+  await same(robin, kim, 'stock');
+  const { page } = robin;
+  for (const lang of ['de', 'en']) {
+    await compare(robin, lang as 'en' | 'de');
+    for (const size of [100, 200]) {
+      await textSize(page, size);
+      await fits(robin, `answer-${lang}-${size}`);
+      await look(robin, `answer-${lang}-${size}`);
+    }
+    await tap(page.getByText(lang === 'de' ? /^Angebote in/ : /^Offers in/));
+    await fits(robin, `offers-${lang}`);
+    await look(robin, `offers-${lang}-200`);
+    await textSize(page, 100);
+    await look(robin, `offers-${lang}-100`);
+  }
+  console.log(`  the answer:\n${await words(page)}`);
+  await tap(button(page, 'Use this plan'));
+  const replace = button(page, 'Replace the plan');
+  if (await replace.isVisible()) await tap(replace);
+  await boxes(page).first().waitFor();
+  await same(robin, kim, 'week');
+  await same(robin, kim, 'list');
+  await readList(robin, 'shops-list');
+
+  // Kim finds that one offer is another thing.
+  await kim.page.goto('/#/list');
+  const offered = kim.page.locator('main li').filter({ hasText: 'Offer: ' });
+  await offered.first().waitFor();
+  const before = await offered.count();
+  console.log(`  rows with an offer: ${before}`);
+  await tap(offered.first().getByRole('button', { name: /^More for/ }), kim.page.getByRole('dialog'));
+  await look(kim, 'offer-row');
+  await tap(button(kim.page, 'Not this product'));
+  await kim.page.getByText('That offer is not counted any more.').waitFor();
+  await close(kim);
+  await same(robin, kim, 'list');
+  const after = await offered.count();
+  if (after >= before) problems.push(`${step}: the offer still stands on ${after} rows of ${before}`);
+  await numbers();
+}
+
 try {
   await run('first start', firstStart);
   await run('second phone joins', join);
@@ -910,6 +1115,11 @@ try {
   await run('reload', reload);
   await run('server stopped and started', serverAway);
   await run('the stock page', stockPage);
+  await run('choose the shops', chooseShops);
+  await seedOffers();
+  await run('compare with a full store', compareFull);
+  await run('compare the shops', compareShops);
+  await run('shop at the shop that was chosen', shop);
   await run('sign out and in', signOutAndIn);
 } finally {
   console.log(`first load and later requests: ${(traffic / 1024).toFixed(0)} kB`);
@@ -917,10 +1127,10 @@ try {
   console.log(['slowest of all that was waited for:', ...slowest.slice(0, 6)].join('\n  '));
   console.log(unsaid(['problems:', ...problems].join('\n  ')));
   console.log(unsaid(['server said:', ...new Set(log)].slice(0, 30).join('\n  ')));
-  // For whoever runs it: anything found is a failure.
-  if (problems.length > 0) process.exitCode = 1;
   console.log(`pictures and texts: ${out}`);
   await browser.close();
   await stop();
   await db.close();
+  // For whoever runs it: anything found is a failure. After the database: closing it sets the code.
+  if (problems.length > 0) process.exitCode = 1;
 }

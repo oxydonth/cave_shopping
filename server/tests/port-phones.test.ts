@@ -1418,6 +1418,10 @@ describe('two phones and any order of taps', () => {
 
 /** Every column a migration checks, and what keeps what the app writes within. */
 const CHECKED: Record<string, string> = {
+  'accepted_weeks.accepted_at': '`new Date().toJSON()`',
+  'accepted_weeks.choices': '`toAccepted`: an object, and a week takes a small part of the limit',
+  'accepted_weeks.totals': '`toAccepted`: an object of six short values',
+  'accepted_weeks.usual': '`toAccepted`: one shop and its amount, or null',
   'avoids.kind': 'the type',
   'avoids.when': 'the type',
   'batches.scale': 'solve, eatOut and buildWeek, tried below',

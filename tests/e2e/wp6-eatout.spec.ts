@@ -18,7 +18,7 @@ const click = async (target: Locator) => {
 
 async function open(page: Page, { scenario = 'week', text = 100, lang = 'en' } = {}) {
   if (lang === 'de') await page.addInitScript(() => localStorage.setItem('cave_shopping:lang', 'de'));
-  await page.goto(`/?today=2027-01-06&scenario=${scenario}#/week`);
+  await page.goto(`/?today=2027-01-06&shops=none&scenario=${scenario}#/week`);
   await expect(page.locator('html[data-app-ready]')).toBeAttached();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await page.evaluate((size) => (document.documentElement.style.fontSize = `${size}%`), text);

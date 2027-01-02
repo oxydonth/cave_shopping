@@ -28,6 +28,19 @@ const subscribe = (cb: () => void) => {
 };
 const get = () => current;
 
+// Where the bar of a page stood when it last left, for a page that minds the taps there.
+let left: DOMRect | null = null;
+/** Called with the bar while it still stands. Not for one in a sheet: a sheet shrinks and moves. */
+export const noteBarLeaving = (bar: Element): void => {
+  // Its parent: the bar itself may still be moving in.
+  left = bar.closest('dialog') ? null : bar.parentElement!.getBoundingClientRect();
+};
+export const takeBarPlace = (): DOMRect | null => {
+  const was = left;
+  left = null;
+  return was;
+};
+
 export const showBar = (bar: Bar): void => set({ ...bar });
 export const hideBar = (): void => set(null);
 export const useBar = (): Bar | null => useSyncExternalStore(subscribe, get, get);

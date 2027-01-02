@@ -75,7 +75,7 @@ const CASES: Case[] = [
 /** The page after one or two taps on the same spot, 200 ms apart. */
 async function after(page: Page, { scenario = 'week', to }: Case, taps: 1 | 2): Promise<string> {
   await page.goto('about:blank');
-  await page.goto(`/?today=2027-01-06&scenario=${scenario}#/week`);
+  await page.goto(`/?today=2027-01-06&shops=none&scenario=${scenario}#/week`);
   await expect(page.locator('html[data-app-ready]')).toBeAttached();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   const target = await to(page);
@@ -116,7 +116,7 @@ for (const phone of PHONES) {
 
 test('quick taps on different rows, on plus and on minus, and keys all count', async ({ page }) => {
   await page.setViewportSize(PHONES[1]!);
-  await page.goto('/?today=2027-01-06&scenario=week#/week');
+  await page.goto('/?today=2027-01-06&shops=none&scenario=week#/week');
   // The lower one first: what opens below does not move the one above.
   const friday = page.getByRole('button', { name: /Friday/ });
   await friday.evaluate((el) => el.scrollIntoView({ block: 'center' }));
@@ -142,7 +142,7 @@ test('quick taps on different rows, on plus and on minus, and keys all count', a
 for (const phone of PHONES) {
   test(`a tapped day header stays where it is, ${phone.width} px`, async ({ page }) => {
     await page.setViewportSize(phone);
-    await page.goto('/?today=2027-01-06&scenario=week#/week');
+    await page.goto('/?today=2027-01-06&shops=none&scenario=week#/week');
     const stays = async (name: RegExp) => {
       const header = page.getByRole('button', { name });
       // Clear of the button bar, or the click itself would scroll first.

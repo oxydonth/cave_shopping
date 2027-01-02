@@ -78,9 +78,11 @@ const joined = (name: string, other: string): string[] => [
 
 /**
  * All places make some 700,000 titles and take minutes. The suite takes two of
- * them in turn; run with `SIM_EVERY=1` after a change to the matcher's rules.
+ * them in turn; run with `SIM_EVERY=1` after a change to the matcher's rules,
+ * each part of "hidden" by itself (`-t "part 1"`).
  */
 const EVERY = import.meta.env['SIM_EVERY'] === '1';
+const LIMIT = { timeout: EVERY ? 600_000 : 60_000 };
 /** How many of the neighbours each title gets in turn: one in the small run, two in the full one. */
 const TURNS = runs(2);
 const inTurn = <T>(list: T[], turn: number, step: number): T[] =>
@@ -159,7 +161,7 @@ function wrong(titles: [string, string[], string?][]): string[] {
   return bad;
 }
 
-describe('a title with anything beside the food is never certain', () => {
+describe('a title with anything beside the food is never certain', LIMIT, () => {
   it('every food has a name that is certain alone, but a few', () => {
     const missing = lexicon.filter((e) => !alone.some((n) => n.entry === e)).map((e) => e.id);
     // pinto beans: both names for them are shared with white beans; drinks are always asked
@@ -216,9 +218,11 @@ describe('a title with anything beside the food is never certain', () => {
     Fisch Lachs Garnelen Krebstiere Weichtiere Muscheln Lupine Sulfite Laktose`.split(/\s+/);
   const MEATS = `Rind Schwein Lamm Kalb Hähnchen Pute Ente Wild Filet Lachs Fleisch`.split(/\s+/);
 
-  it('hidden in brackets, behind sizes, origins and "je"', () => {
+  // In parts, so that the run with all places can have them side by side.
+  it.each([1, 2, 3, 4])('hidden in brackets, behind sizes, origins and "je", part %i', (part) => {
     const others = [...ALLERGENS, ...DISHES, ...MEATS];
     const titles = forms.flatMap((a, i) => {
+      if (i % 4 !== part - 1) return [];
       // another food, and what is no food of ours
       const more = [1, 31]
         .map((step) => forms[(i + step) % forms.length]!)

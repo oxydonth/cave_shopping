@@ -172,6 +172,10 @@ export function listInputs(s: Snapshot, today: DateStr): string {
     s.settings,
     s.people,
     s.shops,
+    // An accepted comparison says which shop and packs the rows get.
+    [...s.acceptedWeeks],
+    // "Not this product" gives a food its usual packs again.
+    [...s.decisions],
     entered.map((r) => [r.id, r.ingredientId, r.weekPlanId, r.list, r.checked, r.checkedPacks, r.finished]),
   ]);
 }

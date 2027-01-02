@@ -60,7 +60,7 @@ function watch(sync: MemorySync, tables: Set<TableName>): MemorySync {
 
 export function createFakePort(
   scenario: Scenario = 'week',
-  { today = FAKE_TODAY }: { today?: DateStr } = {},
+  { today = FAKE_TODAY, shops }: { today?: DateStr; shops?: 'none' } = {},
 ): FakePort {
   const setup = setupOf(scenario, today);
   const catalogue = scenario === 'real' ? real : invented;
@@ -82,6 +82,8 @@ export function createFakePort(
   const finish = (snapshot: Snapshot): Snapshot => ({
     ...snapshot,
     problems,
+    // A household that has chosen no shops: "Build a week" shows the week without comparing any.
+    ...(shops === 'none' && { shops: snapshot.shops.map((shop) => ({ ...shop, isOn: false })) }),
     sync: { ...snapshot.sync, ...override },
   });
 

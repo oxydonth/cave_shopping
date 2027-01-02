@@ -183,8 +183,11 @@ interface Order {
   keepFreezable?: true;
   /** Frozen and thawed food before fresh food. */
   frozenFirst?: true;
-  /** Among equal ends: the smallest, or the largest that is used up; else the smallest that is enough. */
-  size?: 'small' | 'large';
+  /**
+   * Among equal ends: the smallest, or the largest that is used up, or simply the largest; else the
+   * smallest that is enough.
+   */
+  size?: 'small' | 'large' | 'largest';
   /** Dates after the last use do not matter; else the older of two frozen portions comes first. */
   onlyNearDates?: true;
   /** Frozen portions that make exactly one dish are kept for it, the latest dish first. */
@@ -205,6 +208,8 @@ const ORDERS: readonly Order[] = [
   ...ANY_FROZEN,
   { keepPortions: true },
   { keepPortions: true, keepFreezable: true },
+  // So that a small pack stays closed for a later day.
+  { size: 'largest' },
 ];
 
 /** Beyond that many portions, and that many steps, the search for exact sums stops. */
@@ -355,6 +360,7 @@ function serve(
     // The smallest frozen portion that is enough; if none is, the largest. Food for one dish can also
     // lie there in several portions, then a larger one must not be thawed for it.
     const waste = (at: number) => {
+      if (order.size === 'largest') return -left[at]!;
       const isEnough = left[at]! >= missing - EPSILON;
       if (order.size === 'large')
         return isEnough && left[at]! > missing + EPSILON ? 1e9 + left[at]! : -left[at]!;

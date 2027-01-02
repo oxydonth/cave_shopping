@@ -63,11 +63,17 @@ function Item({ row, onClose, onStale }: { row: StockRow; onClose: () => void; o
   const [stale, setStale] = useState(false);
   const [dating, setDating] = useState(false);
 
+  /** Opened and thawed count too: they decide where the thing may go. */
+  const isAsShown = (now: StockRow['item']) =>
+    now.place === item.place &&
+    now.opened === item.opened &&
+    !!now.thawed === !!item.thawed &&
+    Math.abs(now.grams - item.grams) < 1e-6;
   /** Nothing is stored over a change that the sheet did not show: it is shown, and asked again. */
   const changed = () => {
     const now = find(port.getSnapshot(), lot.id);
     // Gone altogether: `act` says so.
-    if (!now || (now.item.place === item.place && Math.abs(now.item.grams - item.grams) < 1e-6)) return false;
+    if (!now || isAsShown(now.item)) return false;
     onStale();
     setTyped(undefined);
     setStale(true);
@@ -221,8 +227,11 @@ function Item({ row, onClose, onStale }: { row: StockRow; onClose: () => void; o
               void act(
                 () => [{ do: 'date', lotId: lot.id, useBy: date }],
                 (after) => {
-                  const now = find(after, lot.id)!;
-                  return t('stock.item.dateBar', { date: dateText(now, today, dateWords) });
+                  // Thrown away on the other phone while this was stored: it was saved all the same.
+                  const now = find(after, lot.id);
+                  return t('stock.item.dateBar', {
+                    date: now ? dateText(now, today, dateWords) : dateWords(date),
+                  });
                 },
               )
             }

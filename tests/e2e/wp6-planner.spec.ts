@@ -11,7 +11,7 @@ async function open(page: Page) {
     workers.push(one);
     worker.on('close', () => (one.ended = true));
   });
-  await page.goto('/?today=2027-01-06&scenario=real#/week');
+  await page.goto('/?today=2027-01-06&shops=none&scenario=real#/week');
   await expect(page.locator('html[data-app-ready]')).toBeAttached();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   return workers;

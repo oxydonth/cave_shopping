@@ -1,0 +1,15 @@
+.section,
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+.section h2 {
+  margin-block: 0.75rem 0;
+  font-size: var(--text-row);
+}
+
+.section p {
+  margin: 0;
+}

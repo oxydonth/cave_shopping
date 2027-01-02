@@ -43,7 +43,12 @@ async function catalogue() {
 
 /** Plans a week in the worker file of the served release, as the page does. */
 async function plan(page: Page) {
-  const file = readdirSync(new URL('assets/', `file://${dist}`)).find((name) => /^worker-.*\.js$/.test(name));
+  // The comparison of shops has a worker of its own, by the same name; only it reports progress.
+  const assets = new URL('assets/', `file://${dist}/`);
+  const [file, ...others] = readdirSync(assets).filter(
+    (name) => /^worker-.*\.js$/.test(name) && !readFileSync(new URL(name, assets)).includes('onProgress'),
+  );
+  expect(others).toEqual([]);
   const { ingredients, recipes } = await catalogue();
   const input = {
     id: 'week',
