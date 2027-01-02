@@ -18,7 +18,7 @@ export const isChain = (name: unknown): name is Chain =>
 const HOSTS = Object.values(SHOPS).map((shop) => shop.host);
 const BOT_CHECK = /captcha|challenge|access (?:denied|refused)|zugriff (?:verweigert|abgelehnt|verwehrt)/i;
 
-export type Answer = { text: string } | { reason: Reason };
+export type Answer = { text: string } | { reason: Reason; gone?: boolean }; // gone: no such page
 
 export interface FetchOptions {
   kind: 'page' | 'list' | 'robots' | 'sitemap';
@@ -67,6 +67,7 @@ export async function fetchPage(url: string, options: FetchOptions): Promise<Ans
     if (isHtml && (!hasData || small) && BOT_CHECK.test(text)) return { reason: 'refused' };
     if (kind === 'robots' && status === 200 && isHtml && text.trim() !== '')
       return { reason: 'robotsUnread' };
+    if (status === 404 || status === 410) return { reason: 'http', gone: true };
     if (status !== 200 || !type.includes(TYPES[kind])) return { reason: 'http' };
     if (small) {
       // a small page without data twice in a row is taken as a refusal
@@ -105,7 +106,7 @@ export interface Visit {
   second: Answer | null; // Kaufland's branch list or Aldi's preview; null if it was not asked for
 }
 
-const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+export const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /**
  * The requests of one run for one chain: robots.txt if due and the chain's one or two

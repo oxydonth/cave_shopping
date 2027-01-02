@@ -4,10 +4,11 @@
 import { addDays } from '../../src/domain/dates.ts';
 import type { DateStr } from '../../src/domain/types.ts';
 import { knownFoods, knownProducts } from '../../src/prices/known.ts';
-import { fetchPage, type Answer, type FetchOptions } from './fetch.ts';
+import { fetchPage, wait, type Answer, type FetchOptions } from './fetch.ts';
 import type { JobOptions } from './job.ts';
 import { ReadError, type Reason } from './offer.ts';
 import { readProductPage, readRange, type RangeProduct, type RangeResult } from './range.ts';
+import { refusalHolds } from './refusal.ts';
 import { isRobotsFile, mayFetch } from './robots.ts';
 
 const CHAIN = 'aldi-nord';
@@ -31,6 +32,14 @@ export const PRICE_LIMITS = {
   fewestPages: 20,
   failedPages: 3,
   fewestProducts: 300,
+  // A run is not believed where many known articles jump at once. Of 827 products on the
+  // saved pages 34 were reduced; for 4 the old price was more than 1.5 times the new one,
+  // for none twice. So such a jump is rare, and one of five times is a fault.
+  jump: 1.5,
+  jumpedShare: 0.05,
+  jumped: 3, // so few are let through whatever the share
+  wildJump: 5,
+  wild: 2,
 };
 const DAYS = 7;
 
@@ -38,15 +47,18 @@ interface Config {
   household_id: string;
   enabled: boolean;
   refused: boolean;
-  state: 'ok' | 'failed' | 'refused' | null;
+  state: 'ok' | 'failed' | 'refused' | 'jumped' | null;
   last_try: string | null;
+  refused_at: string | null;
+  resumed_at: string | null;
+  held: Record<string, number>; // cents by article, as stored in the last weeks
   failures: number;
   product_counts: number[];
 }
 
 interface Run {
-  state: 'ok' | 'failed' | 'refused';
-  reason: Reason | null;
+  state: 'ok' | 'failed' | 'refused' | 'jumped';
+  reason: Reason | 'jumped' | null;
   products: RangeProduct[];
   counts: Record<string, number>;
 }
@@ -65,21 +77,25 @@ function isDue({ state, last_try, failures }: Config, today: DateStr): boolean {
   return addDays(berlin.format(new Date(last_try)), wait) <= today;
 }
 
-const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
-
 export async function runPriceJob(options: JobOptions): Promise<void> {
   const { query, log, now = () => new Date() } = options;
   const configs = await query<Config>('select * from private.price_job_config() where chain = $1', [CHAIN]);
-  let ran = false;
-  for (const config of configs) {
+  const held = refusalHolds(configs.map((c) => ({ refusedAt: c.refused_at, resumedAt: c.resumed_at })));
+  const due: Config[] = [];
+  for (const config of held ? [] : configs) {
     if (!config.enabled || config.refused || !isDue(config, berlin.format(now()))) continue;
     const [begun] = await query<{ begun: boolean }>('select private.begin_price_run($1, $2) as begun', [
       config.household_id,
       CHAIN,
     ]);
-    if (!begun?.begun) continue;
-    ran = true;
-    const run = await visit(options, config.product_counts);
+    if (begun?.begun) due.push(config);
+  }
+  if (due.length === 0) return log(`${CHAIN} prices not due`);
+
+  // one visit for all households
+  const visited = await visit(options);
+  for (const config of due) {
+    const run = judge(visited, config);
     await query('select private.replace_shop_prices($1, $2, $3)', [
       config.household_id,
       CHAIN,
@@ -88,7 +104,25 @@ export async function runPriceJob(options: JobOptions): Promise<void> {
     const { products = 0, pages = 0 } = run.counts;
     log(`${CHAIN} prices ${run.reason ?? 'ok'} pages=${pages} products=${products}`);
   }
-  if (!ran) log(`${CHAIN} prices not due`);
+}
+
+/** A run that is sound in itself against what the household holds. */
+function judge(run: Run, { product_counts, held }: Config): Run {
+  if (run.state !== 'ok') return run;
+  const found = run.counts.products ?? 0;
+  // against what a good run found before: half a range is a damaged one
+  const usual = [...product_counts].sort((a, b) => a - b)[product_counts.length >> 1] ?? 0;
+  if (found < usual * 0.7) return failed('tooFew', run.counts);
+  const ratios = run.products.flatMap((p) => {
+    const before = held[p.articleNo];
+    return before ? [Math.max(before / p.priceCents, p.priceCents / before)] : [];
+  });
+  const jumped = ratios.filter((r) => r > PRICE_LIMITS.jump).length;
+  const wild = ratios.filter((r) => r >= PRICE_LIMITS.wildJump).length;
+  const most = Math.max(PRICE_LIMITS.jumped, PRICE_LIMITS.jumpedShare * ratios.length);
+  if (wild > PRICE_LIMITS.wild || jumped > most)
+    return { state: 'jumped', reason: 'jumped', products: [], counts: run.counts };
+  return run;
 }
 
 const failed = (reason: Reason, counts: Record<string, number> = {}): Run => ({
@@ -98,7 +132,7 @@ const failed = (reason: Reason, counts: Record<string, number> = {}): Run => ({
   counts,
 });
 
-async function visit(options: JobOptions, before: number[]): Promise<Run> {
+async function visit(options: JobOptions): Promise<Run> {
   const { sleep = wait } = options;
   let requests = 0;
   const get = async (
@@ -123,7 +157,17 @@ async function visit(options: JobOptions, before: number[]): Promise<Run> {
   if (!paths.every((path) => mayFetch(robots.text, path))) return failed('robots');
 
   const products = new Map<string, RangeProduct>();
-  const counts = { pages: 0, seasonal: 0, offerOnly: 0, noPrice: 0, noPack: 0, badItems: 0, seen: 0 };
+  const counts = {
+    pages: 0,
+    seasonal: 0,
+    offerOnly: 0,
+    noPrice: 0,
+    noPack: 0,
+    badItems: 0,
+    seen: 0,
+    baseChecked: 0,
+    baseAgreed: 0,
+  };
   let failures = 0;
   for (const path of paths) {
     const answer = await get(path, {
@@ -146,8 +190,8 @@ async function visit(options: JobOptions, before: number[]): Promise<Run> {
       continue;
     }
     counts.pages++;
-    for (const key of ['seasonal', 'offerOnly', 'noPrice', 'noPack', 'badItems', 'seen'] as const)
-      counts[key] += page[key];
+    for (const key of Object.keys(counts) as (keyof typeof counts)[])
+      if (key !== 'pages') counts[key] += page[key];
     for (const product of page.products) products.set(product.articleNo, product);
   }
 
@@ -162,6 +206,7 @@ async function visit(options: JobOptions, before: number[]): Promise<Run> {
     .filter((path) => mayFetch(robots.text, path))
     .slice(0, PRICE_LIMITS.singlePages);
   const extra: RangeProduct[] = [];
+  let lost = 0;
   for (const path of single) {
     const answer = await get(path, {
       kind: 'page',
@@ -170,7 +215,9 @@ async function visit(options: JobOptions, before: number[]): Promise<Run> {
     });
     if ('reason' in answer) {
       if (answer.reason === 'refused') return failed('refused', counts);
-      continue; // a product may be gone
+      // a product may be gone; a server that keeps failing is left alone
+      if (!answer.gone && ++lost > PRICE_LIMITS.failedPages) break;
+      continue;
     }
     try {
       extra.push(...readProductPage(answer.text).products);
@@ -181,9 +228,10 @@ async function visit(options: JobOptions, before: number[]): Promise<Run> {
 
   const all = { ...counts, products: products.size, single: extra.length };
   if (counts.badItems * 10 > counts.seen) return failed('badItems', all);
-  // against what a good run found before: half a range is a damaged one
-  const usual = [...before].sort((a, b) => a - b)[before.length >> 1] ?? 0;
-  if (products.size < Math.max(PRICE_LIMITS.fewestProducts, usual * 0.7)) return failed('tooFew', all);
+  // as the offer job: too many prices that do not fit their pack
+  if (counts.baseChecked >= 20 && counts.baseAgreed < 0.9 * counts.baseChecked)
+    return failed('badPrices', all);
+  if (products.size < PRICE_LIMITS.fewestProducts) return failed('tooFew', all);
   for (const product of extra) products.set(product.articleNo, product);
   return { state: 'ok', reason: null, products: [...products.values()], counts: all };
 }

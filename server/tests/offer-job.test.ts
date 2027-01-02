@@ -138,6 +138,15 @@ function job(w: World, chain: Chain, id: string) {
   return {
     lines,
     table,
+    /** The other household with the same shop. */
+    join: async () => {
+      const columns = { slug: chain, name: 'Testladen', enabled: true, reader: 'auto' };
+      const rest = { branch_code: null, has_card: false, has_app: false, resumed_at: null };
+      const made = sent('chains', id, { ...columns, ...rest }, ['name', 'enabled', 'branch'], stamp());
+      expect((await push(w.db, w.c, [made])).rejected).toEqual([]);
+    },
+    others: async (name: string) =>
+      ((await contents(w.db, w.other))[name] as Record<string, unknown>[]).filter((r) => r.chain === chain),
     source: async () => (await table('offer_sources'))[0],
     run: (sleep: () => Promise<unknown> = async () => {}) =>
       runOfferJob(chain, { query, fetch: local, sleep, log: (line) => lines.push(line) }),
@@ -174,6 +183,37 @@ describe('the offer job', () => {
       await j.later();
       await j.run();
       expect(asked).toEqual(['/robots.txt', '/angebote', '/angebote']);
+    }));
+
+  it('asks a shop once for all households', () =>
+    withShop('penny', {}, async (j) => {
+      await j.join();
+      replies['/angebote'] = { body: penny() };
+      await j.run();
+      expect(asked).toEqual(['/robots.txt', '/angebote']);
+      expect(await j.table('offers')).toHaveLength(45);
+      expect(await j.others('offers')).toHaveLength(45);
+    }));
+
+  it('asks a shop that refused for no household', () =>
+    withShop('penny', {}, async (j) => {
+      replies['/robots.txt'] = { status: 403 };
+      await j.run();
+      await j.join();
+      await j.later();
+      await j.run();
+      expect(asked).toEqual(['/robots.txt']);
+      expect(await j.others('offer_sources')).toEqual([]);
+    }));
+
+  it('stores one refusal for every household that was due', () =>
+    withShop('penny', {}, async (j) => {
+      await j.join();
+      replies['/angebote'] = { status: 403 };
+      await j.run();
+      expect(asked).toEqual(['/robots.txt', '/angebote']);
+      expect(await j.source()).toMatchObject({ state: 'refused' });
+      expect(await j.others('offer_sources')).toMatchObject([{ state: 'refused' }]);
     }));
 
   it('asks once where two start at the same time', () =>

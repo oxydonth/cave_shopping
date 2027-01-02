@@ -23,7 +23,8 @@ select private.register_table('shop_prices', 93, '{chain}', '{
 create function private.price_job_config()
 returns table (
   household_id uuid, chain text, enabled boolean, refused boolean,
-  state text, last_try text, failures int, product_counts int[]
+  state text, last_try text, failures int, product_counts int[],
+  refused_at text, resumed_at text, held jsonb
 )
 language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   select c.household_id, c.slug, coalesce(c.enabled, false) and coalesce(c.reader = 'auto', false),
@@ -44,7 +45,14 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
         and r.run ->> 'state' = 'ok'
       order by r.at desc
       limit 8
-    )
+    ),
+    case when s.state = 'refused' then s.last_try end,
+    c.resumed_at,
+    -- recent rows only, so that a run refused as a jump does not stand in the way for ever
+    (select coalesce(jsonb_object_agg(o.article_no, o.price_cents), '{}')
+     from public.shop_prices o
+     where o.household_id = c.household_id and o.chain = c.slug and not o.deleted
+       and o.article_no is not null and o.seen_on > (now() at time zone 'Europe/Berlin')::date - 35)
   from public.chains c
   left join public.offer_sources s on s.household_id = c.household_id and s.chain = c.slug
   left join lateral (
@@ -84,7 +92,7 @@ declare
 begin
   -- Limits of a run that stand on their own, whatever the job has checked.
   if octet_length(p_run::text) > 3000000 or jsonb_array_length(products) > 3000
-      or coalesce(p_run ->> 'state', '') not in ('ok', 'failed', 'refused')
+      or coalesce(p_run ->> 'state', '') not in ('ok', 'failed', 'refused', 'jumped')
       or length(p_run ->> 'reason') > 40
       or octet_length((p_run -> 'counts')::text) > 1000
       or (p_run -> 'counts' ->> 'products') !~ '^[0-9]{1,6}$'
@@ -141,6 +149,21 @@ begin
   end if;
   perform pg_catalog.pg_notify('caveshop', 'household:' || p_household);
 end $$;
+
+-- A run that began before a refusal must not end it with its own "ok": only the next
+-- try, which sets a new `last_try`, takes the state "refused" away.
+create function private.keep_refusal() returns trigger
+language plpgsql set search_path = pg_catalog, pg_temp as $$
+begin
+  if old.state = 'refused' and new.state is distinct from 'refused'
+      and new.last_try is not distinct from old.last_try then
+    new.state := old.state;
+    new.reason := old.reason;
+  end if;
+  return new;
+end $$;
+create trigger a_keep_refusal before update on public.offer_sources
+  for each row execute function private.keep_refusal();
 
 grant execute on function
   private.price_job_config(), private.begin_price_run(uuid, text),
