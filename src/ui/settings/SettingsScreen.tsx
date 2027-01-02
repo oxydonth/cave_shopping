@@ -1,6 +1,7 @@
 // All settings on one page: people, household, data. Each row shows what is set.
 import { SlotPanels } from '../../app/SlotPanels.tsx';
 import { attribution } from '../../data/ingredients/attribution.ts';
+import { pricesAttribution } from '../../prices/open/attribution.ts';
 import { t, tn } from '../../i18n/index.ts';
 import { Button, Row, Rows, Screen } from '../base/index.ts';
 import { useSnapshot } from '../port.ts';
@@ -94,6 +95,7 @@ export function SettingsScreen() {
         <p className={styles.small}>{t('ui.settings.version', { version: __APP_VERSION__ })}</p>
         <p className={styles.small}>{t('ui.settings.noAdvice')}</p>
         <p className={styles.small}>{attribution}</p>
+        <p className={styles.small}>{pricesAttribution}</p>
       </section>
       <ThisWeek />
     </Screen>

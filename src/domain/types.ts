@@ -328,6 +328,14 @@ export interface ShopPrice {
   fatPercent?: number;
   seenOn: DateStr;
 }
+/** What Open Prices holds of one food: the middle price over German shops, and of our shops the last. */
+export interface OpenPrice {
+  ingredientId: Id;
+  centsPerKg: number;
+  count: number;
+  newest: DateStr;
+  shops: Record<string, { priceCents: number; packGrams: number; loose: boolean; seenOn: DateStr }>;
+}
 export interface OfferCoverage {
   chain: string;
   validOn: DateStr;
@@ -571,7 +579,7 @@ export interface PricePoint {
   organic: boolean; // loose: packGrams 1000
   priceCents: number; // for all packs
   seenOn: DateStr;
-  source: 'receipt' | 'shelf' | 'leafletUsual' | 'leafletOffer' | 'shop'; // shop: published by it
+  source: 'receipt' | 'shelf' | 'leafletUsual' | 'leafletOffer' | 'shop' | 'reported'; // shop: published by it
   promo: boolean;
   titleKey: string | null;
   ref: Id;
@@ -586,6 +594,7 @@ export interface StarterPrice {
 export interface PriceBookInput {
   offers: Offer[];
   shopPrices?: ShopPrice[];
+  open?: OpenPrice[];
   points: PricePoint[];
   decisions: [string, Decision][];
   ingredients: Ingredient[];

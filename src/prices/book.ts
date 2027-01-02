@@ -29,6 +29,8 @@ const KNOWN_DAYS_BY_AISLE: Partial<Record<Ingredient['aisle'], number>> = {
   dairy: 90,
 };
 const FORGOTTEN_DAYS = 365;
+/** A price someone reported counts as the shop's for this long. */
+const REPORTED_DAYS = 90;
 const LOOSE_GRAMS = 1000;
 const lexicon = new Map(entries.map((e) => [e.id, e]));
 
@@ -87,6 +89,16 @@ export function createPriceBook(input: PriceBookInput): PriceBook {
     holds,
   );
   const pointsOf = group(points, (p) => p.ingredientId);
+  const open = new Map((input.open ?? []).map((o) => [o.ingredientId, o]));
+
+  /** What others saw in this shop, unless what we know of it otherwise is newer. */
+  function reported(id: Id, chain: string, on: DateStr, known: PricePoint[]): PricePoint[] {
+    const seen = open.get(id)?.shops[chain];
+    if (!seen || diffDays(seen.seenOn, on) > REPORTED_DAYS || seen.seenOn > input.today) return [];
+    if (known.some((p) => p.seenOn >= seen.seenOn)) return [];
+    const point = { ingredientId: id, chain, ...seen, packCount: 1, organic: false };
+    return [{ ...point, source: 'reported', promo: false, titleKey: null, ref: `open:${id}:${chain}` }];
+  }
 
   const notSold = input.notSold
     .filter(
@@ -190,6 +202,8 @@ export function createPriceBook(input: PriceBookInput): PriceBook {
 
     const here = ordinary.filter((p) => p.chain === chain);
     const known = newest(here.filter(fresh));
+    const newer = reported(id, chain, on, known);
+    if (newer.length) return newer.map((p) => fromPoint(p, 'known'));
     if (known.length) return known.map((p) => fromPoint(p, 'known'));
     const outdated = newest(here);
     if (outdated.length) return outdated.map((p) => fromPoint(p, 'estimate'));
@@ -197,11 +211,15 @@ export function createPriceBook(input: PriceBookInput): PriceBook {
     if (other) return [{ ...fromPoint(other, 'estimate'), chain }];
     if (!food) return [];
 
+    // what was really asked somewhere comes before our invented starting price
+    const seen = open.get(id);
     const price = starter.get(id);
     const centsPerKg =
-      price?.centsPerKg || median((starterByAisle.get(food.aisle) ?? []).map((s) => s.centsPerKg));
+      seen?.centsPerKg ||
+      price?.centsPerKg ||
+      median((starterByAisle.get(food.aisle) ?? []).map((s) => s.centsPerKg));
     if (!centsPerKg) return [];
-    const asOf = price?.asOf ?? input.today;
+    const asOf = seen?.newest ?? price?.asOf ?? input.today;
     const loose = food.packs.length === 0 || lexicon.get(id)?.loose === true;
     const sizes = loose ? [LOOSE_GRAMS] : food.packs.map((p) => p.grams);
     return sizes.map((grams) => ({
@@ -213,6 +231,7 @@ export function createPriceBook(input: PriceBookInput): PriceBook {
       priceCents: Math.max(1, Math.ceil((centsPerKg * grams) / 1000 - 1e-9)),
       basis: 'estimate' as const,
       asOf,
+      ...(seen ? { source: 'reported' as const } : {}),
       organic: false,
     }));
   }

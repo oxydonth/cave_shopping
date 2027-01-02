@@ -281,6 +281,8 @@ So that normal prices come by themselves, `node offers.mjs prices aldi-nord` rea
 
 **Our list** (`src/prices/known/aldi-nord.json`) names the products we looked at, each with our food or none of ours; an entry holds while title and pack are unchanged, wins over the matcher and gives way to a household's own answer. A food still missing after the category pages is looked for on the single pages the list names, at most 40. Shop prices never raise a question: what neither the list nor the matcher is sure of is not used. Questions stay for offers.
 
+**Reported prices** (`src/prices/open/open-prices.json`) are Open Prices data (Open Food Facts, ODbL 1.0), summed up per food: the middle price over German shops of the last year with their number and newest day, and per shop of ours the last one. No user, proof or place is stored. The price book takes them as `open: openPrices`: a shop's own for 90 days unless we know something newer, elsewhere an estimate before our invented one. The app names the source beside the others. It is data in the repo, renewed before a release with `tools/open-prices/build.ts` (at most 40 requests to datasets-server.huggingface.co); a weekly job would add a table and a timer for prices that change slowly.
+
 ## 3. Build steps
 1. **Gate, before any code:**
    - Search both sitemaps for a terms page and read it, read `robots.txt` again. If automated reading is forbidden, that chain gets no reader and appears as a manual shop.

@@ -325,3 +325,36 @@ describe('prices a shop publishes itself', () => {
     expect(quote(old).map((q) => q.basis)).toEqual(['estimate']);
   });
 });
+
+describe('a price others reported', () => {
+  const open = (seenOn: string, chain = 'nord') => [
+    {
+      ingredientId: 'onion',
+      centsPerKg: 90,
+      count: 3,
+      newest: seenOn,
+      shops: { [chain]: { priceCents: 99, packGrams: 1000, loose: false, seenOn } },
+    },
+  ];
+  const told = (changes: Partial<PriceBookInput>) =>
+    quote(book(changes)).map((q) => [q.basis, q.source, q.priceCents]);
+
+  it('is the shop’s price for ninety days', () => {
+    expect(told({ open: open(addDays(today, -90)) })).toEqual([['known', 'reported', 99]]);
+    expect(told({ open: open(addDays(today, -91)) })[0]![0]).toBe('estimate');
+  });
+
+  it('gives way to what we know of the shop as new or newer', () => {
+    const own = [['known', 'receipt', 149]];
+    expect(told({ open: open(today), points: [point()] })).toEqual(own);
+    const older = point({ seenOn: addDays(today, -7) });
+    expect(told({ open: open(today), points: [older] })).toEqual([['known', 'reported', 99]]);
+  });
+
+  it('is an estimate elsewhere, before our own invented one', () => {
+    const [only] = quote(book({ open: open(today, 'other') }));
+    expect([only!.basis, only!.source, only!.asOf]).toEqual(['estimate', 'reported', today]);
+    const [invented] = quote(book());
+    expect(only!.priceCents).toBeLessThan(invented!.priceCents);
+  });
+});
