@@ -118,5 +118,10 @@ export const ALTERNATIVES = 5;
 /** Pairs of dishes that change places in the exact check, for the whole week. */
 export const EXCHANGES = 10;
 
+/** So many weeks refused for the same dish on the same day, and none taken with it: others are looked for. */
+export const REFUSALS = 3;
+/** How often that is done for one shop. */
+export const LOOKS_WITHOUT = 3;
+
 /** The emergency brake of the worker; only such a result may differ between phones. */
 export const BRAKE_MS = 10_000;

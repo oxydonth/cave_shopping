@@ -22,8 +22,10 @@ import {
   ALTERNATIVES,
   EXCHANGES,
   FIRST_LOOK,
+  LOOKS_WITHOUT,
   MOST_SHOPS,
   PATTERN_FAILURES,
+  REFUSALS,
   REMEMBERED,
   SOLVES,
   TIER,
@@ -63,6 +65,8 @@ interface Contender {
   best: Settled | null;
   /** Of the week that came closest, if none is good. */
   problems: Problem[];
+  /** How often a dish on its day was the reason to refuse a week; -Infinity once a week with it was good. */
+  refused: Map<string, number>;
 }
 interface Settled {
   judged: Judged;
@@ -81,6 +85,7 @@ export function mostEvaluations(tier: Tier, shops: number): number {
   const patterns = tier.patterns + 2;
   return (
     tier.athome +
+    LOOKS_WITHOUT * (shops + 2) * tier.again +
     shops * (patterns * tier.pattern + tier.shop + tier.pattern) +
     Math.min(2, shops) * tier.leading +
     (pairs > 0 ? pairs * tier.pair + tier.bestPair + 2 * tier.again : 0)
@@ -150,17 +155,37 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
     if (!state) states.set(key, (state = createState(models[pattern]!, shops)));
     return state;
   };
-  const contender = (shops: number[]): Contender => ({ shops, found: [], best: null, problems: [] });
+  const contender = (shops: number[]): Contender => ({
+    shops,
+    found: [],
+    best: null,
+    problems: [],
+    refused: new Map(),
+  });
+  const placeKey = (pattern: number, place: number, candidate: number): string =>
+    `${pattern}|${place}|${candidate}`;
+  const isAvoided = (one: Contender, pattern: number, place: number, candidate: number): boolean =>
+    (one.refused.get(placeKey(pattern, place, candidate)) ?? 0) >= REFUSALS;
+  const isPossible = (one: Contender, pattern: number, chosen: readonly number[]): boolean =>
+    !chosen.some((candidate, place) => isAvoided(one, pattern, place, candidate));
   const remember = (one: Contender, more: readonly Found[]): void => {
     const all = new Map(one.found.map((found) => [`${found.pattern}|${found.week.chosen.join()}`, found]));
     for (const found of more) all.set(`${found.pattern}|${found.week.chosen.join()}`, found);
-    one.found = [...all.values()].sort(byFound).slice(0, REMEMBERED);
+    one.found = [...all.values()]
+      .filter(({ pattern, week }) => isPossible(one, pattern, week.chosen))
+      .sort(byFound)
+      .slice(0, REMEMBERED);
   };
   const look = (one: Contender, pattern: number, budget: number, start?: readonly number[]): void => {
     const state = stateOf(pattern, one.shops);
     const before = state.evaluations();
     const random = rng(Math.imul(input.seed, 31) + ++searches);
+    const all = [...state.allowed];
+    all.forEach((list, place) => {
+      state.allowed[place] = list.filter((candidate) => !isAvoided(one, pattern, place, candidate));
+    });
     const weeks = search(state, { evaluations: budget, random, ...(start && { start }) });
+    all.forEach((list, place) => (state.allowed[place] = list));
     evaluations += state.evaluations() - before;
     remember(
       one,
@@ -233,13 +258,37 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
     if (broken.length === 0) one.best = found;
     else if (one.problems.length === 0 || broken.length < one.problems.length) one.problems = broken;
   };
+  /** Which dish a week was refused for. The quick amounts do not see it, so all their best weeks may have it. */
+  const learn = (one: Contender, pattern: number, chosen: readonly number[], judged: Judged): void => {
+    const { places } = patterns[pattern]!;
+    if (judged.isGood) {
+      chosen.forEach((candidate, place) => one.refused.set(placeKey(pattern, place, candidate), -Infinity));
+      return;
+    }
+    const why = [...judged.priced.problems, ...judged.errors].find(
+      ({ severity, recipeId }) => severity === 'error' && recipeId !== undefined,
+    );
+    if (!why) return;
+    const place = places.findIndex(({ candidates }, at) => {
+      const { dish, cookDays } = candidates[chosen[at]!]!;
+      return (
+        dish.recipe.id === why.recipeId &&
+        (!why.date || cookDays.some((day) => world.dateOf(day) === why.date))
+      );
+    });
+    if (place < 0) return;
+    const key = placeKey(pattern, place, chosen[place]!);
+    one.refused.set(key, (one.refused.get(key) ?? 0) + 1);
+  };
   /** Judges these dishes, and takes them if they are better. True if there was something to work out. */
   const tryWeek = (one: Contender, pattern: number, chosen: readonly number[]): boolean => {
     const key = `${one.shops.join()}|${pattern}|${chosen.join()}`;
     if (tried.has(key)) return false;
     tried.add(key);
     judgedCount++;
-    consider(one, { judged: judge.judge(patterns[pattern]!, chosen, one.shops), from: { pattern, chosen } });
+    const judged = judge.judge(patterns[pattern]!, chosen, one.shops);
+    learn(one, pattern, chosen, judged);
+    consider(one, { judged, from: { pattern, chosen } });
     return true;
   };
   const tryPlan = (one: Contender, { plan }: Pattern): void => {
@@ -253,6 +302,7 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
     const take = (from: number, to: number): void => {
       for (const { pattern, week } of one.found.slice(from, to)) {
         if (left <= 0 || (one.best && ((!isLeading && isMet(one.best)) || !goesOn()))) break;
+        if (!isPossible(one, pattern, week.chosen)) continue;
         if (tryWeek(one, pattern, week.chosen)) left--;
       }
     };
@@ -265,6 +315,7 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
         const before = state.evaluations();
         for (const week of neighbours(state, chosen)) {
           if (left <= 0) break;
+          if (!isPossible(one, pattern, week)) continue;
           if (tryWeek(one, pattern, week)) left--;
           if (one.best !== now) break;
         }
@@ -273,6 +324,12 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
       }
     };
     take(0, FIRST_LOOK);
+    for (let n = 0; n < LOOKS_WITHOUT && left > 0 && goesOn(); n++) {
+      const first = one.found[0];
+      if (!first || one.found.every(({ pattern, week }) => isPossible(one, pattern, week.chosen))) break;
+      look(one, first.pattern, tier.again, first.week.chosen);
+      take(0, FIRST_LOOK);
+    }
     if (isLeading || !one.best || !isMet(one.best)) {
       if (isLeading) refine();
       const before = one.best;

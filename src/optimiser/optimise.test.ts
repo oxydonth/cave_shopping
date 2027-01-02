@@ -59,7 +59,8 @@ describe('every week that comes back', () => {
 
   it.each(KINDS)('keeps every rule, and its basket lasts: %s', { timeout: 300_000 }, (kind) => {
     let count = 0;
-    for (let n = 0; n < runs(10); n++) {
+    // Some of these households have no week at all: a small run goes on until it has seen one.
+    for (let n = 0; n < runs(10) || (count === 0 && n < 10); n++) {
       const seed = 88001 + n * 10 + KINDS.indexOf(kind);
       const given = household(seed, kind);
       if (!given) continue;
@@ -117,5 +118,18 @@ describe('a day with a meal out or a skipped one', () => {
     expect(plan.guests).toContainEqual({ date, slot, servings, batchId: '' });
     const problems = validateWeek(plan, input.people, input.recipes, input.ingredients, input);
     expect(problems).toContainEqual({ code: 'guestsAlone', severity: 'warning', date, slot });
+  });
+});
+
+describe('weeks that the quick amounts like but the freezer does not hold', () => {
+  it('give way to weeks without the dish that is to blame', { timeout: 120_000 }, () => {
+    const given = household(95339, 'out')!;
+    const stockUpTrip = [...given.ingredients.values()].filter((food) => food.stockUp).map((food) => food.id);
+    const [chain] = given.chains;
+    const { ranked } = compare({ ...given, chains: [chain!], stockUpTrip }).result;
+    const option = ranked.find((one) => one.chains.length > 0)!;
+    // All of the best weeks had the same dish with mince to freeze, and no room for it. Refused one after
+    // the other, they left only the week that `buildWeek` made, for 16439 cents.
+    expect(option.scoreCents).toBeLessThan(13_000);
   });
 });
