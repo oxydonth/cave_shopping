@@ -219,12 +219,14 @@ function settings(tables: StoredTables): Settings {
  */
 export const ownCooking = (opId: Id, group: string | null): string => `by|${opId}|${group ?? ''}`;
 const OWN_COOKING = /^by\|([^|]*)\|/;
+export const isOwnCooking = (group: unknown): boolean => OWN_COOKING.test(String(group ?? ''));
 /**
  * "Not quite": a row of its own for each meal of which somebody said that its pot was not cooked.
  * The meal stays as it is stored, and counts as skipped only while no cooking of the pot stands.
  */
 export const notCooked = (opId: Id, meal: string): string => `no|${opId}|${meal}`;
 const NOT_COOKED = /^no\|[^|]*\|/;
+export const isNotCooked = (group: unknown): boolean => NOT_COOKED.test(String(group ?? ''));
 
 interface CookRecord {
   op: Id;

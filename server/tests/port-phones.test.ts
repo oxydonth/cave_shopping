@@ -1639,7 +1639,7 @@ describe('two phones and one pot that both cook offline', () => {
         .cookLogs.filter((log) => log.batchId === pot.id)
         .map((log) => `${log.cookedOn} ${log.netGrams}`),
     });
-    return { a, b, id, food, pot: pot.id, seen };
+    return { s, a, b, id, food, pot: pot.id, seen };
   }
 
   it.each([
@@ -1962,6 +1962,86 @@ describe('two phones and one pot that both cook offline', () => {
     }
   });
 
+  // "Yesterday as planned?" asks about all pots at once: one step both cooks and says "Not quite".
+  it.each([
+    ['who said "Not quite" takes back first', true],
+    ['who said "Yes" takes back first', false],
+  ])('gives back no "Not quite" that its author has taken back, %s', async (_, authorFirst) => {
+    const { s, a, b, id } = await cooking(false);
+    const c = await phone(s, 'person-a');
+    const phones = [a, b, c];
+    today = addDays(START, 3);
+    for (const on of phones) await on.port.renew();
+    await settle(...phones);
+    const asked = () => unmarked(a.port.getSnapshot(), today).map((u) => u.batch.id);
+    expect(asked().length).toBeGreaterThan(1);
+    const pot = asked().at(-1)!;
+    const all = (on: Phone) => ({
+      plan: planOf(on, id),
+      asks: unmarked(on.port.getSnapshot(), today).map((u) => u.batch.id),
+    });
+    const before = all(a);
+    const card = (await answer(a, (batch) => batch.id === pot))!;
+    await settle(...phones);
+    const yes: [Phone, Id][] = [
+      [b, await mark(b, id, pot)],
+      [c, await mark(c, id, pot)],
+    ];
+    await settle(...phones);
+    const takes: [Phone, Id][] = authorFirst ? [[a, card], ...yes] : [...yes, [a, card]];
+    for (const [on, step] of takes) {
+      await take(on, step);
+      await settle(...phones);
+    }
+    for (const on of phones) expect(all(on)).toEqual(before);
+  });
+
+  // "Not cooked after all" forgets what was said of the pot before. An old "Yes" that is undone then
+  // has nothing of it to give back.
+  it('lets no old "Not quite" come back to a pot that was taken back and cooked again', async () => {
+    const of = await cooking(false);
+    const { a, b, id, pot } = of;
+    const { keys, say } = notQuite(of, a);
+    const eaten = ate(of, a, keys);
+    const both = async (what: string) => {
+      await settle(a, b);
+      for (const on of [a, b]) expect(ate(of, on, keys), what).toEqual(eaten);
+    };
+    await say();
+    await settle(a, b);
+    const yes = await mark(b, id, pot);
+    await settle(a, b);
+    await dispatch(b, { kind: 'uncook', batchId: pot });
+    await both('not cooked after all');
+    const again = await mark(a, id, pot);
+    await settle(a, b);
+    await take(b, yes);
+    await both('the old "Yes" taken back');
+    await take(a, again);
+    await both('the new cooking taken back too');
+  });
+
+  it('lets no old "Not quite" reach the week that has replaced its own', async () => {
+    const of = await cooking(false);
+    const { a, b, id, pot } = of;
+    const { say } = notQuite(of, a);
+    await say();
+    await settle(a, b);
+    const yes = await mark(b, id, pot);
+    await settle(a, b);
+    const next = await build(a, 5);
+    await settle(a, b);
+    const meals = planOf(a, next).meals;
+    await take(b, yes);
+    await settle(a, b);
+    for (const on of [a, b]) {
+      expect(planOf(on, next).meals).toEqual(meals);
+      expect(meals.map((m) => m.kind)).not.toContain('skipped');
+      const asked = unmarked(on.port.getSnapshot(), today).map((u) => u.plan.id);
+      expect(asked).not.toContain(id);
+    }
+  });
+
   it('lets a pot be cooked after all, by who saw "Not quite", with everybody eating of it', async () => {
     const of = await cooking(false);
     const { a, b, id, pot } = of;
@@ -2074,6 +2154,22 @@ describe('two phones and one pot that both cook offline', () => {
     await dispatch(a, { kind: 'uncook', batchId: pot });
     await settle(a, b);
     for (const on of [a, b]) expect(seen(on)).toEqual(before);
+  });
+
+  it('says at a marked pot that the guests have nothing of it', async () => {
+    const of = await cooking(false);
+    const { a, b, id, pot } = of;
+    a.online = b.online = false;
+    // One phone invites without knowing that the other has cooked the pot for the household alone.
+    await guests(b, id, sittings(planOf(b, id), pot)[0]!, 5);
+    await mark(a, id, pot);
+    await settle(a, b);
+    for (const on of [a, b]) {
+      const guest = planOf(on, id).guests.find((g) => g.batchId === pot)!;
+      expect(guest.servings).toBeLessThanOrEqual(SHARE_TOLERANCE);
+      const wrong = on.port.getSnapshot().problems[id]!.filter((p) => p.code === 'sharesWrong');
+      expect(wrong.map((p) => p.batchId)).toContain(pot);
+    }
   });
 
   it('writes nothing where a cooked pot is only looked at', async () => {
@@ -2194,7 +2290,11 @@ describe('two phones, and pots cooked, answered about and taken back in any orde
       await closeServed();
     }
     told = null;
-    for (const what of ['yes', 'not quite', 'cook', 'uncook', 'undo', 'guests', 'save', 'nothing']) {
+    // Asked of the usual number of histories or more: one alone, run again, need not take every step.
+    // That somebody gets nothing is rare, so it is not asked at all: a directed test above has it.
+    for (const what of to - from < 3
+      ? []
+      : ['yes', 'not quite', 'cook', 'uncook', 'undo', 'guests', 'save']) {
       const ran = `${what} in seeds ${from} to ${to - 1}, ids +${added}: ${JSON.stringify([...done])}`;
       expect(done.get(what) ?? 0, ran).toBeGreaterThan(0);
     }

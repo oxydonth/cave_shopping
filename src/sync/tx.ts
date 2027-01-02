@@ -2,7 +2,7 @@
 // takes all of them or none. Used by the real engine and by openMemorySync.
 import type { CookLog, DateStr, Id, WeekPlan, Write } from '../domain/types.ts';
 import { idColumns, randomId, rowId } from './ids.ts';
-import { potsView, type SyncData } from './map.ts';
+import { isNotCooked, isOwnCooking, potsView, type SyncData } from './map.ts';
 import { mealKey } from '../logic/nutrition.ts';
 import type { StoredRow } from './merge.ts';
 import {
@@ -389,7 +389,7 @@ export function runEdit(store: RowReader, clock: Clock, fn: (tx: Tx) => void): C
       following = true;
       try {
         for (const row of all('cook_logs')) {
-          if (row.batchId === batchId && String(row.group).startsWith('no|')) remove('cook_logs', row.id);
+          if (row.batchId === batchId && isNotCooked(row.group)) remove('cook_logs', row.id);
         }
       } finally {
         following = false;
@@ -415,8 +415,19 @@ export function undoChanges(
 ): Change[] | null {
   let time: number | null = null;
   const out: Change[] = [];
+  // Pots of which somebody has taken the step's cooking back already, as "Not cooked after all" does.
+  const takenBack = new Set(
+    edit.flatMap(({ table, id, before, after }) =>
+      !before && table === 'cook_logs' && isOwnCooking(after.group) && store.read(table, id)?.deleted
+        ? [after.batchId]
+        : [],
+    ),
+  );
   for (const { table, id, before, after, groups, auto, derived = [] } of edit) {
     const def = defOf(table);
+    const saidNotCooked = table === 'cook_logs' && isNotCooked(after.group);
+    // What such a step took away of a "Not quite" was forgotten with its cooking, and stays so.
+    if (saidNotCooked && before && after.deleted && takenBack.has(after.batchId)) continue;
     // A lot stays: the other phone may use it. Its movements are taken back.
     if (!before && def.keepOnUndo) continue;
     const now = store.read(table, id);
@@ -424,6 +435,9 @@ export function undoChanges(
     // A calculated list row is not removed: the next calculation could not bring
     // it back. It is dropped, as the app itself does it.
     const drop = !before && table === 'list_items' && after.source === 'plan';
+    // "Not quite" taken back by who said it is that person's word, whatever else the step did. As
+    // something worked out it would pass for nothing, and the Undo of a "Yes" would give it back.
+    const withdrawn = !before && saidNotCooked;
     const touched = groups.filter((group) => group !== 'life');
     // Taking a new row away takes all of it, also what was filled in since. The
     // app's own later figures on a calculated row are no reason to keep it.
@@ -457,7 +471,7 @@ export function undoChanges(
       for (const group of restore) {
         for (const column of groupsOf(table)[group]!) row[column] = before?.[column] ?? null;
       }
-      const ownStep = groups.every((group) => auto.includes(group) || derived.includes(group));
+      const ownStep = !withdrawn && groups.every((group) => auto.includes(group) || derived.includes(group));
       // A cooking step can remove a row ("Not quite", answered with "Yes") or bring one back. That
       // is taken back too, unless somebody removed or wrote the row since.
       const moved = before && before.deleted !== after.deleted && now.deleted === after.deleted;
@@ -477,7 +491,7 @@ export function undoChanges(
     for (const group of stamped) {
       const current = now.stamps[group];
       // Worked out, and so put back as worked out: a change that is on its way still wins.
-      if (derived.includes(group)) {
+      if (derived.includes(group) && !withdrawn) {
         row.stamps[group] = followStamp(current, clock.device);
         continue;
       }
