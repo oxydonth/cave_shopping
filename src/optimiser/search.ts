@@ -18,6 +18,7 @@ export interface SearchOptions {
   remember?: number;
 }
 
+const EPSILON = 1e-6;
 const byScore = (a: Week, b: Week): number =>
   a.score - b.score || (a.chosen.join() < b.chosen.join() ? -1 : 1);
 
@@ -28,6 +29,44 @@ export function setTo(state: State, chosen: readonly number[]): void {
     if (state.chosen[place]! >= 0) state.take(place);
     if (candidate >= 0) state.put(place, candidate);
   });
+}
+
+/** Two places, and the dish of each one as it is called in the other. */
+export interface Exchange {
+  places: [number, number];
+  candidates: [number, number];
+}
+/** All pairs of places whose dishes are possible in the other one as well. */
+export function exchangesOf({ model, allowed, chosen }: State, free: readonly number[]): Exchange[] {
+  const nameAt = (place: number): string | undefined =>
+    model.places[place]!.candidates[chosen[place]!]?.dish.recipe.id;
+  const candidateAt = (place: number, name: string | undefined): number | undefined =>
+    allowed[place]!.find((n) => model.places[place]!.candidates[n]!.dish.recipe.id === name);
+  return free.flatMap((a, n) =>
+    free.slice(n + 1).flatMap((b): Exchange[] => {
+      const [one, other] = [nameAt(a), nameAt(b)];
+      if (one === undefined || other === undefined || one === other) return [];
+      const [inA, inB] = [candidateAt(a, other), candidateAt(b, one)];
+      return inA === undefined || inB === undefined ? [] : [{ places: [a, b], candidates: [inA, inB] }];
+    }),
+  );
+}
+/** What the week costs more if two dishes change places; the state stays as it is. */
+export function addedBy(state: State, { places: [a, b], candidates: [inA, inB] }: Exchange): number {
+  const [one, other] = [state.chosen[a]!, state.chosen[b]!];
+  state.take(a);
+  state.take(b);
+  const both = (x: number, y: number): number => {
+    const first = state.added(a, x);
+    state.put(a, x);
+    const sum = first + state.added(b, y);
+    state.take(a);
+    return sum;
+  };
+  const more = both(inA, inB) - both(one, other);
+  state.put(a, one);
+  state.put(b, other);
+  return more;
 }
 
 /** The best weeks found, the best one first. None if a place has no dish that is possible here. */
@@ -57,7 +96,22 @@ export function search(state: State, options: SearchOptions): Week[] {
   };
   const isSpent = (place: number): boolean => state.evaluations() + counts[place]! > end;
 
+  const exchangeOne = (): boolean => {
+    for (const exchange of exchangesOf(state, free)) {
+      if (state.evaluations() + 4 > end) return false;
+      if (addedBy(state, exchange) > -EPSILON) continue;
+      const { places: both, candidates } = exchange;
+      for (const place of both) state.take(place);
+      both.forEach((place, n) => state.put(place, candidates[n]!));
+      return true;
+    }
+    return false;
+  };
   const improve = (): void => {
+    do replaceAll();
+    while (exchangeOne());
+  };
+  const replaceAll = (): void => {
     let same = 0;
     for (let n = 0; same < free.length; n = (n + 1) % free.length) {
       const place = free[n]!;

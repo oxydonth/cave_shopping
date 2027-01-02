@@ -22,7 +22,7 @@ Goal: choose the week's dishes and the shop together, so that food at home is us
 
 **Rules, never broken**
 - Everything `validateWeek` checks, `fitFor` for each eater, `timeLimits`, `keep`, no `retired` recipe unless kept.
-- **Repetition** as at `Meal.without` in ARCHITECTURE, with WP4's constants: a dinner recipe has one batch a week; one person eats any other dish on at most 4 days. A person's `usual` dish is exempt, arrives in `keep`, costs no repeat penalty, and is never chosen elsewhere in the week, for anybody (WP-4). `later` also holds food that neither keeps nor fits the freezer; it is priced at the usual price like other `later` food.
+- **Repetition** as at `Meal.without` in ARCHITECTURE, with WP4's constants: a dinner recipe has one batch a week; one person eats any other dish on at most 4 days. A person's `usual` dish is exempt, arrives in `keep`, costs no repeat penalty, and is never chosen elsewhere in the week, for anybody (WP-4). For such a dish, and for a kept one, `later` also holds food that does not keep; it is priced like other `later` food.
 - **Freshness** as WP4 rules it; section 2 says what happens to food that does not keep.
 - **`freezerGrams`** (section 2).
 - Every ingredient is at home or sold in the chosen shop. An item in `notSold` rules out dishes that need it there.
@@ -92,13 +92,13 @@ What an earlier plan left for this trip arrives in `carried`. It is bought in ev
 
 With `useUsualPrices`, offers are ignored for all shops, and the result says `basis: 'usual'`. More than 5 shops is `badInput`. A shop goes to `noWeek` only if no starting week can be bought there (section 5, step 8).
 
-**Price error.** Two things can be wrong. First, single estimates: between two options, `error = priceMargin × √(Σ d²)`. `d` is the difference in estimated cents for one ingredient in one shop, summed over all of them. These are treated as independent; an estimate both options share cancels out. Offers with an assumed end date count as estimates.
+**Price error.** Two things can be wrong. First, single estimates: between two options, `error = priceMargin × √(Σ d²)`. `d` is the difference in estimated cents for one ingredient in one shop, summed over all of them. These are treated as independent; an estimate both options share cancels out. Offers with an assumed end date count as estimates. **How old a known price may be** is the price book's rule (WP-8), not a second one here: 42 days for fruit and vegetables, 90 for meat, fish and dairy, 180 for the rest; older ones come as estimates. In half a year an ordinary price moves by a few percent, far less than `priceMargin`.
 
 Second, **all guesses of a shop at once,** as it may simply be a dear one. `guessedLead` asks: would the lead remain if the guessed prices were what the other shop asks on an ordinary day? What would be lost rests on guesses. This also covers a small pack that nobody has seen there. Example: A is known and dear, C known and cheap, B has no known price, so its estimates lie in the middle. B looks cheaper than A, only by guessing; without this rule it won over A in the first invented week tried.
 
-**Which shop.** Shops are ranked by score. An unknown shop looks average, so a small lead over a known one means nothing. All shops whose distance to the lowest score is at most `guessedLead + error` are therefore equal, with every shop ranked between them, and among them wins the smallest estimated share of the till (within 10 percentage points counts as equal), then `usualChain`, then the lowest score.
+**Which shop.** Shops are ranked by score. An unknown shop looks average, so a small lead over a known one means nothing. All shops whose distance to the lowest score is at most `guessedLead + error` are therefore equal, with every shop ranked between them. If one of them is clearly better known than the lowest (an estimated share of the till more than 10 percentage points smaller), the lowest is left out, and the same is asked of the others. So an unknown shop never decides between two known ones; before, it could make the dearer of them win. Otherwise `usualChain` wins if it is equal to the lowest, else the lowest.
 
-`nearlySame` is true if more than one shop was equal. `choice` says what decided: `price`, `betterKnown` or `usual`; the screen gives that as the reason. In 60 weeks with three shops 85% known and one 5% known, 10% cheaper to 20% dearer, the lowest score alone led to the unknown shop 13 times, 5 times wrongly; with this rule 7 and 2 times. The true extra cost against the really best shop stayed about the same (32 and 35 cents a week).
+`nearlySame` is true if more than one shop was equal. `choice` says what decided: `price`, `betterKnown` or `usual`; the screen gives that as the reason. In 60 weeks with three shops 85% known and one 5% known, 10% cheaper to 20% dearer, the lowest score alone led to the unknown shop 13 times, 5 times wrongly; with this rule 7 and 2 times (measured before the lowest was left out step by step). The true extra cost against the really best shop stayed about the same (32 and 35 cents a week).
 
 **Second shop.** Each ingredient is bought in one of the two. A pair is returned only if all of this holds:
 1. Both shops and the best single shop are `complete`; otherwise the saving could be an illusion.
@@ -121,11 +121,11 @@ Both people share a slot and its batches if at least 4 dishes suit both; otherwi
 
 **From `buildWeek` to slots.** Only the pattern is taken: cooking days, which batch serves which meal, who eats, kcal per meal. The dishes are chosen anew. Meals in `keep` are a fixed load and count for all limits; if one day of a pair is kept, eaten out, skipped or already past (start in the middle of a week), the slot covers the other day.
 
-**Fast amounts.** For recipe `r`, a person's part of the scale is `kcal of the meal ÷ kcal of r at scale 1`, without the `plate` items they avoid. Each guest serving adds half a scale. A `plate` item is bought only for those who eat it. Protein uses 97% of the minimum. The exact check may make one meal larger and another smaller, so a day's calories count as a range, from the smallest to the largest portions, and only a target outside costs something. A broken rule costs 1,000 cents plus an amount that grows with the miss, so the search can pass through but does not stay there.
+**Fast amounts.** For recipe `r`, a person's part of the scale is `kcal of the meal ÷ kcal of r at scale 1`, without the `plate` items they avoid. Each guest serving adds half a scale. A `plate` item is bought only for those who eat it. Protein uses 97% of the minimum. The exact check may make one meal larger and another smaller, so a day's calories count as a range, from the smallest to the largest portions, and only a target outside costs something. In the exact check a day beside a meal out, or its week, may miss the target with a mere warning if the dishes cannot be made larger or smaller. Such a miss costs there what it costs in the search, so another dish is taken if it comes closer. A broken rule costs 2,100 cents plus an amount that grows with the miss, so the search can pass through but does not stay there.
 
 **Method: repeated local search.**
 1. Start: fill the slots one by one with the dish that adds least, fewest options first.
-2. Improve: take out one slot, put in the best dish for it, until a full round changes nothing.
+2. Improve: take out one slot, put in the best dish for it, until a full round changes nothing. Then let two dishes change places if that is cheaper, and start the round again. Without this last part weeks stayed from which no single dish could be exchanged, because both dishes may be there only once.
 3. Shake: replace 2 to 4 random slots by random dishes, improve again. Keep the result if it is at most `random × 60` cents worse; otherwise go back. Remember the 60 best different weeks.
 
 | Method, same number of evaluations | Free slots of 60 small cases, 5,000: mean gap | 30 full weeks, 120,000: mean / worst gap |
@@ -136,7 +136,7 @@ Both people share a slot and its batches if at least 4 dishes suit both; otherwi
 | Many starts, two swaps | 1.3% | 2.8% / 7.2% |
 | Simulated annealing | 0.4% | 2.4% / 7.2% |
 
-Small cases have 5 free slots, every combination tried (350,000 in the median, up to a million). The gap is measured on the cost of the free slots only; full weeks are compared with the best of two runs of 1,000,000. Refinements that looked better on 24 weeks were no better on new ones, so none is used.
+Small cases have 5 free slots, every combination tried (350,000 in the median, up to a million). The gap is measured on the cost of the free slots only; full weeks are compared with the best of two runs of 1,000,000. Refinements that looked better on 24 weeks were no better on new ones, so none of those is used. The table is from the prototype, before dishes could change places. As built, 30 full weeks with 120,000 evaluations are 0.9% dearer on average than with 1,000,000; one is 8.2% dearer, the others at most 3.4%.
 
 **Fixed work.** Work is counted in evaluations and solves, never in seconds, so the same input and seed give the same week on both phones.
 
@@ -151,20 +151,30 @@ Small cases have 5 free slots, every combination tried (350,000 in the median, u
 **The clock is an emergency brake only.** `worker.ts` looks at it between steps and between seeds. After 10 seconds it skips the remaining steps and returns the best checked week with `finished: false` and no pair. Only such a result may differ between phones, and it is marked.
 
 **Order of work** (`medium`)
-1. **Patterns:** `buildWeek` with up to 6 seeds and `prefer`; WP4's rule for callers applies: stop at the first `proven: true`, and after two failures without a plan. When re-planning, `current` is one more pattern, with its dishes as a start; so is the week made for the food at home.
+1. **Patterns:** `buildWeek` with up to 8 seeds and `prefer`; WP4's rule for callers applies: stop at the first `proven: true`, and after two failures without a plan. When re-planning, `current` is one more pattern, with its dishes as a start; so is the week made for the food at home.
 2. Price tables, once per shop.
 3. Without shopping (40,000).
 4. Every shop: each pattern (3,000), then the best one again (10,000).
 5. The best shop's week is tried in every other shop, and after the exact check the best real week again. The two leading shops continue (100,000 each). The others are searched less, so their cost can be a few percent too high.
 6. All pairs from the best single week (3,000 each), the best pair in depth (40,000), then rule 2 of section 4 (10,000).
-7. **Exact check** with WP4 for the week without shopping, the two leading shops and the pair: solve the first 20 remembered weeks, exchange single dishes (up to 5 others per slot) as long as that helps, then the other 40; at most 40 solves each. 60 or 200 found nothing more on full weeks. For weeks without errors only: choose packs, put them into the stock, call `allocate`; it must report no needs and stay within `freezerGrams`. Its `later` and `freeze` marks are the ones that count from here on. `validateWeek` sees every week before it is taken. For the other shops, the first remembered week that passes, at most 10 solves each. Solved weeks are reused between shops.
+7. **Exact check** with WP4 for the week without shopping, the two leading shops and the pair: solve the first 20 remembered weeks, exchange single dishes (up to 5 others per slot) as long as that helps, then the other 40; at most 40 solves each. Pairs of dishes that change places (the 10 best) are tried as well. **A dish to blame:** the quick amounts can be a few grams off, and then every one of their best weeks fails for the same dish. After three refusals for a dish on its day, and no good week with it, the search looks for weeks without it (10,000 each, at most three times a shop). 80 solves make a week 0.2% cheaper on average and take a fifth more time, so it stays at 40. For weeks without errors only: choose packs, put them into the stock on the day of the trip, ask `decide` of WP4 again, and buy what is missing now, until nothing changes. In the end one place looks at **every** use of the week: it is served, it may wait for `later` (section 2), it is on the list for speciality items, or the week has a problem that names the food. This matters because what is bought takes room in the freezer, and then food from home may not last until its day. `validateWeek` sees every week before it is taken. For the other shops, the first remembered week that passes, at most 10 solves each. Solved weeks are reused between shops.
 8. **Fallback.** If nothing passes, take the valid starting week from step 1, priced in this shop with the same checks, then the next pattern's. Only if none can be bought there does the shop go to `noWeek`, with the problems of the closest one.
 
 With portions shifted at random by up to 5%, the fast winner broke a rule in 2 of 30 weeks, at 10% in 5 of 30; some remembered week always passed. The result was then 1.5% (worst 6.7%) and 2.6% (worst 7.7%) behind a long search on the shifted portions, after 120 to 130 solves.
 
-**Time, as built.** `medium` on the test computer, 40 invented weeks each, still with 60 solves: three shops 1.3 s in the median, 1.8 s at worst; five shops 1.5 s and 2.0 s. 40 solves save about 0.15 s. About 0.2 s of it are the reasons per meal. `small` takes 0.2 s less and gives a score 0.5% worse. **Not measured on a phone:** one that is five times slower needs more than 5 seconds, and its worst weeks come close to the brake.
+**How close it comes, as built,** with real portions, one shop and ten kinds of households. Missed calories count:
 
-**What it saves,** in the same 80 weeks, at the invented true prices: food costs €3.70 to €3.80 a week less than the best week of the usual shop, and about €5 less than the mean of the other shops. In single weeks it was up to €2.50 dearer, as preferences and food at home count too, and guesses can be wrong. The week of the really best shop was missed by €0.26 (three shops) and €0.96 (five, of which one 10% known) in the mean. A second shop was worth it in 4 of 80 weeks.
+| Compared with | Cases | Dearer, mean / median / worst |
+|---|---|---|
+| Every dish in three open places, all else kept | 34 | 29 are the cheapest, 4 are more than 1% dearer / 0 / 10.5% |
+| A search 20 times as long, 30 patterns, and every single other dish | 95 | 2.0% / 1.5% / 12.3% |
+| The best of 20 settings | 243 | 0.9% / 0.1% / 10.3% |
+
+So the week is good, not proven to be the cheapest. In 39 of the 95 weeks one other dish would still be cheaper, by 0.8% in the median and 4.3% at most; to find it takes some 700 solves instead of 40. The worst small case needs cooking days that `buildWeek` did not offer. With six patterns instead of eight the mean of the last row was 1.4%. Before weeks were looked for without a refused dish (step 7), its worst week was 45% dearer: all 40 solves went to weeks with the same mince, for which the freezer had no room.
+
+**Time, as built.** `medium` on the test computer, 40 invented weeks each: three shops 1.4 s in the median, 1.9 s at worst; five shops 1.7 s and 2.4 s. About 0.2 s of it are the reasons per meal. **Not measured on a phone:** one that is five times slower needs more than 5 seconds, and its worst weeks reach the brake.
+
+**What it saves,** in the same 80 weeks, at the invented true prices: food costs €4.00 (three shops) and €4.70 (five) a week less than the best week of the usual shop, and €5.20 and €5.60 less than the mean of the other shops. In single weeks it was up to €1.90 dearer, as preferences and food at home count too, and guesses can be wrong. The week of the really best shop was missed by €0.23 (three shops) and €0.82 (five, of which one 10% known) in the mean. A second shop was worth it in 3 of 80 weeks.
 
 **Time, as planned.** To the search add at most 0.35 s for price tables, 0.05 s (worst 0.55 s) for `buildWeek` and about 0.3 s for the exact check by WP4's figures. The laptop did other work meanwhile. For a phone 5 times slower that makes about 6 s with `medium` and 5 s with `small`, so the 5-second goal is at risk. **Not measured on a phone.** If it fails, build tables only for foods in the remaining dishes and solve fewer weeks before touching the tiers.
 
@@ -229,7 +239,7 @@ Seeds used for tuning are listed in the test folder; tests use others. Long runs
 | Done when | Test |
 |---|---|
 | Within 2% of the exact best on small cases | 200 weeks with all but 5 slots fixed, up to 16 dishes each, every combination tried; budget fixed at 30,000 evaluations. The gap is taken **on the free slots' cost alone** (whole week minus fixed part), cases under €2 left out. Limit 2% for each. In scratch: exact in 145 of 145; worst 1.9% at 15,000. Without the shake 18 of 55 cases are over 2%, so a broken search fails |
-| Full weeks | 30 weeks, one shop, 120,000 evaluations against 1,000,000: mean gap at most 2.5%, none over 8%. In scratch 1.3% and 4.2%; one-swap search from many starts gives 2.9% and fails |
+| Full weeks | 16 weeks, one shop, 120,000 evaluations against 1,000,000: mean gap at most 2%, none over 9%. No week is left in which another dish, or two that change places, cost less by the quick amounts |
 | Fast score agrees with WP4 | 100 returned weeks: fast and exact food cost differ by at most 5% in the median. If not, fix the fast amounts first |
 | Missing data never ranked as complete | Same week with a shop as complete, partial, unchecked and without a row: the last two never appear in `ranked`, `best`, `runnerUp` or `pair`, even as the cheapest; partial is always marked and never part of a pair |
 | Under 5 seconds on a phone | CI: evaluations and solves stay within the tier. By hand, on both phones: 5 shops, 20 weeks, worst under 5 s and **`finished: true` in all 20**. Both phones return the same weeks |
@@ -241,7 +251,7 @@ Seeds used for tuning are listed in the test folder; tests use others. Long runs
 | Freezer | At 0, 1,000 and 3,000 no returned week exceeds the limit, recounted with `freezerSpace` from `lines` and `uses`. 340 g of bread to freeze does not fit into 1,000, 330 g does. A half-price 750 g bag of frozen spinach is not bought at 1,000 and may be at 3,000 |
 | Food for later | Mince for dinner on the next shopping day is in `later`, not in `lines`, at 0 and at 1,000; one day earlier it is frozen or the dish is not planned. A raw garnish past its date is in `later` and never makes a week invalid. `carried` food is bought in every shop compared |
 | Speciality items | Without saffron no dish needs it and `blockedByStockUp` gives the exact number of dishes it alone unlocks; with its id in `stockUpTrip` they are possible and a dish that also lacks another item is not. Shop order and `foodCostCents` of unchanged weeks stay the same |
-| The basket lasts | Buy exactly `lines`, freeze as marked, cook day by day with `stockAfterCooking`: `allocate` never reports a need (its `later` does not count). Milk on the first and last day gives two packs |
+| The basket lasts | In ten kinds of households, half of them with much at home and a small freezer: buy exactly `lines`, freeze as marked, cook day by day with `stockAfterCooking`: `allocate` never reports a need, every dish gets all it takes, and `later` only holds what may wait. Last long run: 10,400 good weeks without a fault. Milk on the first and last day gives two packs |
 | Home food first | A hidden week without shopping gives `trip: 'no'`; removing one needed item gives a list. An item near its date pulls in a dish at weight 2, not at 0, and never when that breaks a rule. A large sealed pack opened for a spoonful raises `spoilingCents` |
 | Rough is not exact | `low` never covers a need; relying on a rough item fills `toCheck`; a shortage with a rough lot gives `ifConfirmed`, never `no` |
 
@@ -249,7 +259,7 @@ Seeds used for tuning are listed in the test folder; tests use others. Long runs
 
 ## 10. Risks and known limits
 - Prices, offers and keeping times are invented. Real ones change every euro figure here, less so the order of the methods.
-- The cooking pattern comes from `buildWeek` and is chosen among six, never changed during the search.
+- The cooking pattern comes from `buildWeek` and is chosen among eight, never changed during the search.
 - Estimates are treated as independent. A shop that is dearer throughout breaks this until some of its receipts are known. In the shop trial its price level was wrong as a whole, and the rule still helped.
 - A week near `freezerGrams` depends on real freezing; WP11's "Put away" shows what to freeze. The factors of `freezerSpace` are WP4's estimates. Next week's offers are unknown, hence the usual price for `later` food.
 - Not modelled in the prototype: freezing food that was already at home, and frozen portions. Offers on stock-up items are ignored. Purchase limits per customer are unknown.

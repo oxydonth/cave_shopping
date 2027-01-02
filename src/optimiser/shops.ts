@@ -14,23 +14,25 @@ import type {
 import { buildWeek } from '../logic/build.ts';
 import { SLOTS } from '../logic/limits.ts';
 import { mealKey } from '../logic/nutrition.ts';
-import { nameBatches } from '../logic/week/ids.ts';
 import { byScore, chooseShop, guessedLead, pairOf } from './choice.ts';
-import { createJudge, keptIn, type Judge, type Judged } from './exact.ts';
+import { costOf, createJudge, keptIn, type Judge, type Judged } from './exact.ts';
 import { createReasons, dishesOf } from './explain.ts';
 import { inOrder } from './in-order.ts';
 import {
   ALTERNATIVES,
+  EXCHANGES,
   FIRST_LOOK,
+  LOOKS_WITHOUT,
   MOST_SHOPS,
   PATTERN_FAILURES,
+  REFUSALS,
   REMEMBERED,
   SOLVES,
   TIER,
   type Tier,
 } from './limits.ts';
 import { createModel, createState, patternOf, type Model, type Pattern, type State } from './model.ts';
-import { search, setTo, type Week } from './search.ts';
+import { addedBy, exchangesOf, search, setTo, type Week } from './search.ts';
 import { openWorld, type World } from './world.ts';
 
 export interface Hooks {
@@ -63,6 +65,8 @@ interface Contender {
   best: Settled | null;
   /** Of the week that came closest, if none is good. */
   problems: Problem[];
+  /** How often a dish on its day was the reason to refuse a week; -Infinity once a week with it was good. */
+  refused: Map<string, number>;
 }
 interface Settled {
   judged: Judged;
@@ -81,6 +85,7 @@ export function mostEvaluations(tier: Tier, shops: number): number {
   const patterns = tier.patterns + 2;
   return (
     tier.athome +
+    LOOKS_WITHOUT * (shops + 2) * tier.again +
     shops * (patterns * tier.pattern + tier.shop + tier.pattern) +
     Math.min(2, shops) * tier.leading +
     (pairs > 0 ? pairs * tier.pair + tier.bestPair + 2 * tier.again : 0)
@@ -150,17 +155,37 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
     if (!state) states.set(key, (state = createState(models[pattern]!, shops)));
     return state;
   };
-  const contender = (shops: number[]): Contender => ({ shops, found: [], best: null, problems: [] });
+  const contender = (shops: number[]): Contender => ({
+    shops,
+    found: [],
+    best: null,
+    problems: [],
+    refused: new Map(),
+  });
+  const placeKey = (pattern: number, place: number, candidate: number): string =>
+    `${pattern}|${place}|${candidate}`;
+  const isAvoided = (one: Contender, pattern: number, place: number, candidate: number): boolean =>
+    (one.refused.get(placeKey(pattern, place, candidate)) ?? 0) >= REFUSALS;
+  const isPossible = (one: Contender, pattern: number, chosen: readonly number[]): boolean =>
+    !chosen.some((candidate, place) => isAvoided(one, pattern, place, candidate));
   const remember = (one: Contender, more: readonly Found[]): void => {
     const all = new Map(one.found.map((found) => [`${found.pattern}|${found.week.chosen.join()}`, found]));
     for (const found of more) all.set(`${found.pattern}|${found.week.chosen.join()}`, found);
-    one.found = [...all.values()].sort(byFound).slice(0, REMEMBERED);
+    one.found = [...all.values()]
+      .filter(({ pattern, week }) => isPossible(one, pattern, week.chosen))
+      .sort(byFound)
+      .slice(0, REMEMBERED);
   };
   const look = (one: Contender, pattern: number, budget: number, start?: readonly number[]): void => {
     const state = stateOf(pattern, one.shops);
     const before = state.evaluations();
     const random = rng(Math.imul(input.seed, 31) + ++searches);
+    const all = [...state.allowed];
+    all.forEach((list, place) => {
+      state.allowed[place] = list.filter((candidate) => !isAvoided(one, pattern, place, candidate));
+    });
     const weeks = search(state, { evaluations: budget, random, ...(start && { start }) });
+    all.forEach((list, place) => (state.allowed[place] = list));
     evaluations += state.evaluations() - before;
     remember(
       one,
@@ -227,11 +252,33 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
   /** Takes a week if it is good and cheaper than what is there. */
   const consider = (one: Contender, found: Settled): void => {
     const { plan, priced, isGood, errors } = found.judged;
-    if (isGood && one.best && priced.scoreCents >= one.best.judged.priced.scoreCents) return;
+    if (isGood && one.best && costOf(found.judged) >= costOf(one.best.judged)) return;
     // No week is taken that the validator of all other plans has not seen.
     const broken = isGood ? judge.rules(plan) : [...errors, ...priced.problems];
     if (broken.length === 0) one.best = found;
     else if (one.problems.length === 0 || broken.length < one.problems.length) one.problems = broken;
+  };
+  /** Which dish a week was refused for. The quick amounts do not see it, so all their best weeks may have it. */
+  const learn = (one: Contender, pattern: number, chosen: readonly number[], judged: Judged): void => {
+    const { places } = patterns[pattern]!;
+    if (judged.isGood) {
+      chosen.forEach((candidate, place) => one.refused.set(placeKey(pattern, place, candidate), -Infinity));
+      return;
+    }
+    const why = [...judged.priced.problems, ...judged.errors].find(
+      ({ severity, recipeId }) => severity === 'error' && recipeId !== undefined,
+    );
+    if (!why) return;
+    const place = places.findIndex(({ candidates }, at) => {
+      const { dish, cookDays } = candidates[chosen[at]!]!;
+      return (
+        dish.recipe.id === why.recipeId &&
+        (!why.date || cookDays.some((day) => world.dateOf(day) === why.date))
+      );
+    });
+    if (place < 0) return;
+    const key = placeKey(pattern, place, chosen[place]!);
+    one.refused.set(key, (one.refused.get(key) ?? 0) + 1);
   };
   /** Judges these dishes, and takes them if they are better. True if there was something to work out. */
   const tryWeek = (one: Contender, pattern: number, chosen: readonly number[]): boolean => {
@@ -239,22 +286,27 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
     if (tried.has(key)) return false;
     tried.add(key);
     judgedCount++;
-    consider(one, { judged: judge.judge(patterns[pattern]!, chosen, one.shops), from: { pattern, chosen } });
+    const judged = judge.judge(patterns[pattern]!, chosen, one.shops);
+    learn(one, pattern, chosen, judged);
+    consider(one, { judged, from: { pattern, chosen } });
     return true;
   };
   const tryPlan = (one: Contender, { plan }: Pattern): void => {
     judgedCount++;
     consider(one, { judged: judge.judgePlan(plan, one.shops), from: null });
   };
+  /** No day misses its calories. */
+  const isMet = ({ judged }: Settled): boolean => judged.missed === 0;
   const settle = (one: Contender, most: number, isLeading: boolean): void => {
     let left = most;
     const take = (from: number, to: number): void => {
       for (const { pattern, week } of one.found.slice(from, to)) {
-        if (left <= 0 || (one.best && (!isLeading || !goesOn()))) break;
+        if (left <= 0 || (one.best && ((!isLeading && isMet(one.best)) || !goesOn()))) break;
+        if (!isPossible(one, pattern, week.chosen)) continue;
         if (tryWeek(one, pattern, week.chosen)) left--;
       }
     };
-    /** Exchanges single dishes as long as that makes the real week cheaper. */
+    /** Exchanges dishes as long as that makes the real week cheaper. */
     const refine = (): void => {
       while (one.best?.from && left > 0 && goesOn()) {
         const now = one.best;
@@ -263,6 +315,7 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
         const before = state.evaluations();
         for (const week of neighbours(state, chosen)) {
           if (left <= 0) break;
+          if (!isPossible(one, pattern, week)) continue;
           if (tryWeek(one, pattern, week)) left--;
           if (one.best !== now) break;
         }
@@ -271,7 +324,13 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
       }
     };
     take(0, FIRST_LOOK);
-    if (isLeading || !one.best) {
+    for (let n = 0; n < LOOKS_WITHOUT && left > 0 && goesOn(); n++) {
+      const first = one.found[0];
+      if (!first || one.found.every(({ pattern, week }) => isPossible(one, pattern, week.chosen))) break;
+      look(one, first.pattern, tier.again, first.week.chosen);
+      take(0, FIRST_LOOK);
+    }
+    if (isLeading || !one.best || !isMet(one.best)) {
       if (isLeading) refine();
       const before = one.best;
       take(FIRST_LOOK, REMEMBERED);
@@ -303,8 +362,13 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
 
   // ---------------------------------------------------------------- the answer
   const reasonsFor = createReasons(world);
-  const optionOf = (one: Contender): ShopOption[] =>
-    one.best ? [toOption(world, one.best.judged, one.shops, isUsual ? null : statusOf, reasonsFor)] : [];
+  const warnings = new Map<ShopOption, Problem[]>();
+  const optionOf = (one: Contender): ShopOption[] => {
+    if (!one.best) return [];
+    const option = toOption(world, one.best.judged, one.shops, isUsual ? null : statusOf, reasonsFor);
+    warnings.set(option, one.best.judged.priced.problems);
+    return [option];
+  };
   const shops = singles.flatMap(optionOf).sort(byScore);
   const home = optionOf(atHome)[0] ?? null;
   const noWeek = singles
@@ -317,7 +381,11 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
   const best = needsTrip ? (chosen?.option ?? null) : home;
   const ranked = [...shops, ...(home ? [home] : [])].sort(byScore);
   const two = pair && finished && needsTrip && best ? (optionOf(pair)[0] ?? null) : null;
-  const problems = [...world.problems(), ...(ranked.length === 0 ? impossible : [])];
+  const problems = [
+    ...world.problems(),
+    ...(best ? warnings.get(best)! : []),
+    ...(ranked.length === 0 ? impossible : []),
+  ];
   onProgress?.(1);
   return {
     result: {
@@ -346,7 +414,7 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
   };
 }
 
-/** The same week with one dish exchanged, those first that the quick amounts like best. */
+/** The week with one other dish, or with two that change places; first what the quick amounts like best. */
 function neighbours(state: State, chosen: readonly number[]): number[][] {
   setTo(state, chosen);
   const swaps: { more: number; place: number; candidate: number }[] = [];
@@ -359,9 +427,21 @@ function neighbours(state: State, chosen: readonly number[]): number[][] {
     swaps.push(...others.slice(0, ALTERNATIVES));
     state.put(place, before);
   });
-  return swaps
-    .sort((a, b) => a.more - b.more || a.place - b.place || a.candidate - b.candidate)
-    .map(({ place, candidate }) => chosen.map((one, at) => (at === place ? candidate : one)));
+  const weeks = swaps.map(({ more, place, candidate }) => ({
+    more,
+    week: chosen.map((one, at) => (at === place ? candidate : one)),
+  }));
+  const exchanged = exchangesOf(
+    state,
+    chosen.map((_, place) => place),
+  ).map((exchange) => {
+    const { places, candidates } = exchange;
+    const week = chosen.map((one, at) => candidates[places.indexOf(at)] ?? one);
+    return { more: addedBy(state, exchange), week };
+  });
+  return [...weeks, ...exchanged.sort((a, b) => a.more - b.more).slice(0, EXCHANGES)]
+    .sort((a, b) => a.more - b.more || (a.week.join() < b.week.join() ? -1 : 1))
+    .map(({ week }) => week);
 }
 
 // ---------------------------------------------------------------- patterns
@@ -454,16 +534,12 @@ function dishesAtHome(world: World): ReadonlyMap<Id, Recipe> | null {
 
 function toOption(
   world: World,
-  { plan: draft, priced }: Judged,
+  { plan, priced }: Judged,
   shops: readonly number[],
   statusOf: ((chain: string) => OfferCoverage['status']) | null,
   reasonsFor: ReturnType<typeof createReasons>,
 ): ShopOption {
-  const { week, input, replaced, chains } = world;
-  const kept = new Set(week.keep.batches.map((batch) => batch.id));
-  const taken = [...replaced, ...week.open.flatMap((other) => other.batches.map((batch) => batch.id))];
-  const plan = nameBatches(draft, kept, taken, input.seed);
-  const meals = reasonsFor(draft, priced, shops, keptIn(world, draft));
+  const { input, chains } = world;
   const mine = shops.map((shop) => chains[shop]!);
   return {
     chains: mine,
@@ -486,7 +562,6 @@ function toOption(
         : mine.every((chain) => statusOf(chain) === 'complete')
           ? 'complete'
           : 'partial',
-    // The batches have got their lasting ids, in the same order.
-    meals: meals.map((reason, at) => ({ ...reason, batchId: plan.batches[at]!.id })),
+    meals: reasonsFor(plan, priced, shops, keptIn(world, plan)),
   };
 }

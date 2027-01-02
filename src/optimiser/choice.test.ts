@@ -60,6 +60,29 @@ describe('the shop', () => {
     expect(chooseShop([lead, known, between], rules, guessOf)!.option).toBe(between);
   });
 
+  it('is never the dearer of two known ones because an unknown one is there', () => {
+    const cheap = (estimated: number) => option(4400, [['a', 'shop-c', 4400, estimated]]);
+    const lead = { ...unknown, scoreCents: 4300 };
+    const guessOf = (one: ShopOption) => (one === lead ? 1000 : 0);
+    for (const usualChain of [null, 'shop-a', 'shop-b', 'shop-c'])
+      // Known from end to end, and with a fifth of it guessed: 600 cents are more than that explains.
+      for (const between of [cheap(0), cheap(880)]) {
+        const choose = (options: ShopOption[]) => chooseShop(options, { ...rules, usualChain }, guessOf)!;
+        expect(choose([known, between]).option).toBe(between);
+        expect(choose([known, between, lead])).toMatchObject({ option: between, choice: 'betterKnown' });
+      }
+    // If nobody can tell those two apart either, it is the better known or the usual one, as without it.
+    const close = option(4990, [['a', 'shop-c', 4990, 400]]);
+    for (const usualChain of [null, 'shop-a'])
+      for (const options of [
+        [known, close],
+        [known, close, lead],
+      ]) {
+        const expected = usualChain === null ? close : known;
+        expect(chooseShop(options, { ...rules, usualChain }, guessOf)!.option).toBe(expected);
+      }
+  });
+
   it('is not one that leads only by guesses', () => {
     const lead = { ...unknown, scoreCents: 4300 };
     expect(chooseShop([lead, known], rules)!.option).toBe(lead);
