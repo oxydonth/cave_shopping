@@ -89,7 +89,7 @@ export function StockScreen() {
           <p className={styles.note}>{t('stock.advice')}</p>
         </>
       )}
-      <ItemSheet shown={s} lotId={lot} onClose={() => setLot(null)} />
+      <ItemSheet shown={s} lotId={lot} onClose={() => setLot(null)} onStale={held.show} />
     </Screen>
   );
 }

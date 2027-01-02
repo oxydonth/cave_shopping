@@ -68,6 +68,7 @@ export default {
   'stock.item.pieces': 'Wie viele Stück sind noch da?',
   'stock.item.grams': 'Wie viel Gramm sind noch da?',
   'stock.item.count': 'Menge speichern',
+  'stock.item.changed': 'Inzwischen geändert: jetzt {amount}, {place}. Nichts wurde gespeichert.',
   'stock.item.usedUp': 'Aufgebraucht',
   'stock.item.open': 'Geöffnet',
   'stock.item.freeze': 'Einfrieren',

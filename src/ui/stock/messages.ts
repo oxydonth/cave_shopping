@@ -67,6 +67,7 @@ export default {
   'stock.item.pieces': 'How many pieces are left?',
   'stock.item.grams': 'How many grams are left?',
   'stock.item.count': 'Save amount',
+  'stock.item.changed': 'It changed meanwhile: now {amount}, {place}. Nothing was saved.',
   'stock.item.usedUp': 'Used up',
   'stock.item.open': 'Opened',
   'stock.item.freeze': 'Freeze',

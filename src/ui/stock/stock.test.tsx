@@ -316,6 +316,35 @@ describe('a tap on a thing', () => {
     await undo();
   });
 
+  it('writes nothing when the amount is saved as it was shown', async () => {
+    // 15 g of a lemon is less than a quarter of one: asked in grams, and not rounded away.
+    for (const [ingredientId, grams] of [
+      ['lemon', 15],
+      ['passata', 333.3],
+      ['carrot', 101],
+    ] as const) {
+      const { port, user, tap } = await tapped(ingredientId, grams);
+      const moves = port.getSnapshot().moves.length;
+      if (ingredientId === 'lemon')
+        expect(sheet().getByLabelText<HTMLInputElement>('How many grams are left?').value).toBe('15');
+      await tap('Save amount');
+      expect(screen.queryByRole('dialog'), ingredientId).toBeNull();
+      expect(port.getSnapshot().moves, ingredientId).toHaveLength(moves);
+      expect(total(stock(port))).toBe(grams);
+      // Typed and typed back is no change either.
+      await user.click(
+        screen.getByRole('button', { name: new RegExp(ingredients.get(ingredientId)!.name.en) }),
+      );
+      const field = sheet().getByLabelText<HTMLInputElement>(/^How many/);
+      const was = field.value;
+      await user.clear(field);
+      await user.type(field, was);
+      await tap('Save amount');
+      expect(port.getSnapshot().moves, ingredientId).toHaveLength(moves);
+      cleanup();
+    }
+  });
+
   it.each(['Used up', 'Threw away'])('takes it away with "%s", and Undo brings it back', async (name) => {
     const { port, tap, undo } = await tapped('passata', 500);
     await tap(name);
@@ -435,12 +464,63 @@ describe('the other phone', () => {
     expect(text()).toContain('Gherkins');
     // A tap on what is gone brings nothing back.
     await user.click(screen.getByRole('button', { name: /Gherkins/ }));
+    const field = sheet().getByLabelText(/^How many/);
+    await user.clear(field);
+    await user.type(field, '2');
     await user.click(sheet().getByRole('button', { name: 'Save amount' }));
     expect(text()).toContain('Already stored.');
     expect(of(port, 'gherkins')).toEqual([]);
     await user.click(screen.getByRole('button', { name: 'Close' }));
     await user.click(button);
     expect(text()).not.toContain('Gherkins');
+  });
+});
+
+describe('a sheet that the other phone has overtaken', () => {
+  /** The sheet of the gherkins is open, and then the other phone does something with it. */
+  async function overtaken(theirs: (lotId: string) => StockAction) {
+    const port = createFakePort('week');
+    await port.dispatch({ opId: op(), kind: 'saveSettings', patch: {} });
+    const s = () => port.getSnapshot();
+    const writes = (action: StockAction, opId: string) =>
+      toWrites([action], s().lots, s().moves, s().ingredients, opId, FAKE_TODAY) as Write[];
+    const puts = writes(enter('gherkins', 500), 'here');
+    await port.dispatch({ opId: 'here', kind: 'rows', puts });
+    const { user } = show(port, '/stock', FAKE_TODAY);
+    await user.click(screen.getByRole('button', { name: /Gherkins/ }));
+    const lotId = of(port, 'gherkins')[0]!.id;
+    await act(() => port.remote({ opId: 'there', kind: 'rows', puts: writes(theirs(lotId), 'there') }));
+    await act(() => new Promise((done) => setTimeout(done)));
+    return { port, user, field: () => sheet().getByLabelText<HTMLInputElement>('How many grams are left?') };
+  }
+
+  it('writes nothing over what was used there', async () => {
+    const { port, user } = await overtaken((lotId) => ({ do: 'use', lotId, grams: 400 }));
+    // Unchanged: closed, and nothing comes back.
+    await user.click(sheet().getByRole('button', { name: 'Save amount' }));
+    expect(total(of(port, 'gherkins'))).toBe(100);
+  });
+
+  it('asks again before it saves an amount over a newer one', async () => {
+    const { port, user, field } = await overtaken((lotId) => ({ do: 'use', lotId, grams: 400 }));
+    await user.clear(field());
+    await user.type(field(), '450');
+    await user.click(sheet().getByRole('button', { name: 'Save amount' }));
+    expect(total(of(port, 'gherkins'))).toBe(100);
+    expect(text(screen.getByRole('dialog'))).toMatch(/It changed meanwhile: now 100\s?g, fridge/);
+    expect(field().value).toBe('100');
+    // Seen, and said again: now it is meant.
+    await user.clear(field());
+    await user.type(field(), '80');
+    await user.click(sheet().getByRole('button', { name: 'Save amount' }));
+    expect(total(of(port, 'gherkins'))).toBe(80);
+  });
+
+  it('does not move back what was moved there', async () => {
+    const { port, user } = await overtaken((lotId) => ({ do: 'move', lotId, place: 'freezer' }));
+    await user.click(sheet().getByRole('button', { name: 'Opened' }));
+    expect(of(port, 'gherkins')[0]).toMatchObject({ place: 'freezer', opened: false });
+    expect(text(screen.getByRole('dialog'))).toContain('freezer. Nothing was saved.');
   });
 });
 
