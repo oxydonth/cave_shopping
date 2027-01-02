@@ -1,12 +1,13 @@
 // privacy: sample-data
 // What must be true of every week that the optimiser returns, checked without its own code.
-import { addDays } from '../../domain/dates.ts';
+import { addDays, diffDays } from '../../domain/dates.ts';
 import type {
   DateStr,
   Id,
   Ingredient,
   OptimiseInput,
   PlannedLine,
+  Problem,
   ShopOption,
   StockItem,
   WeekPlan,
@@ -112,11 +113,83 @@ export function wrongMoney(input: OptimiseInput, option: ShopOption): string[] {
   return wrong;
 }
 
-/** Buys exactly what the option says, freezes what is marked and cooks day by day. Says what is missing. */
-export function wrongBasket(input: OptimiseInput, option: ShopOption): string[] {
+/** Dishes that nobody chose here: kept ones, and those that somebody eats every day. */
+function notChosen({ keep, people, recipes }: OptimiseInput, plan: WeekPlan): Set<Id> {
+  const isOfEveryDay = (batch: WeekPlan['batches'][number]): boolean => {
+    const meals = plan.meals.filter((meal) => meal.batchId === batch.id);
+    const { id, rootId } = recipes.get(batch.recipeId)!;
+    return meals.every(({ personId, slot }) => {
+      const usual = people.find((person) => person.id === personId)?.usual;
+      const dish = slot === 'dinner' ? undefined : usual?.[slot]?.recipeId;
+      return dish !== undefined && (dish === id || dish === rootId);
+    });
+  };
+  return new Set([
+    ...keep.batches.map((batch) => batch.id),
+    ...plan.batches.filter(isOfEveryDay).map((batch) => batch.id),
+  ]);
+}
+
+/**
+ * Nothing may go in silence to "later" or to the list for other shops: only a garnish, the dinner on the
+ * day of the next trip and dishes that nobody chose here may wait, and speciality items if it is agreed.
+ */
+export function wrongLater(input: OptimiseInput, { plan, later, stockUp }: ShopOption): string[] {
+  const { recipes, ingredients } = input;
+  const trip = tripOf(input);
+  const last = addDays(input.weekStart, 6);
+  const given = notChosen(input, plan);
+  const wrong: string[] = [];
+  const usesOf = (id: Id) =>
+    plan.batches
+      .filter((batch) => !batch.cooked)
+      .flatMap((batch) =>
+        itemsForBatch(plan, batch.id, recipes, ingredients)
+          .filter((one) => one.ingredientId === id)
+          .map((one) => ({ batch, ...one, grams: one.grams / ingredients.get(id)!.edibleShare })),
+      );
+  const asked = new Map<string, { id: Id; date: DateStr; grams: number }>();
+  for (const { ingredientId: id, firstUse: date, grams } of later) {
+    const key = `${id}|${date}`;
+    asked.set(key, { id, date, grams: (asked.get(key)?.grams ?? 0) + grams });
+  }
+  for (const { id, date, grams } of asked.values()) {
+    const food = ingredients.get(id)!;
+    const lasts = diffDays(trip, date) <= food.keepsDays.closed;
+    const mayWait = usesOf(id).filter(({ batch, raw, plate }) => {
+      if (batch.cookDate !== date) return false;
+      const eaten = plan.meals.filter((meal) => meal.batchId === batch.id);
+      const isLast = date === last && eaten.every((meal) => meal.slot === 'dinner');
+      if (isLast && (!lasts || food.aisle === 'frozen')) return true;
+      return !food.rawAnimal && !lasts && ((!!raw && !!plate) || given.has(batch.id));
+    });
+    if (sumOf(mayWait.map((one) => one.grams)) < grams - 0.05)
+      wrong.push(`for later: ${date} ${id} ${grams}`);
+  }
+  for (const { ingredientId: id, refill } of stockUp) {
+    const isAgreed = !!input.stockUpTrip?.includes(id);
+    if (!ingredients.get(id)!.stockUp) wrong.push(`on the other list: ${id}`);
+    else if (!refill && !isAgreed && usesOf(id).some(({ batch }) => !given.has(batch.id)))
+      wrong.push(`not agreed: ${id}`);
+  }
+  return wrong;
+}
+
+/**
+ * Buys exactly what the option says, freezes what is marked and cooks day by day. Every use of every dish
+ * must be served, or be named: in `later`, on the other list, or in `problems` for what a kept dish lacks
+ * before the trip. Says what is missing.
+ */
+export function wrongBasket(
+  input: OptimiseInput,
+  option: ShopOption,
+  problems: readonly Problem[] = [],
+): string[] {
   const { recipes, ingredients, freezerGrams } = input;
   const trip = tripOf(input);
-  const wrong: string[] = [];
+  const wrong: string[] = wrongLater(input, option);
+  const isNamed = (batchId: Id, id: Id): boolean =>
+    problems.some((one) => one.code === 'shopsClosed' && one.batchId === batchId && one.ingredientId === id);
   const plan: WeekPlan = structuredClone({ ...option.plan, shoppingDay: trip });
   const open = structuredClone(input.open);
   let n = 0;
@@ -134,14 +207,21 @@ export function wrongBasket(input: OptimiseInput, option: ShopOption): string[] 
   const gramsOf = (all: StockItem[], id: Id) =>
     sumOf(all.filter((one) => one.ingredientId === id).map((one) => one.grams));
   /** Puts into the freezer what is marked for it on a day, which opens the pack. */
-  const freezeMarked = (today: DateStr, isMeant: (one: StockItem) => boolean): void => {
+  const freezeMarked = (
+    today: DateStr,
+    isMeant: (one: StockItem, opens: DateStr | null) => boolean,
+  ): void => {
     const opts = { open, freezerGrams: Math.max(0, room) };
     const { needs, uses } = allocate(plan, stock, recipes, ingredients, today, opts);
     if (today === trip)
       for (const need of needs) if (!need.refill) wrong.push(`to buy: ${need.ingredientId} ${need.grams}`);
+    /** The first day on which something is taken out fresh. */
+    const opensOn = new Map<Id, DateStr>();
+    for (const { stockId, date, freeze } of uses)
+      if (!freeze && date < (opensOn.get(stockId) ?? '9999')) opensOn.set(stockId, date);
     for (const use of uses) {
       const from = stock.find((one) => one.id === use.stockId)!;
-      if (!use.freeze || !isMeant(from)) continue;
+      if (!use.freeze || !isMeant(from, opensOn.get(from.id) ?? null)) continue;
       const food = ingredients.get(use.ingredientId)!;
       from.grams -= use.grams;
       if (!from.opened && !isLoose(food)) {
@@ -171,7 +251,8 @@ export function wrongBasket(input: OptimiseInput, option: ShopOption): string[] 
     }
     for (const [id, grams] of wanted) {
       const used = gramsOf(good, id) - gramsOf(after, id);
-      if (Math.abs(used - grams) > 0.05) wrong.push(`${today} ${id}: ${used} of ${grams} g`);
+      if (Math.abs(used - grams) > 0.05 && !(today < trip && isNamed(batch.id, id)))
+        wrong.push(`${today} ${id}: ${used} of ${grams} g`);
     }
     batch.cooked = true;
     stock = after;
@@ -181,7 +262,12 @@ export function wrongBasket(input: OptimiseInput, option: ShopOption): string[] 
     .sort((a, b) => (a.cookDate < b.cookDate ? -1 : 1));
   // Until the trip there is what is at home. What would not last that long goes into the freezer today.
   if (trip > input.today) {
-    freezeMarked(input.today, (one) => one.useBy !== null && one.useBy < trip);
+    freezeMarked(input.today, ({ useBy, ingredientId, opened }, opens) => {
+      const food = ingredients.get(ingredientId)!;
+      const isBegun = opens !== null && !opened && !isLoose(food);
+      const isOver = isBegun && addDays(opens, food.keepsDays.opened) < trip;
+      return useBy !== null && (useBy < trip || isOver);
+    });
     for (const batch of inTurn) if (batch.cookDate >= input.today && batch.cookDate < trip) cook(batch);
   }
 

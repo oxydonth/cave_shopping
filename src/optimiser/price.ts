@@ -12,12 +12,20 @@ import type {
   StockItem,
   WeekPlan,
 } from '../domain/types.ts';
-import { decide, keeping, refillOf, type Decision, type Use } from '../logic/allocation.ts';
+import {
+  decide,
+  keeping,
+  refillOf,
+  waitsForNextTrip,
+  type Decision,
+  type Keeping,
+  type Use,
+} from '../logic/allocation.ts';
 import { daysBetween } from '../logic/days.ts';
 import { isUsual } from '../logic/fixed.ts';
 import { dishId } from '../logic/nutrition.ts';
 import { isLoose } from '../logic/packs.ts';
-import { freezerSpace } from '../logic/place.ts';
+import { freezerSpace, isFrozenGoods } from '../logic/place.ts';
 import { potOf } from '../logic/pot.ts';
 import { stockAfterCooking } from '../logic/stock.ts';
 import { ON_THE_DAY, REPEATED, SAME_CUISINE, SAME_MAIN } from './limits.ts';
@@ -26,10 +34,8 @@ import { bestThrough, coverOf, daysOf, type Cover, type Days } from './packs.ts'
 import { lossOf, lotOf, placeOf, type Food, type World } from './world.ts';
 
 const EPSILON = 1e-6;
-/** Grams that do not matter: amounts are rounded to whole pieces and grams. */
-const TOLERANCE = 0.01;
-/** Each round buys one more pack of what is still missing. */
-const ROUNDS = 6;
+/** Each round buys more of what is still missing; what one food takes from another may need several. */
+const ROUNDS = 8;
 const LAST = 6;
 
 export type Priced = Pick<
@@ -51,23 +57,26 @@ export type Priced = Pick<
   uses: { stockId: Id; ingredientId: Id; batchId: Id; grams: number }[];
   /** The dishes that take something of what is bought, by food. */
   boughtFor: ReadonlyMap<Id, ReadonlySet<Id>>;
-  /** Why the week cannot be bought like this; empty if it can. */
+  /** Why the week cannot be bought like this. Warnings name what a kept dish lacks; it is cooked anyway. */
   problems: Problem[];
 };
 
-/** What one food needs from the shop, and what is bought for it. */
-interface Basket {
-  food: Food;
-  needed: number;
-  days: Days;
-  firstUse: DateStr;
+interface Purchase {
   shop: number;
   cover: Cover;
   worth: number;
+}
+/** What one food needs from the shop, and what is bought for it. */
+interface Basket extends Purchase {
+  food: Food;
+  needed: number;
+  firstUse: DateStr;
   items: StockItem[];
+  /** The uses it was bought for. */
+  asked: ReadonlySet<string>;
 }
 
-const useKey = (use: Use): string => `${use.planIndex}|${use.batchId}|${use.raw}|${use.garnish}`;
+const keyOf = (use: Use): string => `${use.planIndex}|${use.batchId}|${use.raw}|${use.garnish}`;
 const sum = (all: readonly number[]): number => all.reduce((total, one) => total + one, 0);
 
 /** `shops`: positions in the world's chains; none = nothing is bought. `kept`: dishes that nobody chose here. */
@@ -85,58 +94,85 @@ export function priceWeek(
   const common = { plan: own, open, recipes, ingredients };
   const first = decide({ ...common, stock: world.stock, today, freezerGrams, tripDay: trip });
   const start = trip ?? today;
+  const batchOf = new Map(plan.batches.map((batch) => [batch.id, batch]));
+  const baskets = new Map<Id, Basket>();
 
-  // ---------------------------------------------------------------- what is needed
-  const stockUp: Need[] = [];
-  const baskets: Basket[] = [];
-  const wanted = new Map<Id, Set<string>>();
-  const laterUses: Use[] = [];
-  const needs = new Map<Id, { date: DateStr; grams: number }[]>();
-  for (const one of first.byIngredient) {
-    const { id, stockUp: isSpecial } = one.ingredient;
-    const refill = first.refills(one) ? refillOf(one) : null;
-    if (one.now.length > 0) {
-      const food = foodOf(id);
-      if (
-        isSpecial &&
-        (food.special === 'agreed' || one.now.every((use) => !use.own || kept.has(use.batchId)))
-      ) {
-        // Agreed, or for a dish that the household chose: it is on its own list.
-        stockUp.push({
-          ingredientId: id,
-          grams: sum(one.now.map((use) => use.grams)),
-          firstUse: one.now[0]!.date,
-        });
-        continue;
-      }
-      wanted.set(id, new Set(one.now.map(useKey)));
-      needs.set(
-        id,
-        one.now.map((use) => ({ date: packDay(one, use), grams: use.grams })),
-      );
-    } else if (refill) stockUp.push(refill);
-  }
+  // ---------------------------------------------------------------- the kitchen on the day of the trip
+  const { stock: atTrip, room: roomBefore } = stockOn(world, own, start, first.byIngredient);
+  const goodsRoom = (): number =>
+    sum(
+      [...baskets.values()].map(({ food, items }) =>
+        food.isFrozenGoods ? food.room * sum(items.map((item) => item.grams)) : 0,
+      ),
+    );
+  const ask = () =>
+    decide({
+      ...common,
+      stock: [...atTrip, ...[...baskets.values()].flatMap((basket) => basket.items)],
+      today: start,
+      freezerGrams: Math.max(0, freezerGrams - roomBefore - goodsRoom()),
+      tripDay: trip,
+    });
+  /** Who gets what from the kitchen; asked again after each purchase. */
+  let now = start > today ? ask() : first;
+
+  // ---------------------------------------------------------------- what nobody has provided for yet
+  /** What other plans lack already, whatever is bought here. */
+  const lackedBefore = new Map<string, number>();
+  for (const { ingredient, served } of now.byIngredient)
+    for (const use of served.unserved)
+      if (!use.own) lackedBefore.set(`${ingredient.id}|${keyOf(use)}`, use.grams);
+
+  const howFor = ({ ingredient }: Decision, use: Use): Keeping =>
+    keeping(ingredient, use.raw, use.garnish, daysBetween(start, use.date));
+  const isRefused = (one: Decision, use: Use): boolean =>
+    howFor(one, use) === 'freeze' && (one.noFreeze || use.noFreeze);
+  /** Rightly left for later: for the next trip, a garnish for the day, or what nobody chose here. */
+  const mayWait = (one: Decision, use: Use): boolean => {
+    const { ingredient, served } = one;
+    const isGoods = isFrozenGoods(ingredient);
+    if (waitsForNextTrip(use, served.unserved, isGoods)) return true;
+    const how = howFor(one, use);
+    if (how === 'garnish') return true;
+    if (ingredient.rawAnimal || isGoods || !kept.has(use.batchId)) return false;
+    return how === 'no' || (isRefused(one, use) && isOfEveryDay(world, plan, use.batchId));
+  };
+  /**
+   * The one place that says what is missing. Every use is served from the kitchen, or named as food for
+   * later or for the other list, or it is in here. Another plan must not lose what it had.
+   */
+  const missingIn = (one: Decision): Use[] => {
+    const { ingredient, served, now: taken } = one;
+    const open = served.unserved.flatMap((use) => {
+      if (use.own) return mayWait(one, use) ? [] : [use];
+      if (taken.some((other) => keyOf(other) === keyOf(use))) return [use];
+      const grams = use.grams - (lackedBefore.get(`${ingredient.id}|${keyOf(use)}`) ?? 0);
+      return grams > EPSILON ? [{ ...use, grams }] : [];
+    });
+    return sum(open.map((use) => use.grams)) > EPSILON ? open : [];
+  };
+  const usedBy = new Map(first.byIngredient.map((one) => [one.ingredient.id, one.own]));
+  /**
+   * A speciality item is on its own list if it is agreed, or if only dishes that the household chose use
+   * it. A new dish must not take the rest of it from one of those.
+   */
+  const isListed = ({ ingredient }: Decision): boolean =>
+    ingredient.stockUp &&
+    (foodOf(ingredient.id).special === 'agreed' ||
+      (usedBy.get(ingredient.id) ?? []).every((use) => kept.has(use.batchId)));
+
+  // ---------------------------------------------------------------- buying
+  const extras = new Map<Id, { date: DateStr; grams: number }[]>();
   if (shops.length > 0)
     for (const { ingredientId, grams, date } of world.carried)
-      needs.set(ingredientId, [...(needs.get(ingredientId) ?? []), { date, grams }]);
+      extras.set(ingredientId, [...(extras.get(ingredientId) ?? []), { date, grams }]);
   else if (trip !== null)
     for (const { ingredientId } of world.carried)
       problems.push({ code: 'notSold', severity: 'error', ingredientId });
 
-  /** Food for the freezer is taken out of its pack on the day of the trip. */
-  function packDay({ ingredient }: Decision, use: Use): DateStr {
-    const how = keeping(ingredient, use.raw, use.garnish, daysBetween(start, use.date));
-    return how === 'freeze' || use.date < start ? start : use.date;
-  }
-
   /** The packs for a need, in the shop where they cost least; null if nobody sells enough. */
-  function choose(
-    food: Food,
-    days: Days,
-    needed: number,
-    atLeast: number,
-  ): Omit<Basket, 'items' | 'firstUse'> | null {
-    let best: Omit<Basket, 'items' | 'firstUse'> | null = null;
+  function choose(food: Food, days: Days, atLeast: number): Purchase | null {
+    let best: Purchase | null = null;
     let least = Infinity;
     const more = atLeast - sum(days.grams);
     const asked =
@@ -149,20 +185,12 @@ export function priceWeek(
         found.first.perGram,
         ...(found.second && found.timesSecond > 0 ? [found.second.perGram] : []),
       ];
-      best = {
-        food,
-        needed,
-        days,
-        shop,
-        cover: coverOf(found, food.goods, asked),
-        worth: Math.min(food.goods.worth, ...prices),
-      };
+      best = { shop, cover: coverOf(found, food.goods, asked), worth: Math.min(food.goods.worth, ...prices) };
     }
     return best;
   }
   /** The packs as they lie in the kitchen after the trip. */
-  function packsAt({ food, cover }: Omit<Basket, 'items' | 'firstUse'>): StockItem[] {
-    const { ingredient } = food;
+  function packsAt({ ingredient }: Food, cover: Cover): StockItem[] {
     const sizes = cover.packs.flatMap(({ grams, count }) => Array.from({ length: count }, () => grams));
     const whole = isLoose(ingredient) ? [sum(sizes)] : sizes;
     return whole.map((grams, n) => ({
@@ -175,71 +203,139 @@ export function priceWeek(
       level: 'exact' as const,
     }));
   }
-  for (const [id, uses] of needs) {
+  /**
+   * Buys for these uses, on top of what the packs in the basket serve already. False if no other packs
+   * are to be had.
+   */
+  function buy(id: Id, one: Decision | undefined, missing: readonly Use[]): boolean {
     const food = foodOf(id);
-    const needed = sum(uses.map((use) => use.grams));
-    const days = daysOf(uses, needed);
-    const found = food.special === 'refused' ? null : choose(food, days, needed, needed);
-    if (!found) {
-      const isTooLarge = food.special === null && shops.some((shop) => food.units[shop]!.length > 0);
-      problems.push({ code: isTooLarge ? 'freezerFull' : 'notSold', severity: 'error', ingredientId: id });
-      continue;
-    }
-    baskets.push({ ...found, items: packsAt(found), firstUse: uses.map((use) => use.date).sort()[0]! });
+    if (food.special === 'refused') return false;
+    const before = baskets.get(id);
+    const inBasket = new Set(before?.items.map((item) => item.id));
+    const served = (one?.served.taken ?? []).filter((taken) => inBasket.has(taken.stockId));
+    const uses = [
+      // Food for the freezer is taken out of its pack on the day of the trip.
+      ...served.map(({ use, grams }) => ({ use, grams })),
+      ...missing.map((use) => ({ use, grams: use.grams })),
+    ].map(({ use, grams }) => ({
+      key: keyOf(use),
+      date: one && howFor(one, use) === 'freeze' ? start : use.date,
+      grams,
+    }));
+    const dated = [...uses, ...(extras.get(id) ?? [])];
+    const needed = sum(dated.map((use) => use.grams));
+    const weight = sum(before?.items.map((item) => item.grams) ?? []);
+    // If the packs hold enough and do not last, one more is needed.
+    const found = choose(food, daysOf(dated, needed), Math.max(needed, before ? weight + 1 : 0));
+    if (!found) return false;
+    baskets.set(id, {
+      ...found,
+      food,
+      needed: before ? Math.max(needed, before.needed) : needed,
+      firstUse: dated.map((use) => use.date).sort()[0]!,
+      items: packsAt(food, found.cover),
+      asked: new Set([...(before?.asked ?? []), ...uses.map((use) => use.key)]),
+    });
+    return true;
   }
 
-  // ---------------------------------------------------------------- the same week with the packs at home
-  const { stock: atTrip, room: roomBefore } = stockOn(world, own, start, first.byIngredient);
-  const goodsRoom = (): number =>
-    sum(
-      baskets.map(({ food, items }) =>
-        food.isFrozenGoods ? food.room * sum(items.map((item) => item.grams)) : 0,
-      ),
-    );
-  const ask = () =>
-    decide({
-      ...common,
-      stock: [...atTrip, ...baskets.flatMap((basket) => basket.items)],
-      today: start,
-      freezerGrams: Math.max(0, freezerGrams - roomBefore - goodsRoom()),
-      tripDay: trip,
-    });
-  let second = ask();
-  /** What the packs should have covered and do not. */
-  const missingOf = (one: Decision): number =>
-    sum(
-      one.unserved.filter((use) => wanted.get(one.ingredient.id)?.has(useKey(use))).map((use) => use.grams),
-    );
+  /** What the caller carries over must be left in the packs; no plan here knows of it. */
+  function lacksExtra(id: Id): boolean {
+    const items = baskets.get(id)?.items ?? [];
+    const ids = new Set(items.map((item) => item.id));
+    const taken = now.byIngredient
+      .filter((one) => one.ingredient.id === id)
+      .flatMap((one) => one.served.taken)
+      .filter((one) => ids.has(one.stockId));
+    const left = sum(items.map((item) => item.grams)) - sum(taken.map((one) => one.grams));
+    return left < sum((extras.get(id) ?? []).map((one) => one.grams)) - EPSILON;
+  }
+
   for (let round = 0; round < ROUNDS; round++) {
     let isMore = false;
-    for (const one of second.byIngredient) {
-      if (missingOf(one) <= TOLERANCE) continue;
-      const at = baskets.findIndex((basket) => basket.food.ingredient === one.ingredient);
-      if (at < 0) continue;
-      const { food, days, needed, items, firstUse } = baskets[at]!;
-      const next = choose(food, days, needed, sum(items.map((item) => item.grams)) + 1);
-      if (!next) continue;
-      baskets[at] = { ...next, items: packsAt(next), firstUse };
-      isMore = true;
+    const open = new Map<Id, { one?: Decision; uses: Use[] }>();
+    for (const id of extras.keys())
+      if (lacksExtra(id)) {
+        const one = now.byIngredient.find(({ ingredient }) => ingredient.id === id);
+        open.set(id, { ...(one && { one }), uses: [] });
+      }
+    for (const one of now.byIngredient) {
+      const uses = missingIn(one);
+      // What does not last even if it is bought now is no help: then the week is not possible.
+      const buyable = uses.filter((use) => {
+        const how = howFor(one, use);
+        return how === 'fresh' || (how === 'freeze' && !isRefused(one, use));
+      });
+      if (buyable.length > 0 && !isListed(one)) open.set(one.ingredient.id, { one, uses: buyable });
     }
+    if (shops.length > 0) for (const [id, { one, uses }] of open) if (buy(id, one, uses)) isMore = true;
     if (!isMore) break;
-    second = ask();
+    now = ask();
   }
-  for (const one of second.byIngredient)
-    if (missingOf(one) > TOLERANCE && baskets.some((basket) => basket.food.ingredient === one.ingredient))
-      problems.push({ code: 'notFresh', severity: 'error', ingredientId: one.ingredient.id });
-  const freezerUsed = roomBefore + second.space + goodsRoom();
+
+  // ---------------------------------------------------------------- what could not be provided
+  const stockUp: Need[] = [];
+  const nameOf = (use: Use) => {
+    const batch = use.own ? batchOf.get(use.batchId) : undefined;
+    return {
+      severity: 'error' as const,
+      ingredientId: use.ingredientId,
+      date: use.date,
+      ...(batch && { batchId: batch.id, recipeId: batch.recipeId }),
+    };
+  };
+  // Until the trip there is only what is at home.
+  for (const { ingredient, served } of first.byIngredient)
+    for (const use of served.unserved)
+      if (use.own && use.date < start && use.grams > EPSILON) {
+        const severity = kept.has(use.batchId) && !ingredient.rawAnimal ? 'warning' : 'error';
+        problems.push({ ...nameOf(use), code: 'shopsClosed', severity });
+      }
+  for (const id of extras.keys())
+    if (!baskets.has(id) || lacksExtra(id))
+      problems.push({ code: 'notSold', severity: 'error', ingredientId: id });
+  for (const one of now.byIngredient) {
+    const uses = missingIn(one);
+    if (uses.length === 0) continue;
+    const { ingredient } = one;
+    if (isListed(one)) {
+      const grams = sum(uses.map((use) => use.grams));
+      const firstUse = uses.map((use) => use.date).sort()[0]!;
+      stockUp.push({ ingredientId: ingredient.id, grams, firstUse });
+      continue;
+    }
+    const { special, units } = foodOf(ingredient.id);
+    const isSold = special === null && shops.some((shop) => units[shop]!.length > 0);
+    const codeOf = (use: Use): Problem['code'] => {
+      if (isRefused(one, use)) return 'freezerFull';
+      if (trip !== null && howFor(one, use) === 'no') return 'notFresh';
+      if (!isSold) return 'notSold';
+      // Only packs that are too large for the freezer, or packs that end too early one after another.
+      return isFrozenGoods(ingredient) ? 'freezerFull' : 'notFresh';
+    };
+    // Once for each food is enough to know what is wrong with the week.
+    const codes = new Map<Problem['code'], Use>();
+    for (const use of uses) if (!codes.has(codeOf(use))) codes.set(codeOf(use), use);
+    for (const [code, use] of codes) problems.push({ code, ...nameOf(use) });
+  }
+  for (const one of first.byIngredient) {
+    const refill = first.refills(one) ? refillOf(one) : null;
+    const isThere = stockUp.some(({ ingredientId }) => ingredientId === one.ingredient.id);
+    if (refill && one.now.length === 0 && !isThere && !baskets.has(one.ingredient.id)) stockUp.push(refill);
+  }
+  const freezerUsed = roomBefore + now.space + goodsRoom();
   if (freezerUsed > freezerGrams + EPSILON)
     problems.push({ code: 'freezerFull', severity: 'error', actual: freezerUsed, limit: freezerGrams });
 
   // ---------------------------------------------------------------- what is left, and what comes later
-  const decisionOf = new Map(second.byIngredient.map((one) => [one.ingredient.id, one]));
+  const decisionOf = new Map(now.byIngredient.map((one) => [one.ingredient.id, one]));
   const uses: Priced['uses'] = [];
   const boughtFor = new Map<Id, Set<Id>>();
   const toCheck = new Set<Id>();
   const itemOf = new Map(input.stock.map((item) => [item.id, item]));
-  for (const one of second.byIngredient) {
-    for (const use of one.later) if (use.own) laterUses.push(use);
+  const laterUses: Use[] = [];
+  for (const one of now.byIngredient) {
+    for (const use of one.served.unserved) if (use.own && mayWait(one, use)) laterUses.push(use);
     for (const { stockId, use, grams } of one.served.taken) {
       const item = itemOf.get(stockId.replace(FROZEN, ''));
       if (!use.own) continue;
@@ -264,16 +360,15 @@ export function priceWeek(
 
   let keptValue = 0;
   const lines: PlannedLine[] = [];
-  for (const { food, shop, cover, worth, items, needed, firstUse } of baskets) {
+  for (const { food, shop, cover, worth, items, needed, firstUse, asked } of baskets.values()) {
     const { ingredient, goods } = food;
     const decision = decisionOf.get(ingredient.id);
-    const asked = wanted.get(ingredient.id);
     let left = sum(items.map((item) => item.grams));
     let keeps = 0;
     for (const item of items) {
       const taken = sum(
         (decision?.served.taken ?? [])
-          .filter((one) => one.stockId === item.id && (one.use.own || asked?.has(useKey(one.use))))
+          .filter((one) => one.stockId === item.id && (one.use.own || asked.has(keyOf(one.use))))
           .map((one) => one.grams),
       );
       left -= taken;
@@ -365,6 +460,21 @@ export function priceWeek(
     boughtFor,
     problems,
   };
+}
+
+/** A dish that somebody eats every day: what does not keep for it is bought on the day. */
+function isOfEveryDay({ week }: World, plan: WeekPlan, batchId: Id): boolean {
+  const batch = plan.batches.find((one) => one.id === batchId);
+  const recipe = batch && potOf(week.recipes, batch);
+  const meals = plan.meals.filter((meal) => meal.batchId === batchId);
+  if (!recipe || meals.length === 0) return false;
+  return meals.every((meal) =>
+    isUsual(
+      meal,
+      recipe,
+      week.people.find((one) => one.id === meal.personId),
+    ),
+  );
 }
 
 /** Marks the part of a lot that has been frozen before the trip. */

@@ -6,8 +6,9 @@ import { randomInput, type Setting as Household } from '../logic/test/households
 import { runs } from '../logic/test/random-week.ts';
 import { TIERS } from './limits.ts';
 import { compare, mostEvaluations } from './shops.ts';
-import { wrongBasket, wrongMoney, wrongRules } from './test/checks.ts';
+import { wrongBasket, wrongLater, wrongMoney, wrongRules } from './test/checks.ts';
 import { invented, type Setting } from './test/data.ts';
+import { crowded, household, KINDS } from './test/households.ts';
 
 /** An invented household with meals out, guests, limits and avoided food, and invented shops. */
 function week(seed: number, household: Household = {}, setting: Setting = {}): OptimiseInput {
@@ -54,4 +55,27 @@ describe('every week that comes back', () => {
       expect(count).toBeGreaterThan(runs(15));
     },
   );
+
+  it.each(KINDS)('keeps every rule, and its basket lasts: %s', { timeout: 300_000 }, (kind) => {
+    let count = 0;
+    for (let n = 0; n < runs(10); n++) {
+      const seed = 88001 + n * 10 + KINDS.indexOf(kind);
+      const given = household(seed, kind);
+      if (!given) continue;
+      const input = n % 2 === 0 ? given : crowded(given, seed, 1000);
+      const { options, found } = all(input);
+      const { best, problems } = found.result;
+      for (const option of options) {
+        count++;
+        const at = `seed ${seed}, ${option.chains.join(' and ') || 'at home'}`;
+        expect(wrongRules(input, option), at).toEqual([]);
+        expect(wrongMoney(input, option), at).toEqual([]);
+        expect(wrongLater(input, option), at).toEqual([]);
+        // What a kept dish lacks before the trip is only named for the week that is recommended.
+        if (option === best || input.tripDay === input.today)
+          expect(wrongBasket(input, option, problems), at).toEqual([]);
+      }
+    }
+    expect(count).toBeGreaterThan(0);
+  });
 });

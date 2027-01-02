@@ -303,8 +303,13 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
 
   // ---------------------------------------------------------------- the answer
   const reasonsFor = createReasons(world);
-  const optionOf = (one: Contender): ShopOption[] =>
-    one.best ? [toOption(world, one.best.judged, one.shops, isUsual ? null : statusOf, reasonsFor)] : [];
+  const warnings = new Map<ShopOption, Problem[]>();
+  const optionOf = (one: Contender): ShopOption[] => {
+    if (!one.best) return [];
+    const option = toOption(world, one.best.judged, one.shops, isUsual ? null : statusOf, reasonsFor);
+    warnings.set(option, one.best.judged.priced.problems);
+    return [option];
+  };
   const shops = singles.flatMap(optionOf).sort(byScore);
   const home = optionOf(atHome)[0] ?? null;
   const noWeek = singles
@@ -317,7 +322,11 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
   const best = needsTrip ? (chosen?.option ?? null) : home;
   const ranked = [...shops, ...(home ? [home] : [])].sort(byScore);
   const two = pair && finished && needsTrip && best ? (optionOf(pair)[0] ?? null) : null;
-  const problems = [...world.problems(), ...(ranked.length === 0 ? impossible : [])];
+  const problems = [
+    ...world.problems(),
+    ...(best ? warnings.get(best)! : []),
+    ...(ranked.length === 0 ? impossible : []),
+  ];
   onProgress?.(1);
   return {
     result: {
