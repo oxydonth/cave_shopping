@@ -334,18 +334,24 @@ export function priceWeek(
   const toCheck = new Set<Id>();
   const itemOf = new Map(input.stock.map((item) => [item.id, item]));
   const laterUses: Use[] = [];
+  const takeFromHome = (item: StockItem, { batchId }: Use, grams: number): void => {
+    uses.push({ stockId: item.id, ingredientId: item.ingredientId, batchId, grams });
+    if (item.level !== 'exact') toCheck.add(item.id);
+  };
+  // What is cooked before the trip comes from home.
+  for (const { served } of first.byIngredient)
+    for (const { stockId, use, grams } of served.taken)
+      if (use.own && use.date < start) takeFromHome(itemOf.get(stockId)!, use, grams);
   for (const one of now.byIngredient) {
     for (const use of one.served.unserved) if (use.own && mayWait(one, use)) laterUses.push(use);
     for (const { stockId, use, grams } of one.served.taken) {
-      const item = itemOf.get(stockId.replace(FROZEN, ''));
       if (!use.own) continue;
-      if (!item) {
+      const item = itemOf.get(stockId.replace(FROZEN, ''));
+      if (item) takeFromHome(item, use, grams);
+      else {
         const { id } = one.ingredient;
         boughtFor.set(id, (boughtFor.get(id) ?? new Set()).add(use.batchId));
-        continue;
       }
-      uses.push({ stockId: item.id, ingredientId: item.ingredientId, batchId: use.batchId, grams });
-      if (item.level !== 'exact') toCheck.add(item.id);
     }
   }
   if (shops.length === 0)

@@ -4,9 +4,10 @@ import { describe, expect, it } from 'vitest';
 import type { OptimiseInput, ShopOption } from '../domain/types.ts';
 import { randomInput, type Setting as Household } from '../logic/test/households.ts';
 import { runs } from '../logic/test/random-week.ts';
+import { validateWeek } from '../logic/validate.ts';
 import { TIERS } from './limits.ts';
 import { compare, mostEvaluations } from './shops.ts';
-import { wrongBasket, wrongLater, wrongMoney, wrongRules } from './test/checks.ts';
+import { wrongBasket, wrongLater, wrongMoney, wrongRules, wrongUses } from './test/checks.ts';
 import { invented, type Setting } from './test/data.ts';
 import { crowded, household, KINDS } from './test/households.ts';
 
@@ -71,11 +72,27 @@ describe('every week that comes back', () => {
         expect(wrongRules(input, option), at).toEqual([]);
         expect(wrongMoney(input, option), at).toEqual([]);
         expect(wrongLater(input, option), at).toEqual([]);
+        expect(wrongUses(input, option), at).toEqual([]);
         // What a kept dish lacks before the trip is only named for the week that is recommended.
         if (option === best || input.tripDay === input.today)
           expect(wrongBasket(input, option, problems), at).toEqual([]);
       }
     }
     expect(count).toBeGreaterThan(0);
+  });
+});
+
+describe('a meal out', () => {
+  it('keeps the guests of a meal at which nobody of the household eats, and says so', () => {
+    const input = household(50232, 'out')!;
+    const { plan } = compare(input, { tier: TIERS.small }).result.best!;
+    const isThere = (date: string, slot: string) =>
+      plan.meals.some((meal) => meal.kind === 'batch' && meal.date === date && meal.slot === slot);
+    const alone = input.guests.filter(({ date, slot }) => !isThere(date, slot));
+    expect(alone).toHaveLength(1);
+    const { date, slot, servings } = alone[0]!;
+    expect(plan.guests).toContainEqual({ date, slot, servings, batchId: '' });
+    const problems = validateWeek(plan, input.people, input.recipes, input.ingredients, input);
+    expect(problems).toContainEqual({ code: 'guestsAlone', severity: 'warning', date, slot });
   });
 });

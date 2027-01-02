@@ -97,7 +97,8 @@ export function patternOf(world: World, plan: WeekPlan): Pattern {
   const fixed = {
     batches: fixedBatches,
     meals: fixedMeals,
-    guests: plan.guests.filter((guest) => fixedIds.has(guest.batchId)),
+    // Also those who come when nobody of the household eats here: the validator names them.
+    guests: plan.guests.filter((guest) => fixedIds.has(guest.batchId) || !mealsOf.has(guest.batchId)),
   };
 
   const places: PlaceForDish[] = [];

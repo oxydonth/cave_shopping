@@ -65,6 +65,9 @@ export function wrongRules(input: OptimiseInput, { plan }: ShopOption): string[]
     if (!same || same.kind !== kept.kind || (kept.batchId && same.batchId !== kept.batchId))
       found.push(`kept meal changed: ${mealKey(kept)}`);
   }
+  for (const { date, slot, servings } of input.guests)
+    if (!plan.guests.some((one) => one.date === date && one.slot === slot && one.servings === servings))
+      found.push(`guests lost: ${date} ${slot}`);
   for (const kept of keep.batches)
     if (kept.scale > 0 && !plan.batches.some((batch) => batch.id === kept.id && batch.scale === kept.scale))
       found.push(`kept dish changed: ${kept.id}`);
@@ -110,6 +113,34 @@ export function wrongMoney(input: OptimiseInput, option: ShopOption): string[] {
   if (sumOf(option.lines.map((line) => line.cents)) !== option.tillCents) wrong.push('till');
   if (new Set(option.lines.map((line) => line.ingredientId)).size !== option.lines.length)
     wrong.push('twice');
+  return wrong;
+}
+
+/**
+ * Every dish says what it takes from home: all it needs if it is cooked before the trip, and after it all
+ * that is neither bought nor for later nor on the other list.
+ */
+export function wrongUses(
+  input: OptimiseInput,
+  { plan, meals, lines, later, stockUp }: ShopOption,
+): string[] {
+  const { recipes, ingredients } = input;
+  const trip = tripOf(input);
+  const fromElsewhere = new Set([...lines, ...later, ...stockUp].map((one) => one.ingredientId));
+  const wrong: string[] = [];
+  for (const batch of plan.batches) {
+    if (batch.cooked || batch.cookDate < input.today) continue;
+    const { usesUp } = meals.find((reason) => reason.batchId === batch.id)!;
+    const needed = new Map<Id, number>();
+    for (const { ingredientId: id, grams } of itemsForBatch(plan, batch.id, recipes, ingredients))
+      needed.set(id, (needed.get(id) ?? 0) + grams / ingredients.get(id)!.edibleShare);
+    for (const [id, grams] of needed) {
+      const taken = sumOf(usesUp.filter((use) => use.ingredientId === id).map((use) => use.grams));
+      const isAll = batch.cookDate < trip || !fromElsewhere.has(id);
+      if (taken > grams + 0.05 || (isAll && taken < grams - 0.05))
+        wrong.push(`${batch.cookDate} ${id}: says ${taken} from home of ${grams}`);
+    }
+  }
   return wrong;
 }
 
