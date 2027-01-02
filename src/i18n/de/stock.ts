@@ -25,7 +25,7 @@ export default {
   'stock.enter.opened': 'Geöffnet',
   'stock.enter.where': 'Wo liegt es?',
   'stock.enter.thawed':
-    'Außerhalb der Gefriertruhe gilt es als aufgetaut, egal welches Datum auf der Packung steht.',
+    'Außerhalb des Gefrierfachs gilt es als aufgetaut, egal welches Datum auf der Packung steht.',
   'stock.enter.add': 'Eintragen',
   'stock.enter.withDate': 'Mit dem Datum auf der Packung eintragen',
   'stock.enter.addDate': 'Mit diesem Datum eintragen',

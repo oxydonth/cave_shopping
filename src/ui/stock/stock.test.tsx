@@ -18,6 +18,7 @@ import { addDays } from '../model/logic.ts';
 import { PortProvider, type AppPort } from '../port.ts';
 import { createRealPort } from '../real/port.ts';
 import { freezeLines } from './freezing.ts';
+import { firstToEnd, onlyTaste } from './rows.ts';
 import stockSlot from './slot.tsx';
 
 const TODAY: DateStr = '2027-01-06';
@@ -574,18 +575,22 @@ describe('the other phone', () => {
 
 describe('a sheet that the other phone has overtaken', () => {
   /** The sheet of the gherkins is open, and then the other phone does something with it. */
-  async function overtaken(theirs: (lotId: string) => StockAction) {
+  async function overtaken(theirs: (lotId: string) => StockAction | StockAction[]) {
     const port = createFakePort('week');
     await port.dispatch({ opId: op(), kind: 'saveSettings', patch: {} });
     const s = () => port.getSnapshot();
-    const writes = (action: StockAction, opId: string) =>
-      toWrites([action], s().lots, s().moves, s().ingredients, opId, FAKE_TODAY) as Write[];
+    const writes = (actions: StockAction | StockAction[], opId: string) =>
+      toWrites([actions].flat(), s().lots, s().moves, s().ingredients, opId, FAKE_TODAY) as Write[];
     const puts = writes(enter('gherkins', 500), 'here');
     await port.dispatch({ opId: 'here', kind: 'rows', puts });
     const { user } = show(port, '/stock', FAKE_TODAY);
     await user.click(screen.getByRole('button', { name: /Gherkins/ }));
     const lotId = of(port, 'gherkins')[0]!.id;
-    await act(() => port.remote({ opId: 'there', kind: 'rows', puts: writes(theirs(lotId), 'there') }));
+    // One call each, as they were made: a later one is worked out on what the earlier one wrote.
+    for (const [at, action] of [theirs(lotId)].flat().entries())
+      await act(() =>
+        port.remote({ opId: `there-${at}`, kind: 'rows', puts: writes(action, `there-${at}`) }),
+      );
     await act(() => new Promise((done) => setTimeout(done)));
     return { port, user, field: () => sheet().getByLabelText<HTMLInputElement>('How many grams are left?') };
   }
@@ -617,6 +622,72 @@ describe('a sheet that the other phone has overtaken', () => {
     await user.click(sheet().getByRole('button', { name: 'Opened' }));
     expect(of(port, 'gherkins')[0]).toMatchObject({ place: 'freezer', opened: false });
     expect(text(screen.getByRole('dialog'))).toContain('freezer. Nothing was saved.');
+  });
+
+  it.each([
+    ['used', (lotId: string): StockAction => ({ do: 'use', lotId, grams: 400 })],
+    ['opened', (lotId: string): StockAction => ({ do: 'open', lotId })],
+    [
+      'thawed',
+      (lotId: string): StockAction[] => [
+        { do: 'move', lotId, place: 'freezer' },
+        { do: 'move', lotId, place: 'fridge' },
+      ],
+    ],
+  ])('moves nothing that was %s there', async (_, theirs) => {
+    const { port, user } = await overtaken(theirs);
+    await user.click(sheet().getByRole('button', { name: 'To the cupboard' }));
+    expect(of(port, 'gherkins')[0]!.place).toBe('fridge');
+    expect(text(screen.getByRole('dialog'))).toContain('fridge. Nothing was saved.');
+  });
+
+  it('says that a date was saved, also of what is thrown away there meanwhile', async () => {
+    const port = household();
+    await store(port, enter('passata', 500));
+    const lotId = of(port, 'passata')[0]!.id;
+    const both: AppPort = {
+      ...port,
+      dispatch: async (change) => {
+        await port.dispatch(change);
+        await store(port, { do: 'waste', lotId, grams: 500 });
+      },
+    };
+    const { user } = show(both);
+    await user.click(screen.getByRole('button', { name: /Passata/ }));
+    await user.click(sheet().getByRole('button', { name: 'Change date' }));
+    await user.type(sheet().getByLabelText('Date on the pack'), '2027-01-09');
+    await user.click(sheet().getByRole('button', { name: 'Save date' }));
+    expect(text()).toContain('Saved: Saturday, 9 January 2027');
+    expect(text()).not.toContain('Could not be saved');
+  });
+});
+
+describe('past its time', () => {
+  const mince = ingredients.get('beef-mince')!;
+  const frozen = { place: 'freezer', thawed: false } as unknown as StockItem;
+
+  it('loses only taste where it was frozen in time, and never once it was thawed', () => {
+    expect(onlyTaste(frozen, 'freezer', mince)).toBe(true);
+    // Frozen after its date: the date on the pack still counts.
+    expect(onlyTaste(frozen, 'pack', mince)).toBe(false);
+    expect(onlyTaste({ ...frozen, thawed: true }, 'freezer', mince)).toBe(false);
+  });
+
+  it('is to be thrown away where meat was frozen after its date', async () => {
+    const port = household();
+    await store(port, enter('beef-mince', 500, { useBy: addDays(TODAY, 1) }));
+    const lotId = stock(port)[0]!.id;
+    await store(port, { do: 'move', lotId, place: 'freezer' });
+    // The date was typed wrong: the pack says one that had passed when it went in.
+    await store(port, { do: 'date', lotId, useBy: addDays(TODAY, -3) });
+    show(port);
+    expect(rows().join()).toContain('Throw it away.');
+  });
+
+  it('is named by the thing that ends first', async () => {
+    const port = household();
+    for (const days of [5, 2, 9]) await store(port, enter('passata', 500, { useBy: addDays(TODAY, days) }));
+    expect(firstToEnd(port.getSnapshot(), () => true)!.item.useBy).toBe(addDays(TODAY, 2));
   });
 });
 
