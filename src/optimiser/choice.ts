@@ -62,11 +62,12 @@ const noGuess: GuessOf = () => 0;
 
 /**
  * The shop with the lowest score, unless others are as good as far as anybody can know: then the one whose
- * prices are known best.
+ * prices are known best. A shop that loses this way is left out, and the same is asked of the others: so a
+ * shop that nobody knows never decides between two that are known.
  */
 export function chooseShop(
   options: readonly ShopOption[],
-  { priceMargin, usualChain }: Pick<OptimiseInput, 'priceMargin' | 'usualChain'>,
+  rules: Pick<OptimiseInput, 'priceMargin' | 'usualChain'>,
   guessOf: GuessOf = noGuess,
 ): { option: ShopOption; choice: OptimiseResult['choice']; nearlySame: boolean } | null {
   const ranked = [...options].sort(byScore);
@@ -75,15 +76,19 @@ export function chooseShop(
   const isEqual = (option: ShopOption): boolean =>
     option === lowest ||
     option.scoreCents - lowest.scoreCents <=
-      guessOf(lowest, option) + priceError(option, lowest, priceMargin);
+      guessOf(lowest, option) + priceError(option, lowest, rules.priceMargin);
   // What is cheaper than one of them is a candidate too: else the dearer of two known shops could win.
   const equal = ranked.slice(0, 1 + ranked.reduce((last, option, at) => (isEqual(option) ? at : last), 0));
+  const nearlySame = equal.length > 1;
   const least = Math.min(...equal.map(shareOf));
-  const known = equal.filter((option) => shareOf(option) <= least + SAME_SHARE);
-  const usual = known.find((option) => option.chains[0] === usualChain);
-  const option = usual ?? known[0]!;
-  const choice = option === lowest ? 'price' : known.includes(lowest) ? 'usual' : 'betterKnown';
-  return { option, choice, nearlySame: equal.length > 1 };
+  const isKnown = (option: ShopOption): boolean => shareOf(option) <= least + SAME_SHARE;
+  if (!isKnown(lowest))
+    return { option: chooseShop(equal.slice(1), rules, guessOf)!.option, choice: 'betterKnown', nearlySame };
+  const usual = equal.find(
+    (option) => option.chains[0] === rules.usualChain && isKnown(option) && isEqual(option),
+  );
+  if (usual && usual !== lowest) return { option: usual, choice: 'usual', nearlySame };
+  return { option: lowest, choice: 'price', nearlySame };
 }
 
 /** Two shops, only if the saving is worth a second trip and does not rest on estimates. */
