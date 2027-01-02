@@ -150,7 +150,7 @@ export function patternOf(world: World, plan: WeekPlan): Pattern {
       for (const meal of meals) small.push({ slot: meal.slot, eating: eatingOf(meal) });
       continue;
     }
-    const slot = slots.has('dinner') ? 'dinner' : slots.has('lunch') ? 'lunch' : meals[0]!.slot;
+    const slot = (['dinner', 'lunch', 'breakfast', 'snack'] as const).find((one) => slots.has(one))!;
     add(slot === 'dinner' ? 'main' : 'lunch', slot, meals.map(eatingOf), guests, dayOf(batch.cookDate));
   }
   for (const slot of ['breakfast', 'snack'] as const)

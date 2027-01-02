@@ -3,14 +3,16 @@
 // well the quick amounts agree with the exact ones.
 import { describe, expect, it } from 'vitest';
 import { addDays } from '../domain/dates.ts';
-import type { Id, OptimiseInput, WeekPlan } from '../domain/types.ts';
+import { rng } from '../domain/random.ts';
+import type { Id, OptimiseInput, Slot, WeekPlan } from '../domain/types.ts';
+import { buildWeek } from '../logic/build.ts';
 import { runs } from '../logic/test/random-week.ts';
 import { dishesOf } from './explain.ts';
 import { createModel, createState, patternOf } from './model.ts';
-import { priceWeek } from './price.ts';
+import { priceWeek, tastes } from './price.ts';
 import { setTo } from './search.ts';
 import { compare } from './shops.ts';
-import { TIERS } from './limits.ts';
+import { REPEATED, TIERS } from './limits.ts';
 import { invented } from './test/data.ts';
 import { openWorld } from './world.ts';
 
@@ -132,6 +134,65 @@ describe('frozen goods', () => {
     }
     const tight = priced(weekOf(count), { freezerGrams: limit });
     expect(errors(tight.problems)).toContain('freezerFull');
+  });
+});
+
+type Meal = WeekPlan['meals'][number];
+
+describe('the cents for taste and variety', () => {
+  const dish = [...base.recipes.values()].find(
+    ({ slots }) => slots.includes('breakfast') && slots.includes('snack'),
+  )!;
+  const [one, two] = base.people.map((person) => person.id) as [Id, Id];
+  const pot = (id: Id, day: number) => ({
+    id,
+    recipeId: dish.id,
+    scale: 1,
+    cookDate: addDays(base.weekStart, day),
+  });
+  const meal = (personId: Id, day: number, slot: Slot, batchId: Id): Meal => ({
+    personId,
+    date: addDays(base.weekStart, day),
+    slot,
+    kind: 'batch',
+    batchId,
+    share: 0.5,
+  });
+  const weekOf = (batches: WeekPlan['batches'], meals: Meal[]): WeekPlan => ({
+    ...weekWith(dish.id, 0),
+    batches,
+    meals,
+  });
+  const world = openWorld(base);
+
+  it('do not depend on which meal is listed first', () => {
+    const pots = [pot('first', 0), pot('second', 1)];
+    const breakfasts = [meal(one, 0, 'breakfast', 'first'), meal(one, 1, 'breakfast', 'second')];
+    const snack = meal(two, 0, 'snack', 'first');
+    // The same breakfast on two days is one place, and the snack another one.
+    const once = tastes(world, weekOf(pots, breakfasts));
+    for (const batches of [pots, [...pots].reverse()])
+      for (const meals of [
+        [...breakfasts, snack],
+        [snack, ...breakfasts],
+        [...breakfasts].reverse().concat(snack),
+      ])
+        expect(tastes(world, weekOf(batches, meals))).toBe(2 * once + REPEATED);
+  });
+
+  it('are the same for a whole week in any order', () => {
+    for (let seed = 9021; seed < 9041; seed++) {
+      const built = buildWeek({ ...world.week, seed });
+      if (!('plan' in built)) throw new Error(`No week: ${seed}`);
+      const { plan } = built;
+      const random = rng(seed);
+      const meals = plan.meals
+        .map((one) => ({ one, at: random() }))
+        .sort((a, b) => a.at - b.at)
+        .map(({ one }) => one);
+      const other = priced({ ...plan, meals, batches: [...plan.batches].reverse() });
+      expect(other.scoreCents, `seed ${seed}`).toBe(priced(plan).scoreCents);
+    }
   });
 });
 

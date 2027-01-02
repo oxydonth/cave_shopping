@@ -261,7 +261,7 @@ Seeds used for tuning are listed in the test folder; tests use others. Long runs
 | Home food first | A hidden week without shopping gives `trip: 'no'`; removing one needed item gives a list. An item near its date pulls in a dish at weight 2, not at 0, and never when that breaks a rule. A large sealed pack opened for a spoonful raises `spoilingCents` |
 | Rough is not exact | `low` never covers a need; relying on a rough item fills `toCheck`; a shortage with a rough lot gives `ifConfirmed`, never `no` |
 
-**Also:** every returned plan passes `validateWeek`; same input and seed, same output; inputs unchanged; kept meals unchanged; order of shops, recipes and quotes does not matter; ratings never make an invalid week; offers one day before and after their dates do not count; a card offer needs the card; an item not sold anywhere never appears; the quick score after 1,000 random swaps equals a fresh calculation; the table shortcut equals playing the packs through; `till = food cost − later food + stock value`.
+**Also:** every returned plan passes `validateWeek`; same input and seed, same output; inputs unchanged; kept meals unchanged; order of shops, recipes, quotes and a week's meals does not matter; ratings never make an invalid week; offers one day before and after their dates do not count; a card offer needs the card; an item not sold anywhere never appears; the quick score after 1,000 random swaps equals a fresh calculation; the table shortcut equals playing the packs through; `till = food cost − later food + stock value`.
 
 ## 10. Risks and known limits
 - Prices, offers and keeping times are invented. Real ones change every euro figure here, less so the order of the methods.
