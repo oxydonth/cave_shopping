@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The everyday way: ticking, adding, amounts, "Done shopping", and both phones at once.
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -520,17 +520,32 @@ describe('mis-taps', () => {
     expect(finishedRows(port)).toEqual([]);
   });
 
-  it('loses a tap just after the bar has gone', async () => {
-    const { user, hasty } = open();
-    await user.click(screen.getByRole('button', { name: '+ Add' }));
-    await user.type(screen.getByRole('textbox'), 'Kerzen{Enter}');
-    await user.click(screen.getByRole('button', { name: 'Close' }));
+  it('loses a tap only where the bar stood, just after it has gone', async () => {
+    // Where the bar stands, as a phone would lay it out.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const isBar = this.getAttribute('role') === 'status' && !!this.querySelector(':scope > div > p');
+      return { top: isBar ? 500 : 0, bottom: isBar ? 560 : 0 } as DOMRect;
+    });
+    const { user } = open();
+    const add = async (what: string) => {
+      await user.click(screen.getByRole('button', { name: '+ Add' }));
+      await user.type(screen.getByRole('textbox'), `${what}{Enter}`);
+      await user.click(screen.getByRole('button', { name: 'Close' }));
+    };
+    await add('Kerzen');
     later();
     act(() => hideBar());
-    await hasty.click(box(/Möhren/));
-    expect(box(/Möhren/).checked).toBe(false);
-    await user.click(box(/Möhren/));
+    // A row that has long stood elsewhere takes the tap at once.
+    fireEvent.click(box(/Möhren/), { clientY: 100, detail: 1 });
     expect(box(/Möhren/).checked).toBe(true);
+    await add('Seife');
+    later();
+    act(() => hideBar());
+    fireEvent.click(box(/Eier/), { clientY: 530, detail: 1 });
+    expect(box(/Eier/).checked).toBe(false);
+    later();
+    fireEvent.click(box(/Eier/), { clientY: 530, detail: 1 });
+    expect(box(/Eier/).checked).toBe(true);
   });
 
   it('loses it after a sheet closed or the trolley opened', async () => {
