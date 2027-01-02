@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ingredients } from '../data/ingredients/index.ts';
 import type { Ingredient, ProductText } from '../domain/types.ts';
 import { lexicon } from './lexicon/index.ts';
-import { decisionKey, matchOffer, titleKey } from './match.ts';
+import { classify, decisionKey, matchOffer, titleKey } from './match.ts';
 import { context } from './testing.ts';
 
 const ctx = context();
@@ -17,7 +17,7 @@ describe('what is certain', () => {
   it.each([
     ['Speisezwiebeln', 'onion'],
     ['Rote Zwiebeln', 'red-onion'],
-    ['Musterhof Bio Karotten 1 kg', 'carrot'],
+    ['Naturgut Bio Karotten 1 kg', 'carrot'],
     ['Speisekartoffeln vorwiegend festkochend', 'potato-waxy potato-floury'],
     ['Kartoffeln, mehligkochend', 'potato-floury'],
     ['Span. Rispentomaten', 'tomato'],
@@ -34,7 +34,7 @@ describe('what is certain', () => {
     ['Lammhaxen', 'lamb-shank'],
     ['Hähnchen-Brustfilet', 'chicken-breast'],
     ['Hähnchen Geschnetzeltes', 'chicken-breast'],
-    ['Hähnchen', 'chicken-whole'],
+    ['Ganzes Hähnchen', 'chicken-whole'],
     ['Putenbrust', 'turkey-breast'],
     ['Goldzwiebeln', 'onion'],
     ['Delikatess-Champignons', 'mushrooms'],
@@ -148,6 +148,12 @@ describe('what is never certain', () => {
     'Rindergulasch Dose',
     'Rindergulasch tafelfertig',
     'Delikatess Hähnchenbrust',
+    'Hackfleisch gemischt Lamm',
+    'Hackfleisch gemischt (Lamm)',
+    'Rindergulasch, Filet',
+    'Rindergulasch Lachs',
+    'Zwiebeln Rotwein',
+    'Couscous (enthält Nüsse)',
     'Basilikum getrocknet',
     'Hähnchenfilet, Hähnchen',
     'Linsen, Rote Linsen und Xylofon',
@@ -175,6 +181,114 @@ describe('what is never certain', () => {
     expect(offer(149).status).toBe('certain');
     expect(offer(900).reason).toBe('price');
     expect(offer(20).reason).toBe('price');
+  });
+});
+
+// one example for each thing `judge` refuses: only it stands against the certain
+describe('what alone makes a match uncertain', () => {
+  it.each<[string, string, Partial<ProductText>]>([
+    ['another food', 'Rindergulasch', { packText: 'Lauch' }],
+    ['an unknown word', 'Rindergulasch', { packText: 'Xylofon' }],
+    ['an allergen', 'Mozzarella', { packText: 'Nüsse' }],
+    ['a dish', 'Rindergulasch', { packText: 'Suppe' }],
+    ['a state', 'Rindergulasch', { packText: 'mariniert' }],
+    ['a state the reader saw', 'Rindergulasch', { hints: ['marinated'] }],
+    ['a second animal', 'Salami', { packText: 'Pute' }],
+    ['an animal the reader saw', 'Salami', { hints: ['turkey'] }],
+    ['an animal as brand', 'Rindergulasch', { brand: 'KANINCHEN' }],
+    ['an animal inside a brand', 'Rindergulasch', { brand: 'Pferdehof' }],
+    ['an exotic animal', 'Mozzarella', { packText: 'Ziege' }],
+    ['an allergen as brand', 'Mozzarella', { brand: 'NUSS' }],
+    ['a food as brand', 'Rindergulasch', { brand: 'Zwiebelhof' }],
+    ['a dish as brand', 'Rindergulasch', { brand: 'PIZZA' }],
+    ['half of something else', 'Mischhackfleisch Lamm', {}],
+    ['halves', 'Hackfleisch halb Lamm', {}],
+    ['lactose-free beside the ordinary', 'Butter laktosefrei und Butter', {}],
+    ['one version or another', 'Vollmilch oder laktosefrei', {}],
+    ['two fat contents', 'Gouda 30% 45%', {}],
+    ['a version in the pack text alone', 'Butter', { packText: 'laktosefrei' }],
+    ['a choice in the pack text', 'Vollmilch laktosefrei', { packText: 'oder klassisch' }],
+    ['a choice after a colon', 'Hackfleisch: Rind oder Schwein', {}],
+    ['a ratio', 'Hackfleisch 50/50 Lamm', {}],
+    ['a ratio with a colon', 'Hackfleisch 50:50', {}],
+    ['a share of an animal', 'Hackfleisch, 50 % Lamm', {}],
+    ['a sign between two', 'Butter + Butter', {}],
+    ['"und" outside a listed phrase', 'Butter und Butter', {}],
+    ['"mit" outside a listed phrase', 'Butter', { packText: 'mit Salz' }],
+    ['"versch."', 'Butter', { packText: 'versch. Größen' }],
+    ['"je nach"', 'Butter', { packText: 'je nach Angebot' }],
+    ['a picture of something else', 'Mozzarella 🐟', {}],
+    ['a share of meat that is not called fat', 'Rinderhackfleisch 60 %', {}],
+    ['a second one of the food', 'Vollmilch laktosefrei - Vollmilch', {}],
+    [
+      'a small pack of what is also sold sliced',
+      'Putenbrust',
+      { pack: { amount: 150, unit: 'g', loose: false } },
+    ],
+    ['a version listed beside the food', 'Vollmilch, laktosefrei', {}],
+    ['a brand outside its foods', 'Mozzarella', { brand: 'Food for Future' }],
+    ['a brand outside its foods, in the title', 'RAMA Butter', {}],
+    ['a pastry by the name of a pasta', 'Frische Hörnchen', {}],
+    ['a nut roast by the name of a pork roast', 'Nussbraten', {}],
+    ['any part of a chicken', 'Hähnchen', {}],
+    ['pickles by the name of cucumbers', 'Gurken', {}],
+    ['a brand the household has only seen', 'Butter', { brand: 'Musterhof' }],
+    ['a brand that is not known', 'Butter', { brand: 'GEFLÜGEL' }],
+    ['another brand that is not known', 'Butter', { brand: 'VEGGIE' }],
+    ['a known brand with more beside it', 'Butter', { brand: 'Herta Pony' }],
+    ['a random word', 'Butter', { packText: 'qzvxk' }],
+    ['frozen raw meat', 'Rindergulasch tiefgefroren', {}],
+    ['frozen raw meat in the pack text', 'Rindergulasch', { packText: 'tiefgefroren' }],
+    ['frozen raw meat by a hint', 'Rindergulasch', { hints: ['frozen'] }],
+    ['one of two meats for mixed mince', 'Rinderhackfleisch, Rind und Schwein', {}],
+  ])('%s', (_, title, more) => {
+    expect(match(title, more).status).not.toBe('certain');
+  });
+
+  it.each(['Rindergulasch', 'Mozzarella', 'Salami', 'Butter'])('%s alone is certain', (title) => {
+    expect(match(title).status).toBe('certain');
+  });
+
+  it.each<[string, Partial<ProductText>]>([
+    ['Kochschinken', { brand: 'HERTA' }],
+    ['Nudeln: Hörnchen', {}],
+    ['Nussbraten', { packText: 'vom Schwein' }],
+    ['Rinderhackfleisch', { packText: '20 % Fett' }],
+    ['Hackfleisch', { packText: 'vom Rind und Schwein' }],
+    ['Rinder- und Schweinehackfleisch', {}],
+    ['Suppen- und Speisezwiebeln', {}],
+    ['Nudeln: Spaghetti oder Penne', {}],
+    ['Rindergulasch', { packText: 'zum Schmoren, je 500-g-Packung' }],
+  ])('%s with a known brand or a listed phrase is certain', (title, more) => {
+    expect(match(title, more).status).toBe('certain');
+  });
+
+  it('gives every word of the four inputs a class', () => {
+    const found = { status: 'certain', ids: ['beef-stewing'], reason: 'rule', suggest: [] } as const;
+    const words = classify(
+      { brand: 'Mühlenhof', title: 'Rinder-Gulasch mariniert', packText: 'je 500-g-Packung (Lamm)' },
+      { ...found, ids: [...found.ids], suggest: [], used: ['rindergulasch'] },
+      ctx,
+    );
+    expect(words.map((w) => `${w.from} ${w.text} ${w.kind}`)).toEqual([
+      'brand mühlenhof brand',
+      'title rindergulasch food',
+      'title mariniert unknown',
+      'packText je harmless',
+      'packText g number',
+      'packText packung harmless',
+      'packText lamm unknown',
+    ]);
+  });
+});
+
+describe('what stands in the pack text', () => {
+  it.each([
+    ['Mozzarella', '(mit Lachs)'],
+    ['Couscous', '500 g (enthält Nüsse)'],
+    ['Hackfleisch gemischt', '(Lamm)'],
+  ])('%s %s', (title, packText) => {
+    expect(match(title, { packText }).status).not.toBe('certain');
   });
 });
 
@@ -227,7 +341,7 @@ describe('fat content', () => {
     expect(of('Naturjoghurt', fat)).toBe(expected);
   });
   it('reads it from the title or the name', () => {
-    expect(of('Musterhof Vollmilch')).toBe('milk-3-5');
+    expect(of('Milprima Vollmilch')).toBe('milk-3-5');
     expect(of('Fettarme Milch')).toBe('milk-1-5');
     expect(of('Joghurt 3,5 % Fett')).toBe('yoghurt-3-5');
     expect(of('Magerquark')).toBe('quark-low-fat');
@@ -264,6 +378,18 @@ describe('answers', () => {
     expect(again.ingredientIds).toEqual(['sauerkraut']);
     expect(matchOffer({ ...offer, title: 'Bio Zaubertopf' }, answered).reason).not.toBe('decision');
     expect(matchOffer({ ...offer, chain: 'other' }, answered).reason).not.toBe('decision');
+  });
+  it('hold for the very pack text, but not for its numbers', () => {
+    const beef = { title: 'Hackfleisch', packText: 'vom Rind, je 500 g (1 kg = 7.98)' };
+    expect(titleKey({ ...beef, packText: 'vom Rind, je 800 g (1 kg = 9.10)' })).toBe(titleKey(beef));
+    for (const other of [
+      { ...beef, packText: 'vom Lamm, je 500 g' },
+      { title: 'Hackfleisch' },
+      { ...beef, brand: 'Musterhof' },
+      { ...beef, fatPercent: 20 },
+      { ...beef, title: 'Bio Hackfleisch' },
+    ])
+      expect(titleKey(other)).not.toBe(titleKey(beef));
   });
   it('tell apart what the shop’s description tells apart', () => {
     expect(titleKey({ title: 'Gulasch', hints: ['beef'] })).not.toBe(

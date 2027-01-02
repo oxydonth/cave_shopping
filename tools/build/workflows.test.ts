@@ -82,11 +82,15 @@ describe('ci.yml jobs', () => {
     expect(ci.jobs['e2e-webkit']!.if).toBe("github.event_name != 'pull_request'");
   });
 
-  it.each(['e2e', 'e2e-webkit'])('runs every part of %s, each once', (name) => {
+  it.each([
+    ['unit', 'npm test'],
+    ['e2e', 'test:e2e'],
+    ['e2e-webkit', 'test:e2e'],
+  ])('runs every part of %s, each once', (name, command) => {
     const { strategy, steps } = ci.jobs[name]!;
     const parts = strategy!.matrix['shard'] as number[];
     expect(parts).toEqual(parts.map((_, n) => n + 1));
-    const tests = steps!.filter((step) => step.run?.includes('test:e2e'));
+    const tests = steps!.filter((step) => step.run?.includes(command));
     expect(tests).toHaveLength(1);
     expect(tests[0]!.run).toMatch(new RegExp(` --shard=\\$\\{\\{ matrix\\.shard \\}\\}/${parts.length}$`));
   });
