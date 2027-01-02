@@ -16,7 +16,11 @@ export function useStore() {
   const port = usePort();
   const today = useToday();
   const saving = useRef(false);
-  return async (actions: (s: Snapshot) => StockAction[] | null, said: string): Promise<boolean> => {
+  return async (
+    actions: (s: Snapshot) => StockAction[] | null,
+    /** What the bar says; as a function where that is read from what was stored. */
+    said: string | ((after: Snapshot) => string),
+  ): Promise<boolean> => {
     if (saving.current) return false;
     const s = port.getSnapshot();
     const wanted = actions(s);
@@ -33,7 +37,7 @@ export function useStore() {
     saving.current = true;
     try {
       await port.dispatch({ opId, kind: 'rows', puts });
-      showBar({ message: said, undo: opId });
+      showBar({ message: typeof said === 'string' ? said : said(port.getSnapshot()), undo: opId });
       return true;
     } catch {
       showBar({ message: t('stock.freeze.failed') });

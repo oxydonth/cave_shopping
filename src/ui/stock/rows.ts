@@ -4,7 +4,7 @@ import type { DateStr, Ingredient, Lot, StockItem } from '../../domain/types.ts'
 import { formatDate, formatWeight } from '../../i18n/format.ts';
 import { t, tn } from '../../i18n/index.ts';
 import { isLoose } from '../../logic/packs.ts';
-import { defaultPlace } from '../../logic/place.ts';
+import { defaultPlace, isFrozenGoods } from '../../logic/place.ts';
 import { lotDates, type LotDates } from '../model/inventory.ts';
 import { addDays, diffDays } from '../model/logic.ts';
 import type { Snapshot } from '../port.ts';
@@ -44,6 +44,12 @@ export function stockRows(s: Snapshot): StockRow[] {
     return lot && ingredient ? [{ lot, item, ingredient, dates: dates.get(lot.id)! }] : [];
   });
 }
+
+/** Of these lots the one that ends first: what a message about several says. */
+export const firstToEnd = (s: Snapshot, isOne: (lotId: string) => boolean): StockRow | undefined =>
+  stockRows(s)
+    .filter((row) => isOne(row.lot.id) && row.item.useBy !== null)
+    .sort((a, b) => a.item.useBy!.localeCompare(b.item.useBy!))[0];
 
 export interface Sections {
   soon: StockRow[];
@@ -98,16 +104,33 @@ export function dayName(date: DateStr, today: DateStr): string {
 export const isPast = ({ item }: StockRow, today: DateStr): boolean =>
   item.useBy !== null && item.useBy < today;
 export const isOver = (row: StockRow, today: DateStr): boolean =>
-  isPast(row, today) && (!!row.ingredient.rawAnimal || !!row.item.thawed);
+  isPast(row, today) &&
+  (!!row.ingredient.rawAnimal || !!row.item.thawed) &&
+  !onlyTaste(row.item, row.dates.by, row.ingredient);
 
-/** Until when it keeps, as far as the app knows: a date from the pack or an estimate of ours. */
-export function dateText(row: StockRow, today: DateStr): string {
+/**
+ * Past its time in the freezer a food loses taste, which is no danger: what was frozen in time,
+ * or came frozen. What was frozen after its date keeps that date, and is not meant here.
+ */
+export const onlyTaste = (item: StockItem, by: LotDates['by'], ingredient: Ingredient): boolean =>
+  item.place === 'freezer' && !item.thawed && (by === 'freezer' || isFrozenGoods(ingredient));
+
+/**
+ * Until when it keeps, as far as the app knows: a date from the pack or an estimate of ours. Rows
+ * and messages both say it with this; `say` writes the day.
+ */
+export function dateText(
+  row: StockRow,
+  today: DateStr,
+  say: (date: DateStr, today: DateStr) => string = dayName,
+): string {
   const { item, dates, ingredient } = row;
   if (item.useBy === null) return t(ingredient.rawAnimal ? 'stock.row.needed' : 'stock.row.noDate');
-  const day = dayName(item.useBy, today);
+  const day = say(item.useBy, today);
   const onPack = dates.by === 'pack';
   if (isPast(row, today)) {
     const passed = t(onPack ? 'stock.row.passedPack' : 'stock.row.passedEstimate', { day });
+    if (onlyTaste(item, dates.by, ingredient)) return t('stock.row.taste', { passed });
     return isOver(row, today) ? t('stock.row.throw', { passed }) : t('stock.row.check', { passed });
   }
   if (onPack) return t('stock.row.pack', { day });

@@ -26,7 +26,16 @@ import { addDays } from '../model/logic.ts';
 import { usePort, useSnapshot, useToday } from '../port.ts';
 import { foodName } from '../week/names.ts';
 import { DateForm, dateWords } from './DateForm.tsx';
-import { amountText, byPiece, dateText, mustBeCold, PLACES, stockRows, type Place } from './rows.ts';
+import {
+  amountText,
+  byPiece,
+  dateText,
+  firstToEnd,
+  mustBeCold,
+  PLACES,
+  stockRows,
+  type Place,
+} from './rows.ts';
 import styles from './stock.module.css';
 import { useStore } from './store.ts';
 
@@ -191,8 +200,10 @@ function Amount({
   const place = places.includes(wanted) ? wanted : 'fridge';
 
   const valid = count !== null && count > 0 && (unit !== 'packs' || (count % 1 === 0 && count <= MOST_PACKS));
-  const raw = !!ingredient.rawAnimal;
-  // Out of the freezer, the date on the pack says nothing any more, except for frozen goods.
+  // Frozen goods outside the freezer have thawed: their date on the pack no longer holds.
+  const thaws = isFrozenGoods(ingredient) && place !== 'freezer';
+  const raw = !!ingredient.rawAnimal && !thaws;
+  // Frozen at home, the date on the pack says nothing any more.
   const longFrozen = place === 'freezer' && !isFrozenGoods(ingredient);
 
   const add = async (useBy?: DateStr) => {
@@ -221,10 +232,14 @@ function Amount({
         before = new Set(s.lots.map((lot) => lot.id));
         return actions;
       },
-      // A date from a pack is said back in words.
-      useBy && !longFrozen
-        ? t('stock.enter.addedDateBar', { food, date: dateWords(useBy) })
-        : t('stock.enter.addedBar', { food }),
+      // The date that counts, as the row says it, with its month as a word: an opened pack keeps
+      // less than its date, and a mistyped one shows.
+      (after) => {
+        const first = firstToEnd(after, (id) => !before.has(id));
+        return first
+          ? t('stock.enter.addedDateBar', { food, date: dateText(first, today, dateWords) })
+          : t('stock.enter.addedBar', { food });
+      },
     );
     if (done) onAdded(port.getSnapshot().lots.flatMap((lot) => (before.has(lot.id) ? [] : [lot.id])));
   };
@@ -287,20 +302,22 @@ function Amount({
             value={place}
             onChange={setPlace}
           />
+          {thaws && <p className={styles.note}>{t('stock.enter.thawed')}</p>}
           {!raw && (
             <Button variant="main" type="submit" disabled={!valid}>
               {t('stock.enter.add')}
             </Button>
           )}
         </form>
+        {/* The kinder end of a rough answer: frozen food past its time has lost taste, no more. */}
         {raw && longFrozen ? (
           <>
             <p>{t('stock.enter.frozenWhen')}</p>
             <div className={styles.buttons}>
               {(
                 [
-                  ['stock.enter.thisMonth', 30],
-                  ['stock.enter.longer', 90],
+                  ['stock.enter.thisMonth', 0],
+                  ['stock.enter.longer', 30],
                 ] as const
               ).map(([label, days]) => (
                 <Button
@@ -334,7 +351,8 @@ function Amount({
             </div>
           </>
         ) : (
-          !longFrozen && (
+          !longFrozen &&
+          !thaws && (
             <>
               <Button variant="quiet" aria-expanded={dating} onClick={() => setDating(!dating)}>
                 {t('stock.enter.withDate')}

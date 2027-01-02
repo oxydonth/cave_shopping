@@ -9,6 +9,7 @@ import { newId, usePort, useSnapshot, useSnapshotIfAny, useToday } from '../port
 import { foodName, inSentence } from '../week/names.ts';
 import { DateForm, dateWords } from './DateForm.tsx';
 import { freezeLines, lineKey, storeLine, type Line, type LineKind } from './freezing.ts';
+import { dateText, firstToEnd } from './rows.ts';
 import styles from './freeze.module.css';
 
 const BUTTON = {
@@ -60,9 +61,13 @@ function Lines({ quiet }: { quiet: boolean }) {
     try {
       await port.dispatch(change);
       setAsked(null);
-      const message = date
-        ? t('stock.item.dateBar', { date: dateWords(date) })
-        : t(hasButton(line.kind) ? BUTTON[line.kind][1] : 'stock.freeze.dateBar');
+      // A typed date is said back as the row of that food now has it.
+      const row = date
+        ? firstToEnd(port.getSnapshot(), (id) => line.parts.some((part) => part.lotId === id))
+        : undefined;
+      const message = row
+        ? t('stock.item.dateBar', { date: dateText(row, today, dateWords) })
+        : t(!date && hasButton(line.kind) ? BUTTON[line.kind][1] : 'stock.freeze.dateBar');
       showBar({ message, undo: change.opId });
     } catch {
       showBar({ message: t('stock.freeze.failed') });
@@ -88,8 +93,10 @@ function Lines({ quiet }: { quiet: boolean }) {
       const { by, since, until } = line.dates!;
       const several = by === 'bought' && new Set(line.parts.map((part) => part.pack)).size > 1;
       const said = { what, since: dayName(since), until: dayName(until) };
-      // Only raw and thawed food has such a line, and neither is ever guessed.
-      return t(several ? 'stock.past.boughtPacks' : `stock.past.${by === 'guess' ? 'bought' : by}`, said);
+      // Only raw and thawed food has such a line, and neither is ever guessed, nor still frozen
+      // at home (`onlyTaste`).
+      const kind = by === 'guess' || by === 'freezer' ? 'bought' : by;
+      return t(several ? 'stock.past.boughtPacks' : `stock.past.${kind}`, said);
     }
     switch (line.kind) {
       case 'freeze':

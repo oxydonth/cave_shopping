@@ -8,7 +8,7 @@ import { isFrozenGoods } from '../../logic/place.ts';
 import { isLoose } from '../../logic/packs.ts';
 import { Button, NumberField, Sheet } from '../base/index.ts';
 import { canFreeze } from '../model/inventory.ts';
-import { useSnapshot, useToday, type Snapshot } from '../port.ts';
+import { usePort, useSnapshot, useToday, type Snapshot } from '../port.ts';
 import { foodName } from '../week/names.ts';
 import { DateForm, dateWords } from './DateForm.tsx';
 import {
@@ -32,37 +32,62 @@ export function ItemSheet({
   shown,
   lotId,
   onClose,
+  onStale,
 }: {
   /** What the page shows, which the other phone's changes have not moved. */
   shown: Snapshot;
   lotId: string | null;
   onClose: () => void;
+  /** What was tapped has changed meanwhile: the page shows the newest. */
+  onStale: () => void;
 }) {
   const row = lotId === null ? undefined : find(shown, lotId);
   if (!row) return null;
-  return <Item key={row.lot.id} row={row} onClose={onClose} />;
+  return <Item key={row.lot.id} row={row} onClose={onClose} onStale={onStale} />;
 }
 
-function Item({ row, onClose }: { row: StockRow; onClose: () => void }) {
+function Item({ row, onClose, onStale }: { row: StockRow; onClose: () => void; onStale: () => void }) {
+  const port = usePort();
   const today = useToday();
   const ingredients = useSnapshot((s) => s.ingredients);
   const store = useStore();
   const { lot, item, ingredient, dates } = row;
-  const pieces = byPiece(ingredient);
+  // Less than a quarter piece would show as none: then by weight.
+  const pieces = byPiece(ingredient) && Math.round((2 * item.grams) / ingredient.gramsPerPiece!) >= 1;
   const each = pieces ? ingredient.gramsPerPiece! : 1;
-  const [amount, setAmount] = useState<number | null>(Math.round((2 * item.grams) / each) / 2);
+  const rounded = Math.round((2 * item.grams) / each) / 2;
+  /** `undefined` until typed in: the field shows what is there, rounded, and none of that is stored. */
+  const [typed, setTyped] = useState<number | null>();
+  const amount = typed === undefined ? rounded : typed;
+  /** Something was tapped that had changed since the sheet was drawn. */
+  const [stale, setStale] = useState(false);
   const [dating, setDating] = useState(false);
 
+  /** Nothing is stored over a change that the sheet did not show: it is shown, and asked again. */
+  const changed = () => {
+    const now = find(port.getSnapshot(), lot.id);
+    // Gone altogether: `act` says so.
+    if (!now || (now.item.place === item.place && Math.abs(now.item.grams - item.grams) < 1e-6)) return false;
+    onStale();
+    setTyped(undefined);
+    setStale(true);
+    return true;
+  };
+
   /** On the newest data, and only while it is still there. */
-  const act = async (actions: (now: StockRow) => StockAction[], said: string) => {
+  const act = async (
+    actions: (now: StockRow) => StockAction[],
+    said: string | ((after: Snapshot) => string),
+  ) => {
     const done = await store((s) => {
       const now = find(s, lot.id);
       return now ? actions(now) : null;
     }, said);
     if (done) onClose();
   };
-  const move = (place: StockRow['item']['place'], said: string) =>
-    void act(() => [{ do: 'move', lotId: lot.id, place }], said);
+  const move = (place: StockRow['item']['place'], said: string) => {
+    if (!changed()) void act(() => [{ do: 'move', lotId: lot.id, place }], said);
+  };
 
   const frozen = item.place === 'freezer';
   const over = isOver(row, today);
@@ -97,6 +122,9 @@ function Item({ row, onClose }: { row: StockRow; onClose: () => void }) {
           onSubmit={(event) => {
             event.preventDefault();
             if (amount === null || amount < 0) return;
+            // Nothing was changed, so nothing is written.
+            if (typed === undefined || typed === rounded) return onClose();
+            if (changed()) return;
             void act(
               () => [{ do: 'count', lotId: lot.id, grams: amount * each, rough: false }],
               t('stock.item.countedBar'),
@@ -107,12 +135,20 @@ function Item({ row, onClose }: { row: StockRow; onClose: () => void }) {
             label={t(pieces ? 'stock.item.pieces' : 'stock.item.grams')}
             kind="decimal"
             value={amount}
-            onChange={setAmount}
+            onChange={setTyped}
           />
           <Button type="submit" disabled={amount === null}>
             {t('stock.item.count')}
           </Button>
         </form>
+      )}
+      {stale && (
+        <p role="status">
+          {t('stock.item.changed', {
+            amount: amountText(ingredient, item.grams),
+            place: t(`stock.place.${item.place}`),
+          })}
+        </p>
       )}
       <div className={styles.buttons}>
         {!over && (
@@ -144,6 +180,7 @@ function Item({ row, onClose }: { row: StockRow; onClose: () => void }) {
               const open: StockAction = { do: 'open', lotId: lot.id };
               const chill = item.place === 'cupboard' && mustBeCold(ingredient, true);
               const moved: StockAction[] = chill ? [{ do: 'move', lotId: lot.id, place: 'fridge' }] : [];
+              if (changed()) return;
               void act(
                 () => [open, ...moved],
                 t(chill ? 'stock.item.openedColdBar' : 'stock.item.openedBar'),
@@ -183,7 +220,10 @@ function Item({ row, onClose }: { row: StockRow; onClose: () => void }) {
             onSave={(date) =>
               void act(
                 () => [{ do: 'date', lotId: lot.id, useBy: date }],
-                t('stock.item.dateBar', { date: dateWords(date) }),
+                (after) => {
+                  const now = find(after, lot.id)!;
+                  return t('stock.item.dateBar', { date: dateText(now, today, dateWords) });
+                },
               )
             }
           />

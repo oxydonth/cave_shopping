@@ -17,6 +17,7 @@ import { stockItems, toWrites } from '../model/inventory.ts';
 import { addDays } from '../model/logic.ts';
 import { PortProvider, type AppPort } from '../port.ts';
 import { createRealPort } from '../real/port.ts';
+import { freezeLines } from './freezing.ts';
 import stockSlot from './slot.tsx';
 
 const TODAY: DateStr = '2027-01-06';
@@ -145,7 +146,7 @@ describe('entering food', () => {
     expect(of(port, 'beef-mince')[0]!.useBy).toBe(addDays(TODAY, 1));
     expect(text()).toContain('until tomorrow, as on the pack');
     // The date is said back in words, and one tap takes it all back.
-    expect(text()).toMatch(/Added: Beef mince.*, until Thursday, 7 January 2027\./);
+    expect(text()).toMatch(/Added: Beef mince.* · until Thursday, 7 January 2027, as on the pack/);
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     expect(stock(port)).toEqual([]);
     await choose(user, 'minced beef');
@@ -157,6 +158,20 @@ describe('entering food', () => {
     expect(text()).toMatch(/That day has passed\. Does the pack really say/);
     expect(of(port, 'beef-mince')).toHaveLength(1);
     expect(text()).not.toMatch(/safe(?!ty advice)/i);
+  });
+
+  it('says in the bar the date the row says, also where it is shorter than the pack', async () => {
+    const port = household();
+    const { user } = show(port, '/stock/enter/all');
+    await choose(user, 'minced beef');
+    await user.click(screen.getByRole('checkbox', { name: 'Opened' }));
+    await user.type(screen.getByLabelText('Date on the pack'), addDays(TODAY, 5));
+    await user.click(screen.getByRole('button', { name: 'Add with this date' }));
+    // Opened mince keeps one day, whatever the pack says.
+    expect(of(port, 'beef-mince')[0]!.useBy).toBe(addDays(TODAY, 1));
+    expect(rows()[0]).toContain('about until tomorrow, our estimate');
+    expect(text()).toContain('· about until Thursday, 7 January 2027, our estimate');
+    expect(text()).not.toContain('11 January');
   });
 
   it('does not forget a food that was chosen and not added without saying so', async () => {
@@ -199,13 +214,80 @@ describe('entering food', () => {
     expect(screen.getByRole<HTMLInputElement>('radio', { name: 'freezer' }).checked).toBe(true);
     await user.click(screen.getByRole('button', { name: 'This month' }));
     const keeps = ingredients.get('beef-mince')!.keepsDays.frozen!;
-    expect(of(port, 'beef-mince')[0]).toMatchObject({ place: 'freezer', useBy: addDays(TODAY, keeps - 30) });
+    expect(of(port, 'beef-mince')[0]).toMatchObject({ place: 'freezer', useBy: addDays(TODAY, keeps) });
     expect(text()).toContain('our estimate');
     // Taken out on the day it was entered, it counts as thawed all the same.
     await store(port, { do: 'move', lotId: of(port, 'beef-mince')[0]!.id, place: 'fridge' });
     const [out] = of(port, 'beef-mince');
     expect(out).toMatchObject({ thawed: true, place: 'fridge' });
     expect(out!.useBy! <= addDays(TODAY, 2)).toBe(true);
+  });
+
+  it('counts frozen food that is not in the freezer as thawed, and asks it no date', async () => {
+    const port = household();
+    const { user } = show(port, '/stock/enter/all');
+    for (const word of ['saithe', 'prawns', 'Frozen peas']) {
+      await choose(user, word);
+      await user.click(screen.getByRole('radio', { name: 'fridge' }));
+      expect(text()).toContain('counts as thawed');
+      expect(screen.queryByLabelText('Date on the pack')).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Add with|^Tomorrow$/ })).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Add' }));
+    }
+    expect(stock(port)).toHaveLength(3);
+    for (const item of stock(port))
+      expect(item).toMatchObject({ place: 'fridge', thawed: true, useBy: addDays(TODAY, 2) });
+    // In the freezer the date on the pack still counts for raw fish.
+    await choose(user, 'saithe');
+    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
+    screen.getByLabelText('Date on the pack');
+  });
+
+  it('forgets the date of frozen goods that go from the freezer into the fridge', async () => {
+    const port = household();
+    const far = addDays(TODAY, 200);
+    // Entered here today, bought earlier with a date, and found after its date.
+    await store(port, enter('prawns-frozen', 250, { place: 'freezer', origin: 'entry', useBy: far }));
+    await store(
+      port,
+      enter('saithe-frozen', 250, { place: 'freezer', useBy: far, gotOn: addDays(TODAY, -9) }),
+    );
+    const past = addDays(TODAY, -3);
+    await store(port, enter('peas-frozen', 450, { place: 'freezer', origin: 'entry', useBy: past }));
+    for (const { id } of stock(port)) await store(port, { do: 'move', lotId: id, place: 'fridge' });
+    for (const item of stock(port))
+      expect(item).toMatchObject({ place: 'fridge', thawed: true, useBy: addDays(TODAY, 2) });
+    show(port);
+    expect(text()).not.toMatch(/as on the pack|Throw it away/);
+  });
+
+  it('never says to throw away what has just been called some months old', async () => {
+    const port = household();
+    const { user } = show(port, '/stock/enter/freezer');
+    for (const word of ['minced beef', 'Kassler', 'salmon', 'trout']) {
+      await choose(user, word);
+      await user.click(screen.getByRole('button', { name: '1 to 3 months ago' }));
+    }
+    expect(stock(port)).toHaveLength(4);
+    for (const item of stock(port)) {
+      const { frozen } = ingredients.get(item.ingredientId)!.keepsDays;
+      expect(item.useBy, item.ingredientId).toBe(addDays(TODAY, frozen! - 30));
+    }
+    expect(text()).not.toContain('Throw it away');
+    cleanup();
+    // The same for raw goods that were bought frozen, past the date on their pack.
+    const past = addDays(TODAY, -3);
+    await store(port, enter('prawns-frozen', 250, { place: 'freezer', useBy: past }));
+    const later = freezeLines(port.getSnapshot(), addDays(TODAY, 200));
+    expect(later.filter((line) => line.kind === 'past')).toEqual([]);
+    // Also long after: in the freezer it has lost taste, and nothing is hidden or thrown away.
+    show(port, '/stock', addDays(TODAY, 200));
+    expect(text()).not.toContain('Throw it away');
+    expect(rows().filter((row) => row.includes('It may have lost taste: use it soon.'))).toHaveLength(5);
+    await user.click(screen.getByRole('button', { name: /Beef mince/ }));
+    sheet().getByRole('button', { name: 'Used up' });
+    sheet().getByRole('button', { name: 'Into the fridge' });
+    sheet().getByLabelText(/^How many/);
   });
 
   it('guesses for what has no date, and says so', async () => {
@@ -278,6 +360,35 @@ describe('a tap on a thing', () => {
     await undo();
   });
 
+  it('writes nothing when the amount is saved as it was shown', async () => {
+    // 15 g of a lemon is less than a quarter of one: asked in grams, and not rounded away.
+    for (const [ingredientId, grams] of [
+      ['lemon', 15],
+      ['passata', 333.3],
+      ['carrot', 101],
+    ] as const) {
+      const { port, user, tap } = await tapped(ingredientId, grams);
+      const moves = port.getSnapshot().moves.length;
+      if (ingredientId === 'lemon')
+        expect(sheet().getByLabelText<HTMLInputElement>('How many grams are left?').value).toBe('15');
+      await tap('Save amount');
+      expect(screen.queryByRole('dialog'), ingredientId).toBeNull();
+      expect(port.getSnapshot().moves, ingredientId).toHaveLength(moves);
+      expect(total(stock(port))).toBe(grams);
+      // Typed and typed back is no change either.
+      await user.click(
+        screen.getByRole('button', { name: new RegExp(ingredients.get(ingredientId)!.name.en) }),
+      );
+      const field = sheet().getByLabelText<HTMLInputElement>(/^How many/);
+      const was = field.value;
+      await user.clear(field);
+      await user.type(field, was);
+      await tap('Save amount');
+      expect(port.getSnapshot().moves, ingredientId).toHaveLength(moves);
+      cleanup();
+    }
+  });
+
   it.each(['Used up', 'Threw away'])('takes it away with "%s", and Undo brings it back', async (name) => {
     const { port, tap, undo } = await tapped('passata', 500);
     await tap(name);
@@ -325,7 +436,7 @@ describe('a tap on a thing', () => {
     await user.type(sheet().getByLabelText('Date on the pack'), addDays(TODAY, 3));
     await tap('Save date');
     expect(stock(port)[0]!.useBy).toBe(addDays(TODAY, 3));
-    expect(text()).toContain('Saved: until Saturday, 9 January 2027.');
+    expect(text()).toContain('Saved: until Saturday, 9 January 2027, as on the pack');
     await undo();
   });
 
@@ -338,6 +449,58 @@ describe('a tap on a thing', () => {
     const meat = await tapped('beef-mince', 400);
     expect(sheet().queryByRole('button', { name: 'To the cupboard' })).toBeNull();
     await meat.user.click(screen.getByRole('button', { name: 'Close' }));
+  });
+
+  it('offers the cupboard to nothing that was opened or thawed', async () => {
+    // Bread may stand there also when opened, thawed not; a closed jar may, an opened one not.
+    for (const [ingredientId, more, offered] of [
+      ['mixed-rye-bread', {}, true],
+      ['mixed-rye-bread', { opened: true }, true],
+      ['mixed-rye-bread', { place: 'freezer' }, false],
+      ['passata', {}, true],
+      ['passata', { opened: true }, false],
+    ] as const) {
+      const { port, user, row } = await tapped(ingredientId, 500, more);
+      if (stock(port)[0]!.place === 'freezer') {
+        await user.click(sheet().getByRole('button', { name: 'Into the fridge' }));
+        await user.click(row());
+      }
+      expect(sheet().queryByRole('button', { name: 'To the cupboard' }) !== null).toBe(offered);
+      cleanup();
+    }
+  });
+
+  it('says so where opened or thawed food stands in the cupboard', async () => {
+    const port = household();
+    await store(port, enter('passata', 500, { opened: true }));
+    await store(port, enter('mixed-rye-bread', 750, { place: 'freezer' }));
+    // As another phone could have stored it.
+    for (const { id } of stock(port)) await store(port, { do: 'move', lotId: id, place: 'cupboard' });
+    show(port);
+    expect(rows().filter((row) => row.includes('has to be kept cold'))).toHaveLength(2);
+  });
+
+  it('counts thawed food past its time as gone, whatever the food is', async () => {
+    const port = household();
+    // Bread and peas are not raw: only that they were thawed makes their date final.
+    await store(port, enter('mixed-rye-bread', 750, { place: 'freezer' }), enter('peas-frozen', 450));
+    await store(port, { do: 'move', lotId: of(port, 'mixed-rye-bread')[0]!.id, place: 'fridge' });
+    const later = addDays(TODAY, 5);
+    const { user } = show(port, '/stock', later);
+    expect(rows().filter((row) => row.includes('Throw it away'))).toHaveLength(2);
+    expect(
+      freezeLines(port.getSnapshot(), later)
+        .filter((line) => line.kind === 'past')
+        .map((line) => line.ingredientId),
+    ).toEqual(['mixed-rye-bread', 'peas-frozen']);
+    for (const name of [/bread/i, /peas/i]) {
+      await user.click(screen.getByRole('button', { name }));
+      expect(sheet().queryByLabelText(/^How many/)).toBeNull();
+      for (const gone of ['Used up', 'Freeze', 'Opened', 'To the cupboard'])
+        expect(sheet().queryByRole('button', { name: gone })).toBeNull();
+      sheet().getByRole('button', { name: 'Threw away' });
+      await user.click(screen.getByRole('button', { name: 'Close' }));
+    }
   });
 
   it('says of cold food in the cupboard that it must not stay there', async () => {
@@ -397,12 +560,63 @@ describe('the other phone', () => {
     expect(text()).toContain('Gherkins');
     // A tap on what is gone brings nothing back.
     await user.click(screen.getByRole('button', { name: /Gherkins/ }));
+    const field = sheet().getByLabelText(/^How many/);
+    await user.clear(field);
+    await user.type(field, '2');
     await user.click(sheet().getByRole('button', { name: 'Save amount' }));
     expect(text()).toContain('Already stored.');
     expect(of(port, 'gherkins')).toEqual([]);
     await user.click(screen.getByRole('button', { name: 'Close' }));
     await user.click(button);
     expect(text()).not.toContain('Gherkins');
+  });
+});
+
+describe('a sheet that the other phone has overtaken', () => {
+  /** The sheet of the gherkins is open, and then the other phone does something with it. */
+  async function overtaken(theirs: (lotId: string) => StockAction) {
+    const port = createFakePort('week');
+    await port.dispatch({ opId: op(), kind: 'saveSettings', patch: {} });
+    const s = () => port.getSnapshot();
+    const writes = (action: StockAction, opId: string) =>
+      toWrites([action], s().lots, s().moves, s().ingredients, opId, FAKE_TODAY) as Write[];
+    const puts = writes(enter('gherkins', 500), 'here');
+    await port.dispatch({ opId: 'here', kind: 'rows', puts });
+    const { user } = show(port, '/stock', FAKE_TODAY);
+    await user.click(screen.getByRole('button', { name: /Gherkins/ }));
+    const lotId = of(port, 'gherkins')[0]!.id;
+    await act(() => port.remote({ opId: 'there', kind: 'rows', puts: writes(theirs(lotId), 'there') }));
+    await act(() => new Promise((done) => setTimeout(done)));
+    return { port, user, field: () => sheet().getByLabelText<HTMLInputElement>('How many grams are left?') };
+  }
+
+  it('writes nothing over what was used there', async () => {
+    const { port, user } = await overtaken((lotId) => ({ do: 'use', lotId, grams: 400 }));
+    // Unchanged: closed, and nothing comes back.
+    await user.click(sheet().getByRole('button', { name: 'Save amount' }));
+    expect(total(of(port, 'gherkins'))).toBe(100);
+  });
+
+  it('asks again before it saves an amount over a newer one', async () => {
+    const { port, user, field } = await overtaken((lotId) => ({ do: 'use', lotId, grams: 400 }));
+    await user.clear(field());
+    await user.type(field(), '450');
+    await user.click(sheet().getByRole('button', { name: 'Save amount' }));
+    expect(total(of(port, 'gherkins'))).toBe(100);
+    expect(text(screen.getByRole('dialog'))).toMatch(/It changed meanwhile: now 100\s?g, fridge/);
+    expect(field().value).toBe('100');
+    // Seen, and said again: now it is meant.
+    await user.clear(field());
+    await user.type(field(), '80');
+    await user.click(sheet().getByRole('button', { name: 'Save amount' }));
+    expect(total(of(port, 'gherkins'))).toBe(80);
+  });
+
+  it('does not move back what was moved there', async () => {
+    const { port, user } = await overtaken((lotId) => ({ do: 'move', lotId, place: 'freezer' }));
+    await user.click(sheet().getByRole('button', { name: 'Opened' }));
+    expect(of(port, 'gherkins')[0]).toMatchObject({ place: 'freezer', opened: false });
+    expect(text(screen.getByRole('dialog'))).toContain('freezer. Nothing was saved.');
   });
 });
 
