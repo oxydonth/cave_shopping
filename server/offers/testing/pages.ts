@@ -223,9 +223,12 @@ export interface RangeHit {
   categories?: string[];
   categoryIDs?: string[];
   isAvailable?: boolean;
+  isRecall?: boolean;
   isDrainedWeight?: boolean;
   drainedWeightValue?: number;
   drainedWeightUnit?: string;
+  isComingSoon?: boolean;
+  promoText2?: string;
 }
 
 export function rangeHit(changes: Partial<RangeHit> = {}): RangeHit {
@@ -241,7 +244,7 @@ export function rangeHit(changes: Partial<RangeHit> = {}): RangeHit {
 }
 
 const entry = (hit: RangeHit) => {
-  const { price, strikePrice, strikePriceLabel, promoText, promoted, basePrice } = hit;
+  const { price, strikePrice, strikePriceLabel, promoText, promoText2, promoted, basePrice } = hit;
   const { validFrom = '2030-01-01', validUntil = '2031-12-31', categories, ...rest } = hit;
   const current = {
     priceValue: price,
@@ -249,7 +252,7 @@ const entry = (hit: RangeHit) => {
     validFrom: Date.parse(validFrom) / 1000,
     validUntil: Date.parse(validUntil) / 1000,
     ...(strikePrice ? { strikePrice: { strikePriceValue: strikePrice, strikePriceLabel } } : {}),
-    ...(promoText ? { priceTagLabels: { promoText1: promoText } } : {}),
+    ...(promoText || promoText2 ? { priceTagLabels: { promoText1: promoText, promoText2 } } : {}),
   };
   return {
     isAvailable: true,

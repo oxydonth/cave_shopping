@@ -66,6 +66,23 @@ describe('a category page of the range', () => {
     expect(page.offerOnly).toBe(3);
   });
 
+  it('never makes a price of recalled goods, on a list or on a page of their own', () => {
+    expect(read(hit({ isRecall: true })).products).toEqual([]);
+    expect(readProductPage(productPage(hit({ isRecall: true }))).products).toEqual([]);
+  });
+
+  it.each([
+    ['announced', { isComingSoon: true }],
+    ['valid for ten days', { validFrom: '2030-03-01', validUntil: '2030-03-11' }],
+    ['with a second label', { promoText2: 'Nur diese Woche' }],
+  ])('takes no price of goods %s without an old one', (_, changes) => {
+    expect(read(hit(changes))).toMatchObject({ products: [], offerOnly: 1 });
+  });
+
+  it.each(['Weihnachten', 'Osternaschereien', 'Silvester'])('leaves out what stands under %s', (name) => {
+    expect(read(hit({ categories: [name] }))).toMatchObject({ products: [], seasonal: 1 });
+  });
+
   it('takes a lasting lower price as the price', () => {
     expect(read(hit({ price: 1, strikePrice: 2 })).products[0]!.priceCents).toBe(100);
   });
