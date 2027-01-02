@@ -45,6 +45,10 @@ jobs:
         run: echo "$GITHUB_JOB took $(($(date +%s) - JOB_START)) s" >> "$GITHUB_STEP_SUMMARY"
 
   unit:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     runs-on: ubuntu-latest
     timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 15 }}
     steps:
@@ -58,11 +62,12 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npm test
+      - run: npm test -- --shard=${{ matrix.shard }}/2
         env:
           # On main the check of the migrations looks at all that a push brought.
           BEFORE_PUSH: ${{ github.event.before }}
-      - run: npm run test:privacy
+      - if: matrix.shard == 1
+        run: npm run test:privacy
       - name: Note the duration
         if: ${{ !cancelled() }}
         run: echo "$GITHUB_JOB took $(($(date +%s) - JOB_START)) s" >> "$GITHUB_STEP_SUMMARY"
