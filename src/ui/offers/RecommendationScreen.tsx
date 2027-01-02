@@ -8,11 +8,13 @@ import { formatDate, formatMoney, formatPercent } from '../../i18n/format.ts';
 import { t, tn } from '../../i18n/index.ts';
 import { getLang } from '../../i18n/lang.ts';
 import { rowId } from '../../sync/ids.ts';
-import { Button, Card, Screen, StateView } from '../base/index.ts';
+import { Button, Card, LinkButton, Screen, StateView } from '../base/index.ts';
 import { addDays, weekStartOf } from '../model/logic.ts';
 import { planAt } from '../model/plans.ts';
 import { weekDates } from '../model/weekView.ts';
+import { SHOPS_PATH } from '../offer-entry/paths.ts';
 import { activeShops } from '../offer-entry/shops.ts';
+import { SourceStatus } from '../offer-entry/SourceStatus.tsx';
 import { usePort, useSnapshot, useToday } from '../port.ts';
 import { BuildSheet, PreviewDays, problemText, save } from '../week/index.ts';
 import { begin } from './begin.ts';
@@ -385,6 +387,7 @@ function Answer({ search }: { search: Extract<Search, { state: 'done' }> }) {
 
 /** "Compare shops": the sheet "Build a week", which starts the comparison. */
 function Start() {
+  const shops = useSnapshot((s) => s.shops);
   const today = useToday();
   const s = useSnapshot((snapshot) => snapshot);
   const thisStart: DateStr = weekStartOf(today, s.settings.shoppingWeekday);
@@ -399,6 +402,10 @@ function Start() {
           </Button>
         }
       />
+      {activeShops(shops).map(({ chain, name }) => (
+        <SourceStatus key={chain} chain={chain} name={name} />
+      ))}
+      <LinkButton to={SHOPS_PATH}>{t('offers.yourShops')}</LinkButton>
       {weekStart && (
         <BuildSheet
           key={weekStart}
@@ -431,7 +438,10 @@ export function RecommendationScreen() {
       ) : shops > 0 ? (
         <Start />
       ) : (
-        <StateView text={t('offers.noShops')} />
+        <StateView
+          text={t('offers.noShops')}
+          action={<LinkButton to={SHOPS_PATH}>{t('offers.yourShops')}</LinkButton>}
+        />
       )}
     </Screen>
   );

@@ -3,6 +3,7 @@ export default {
   'offers.week': 'Woche ab {day}, Einkauf am {trip}',
   'offers.compare': 'Läden vergleichen',
   'offers.compareText': 'Plant eine Woche und sagt, in welchen Laden ihr gehen solltet.',
+  'offers.yourShops': 'Eure Läden',
   'offers.noShops': 'Es sind noch keine Läden gewählt, also gibt es nichts zu vergleichen.',
   'offers.running.one': '{count} Laden wird verglichen',
   'offers.running.other': '{count} Läden werden verglichen',

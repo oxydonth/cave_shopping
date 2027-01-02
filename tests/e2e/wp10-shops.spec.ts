@@ -113,3 +113,24 @@ for (const lang of ['en', 'de'] as const satisfies readonly Lang[]) {
     });
   }
 }
+
+for (const lang of ['en', 'de'] as const satisfies readonly Lang[]) {
+  for (const text of [100, 200]) {
+    test(`320 px, ${text} % text, ${lang}: the shops are chosen`, async ({ page }) => {
+      const say =
+        lang === 'en'
+          ? { yours: /^Your shops/, here: /We shop here/, branch: 'Branch code' }
+          : { yours: /^Eure Läden/, here: /Hier kaufen wir ein/, branch: 'Filialnummer' };
+      await open(page, 'settings', { scenario: 'real', lang, text });
+      await click(page.getByRole('link', { name: say.yours }));
+      const kaufland = page.getByRole('region', { name: 'Kaufland' });
+      const here = kaufland.getByRole('checkbox', { name: say.here });
+      await expect(here).toBeChecked();
+      // The made-up household knows the shop without a reader: with one it asks for the branch.
+      await click(kaufland.getByRole('checkbox', { name: /automatic|automatisch/ }));
+      await expect(kaufland.getByRole('textbox', { name: say.branch })).toBeVisible();
+      expect(await faults(page), 'shops').toEqual([]);
+      await shot(page, `wp10-shops-${lang}-${text}`);
+    });
+  }
+}

@@ -3,6 +3,7 @@ export default {
   'offers.week': 'Week from {day}, shopping on {trip}',
   'offers.compare': 'Compare shops',
   'offers.compareText': 'Plans a week and says which shop to go to.',
+  'offers.yourShops': 'Your shops',
   'offers.noShops': 'No shops are chosen yet, so there is nothing to compare.',
   'offers.running.one': 'Comparing {count} shop',
   'offers.running.other': 'Comparing {count} shops',
