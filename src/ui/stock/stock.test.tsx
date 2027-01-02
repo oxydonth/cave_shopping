@@ -451,6 +451,58 @@ describe('a tap on a thing', () => {
     await meat.user.click(screen.getByRole('button', { name: 'Close' }));
   });
 
+  it('offers the cupboard to nothing that was opened or thawed', async () => {
+    // Bread may stand there also when opened, thawed not; a closed jar may, an opened one not.
+    for (const [ingredientId, more, offered] of [
+      ['mixed-rye-bread', {}, true],
+      ['mixed-rye-bread', { opened: true }, true],
+      ['mixed-rye-bread', { place: 'freezer' }, false],
+      ['passata', {}, true],
+      ['passata', { opened: true }, false],
+    ] as const) {
+      const { port, user, row } = await tapped(ingredientId, 500, more);
+      if (stock(port)[0]!.place === 'freezer') {
+        await user.click(sheet().getByRole('button', { name: 'Into the fridge' }));
+        await user.click(row());
+      }
+      expect(sheet().queryByRole('button', { name: 'To the cupboard' }) !== null).toBe(offered);
+      cleanup();
+    }
+  });
+
+  it('says so where opened or thawed food stands in the cupboard', async () => {
+    const port = household();
+    await store(port, enter('passata', 500, { opened: true }));
+    await store(port, enter('mixed-rye-bread', 750, { place: 'freezer' }));
+    // As another phone could have stored it.
+    for (const { id } of stock(port)) await store(port, { do: 'move', lotId: id, place: 'cupboard' });
+    show(port);
+    expect(rows().filter((row) => row.includes('has to be kept cold'))).toHaveLength(2);
+  });
+
+  it('counts thawed food past its time as gone, whatever the food is', async () => {
+    const port = household();
+    // Bread and peas are not raw: only that they were thawed makes their date final.
+    await store(port, enter('mixed-rye-bread', 750, { place: 'freezer' }), enter('peas-frozen', 450));
+    await store(port, { do: 'move', lotId: of(port, 'mixed-rye-bread')[0]!.id, place: 'fridge' });
+    const later = addDays(TODAY, 5);
+    const { user } = show(port, '/stock', later);
+    expect(rows().filter((row) => row.includes('Throw it away'))).toHaveLength(2);
+    expect(
+      freezeLines(port.getSnapshot(), later)
+        .filter((line) => line.kind === 'past')
+        .map((line) => line.ingredientId),
+    ).toEqual(['mixed-rye-bread', 'peas-frozen']);
+    for (const name of [/bread/i, /peas/i]) {
+      await user.click(screen.getByRole('button', { name }));
+      expect(sheet().queryByLabelText(/^How many/)).toBeNull();
+      for (const gone of ['Used up', 'Freeze', 'Opened', 'To the cupboard'])
+        expect(sheet().queryByRole('button', { name: gone })).toBeNull();
+      sheet().getByRole('button', { name: 'Threw away' });
+      await user.click(screen.getByRole('button', { name: 'Close' }));
+    }
+  });
+
   it('says of cold food in the cupboard that it must not stay there', async () => {
     const port = household();
     await store(port, enter('bacon', 200, { place: 'cupboard' }), enter('beef-mince', 400));
