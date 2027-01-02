@@ -2,6 +2,7 @@
 // The real price book and the search together: offers, cards, days, and shops of which little is known.
 import { describe, expect, it } from 'vitest';
 import { ingredients } from '../data/ingredients/index.ts';
+import { addDays } from '../domain/dates.ts';
 import type { Offer, PriceBookInput, PricePoint } from '../domain/types.ts';
 import { isLoose } from '../logic/packs.ts';
 import { createPriceBook } from '../prices/book.ts';
@@ -71,6 +72,33 @@ describe('collectQuotes', () => {
       expect(offersIn(offer({}), day, []), day).toHaveLength(count);
   });
 
+  it('calls a price known only as long as the price book does', () => {
+    const point = (ingredientId: string, seenOn: string): PricePoint => ({
+      ingredientId,
+      chain: 'shop-a',
+      packGrams: 1000,
+      packCount: 1,
+      loose: false,
+      organic: false,
+      priceCents: 200,
+      seenOn,
+      source: 'shelf',
+      promo: false,
+      titleKey: null,
+      ref: 'one',
+    });
+    const basisOf = (id: string, seenOn: string) =>
+      collectQuotes(book({ points: [point(id, seenOn)] }), [id], ['shop-a'], DAY, []).map((one) => one.basis);
+    for (const [id, days] of [
+      ['tomato', 42],
+      ['butter', 90],
+      ['basmati-rice', 180],
+    ] as const) {
+      expect(basisOf(id, addDays(DAY, -days)), id).toEqual(['known']);
+      expect(basisOf(id, addDays(DAY, -days - 1)), id).toEqual(['estimate']);
+    }
+  });
+
   it('knows a card or app price only for those who have it', () => {
     for (const condition of ['card', 'app'] as const) {
       expect(offersIn(offer({ condition }), DAY, [])).toHaveLength(0);
@@ -121,11 +149,14 @@ describe('a shop without a single known price', () => {
   });
 
   it('does not win over a dear shop because a third one is cheap', () => {
-    const points = [...seen('shop-a', 1.25, 'all'), ...seen('shop-c', 0.75, 'all')];
-    const all = compareAt(points, ['shop-a', 'shop-b', 'shop-c']);
+    const dear = seen('shop-a', 1.25, 'all');
+    const all = compareAt([...dear, ...seen('shop-c', 0.75, 'all')], ['shop-a', 'shop-b', 'shop-c']);
     expect(all.found.best!.chains).toEqual(['shop-c']);
-    // The same knowledge, but the cheap shop is not among those to choose from.
-    const { input, found } = compareAt(points, ['shop-a', 'shop-b']);
+    // Two cheap shops are known but not among those to choose from: the middle price, which shop-b is taken
+    // to ask, is a cheap one.
+    const cheap = [...seen('shop-c', 0.75, 'all'), ...seen('shop-d', 0.8, 'all')];
+    const { input, found } = compareAt([...dear, ...cheap], ['shop-a', 'shop-b']);
+    expect(found.ranked[0]!.chains).toEqual(['shop-b']);
     expect(found).toMatchObject({ choice: 'betterKnown', nearlySame: true, pair: null });
     expect(found.best!.chains).toEqual(['shop-a']);
     const why = explainShop(input, found.runnerUp!, found.best!);
