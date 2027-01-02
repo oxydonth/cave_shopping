@@ -309,6 +309,13 @@ describe('prices a shop publishes itself', () => {
     ]);
   });
 
+  it('never asks about it: what is not certain is not used', () => {
+    const b = book({ shopPrices: [shop({ title: 'Zwiebeln, verschiedene Sorten' })] });
+    expect(b.questions(new Set(ingredients.keys()))).toEqual([]);
+    expect(told(b).map(([basis]) => basis)).toEqual(['estimate']);
+    expect(b.history('onion')).toEqual([]);
+  });
+
   it('is an estimate in a shop that publishes nothing, and goes out with age', () => {
     const b = book({ shopPrices: [shop()] });
     expect(b.quotes('onion', 'penny', today, []).map((q) => [q.basis, q.priceCents, q.chain])).toEqual([
