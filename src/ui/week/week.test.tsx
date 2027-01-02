@@ -540,6 +540,63 @@ describe('marked on the other phone first', () => {
   });
 });
 
+describe('after midnight, with the page still open', () => {
+  function running() {
+    const port = createFakePort('week');
+    const router = createMemoryRouter(routes, { initialEntries: ['/week'] });
+    const page = (day: string) => (
+      <PortProvider port={port} today={day}>
+        <RouterProvider router={router} />
+      </PortProvider>
+    );
+    const view = render(page(FAKE_TODAY));
+    const on = (day: string) => view.rerender(page(day));
+    const open = (date: string) => within(section(date)).queryAllByRole('listitem').length > 0;
+    return { user: userEvent.setup(), on, open };
+  }
+
+  it('opens the new day, and leaves the days opened by hand open', async () => {
+    const { user, on, open } = running();
+    await user.click(heading(/Friday/));
+    expect(open('2027-01-07')).toBe(false);
+    on('2027-01-07');
+    expect(open('2027-01-07')).toBe(true);
+    expect(open('2027-01-08')).toBe(true);
+  });
+
+  it('shows "This week" once the next week has begun, not before', async () => {
+    const { user, on } = running();
+    const chosen = () => screen.getByRole<HTMLInputElement>('radio', { name: 'Next week' }).checked;
+    await user.click(screen.getByRole('radio', { name: 'Next week' }));
+    on('2027-01-07');
+    expect(chosen()).toBe(true);
+    on('2027-01-10');
+    expect(chosen()).toBe(false);
+  });
+});
+
+describe('a cooked dish in its sheet', () => {
+  it('says so, also when opened again, and has the way back', async () => {
+    const { port, user } = open();
+    const dinnerCell = () => today().getByRole('button', { name: /^Dinner/ });
+    const sheet = () => within(screen.getByRole('dialog'));
+    const batchId = thisWeek(port).meals.find((m) => m.date === FAKE_TODAY && m.slot === 'dinner')!.batchId!;
+    const cooked = () => thisWeek(port).batches.find((b) => b.id === batchId)!.cooked === true;
+    await user.click(dinnerCell());
+    await user.click(sheet().getByRole('button', { name: 'Mark as cooked' }));
+    expect(cooked()).toBe(true);
+    expect(sheet().getByText(/^Cooked on /)).toBeTruthy();
+    await user.click(sheet().getByRole('button', { name: 'Close' }));
+    await user.click(dinnerCell());
+    expect(sheet().getByText(/^Cooked on /)).toBeTruthy();
+    expect(sheet().queryByRole('button', { name: 'Mark as cooked' })).toBeNull();
+    await user.click(sheet().getByRole('button', { name: 'Not cooked after all' }));
+    expect(cooked()).toBe(false);
+    expect(sheet().queryByText(/^Cooked on /)).toBeNull();
+    expect(sheet().getByRole('button', { name: 'Mark as cooked' })).toBeTruthy();
+  });
+});
+
 describe('two plans for one week', () => {
   const twoPlans = async () => {
     const port = createFakePort('yesterday');

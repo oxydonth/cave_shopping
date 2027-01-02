@@ -27,7 +27,7 @@ import { FixButton, FixCards } from './FixCard.tsx';
 import { useHeldWeek } from './held.ts';
 import { MealSheet } from './MealSheet.tsx';
 import { Missed } from './Missed.tsx';
-import { rememberWeek, useWeekShown } from './remember.ts';
+import { newDay, rememberWeek, useWeekShown } from './remember.ts';
 import { NoTarget, TargetFirst, TargetFirstSheet, withoutTarget } from './TargetFirst.tsx';
 import styles from './week.module.css';
 import { PlanNextCard, UsualCards } from './WeekCards.tsx';
@@ -51,6 +51,8 @@ export function WeekScreen() {
   const [draft, setDraft] = useState<{ week: string; choices: Choices } | null>(null);
 
   const thisStart = planAt(s, today)?.weekStart ?? weekStartOf(today, s.settings.shoppingWeekday);
+  const turned = newDay(shown, today, thisStart);
+  if (turned) show(turned);
   const weekStart = shown.next ? addDays(thisStart, 7) : thisStart;
   const plan = planAt(s, shown.next ? weekStart : today);
   const gaps = plan ? gapsOf(s, plan, today, false) : [];

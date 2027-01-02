@@ -11,13 +11,24 @@ import { judgePackDate } from '../model/inventory.ts';
 import { diffDays } from '../model/logic.ts';
 import styles from './freeze.module.css';
 
+/** A date with its month as a word, so that a day and a month typed the wrong way round show. */
+export const dateWords = (date: DateStr): string =>
+  `${formatDate(date, 'weekday')}, ${formatDate(date, 'long')}`;
+
 export function DateForm({
   ingredient,
   boughtOn,
+  entered = false,
+  save,
   onSave,
 }: {
   ingredient: Ingredient;
+  /** The day the food came in: bought, or entered by hand. */
   boughtOn: DateStr;
+  /** Entered by hand: nobody knows when it was bought, and the questions say so. */
+  entered?: boolean;
+  /** What the button says where saving the date does more than that. */
+  save?: string;
   onSave: (date: DateStr) => void;
 }) {
   const [date, setDate] = useState('');
@@ -41,7 +52,7 @@ export function DateForm({
     return () => cancelAnimationFrame(frame);
   }, [asking]);
   const words = () => ({
-    date: `${formatDate(date, 'weekday')}, ${formatDate(date, 'long')}`,
+    date: dateWords(date),
     count: diffDays(boughtOn, date),
   });
   return (
@@ -65,12 +76,18 @@ export function DateForm({
           setDate(value);
           setSent(null);
         }}
-        error={said === 'refused' && <span role="alert">{t('stock.date.refused', words())}</span>}
+        error={
+          said === 'refused' && (
+            <span role="alert">
+              {t(entered ? 'stock.date.refusedEntered' : 'stock.date.refused', words())}
+            </span>
+          )
+        }
       />
       {asking ? (
         <>
           <p ref={question} tabIndex={-1}>
-            {t(said === 'early' ? 'stock.date.early' : 'stock.date.late', words())}
+            {t(`stock.date.${said}${entered ? 'Entered' : ''}` as const, words())}
           </p>
           <Button
             key="yes"
@@ -85,7 +102,7 @@ export function DateForm({
         </>
       ) : (
         <Button key="save" type="submit" disabled={!date || said === 'refused'}>
-          {t('stock.freeze.saveDate')}
+          {save ?? t('stock.freeze.saveDate')}
         </Button>
       )}
     </form>

@@ -94,6 +94,8 @@ export function MealSheet({ mealKey: key, onClose }: { mealKey: string | null; o
     >
       <p className={styles.muted}>{t('ui.week.mealWhen', { day: formatDate(date, 'weekday'), slot })}</p>
       <NotFor meals={row.people.map((p) => mealKey(p.meal))} />
+      {/* "Cooked on Monday.", with the way back. */}
+      {row.cooked && batch && <MarkCooked batchId={batch.id} ask={false} />}
       {row.unknown && (
         <>
           <p>

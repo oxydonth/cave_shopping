@@ -20,7 +20,7 @@ import { statesOf, type StateId } from './states.ts';
 import styles from './status.module.css';
 import { UnknownDishes } from './UnknownDishes.tsx';
 
-const BACK: Record<string, string> = { week: '/week', list: '/list', settings: '/settings' };
+const BACK: Record<string, string> = { week: '/week', list: '/list', stock: '/stock', settings: '/settings' };
 
 /** A state that ends while the page is open leaves its room, so that no button moves. */
 function Place({ ended, children }: { ended: boolean; children: ReactNode }) {

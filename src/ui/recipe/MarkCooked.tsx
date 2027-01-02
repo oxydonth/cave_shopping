@@ -27,6 +27,7 @@ export function MarkCooked({
   variant,
   disabled,
   cookedNow,
+  ask = true,
 }: {
   batchId: Id;
   /** The pots of the weighing page; elsewhere what was typed there is read. */
@@ -35,6 +36,8 @@ export function MarkCooked({
   disabled?: boolean;
   /** Set by the cooking pages. Elsewhere a dish of a past day was cooked on that day. */
   cookedNow?: boolean;
+  /** Without "How was it?": a page that asks that itself. */
+  ask?: boolean;
 }) {
   const port = usePort();
   const today = useToday();
@@ -79,7 +82,7 @@ export function MarkCooked({
         <Button variant="quiet" disabled={busy} onClick={() => void unmark()}>
           {t('ui.recipe.uncook')}
         </Button>
-        {diffDays(day, today) < ASK_DAYS && (
+        {ask && diffDays(day, today) < ASK_DAYS && (
           <SlotPanels place="MealExtras" props={{ recipeId: batch.recipeId, date: day }} />
         )}
       </div>

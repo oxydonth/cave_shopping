@@ -8,10 +8,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Id, Problem, Slot, WeekPlan } from '../../domain/types.ts';
 import { eatOut } from '../../logic/eatOut.ts';
 import { recipeLabels } from '../../logic/fit.ts';
+import { ingredients } from '../../data/ingredients/index.ts';
 import { formatKcal } from '../../i18n/format.ts';
 import { hideBar } from '../base/index.ts';
 import { createFakePort, FAKE_TODAY, type FakePort, type Scenario } from '../fake/index.tsx';
 import '../list/routes.tsx';
+import { askedToFreeze, toWrites } from '../model/inventory.ts';
 import { allowedFor, type EatOutOption } from '../model/logic.ts';
 import { planAt } from '../model/plans.ts';
 import { planEatOut } from '../planner/client.ts';
@@ -320,6 +322,29 @@ describe('the bar', () => {
     await tapCell(user, 'Dinner, Both, eat out');
     expect(bar()).toMatch(sentence);
     expect(bar().match(/\./g)).toHaveLength(1);
+  });
+
+  it('asks on the food for what the answer says to freeze, in the same step as the week', async () => {
+    const port = await listed();
+    const enter = {
+      ...{ do: 'enter' as const, ingredientId: 'beef-mince', grams: 500, packGrams: 500 },
+      ...{ rough: false, opened: false, place: 'fridge' as const, origin: 'bought' as const },
+    };
+    const puts = toWrites([enter], [], [], ingredients, 'home', FAKE_TODAY);
+    if ('refused' in puts) throw new Error(puts.refused);
+    await port.dispatch({ opId: 'home', kind: 'rows', puts });
+    const id = port.getSnapshot().stock[0]!.id;
+    const answer = fixed('freeze');
+    planner.mockImplementation(async (args) => {
+      const { options } = await answer(args);
+      return { options: [{ ...options[0]!, freeze: [{ stockId: id, grams: 200 }] }] };
+    });
+    const { user } = open('week', port);
+    await tapCell(user, 'Dinner, Both, eat out');
+    const asked = () => [...askedToFreeze(port.getSnapshot().moves)];
+    expect(asked()).toEqual([[id, 200]]);
+    await user.click(inBar('Undo'));
+    expect(asked()).toEqual([]);
   });
 
   it('saves an answer with problems all the same, and says what is open and off', async () => {

@@ -1381,6 +1381,69 @@ describe('a phone nobody is signed in on', () => {
   });
 });
 
+describe('what a signed-out phone takes for an answer', () => {
+  const closed: Net = { online: true, hold: null, asked: [] };
+  const net = (): Net => ({ ...closed, asked: [] });
+  const until = (rig: Rig, server: 'ok' | 'offline' | 'unreachable') =>
+    vi.waitFor(() => expect(rig.sync.state()).toMatchObject({ account: 'out', server }), { timeout: 8000 });
+
+  it.each([
+    ['a page of somebody else', (n: Net) => (n.portal = true)],
+    ['a 401 that is not our own', (n: Net) => (n.status = () => 401)],
+  ])('is not %s', async (_, spoil) => {
+    const s = await serve();
+    const phone = net();
+    spoil(phone);
+    const a = await app(s, 'person-a', { net: phone });
+    await until(a, 'unreachable');
+  });
+
+  it('asks again by itself while the server is not there, and then no more', async () => {
+    const s = await serve();
+    const phone = { ...net(), online: false };
+    const a = await app(s, 'person-a', { net: phone });
+    await until(a, 'offline');
+    // No event says that the server is back.
+    phone.online = true;
+    await until(a, 'ok');
+    const asked = phone.asked.length;
+    await new Promise((done) => setTimeout(done, 4500));
+    expect(phone.asked.length).toBe(asked);
+  }, 15_000);
+
+  it('asks nothing while nobody looks at the app', async () => {
+    vi.stubGlobal('document', { visibilityState: 'hidden' });
+    const s = await serve();
+    const phone = net();
+    const a = await app(s, 'person-a', { net: phone });
+    a.page.dispatchEvent(new Event('online'));
+    await new Promise((done) => setTimeout(done, 100));
+    expect(phone.asked).toEqual([]);
+    vi.stubGlobal('document', { visibilityState: 'visible' });
+    a.page.dispatchEvent(new Event('visibilitychange'));
+    await vi.waitFor(() => expect(phone.asked.map((r) => r.url)).toEqual(['/api/me']));
+  });
+});
+
+describe('a second try that a proxy turns away', () => {
+  it('ends the wait for the first: only the server\'s own "busy" says nothing', async () => {
+    const s = await serve();
+    const a = await signedIn(s);
+    let answer = () => {};
+    const held = new Promise<void>((done) => (answer = done));
+    a.net.hold = (url) => (url === '/api/pull' ? held : null);
+    a.net.asked.length = 0;
+    const round = a.sync.sync();
+    await vi.waitFor(() => expect(a.net.asked).toHaveLength(1));
+    a.net.hold = null;
+    a.net.status = () => 503;
+    a.sync.retry();
+    await vi.waitFor(() => expect(a.sync.state().server).toBe('unreachable'), { timeout: 3000 });
+    answer();
+    await round;
+  });
+});
+
 describe('asking whether the server is there', () => {
   it('tells a stranger nothing and changes nothing', async () => {
     const s = await serve();
