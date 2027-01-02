@@ -14,6 +14,10 @@
   min-block-size: var(--row);
 }
 
+.checkPack {
+  font-weight: 700;
+}
+
 .careful {
   display: block;
   color: var(--bad);
@@ -22,4 +26,11 @@
 
 .line {
   display: block;
+}
+
+.ordinary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--gap);
 }

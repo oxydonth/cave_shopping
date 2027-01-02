@@ -4,6 +4,7 @@ import 'fake-indexeddb/auto';
 import { openDB } from 'idb';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
+  CLIENT,
   createEngine,
   fromServer,
   SEND_LIMIT,
@@ -1943,7 +1944,7 @@ describe('a server that is older than the app', () => {
     // As a newer app on the other phone would fill it.
     const filled = sent('pots', id, { colour: 'red' }, ['colour']);
     const { epoch, wipes } = b.store.contents.meta;
-    const body = { epoch, client: 1, rows: [filled], wipes };
+    const body = { epoch, client: CLIENT, rows: [filled], wipes };
     expect((await call(s, b.from, '/api/push', { body })).body).toMatchObject({ rejected: [] });
     await a.engine.sync();
     expect(row(a, 'pots', id)).toMatchObject({ colour: 'red' });

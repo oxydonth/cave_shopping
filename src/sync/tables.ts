@@ -83,6 +83,7 @@ export interface Rows {
     cookDate: DateStr;
     swaps: Swaps | null;
     swapsFor: string | null;
+    ordinary: Id[] | null;
   };
   meals: {
     planId: Id;
@@ -407,7 +408,11 @@ export const TABLES: { [T in TableName]: TableDef<T> } = {
   batches: table(
     31,
     ['planId'],
-    { what: ['recipeId', 'scale', 'cookedOn', 'swaps', 'swapsFor'], when: ['cookDate'] },
+    {
+      what: ['recipeId', 'scale', 'cookedOn', 'swaps', 'swapsFor'],
+      when: ['cookDate'],
+      ordinary: ['ordinary'],
+    },
     null,
   ),
   meals: table(

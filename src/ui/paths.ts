@@ -6,6 +6,8 @@ export interface SwapOptions {
   recipeId?: Id;
   eaters?: Id[];
   until?: DateStr;
+  /** A product that is not to be had: no dish whose pot needs it. */
+  soldOut?: Id;
 }
 
 const query = (entries: Record<string, string | undefined>) => {
@@ -16,8 +18,8 @@ const query = (entries: Record<string, string | undefined>) => {
 };
 
 /** The plan's `openSwap(o)`: `navigate(swapPath(o))`. */
-export const swapPath = ({ mealKey, recipeId, eaters, until }: SwapOptions = {}) =>
-  `/week/swap${query({ meal: mealKey, recipe: recipeId, eaters: eaters?.join(','), until })}`;
+export const swapPath = ({ mealKey, recipeId, eaters, until, soldOut }: SwapOptions = {}) =>
+  `/week/swap${query({ meal: mealKey, recipe: recipeId, eaters: eaters?.join(','), until, soldout: soldOut })}`;
 
 export const recipePath = (recipeId: Id, batchId?: Id) =>
   `/recipe/${encodeURIComponent(recipeId)}${query({ batch: batchId })}`;

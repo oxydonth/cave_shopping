@@ -45,12 +45,13 @@ export {
   type Allocation,
   type StockUse,
 } from '../../logic/stock.ts';
-export { potOf } from '../../logic/pot.ts';
+export { potOf, recipeFood } from '../../logic/pot.ts';
 export {
   deriveSwaps,
   eatersOf,
   isDue,
   PRINT_VERSION,
+  asOrdinary,
   sameSwaps,
   swapsFor,
   swapsPrint,

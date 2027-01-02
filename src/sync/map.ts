@@ -2,6 +2,7 @@
 // built again only when one of its tables changed, so it keeps its identity.
 import { AISLES } from '../data/ingredients/index.ts';
 import type {
+  Batch,
   Avoid,
   CookLog,
   DateStr,
@@ -242,6 +243,8 @@ interface Records {
   standing?: CookRecord;
   /** When the oldest that stands was written. */
   since?: string;
+  /** What the record of each cooking that stands says; `null` where it says nothing. */
+  said: (Cooking | null)[];
 }
 
 /** By batch; a pot without an entry has no record and never had one. */
@@ -252,7 +255,7 @@ function recordsOf(tables: StoredTables): Map<Id, Records> {
     const row = columns('cook_logs', stored);
     const op = OWN_COOKING.exec(row.group ?? '')?.[1];
     if (!op) continue;
-    const of = found.get(row.batchId) ?? { ops: new Set<Id>() };
+    const of: Records = found.get(row.batchId) ?? { ops: new Set<Id>(), said: [] };
     found.set(row.batchId, of);
     of.ops.add(op);
     if (stored.deleted) continue;
@@ -267,6 +270,7 @@ function recordsOf(tables: StoredTables): Map<Id, Records> {
   const beats = (a: CookRecord, b: CookRecord) => (a.weighed === b.weighed ? newer(a.at, b.at) : a.weighed);
   for (const { batchId, record } of standing.values()) {
     const of = found.get(batchId)!;
+    of.said.push(record.cooking);
     if (!of.standing || beats(record, of.standing)) of.standing = record;
     if (of.since === undefined || newer(of.since, record.at)) of.since = record.at;
   }
@@ -283,6 +287,25 @@ function usedWithout(tables: StoredTables, records: Map<Id, Records>): Set<Id> {
       kind === 'use' && records.get(ref)?.ops.has(op) === false ? [ref] : [],
     ),
   );
+}
+
+/**
+ * What the records say was in the pot, each different statement once and in one order: two phones that
+ * hold the same records show the same, and a second record that says nothing new changes nothing.
+ */
+function saidBy(records: (Cooking | null)[]): NonNullable<Batch['records']>['said'] {
+  const said = new Map(
+    records.map((cooking) => {
+      const swaps = cooking?.swaps;
+      const one = {
+        recipeId: cooking?.recipe,
+        swaps: swaps ? Object.fromEntries(Object.entries(swaps).sort()) : undefined,
+        ordinary: cooking?.ordinary ? [...cooking.ordinary].sort() : undefined,
+      };
+      return [JSON.stringify(one), one];
+    }),
+  );
+  return [...said.keys()].sort().map((key) => said.get(key)!);
 }
 
 /**
@@ -337,6 +360,18 @@ function plans(tables: StoredTables): WeekPlan[] {
       .filter((l) => NOT_COOKED.test(l.group ?? ''))
       .map((l) => `${l.batchId}|${l.group!.replace(NOT_COOKED, '')}`),
   );
+  // "Took the ordinary one" is the one thing that no record takes back: a phone that cooked may
+  // not have heard of it, and the warning stays (lactose-free.md, "Sold out"). What else the records
+  // say goes along, for the screens to judge with the food data (`asBought`).
+  const entered = new Map(batches.map((b) => [b.id, b.ordinary ?? []]));
+  const warned = (batch: Batch): Batch => {
+    const of = records.get(batch.id);
+    if (!of?.standing) return batch;
+    const tapped = entered.get(batch.id) ?? [];
+    const said = saidBy(of.said);
+    const ordinary = [...new Set([...tapped, ...said.flatMap((one) => one.ordinary ?? [])])].sort();
+    return { ...batch, ...(ordinary.length > 0 && { ordinary }), records: { tapped, said } };
+  };
   // What was said of a pot holds only while it is not cooked: "cooked" wins, in either order.
   const left = (meal: Meal) =>
     meal.kind === 'batch' && !cooked.has(meal.batchId!) && said.has(`${meal.batchId}|${mealKey(meal)}`);
@@ -355,6 +390,7 @@ function plans(tables: StoredTables): WeekPlan[] {
           ...(cooked.has(b.id) ? { cooked: true } : {}),
           ...(b.swaps && Object.keys(b.swaps).length > 0 ? { swaps: b.swaps } : {}),
           ...(b.swapsFor ? { swapsFor: b.swapsFor } : {}),
+          ...(b.ordinary && b.ordinary.length > 0 ? { ordinary: b.ordinary } : {}),
         })),
       meals: meals
         .filter((m) => m.planId === plan.id)
@@ -376,13 +412,14 @@ function plans(tables: StoredTables): WeekPlan[] {
     }))
     .map((plan) => {
       const meals = plan.meals.map((m) => (left(m) ? asSkipped(m) : m));
-      return plan.batches.reduce<WeekPlan>(
+      const cooked = plan.batches.reduce<WeekPlan>(
         (shown, { id }) => {
           const cooking = records.get(id)?.standing?.cooking;
           return cooking ? withCooking(shown, id, cooking) : shown;
         },
         { ...plan, meals },
       );
+      return { ...cooked, batches: cooked.batches.map(warned) };
     })
     .sort((a, b) => (a.weekStart < b.weekStart ? -1 : a.weekStart > b.weekStart ? 1 : byId(a, b)));
 }

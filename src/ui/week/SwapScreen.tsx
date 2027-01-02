@@ -83,6 +83,7 @@ export function SwapScreen() {
   const chosen = s.recipes.get(params.get('recipe') ?? '');
   const eaters = params.get('eaters')?.split(',');
   const until = params.get('until') ?? undefined;
+  const soldOut = params.get('soldout') ?? undefined;
   const [picked, setPicked] = useState(false);
 
   const date = key?.split('|')[1];
@@ -218,6 +219,7 @@ export function SwapScreen() {
     today,
     ...(only && { only }),
     ...(until && { until }),
+    ...(soldOut && { soldOut }),
   });
   return frame(
     <>

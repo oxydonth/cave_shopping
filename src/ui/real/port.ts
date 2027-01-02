@@ -11,6 +11,7 @@ import type { BuildResult } from '../contract.ts';
 import { currentPlans } from '../model/deriveList.ts';
 import { stockItems } from '../model/inventory.ts';
 import { allocate } from '../model/logic.ts';
+import { asBought } from '../model/potSwaps.ts';
 import { planWeek } from '../planner/client.ts';
 import type { AppPort, Change, PlanningPerson, Snapshot } from '../port.ts';
 import { asks, listInputs, portioned, problemsOf, type Catalogue } from './afterChange.ts';
@@ -105,7 +106,7 @@ export function createRealPort(sync: Sync, options: PortOptions = {}): Port {
     const planningPeople = planning(data.people);
     const stock = stockOf(data.lots, data.moves, day);
     const { plans, ask, problems } = plansOf(
-      data.plans,
+      asBought(data.plans, catalogue),
       data.planInfo,
       data.settings,
       stock,
@@ -188,7 +189,9 @@ export function createRealPort(sync: Sync, options: PortOptions = {}): Port {
       return () => void afterSync.delete(cb);
     },
     async dispatch(change) {
-      await applyChange(sync, change, today(), catalogue, shownInstead(change));
+      const answered = await applyChange(sync, change, today(), catalogue, shownInstead(change));
+      // What was written over before may be right again.
+      if (answered) potsWritten.clear();
       await follow(false);
     },
     build: (input, signal) => build(input, signal),

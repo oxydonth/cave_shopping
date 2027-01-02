@@ -314,7 +314,18 @@ export function runEdit(store: RowReader, clock: Clock, fn: (tx: Tx) => void): C
         // "As in the recipe" is stored as null, whichever way it was said.
         const swaps = batch.swaps && Object.keys(batch.swaps).length > 0 ? batch.swaps : null;
         const was = shown?.batches.find((one) => one.id === id);
-        const patch = { planId: plan.id, recipeId, scale, cookDate, swaps };
+        const stored = current('batches', id);
+        // A plan from before somebody took the ordinary one does not clear that; one that says so,
+        // as the week from before a meal out, brings it back.
+        const ordinary = batch.ordinary?.length
+          ? batch.ordinary
+          : !stored || stored.deleted
+            ? null
+            : undefined;
+        // A pot shown from its records holds what they say: that is not what anybody has said on it.
+        const values = { planId: plan.id, recipeId, scale, cookDate };
+        const said = ordinary === undefined ? { swaps } : { swaps, ordinary };
+        const patch = was?.records ? values : { ...values, ...said };
         kept.add(
           write('batches', id, was ? changed(patch, { ...was, planId: plan.id, swaps: was.swaps }) : patch),
         );

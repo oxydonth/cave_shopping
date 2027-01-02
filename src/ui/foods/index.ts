@@ -1,4 +1,7 @@
 // What other folders may use of this one.
+export { CheckPack } from './CheckPack.tsx';
+export { TookOrdinary } from './TookOrdinary.tsx';
+export { GotFreeFor } from './GotFreeFor.tsx';
 export { DontWant } from './DontWant.tsx';
 export { FoodSelector } from './FoodSelector.tsx';
 export { AffectedDishes, NotFor } from './NotFor.tsx';

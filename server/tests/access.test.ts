@@ -646,9 +646,13 @@ async function cookingColumn(w: World): Promise<string[]> {
   ]) {
     await answers({ ...whole, ...wrongPart }, false);
   }
-  const missing: Partial<typeof whole> = { ...whole };
-  delete missing.scale;
-  await answers(missing, false);
+  // No record lacks a key, and only what the pot was made with may be `null`.
+  for (const key of Object.keys(whole)) {
+    const missing: Record<string, unknown> = { ...whole };
+    delete missing[key];
+    await answers(missing, false);
+    if (!['swaps', 'swapsFor', 'ordinary'].includes(key)) await answers({ ...whole, [key]: null }, false);
+  }
   await answers('ash', false);
   return wrong;
 }

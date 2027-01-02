@@ -11,6 +11,7 @@ export function ListRow({
   item,
   ingredient,
   freeze,
+  check,
   inTrolley,
   onTick,
   onMore,
@@ -20,6 +21,8 @@ export function ListRow({
   ingredient?: Ingredient;
   /** Part of it goes into the freezer at home. */
   freeze: boolean;
+  /** Little lactose and no version: somebody who eats it has not ticked it. */
+  check: boolean;
   /** Listed under the trolley. A row in its aisle keeps its size when it is ticked. */
   inTrolley: boolean;
   onTick: (checked: boolean) => void;
@@ -39,11 +42,16 @@ export function ListRow({
         </span>
       }
       detail={
-        (amount || needed) && (
-          <span>
-            <span className={styles.amount}>{amount}</span>
-            {needed && ` · ${neededText(ingredient, item.neededGrams!)}`}
-          </span>
+        (amount || needed || check) && (
+          <>
+            {(amount || needed) && (
+              <span>
+                <span className={styles.amount}>{amount}</span>
+                {needed && ` · ${neededText(ingredient, item.neededGrams!)}`}
+              </span>
+            )}
+            {check && <strong className={styles.check}>{t('ui.list.checkPack')}</strong>}
+          </>
         )
       }
       badges={

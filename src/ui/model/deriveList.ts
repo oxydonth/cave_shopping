@@ -155,6 +155,19 @@ export function deriveList(
   const keys = new Set([...wanted.keys(), ...own.map((r) => key(r.list, r.ingredientId!))]);
   const changes: ListChanges = { put: [], remove: [], ...(unknown.length > 0 && { unknown }) };
 
+  // Bought as the ordinary one for a pot (`Batch.ordinary`): a lactose-free pack in the trolley that
+  // no pot asks for any more serves for it too, and nothing is bought twice.
+  const spareVersions = (list: ListName, food: Id): number => {
+    if (!plan.batches.some((b) => b.ordinary?.includes(food))) return 0;
+    const versions = new Set(rows.map((r) => r.ingredientId ?? ''));
+    return [...versions]
+      .filter((id) => ingredients.get(id)?.versionOf === food)
+      .reduce((sum, id) => {
+        const asked = wanted.get(key(list, id))?.grams ?? 0;
+        return sum + Math.max(0, inTrolley(rows, plan.id, list, id) - asked);
+      }, 0);
+  };
+
   for (const at of keys) {
     const [list, ingredientId] = at.split('|') as [ListName, Id];
     const mine = own.filter((r) => r.list === list && r.ingredientId === ingredientId);
@@ -164,6 +177,7 @@ export function deriveList(
     if (need) {
       const covered =
         inTrolley(rows, plan.id, list, ingredientId) +
+        spareVersions(list, ingredientId) +
         (list === 'week'
           ? fromOlder(need)
           : gramsOf(takenAlong(rows, plan.id, ingredientId).flatMap(packsOf)));

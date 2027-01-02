@@ -12,7 +12,8 @@ import {
 import type { SyncData } from './contract.ts';
 import type { Catalogue } from './real/afterChange.ts';
 import { toWrites } from './model/inventory.ts';
-import { potWrites, type Pots, type PotWrite } from './model/potSwaps.ts';
+import { swapsPrint } from './model/logic.ts';
+import { asBought, potWrites, type Pots, type PotWrite } from './model/potSwaps.ts';
 import { mealKey } from './model/logic.ts';
 import { getListWriter, newId, UndoRefused, type Change, type Snapshot } from './port.ts';
 
@@ -157,6 +158,7 @@ function edit(
   data: SyncData,
   change: Exclude<Change, { kind: 'undo' }>,
   today: DateStr,
+  catalogue: Catalogue,
   shown: ShownPot[],
 ) {
   switch (change.kind) {
@@ -287,7 +289,9 @@ function edit(
         // All that belongs to this cooking: from now on the pot is shown from its record. Who was
         // said not to have eaten of the pot has a part in it again.
         tx.forgetNotCooked(batchId);
-        const plan = tx.view().plans.find((p) => p.batches.some((b) => b.id === batchId));
+        // The pot as the screens read it: the record names no version that was not bought.
+        const pots = asBought(tx.view().plans, catalogue);
+        const plan = pots.find((p) => p.batches.some((b) => b.id === batchId));
         const cooking = plan ? cookingOf(plan, batchId) : null;
         const own = logs.map(({ group, cookedOn, netGrams, potId }): Write => {
           const row = { batchId, group: ownCooking(change.opId, group) };
@@ -302,19 +306,24 @@ function edit(
       return tx.uncook(change.batchId);
     case 'rows':
       if (change.plan) savePlan(tx, data, change.plan, undefined);
+      if (change.listed) tx.auto((auto) => apply(auto, change.listed!));
       return apply(tx, change.puts);
   }
 }
 
 /** Beats nothing that a person changes, also a change that is still on its way. */
 function storePots(tx: Tx, writes: PotWrite[]) {
-  for (const { id, ...values } of writes) tx.follow('batches', id, values);
+  for (const { id, ...values } of writes) {
+    // Says something about the write, and is no column.
+    delete values.takesBack;
+    tx.follow('batches', id, values);
+  }
 }
 
 /**
  * The change, with the products of the pots that it changes what they need, in the same step and
  * the same Undo (`potWrites`). `shown`: pots to store as the screen showed them, in the same step
- * as a `cookBatch`.
+ * as a `cookBatch`. `true`: it changed what a person said that pots are worked out from.
  */
 export async function applyChange(
   sync: Sync,
@@ -322,34 +331,53 @@ export async function applyChange(
   today: DateStr,
   catalogue: Catalogue,
   shown: ShownPot[] = [],
-): Promise<void> {
+): Promise<boolean> {
   // As it was before: what this change writes anew is sent, and worked out from after the change.
   const refused = sync.refused();
+  const had = answers(sync.snapshot());
+  let answered = false;
   if (change.kind === 'undo') {
-    const reply = await sync.undo(change.of, (tx) =>
-      storePots(tx, potWrites(tx.view(), catalogue, today, undefined, refused)),
-    );
+    const reply = await sync.undo(change.of, (tx) => {
+      answered = answers(tx.view()) !== had;
+      storePots(tx, potWrites(tx.view(), catalogue, today, undefined, refused));
+    });
     if (!reply.ok) throw new UndoRefused(reply.reason);
-    return;
+    return answered;
   }
   const silent = change.kind === 'rows' && change.silent;
   await sync.edit(
     change.opId,
     (tx) => {
       const before = sync.snapshot();
-      edit(tx, before, change, today, shown);
+      edit(tx, before, change, today, catalogue, shown);
+      answered = answers(tx.view()) !== answers(before);
       storePots(tx, potWrites(tx.view(), catalogue, today, before, refused));
     },
     silent ? { silent } : undefined,
   );
+  return answered;
 }
+
+/**
+ * What people said that pots are worked out from: each person's answers, and for which pots the
+ * ordinary product was taken.
+ */
+const answers = ({ people, plans }: Pick<SyncData, 'people' | 'plans'>) =>
+  [
+    ...people.map((person) => swapsPrint(person.id, [person])),
+    ...plans
+      .flatMap((plan) => plan.batches.flatMap((b) => (b.ordinary ? [`${b.id}:${b.ordinary.join()}`] : [])))
+      .sort(),
+  ].join();
 
 /**
  * Works out the pots that were worked out for something else than what people entered now: after
  * a sync that joined two changes, or an older app cleared it. A write of its own and no Undo step.
  * `written`: what this port has written over another fingerprint. It writes the same over the same
- * only once: whatever made the other phone disagree, the two then rest. `false`: it threw and
- * wrote nothing.
+ * only once: whatever made the other phone disagree, the two then rest. The port forgets them when
+ * a person changes an answer here or taps about the ordinary product, which allows one more round
+ * by a person's hand. `false`: it
+ * threw and wrote nothing.
  */
 export async function workOutPots(
   sync: Sync,
@@ -365,7 +393,9 @@ export async function workOutPots(
     return potWrites(pots, catalogue, today, undefined, refused).flatMap((write) => {
       const over = seen.get(write.id);
       // A cleared one is always written: only a person's edit on an older app clears it.
-      const key = over === undefined ? null : `${write.id}|${write.swapsFor}|${over}`;
+      // Taking a version out of a pot that was bought as ordinary is never held back: done once, it stays.
+      const isFix = write.swapsFor === undefined || write.takesBack;
+      const key = over === undefined || isFix ? null : `${write.id}|${write.swapsFor}|${over}`;
       return key !== null && written.has(key) ? [] : [{ write, key }];
     });
   };

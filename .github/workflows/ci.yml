@@ -214,7 +214,8 @@ jobs:
 
   db:
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 8 || 15 }}
+    # 12 until port-phones.test.ts is cut into files that run side by side.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 12 || 15 }}
     steps:
       - run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

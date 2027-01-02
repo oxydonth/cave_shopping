@@ -4,6 +4,8 @@ import type { CookLog, WeekPlan } from '../../domain/types.ts';
 import { formatDate } from '../../i18n/format.ts';
 import { t } from '../../i18n/index.ts';
 import { Button, Card, DishName, Rows, Sheet, showBar } from '../base/index.ts';
+import { NotFor } from '../foods/index.ts';
+import { useAffected } from '../model/affected.ts';
 import { cookUses } from '../model/inventory.ts';
 import { addDays } from '../model/logic.ts';
 import { unmarked, type Unmarked } from '../model/unmarked.ts';
@@ -19,6 +21,7 @@ export function YesterdayCard({ onStore }: { onStore: () => void }) {
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   // A second tap while the first is being saved does nothing.
   const saving = useRef(false);
+  const affected = useAffected(true);
   const open = unmarked(s, today);
   if (!open.length) return null;
 
@@ -57,7 +60,9 @@ export function YesterdayCard({ onStore }: { onStore: () => void }) {
       potId: null,
     }));
     const skip = left.flatMap((u) => u.past.map((meal) => ({ planId: u.plan.id, meal })));
-    const ok = await save(port, { kind: 'cookBatch', batches, logs, skip }, said);
+    // Stored with "cooked": what was taken from the fridge is what each pot says it holds.
+    const swaps = Object.fromEntries(eaten.map(({ batch }) => [batch.id, batch.swaps ?? {}]));
+    const ok = await save(port, { kind: 'cookBatch', batches, logs, skip, swaps }, said);
     saving.current = false;
     // Kept open if it failed, with what was ticked.
     if (ok) setListed(false);
@@ -70,6 +75,14 @@ export function YesterdayCard({ onStore }: { onStore: () => void }) {
       : t('ui.week.yesterday');
   return (
     <Card title={title}>
+      {/* "As planned" includes who eats it. */}
+      {open
+        .filter(({ batch }) => affected.some((a) => a.batch.id === batch.id))
+        .map(({ batch }) => (
+          <p key={batch.id}>
+            <DishName recipe={s.recipes.get(batch.recipeId)!} /> <NotFor batchId={batch.id} />
+          </p>
+        ))}
       <div className={styles.pair}>
         <Button onClick={() => void mark(open, [])}>{t('ui.week.yes')}</Button>
         <Button

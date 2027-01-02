@@ -4,7 +4,7 @@ import { SlotPanels } from '../../app/SlotPanels.tsx';
 import { formatDate, formatMinutes } from '../../i18n/format.ts';
 import { t, tn } from '../../i18n/index.ts';
 import { Card, DishName, LinkButton, Screen, StateView } from '../base/index.ts';
-import { NotFor } from '../foods/index.ts';
+import { CheckPack, NotFor, TookOrdinary } from '../foods/index.ts';
 import { personName } from '../model/names.ts';
 import { cookPath, weighPath } from '../paths.ts';
 import { stepsOf } from './Amounts.tsx';
@@ -15,7 +15,7 @@ import { useDish } from './useDish.ts';
 export function RecipeScreen() {
   const { id = '' } = useParams();
   const batchId = new URLSearchParams(useLocation().search).get('batch');
-  const { s, recipe, items, batch, meals, guests } = useDish(id, batchId);
+  const { s, recipe, items, batch, meals, guests, check } = useDish(id, batchId);
   const steps = stepsOf(recipe, items, s.ingredients);
   if (!recipe) {
     return (
@@ -40,6 +40,8 @@ export function RecipeScreen() {
       }
     >
       <NotFor batchId={batch?.id} />
+      <TookOrdinary batchId={batch?.id} />
+      <CheckPack foods={check} />
       <div className={styles.facts}>
         <p>
           {t('ui.recipe.times', {

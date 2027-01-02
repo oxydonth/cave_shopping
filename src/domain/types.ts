@@ -112,6 +112,12 @@ export interface Batch {
   short?: readonly string[];
   // Of a marked pot: the guests as entered, by `date|slot`, where `guests` shows less of it for them
   invited?: Readonly<Record<string, number>>;
+  // Of a pot with records of its cooking that stand, as read and never stored: what a person has said on
+  // the pot itself, and each different thing those records say was in it, without a dish where one says none
+  records?: {
+    tapped: readonly Id[];
+    said: readonly { recipeId?: Id; swaps?: Swaps; ordinary?: readonly Id[] }[];
+  };
 } // recipeId, cooked and swaps merge together, cooked wins
 /** Foods, by the recipe's ids, whose version would be new in a pot due today or earlier: "Which did you use?" */
 export interface Ask {

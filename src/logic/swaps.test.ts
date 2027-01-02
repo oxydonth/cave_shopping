@@ -10,7 +10,7 @@ import { itemsForBatch, mealKey, mealNutrition } from './nutrition.ts';
 import { potRecipe } from './pot.ts';
 import { createPortioner } from './portions.ts';
 import { allocate, stockAfterCooking } from './stock.ts';
-import { deriveSwaps, PRINT_VERSION, swapsFor, swapsPrint } from './swaps.ts';
+import { asOrdinary, deriveSwaps, PRINT_VERSION, swapsFor, swapsPrint } from './swaps.ts';
 import { FOODS, batch, day, dish, food, meal, person, recipeMap, stockItem, week } from './test/mini.ts';
 import { weekInput } from './test/inputs.ts';
 import { openKitchen } from './week/kitchen.ts';
@@ -136,6 +136,49 @@ describe('swapsFor', () => {
     const retired = { ...foods.get('yoghurt-lactose-free')!, retired: true as const };
     const list = new Map([...foods, ['yoghurt-lactose-free', retired], ['a-own', own]] as const);
     expect(swapsFor(stew, [careful()], list)).toEqual({ yoghurt: 'a-own' });
+  });
+});
+
+describe('a food of which the ordinary one was bought', () => {
+  const named = dish(
+    'named',
+    ['dinner'],
+    [
+      ['rice', 300],
+      ['yoghurt-lactose-free', 100],
+    ],
+  );
+
+  it('gets no version, whoever eats, also where the dish names the version', () => {
+    expect(swapsFor(stew, [careful()], foods, {}, ['yoghurt'])).toEqual({});
+    expect(swapsFor(stew, [careful()], foods, YOGHURT, ['yoghurt'])).toEqual({});
+    expect(swapsFor(named, [careful()], foods, {}, ['yoghurt'])).toEqual({
+      'yoghurt-lactose-free': 'yoghurt',
+    });
+    // A food chosen in its place stays chosen, as the ordinary one.
+    const milk = { yoghurt: 'milk-lactose-free' };
+    expect(swapsFor(stew, [careful()], foods, milk, ['milk'])).toEqual({ yoghurt: 'milk' });
+    // Bought of another food says nothing about this one.
+    expect(swapsFor(stew, [careful()], foods, {}, ['milk'])).toEqual(YOGHURT);
+  });
+
+  it('is taken out of a pot without anything else changing', () => {
+    const swaps = { mince: 'ham', ...YOGHURT };
+    expect(asOrdinary(stew, swaps, ['yoghurt'], foods)).toEqual({ mince: 'ham' });
+    expect(asOrdinary(stew, swaps, ['milk'], foods)).toEqual(swaps);
+    expect(asOrdinary(stew, { yoghurt: 'milk-lactose-free' }, ['milk'], foods)).toEqual({ yoghurt: 'milk' });
+    expect(asOrdinary(named, {}, ['yoghurt'], foods)).toEqual({ 'yoghurt-lactose-free': 'yoghurt' });
+    // No version is ever put in: a pot that holds none stays as it is.
+    expect(asOrdinary(stew, {}, ['yoghurt'], foods)).toEqual({});
+  });
+
+  it('gives the pot another fingerprint, and without one the fingerprint is as before', () => {
+    const eaters = [careful()];
+    expect(swapsPrint('stew', eaters, [])).toBe(swapsPrint('stew', eaters));
+    expect(swapsPrint('stew', eaters, ['yoghurt'])).not.toBe(swapsPrint('stew', eaters));
+    expect(swapsPrint('stew', eaters, ['milk', 'yoghurt'])).toBe(
+      swapsPrint('stew', eaters, ['yoghurt', 'milk']),
+    );
   });
 });
 

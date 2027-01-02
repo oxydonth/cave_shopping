@@ -1,10 +1,14 @@
 // privacy: sample-data. Robin and Kim and all their numbers are invented.
 import { describe, expect, it } from 'vitest';
 import type { WeekPlan } from '../../domain/types.ts';
+import { buildWeek } from '../../logic/build.ts';
 import { createFakePort, FAKE_TODAY } from '../fake/index.tsx';
 import { affectedMeals } from './affected.ts';
 import { fixInput, fixWeek, gapsOf } from './fixWeek.ts';
 import { mealKey } from './logic.ts';
+// The list is written as in the app.
+import '../list/routes.tsx';
+import { takeOrdinary } from './ordinary.ts';
 
 const signal = new AbortController().signal;
 
@@ -48,6 +52,39 @@ describe('what the planner gets to fix a week', () => {
     expect(after).toMatchObject({ batchId: meal.batchId, without: [food] });
     const hit = affectedMeals({ ...s, plans: [fixed.plan] }, FAKE_TODAY);
     expect(hit.filter((a) => a.leaveOut.length > 0)).toEqual([]);
+  });
+
+  it('cooks something else for who must not eat from a pot bought with the ordinary product', async () => {
+    const port = createFakePort('lactoseFree');
+    // The list written, as after any change.
+    await port.dispatch({ opId: 'list', kind: 'rows', puts: [] });
+    const listed = port.getSnapshot();
+    const row = listed.list.find((r) => r.ingredientId === 'yoghurt-lactose-free' && !r.checked)!;
+    const taken = takeOrdinary(listed, row, FAKE_TODAY);
+    await port.dispatch({ opId: 'took', kind: 'rows', ...taken });
+    const s = port.getSnapshot();
+    const plan = s.plans[0]!;
+    const bought = plan.batches.filter((b) => b.ordinary).map((b) => b.id);
+    const hit = affectedMeals(s, FAKE_TODAY).filter((a) => a.because.length > 0);
+    expect(hit.length).toBeGreaterThan(1);
+    const keys = hit.map((a) => a.key);
+
+    // The planner itself: the fake port answers with a week of its own.
+    const input = fixInput(s, plan, FAKE_TODAY);
+    const result = buildWeek(input);
+    const fixed = fixWeek(s, plan, FAKE_TODAY, input, 'plan' in result ? result.plan : result.closest);
+    // There are two breakfasts here. The porridge pot of the 9th is the ordinary one, no second pot
+    // of a dish is cooked on a day, and the other dish is on the table on four days by then.
+    const open = ['person-b|2027-01-09|breakfast'];
+    expect(fixed.left.map((gap) => gap.key)).toEqual(open);
+    const after = fixed.plan.meals.filter((m) => keys.includes(mealKey(m)) && !open.includes(mealKey(m)));
+    expect(after.map((m) => [mealKey(m), m.kind])).toEqual(
+      keys.filter((key) => !open.includes(key)).map((key) => [key, 'batch']),
+    );
+    for (const meal of after) expect(bought).not.toContain(meal.batchId);
+    expect(affectedMeals({ ...s, plans: [fixed.plan] }, FAKE_TODAY).filter((a) => a.because.length)).toEqual(
+      [],
+    );
   });
 
   it('gives a pot that lost an eater its amount anew, and no other', () => {
