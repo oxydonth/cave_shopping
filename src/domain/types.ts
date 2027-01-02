@@ -681,7 +681,8 @@ export interface OptimiseResult {
   finished: boolean;
   unchecked: string[];
   couldBeCheaper: string[];
-  noWeek: { chain: string; problems: Problem[] }[];
+  noWeek: { chain: string; problems: Problem[] }[]; // no week can be bought there; only if `finished`
+  notSearched: string[]; // stopped before a week was found there: nothing can be said of them
   blockedByStockUp: { ingredientId: Id; recipes: number }[];
   problems: Problem[];
 }

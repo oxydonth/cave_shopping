@@ -116,6 +116,7 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
     unchecked: hasTrip ? asked.filter((chain) => !isKnown(chain)) : [],
     couldBeCheaper: [],
     noWeek: [],
+    notSearched: [],
     blockedByStockUp: [],
     problems: [],
   };
@@ -392,7 +393,7 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
   };
   const shops = singles.flatMap(optionOf).sort(byScore);
   const home = optionOf(atHome)[0] ?? null;
-  const noWeek = singles
+  const without = singles
     .filter((one) => !one.best)
     .map((one) => ({ chain: chains[one.shops[0]!]!, problems: one.problems }));
   const guessOf = (option: ShopOption, other: ShopOption): number => guessedLead(world, option, other);
@@ -439,7 +440,8 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
       couldBeCheaper: shops
         .filter((option) => option !== best && option.coverage === 'partial')
         .map((option) => option.chains[0]!),
-      noWeek,
+      noWeek: finished ? without : [],
+      notSearched: finished ? [] : without.map((one) => one.chain),
       blockedByStockUp: world.blockedByStockUp,
       problems,
     },

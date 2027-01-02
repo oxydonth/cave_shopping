@@ -227,6 +227,7 @@ describe('the shops', () => {
     const found = run(settled);
     expect(chainsOf(found.ranked)).toEqual(['shop-b']);
     expect(found.noWeek).toMatchObject([{ chain: 'shop-a', problems: [{ code: 'notSold', ingredientId }] }]);
+    expect(found.notSearched).toEqual([]);
     expect(found.best!.plan.batches).toEqual([...plan.batches].sort((a, b) => (a.id < b.id ? -1 : 1)));
   });
 });
@@ -618,13 +619,28 @@ describe('the emergency brake', () => {
       for (let after = 0; after < steps; after += Math.ceil(steps / runs(40))) {
         let n = 0;
         const found = run(given, { ...SMALL, isLate: () => n++ >= after });
-        expect(found).toMatchObject({ finished: false, pair: null });
+        expect(found).toMatchObject({ finished: false, pair: null, noWeek: [], notSearched: [] });
         expect(found.ranked.length, `after ${after}`).toBeGreaterThanOrEqual(3);
         for (const option of found.ranked) expect(wrong(given, option), `after ${after}`).toEqual([]);
       }
       expect(run(given).finished).toBe(true);
     },
   );
+
+  it('never says that a shop has no week where nobody has looked for one yet', () => {
+    const given = input(6082, { shops: 2, home: 0 });
+    const atOnce: Hooks = { ...SMALL, isLate: () => true };
+    const start = run(given, atOnce).ranked.find((one) => one.chains[0] === 'shop-a')!;
+    // The one week that there is so far cannot be bought there.
+    const { ingredientId } = start.lines[0]!;
+    const less = { ...given, notSold: [{ chain: 'shop-a', ingredientId }] };
+    const stopped = run(less, atOnce);
+    expect(stopped).toMatchObject({ finished: false, noWeek: [], notSearched: ['shop-a'] });
+    expect(chainsOf(stopped.ranked)).toEqual(['shop-b']);
+    const found = run(less);
+    expect(found).toMatchObject({ finished: true, noWeek: [], notSearched: [] });
+    expect(chainsOf(found.ranked)).toEqual(['shop-a', 'shop-b']);
+  });
 });
 
 describe('planning again', () => {
