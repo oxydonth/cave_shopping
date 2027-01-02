@@ -41,7 +41,7 @@ export const ON_THE_DAY = 50;
 // ---------------------------------------------------------------- the search
 
 /** A broken rule, plus an amount that grows with the miss: the search may pass through, not stay. */
-export const BROKEN = 1000;
+export const BROKEN = 2100;
 export const PER_MISSED = { gram: 0.5, freezerGram: 1, kcal: 2, proteinGram: 20 } as const;
 /** Part of the protein that quick amounts must reach; the exact check asks for all of it. */
 export const PROTEIN_PART = 0.97;
@@ -85,7 +85,7 @@ export const TIERS = {
     again: 20_000,
   },
   medium: {
-    patterns: 6,
+    patterns: 8,
     athome: 40_000,
     pattern: 3_000,
     shop: 10_000,
@@ -108,10 +108,15 @@ export const TIERS = {
 /** One for all phones, never chosen while running. Not measured on a phone yet. */
 export const TIER: Tier = TIERS.medium;
 
-/** Weeks that get their real portions, for a leading shop and for the others. More found next to nothing. */
+/**
+ * Weeks that get their real portions, for a leading shop and for the others. Twice as many make a week
+ * 0.2% cheaper on average, and take a fifth more time.
+ */
 export const SOLVES = { leading: 40, other: 10 } as const;
 /** Other dishes that the exact check tries for each slot. */
 export const ALTERNATIVES = 5;
+/** Pairs of dishes that change places in the exact check, for the whole week. */
+export const EXCHANGES = 10;
 
 /** The emergency brake of the worker; only such a result may differ between phones. */
 export const BRAKE_MS = 10_000;

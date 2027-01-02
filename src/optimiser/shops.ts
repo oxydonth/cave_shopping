@@ -20,6 +20,7 @@ import { createReasons, dishesOf } from './explain.ts';
 import { inOrder } from './in-order.ts';
 import {
   ALTERNATIVES,
+  EXCHANGES,
   FIRST_LOOK,
   MOST_SHOPS,
   PATTERN_FAILURES,
@@ -29,7 +30,7 @@ import {
   type Tier,
 } from './limits.ts';
 import { createModel, createState, patternOf, type Model, type Pattern, type State } from './model.ts';
-import { search, setTo, type Week } from './search.ts';
+import { addedBy, exchangesOf, search, setTo, type Week } from './search.ts';
 import { openWorld, type World } from './world.ts';
 
 export interface Hooks {
@@ -255,7 +256,7 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
         if (tryWeek(one, pattern, week.chosen)) left--;
       }
     };
-    /** Exchanges single dishes as long as that makes the real week cheaper. */
+    /** Exchanges dishes as long as that makes the real week cheaper. */
     const refine = (): void => {
       while (one.best?.from && left > 0 && goesOn()) {
         const now = one.best;
@@ -356,7 +357,7 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
   };
 }
 
-/** The same week with one dish exchanged, those first that the quick amounts like best. */
+/** The week with one other dish, or with two that change places; first what the quick amounts like best. */
 function neighbours(state: State, chosen: readonly number[]): number[][] {
   setTo(state, chosen);
   const swaps: { more: number; place: number; candidate: number }[] = [];
@@ -369,9 +370,21 @@ function neighbours(state: State, chosen: readonly number[]): number[][] {
     swaps.push(...others.slice(0, ALTERNATIVES));
     state.put(place, before);
   });
-  return swaps
-    .sort((a, b) => a.more - b.more || a.place - b.place || a.candidate - b.candidate)
-    .map(({ place, candidate }) => chosen.map((one, at) => (at === place ? candidate : one)));
+  const weeks = swaps.map(({ more, place, candidate }) => ({
+    more,
+    week: chosen.map((one, at) => (at === place ? candidate : one)),
+  }));
+  const exchanged = exchangesOf(
+    state,
+    chosen.map((_, place) => place),
+  ).map((exchange) => {
+    const { places, candidates } = exchange;
+    const week = chosen.map((one, at) => candidates[places.indexOf(at)] ?? one);
+    return { more: addedBy(state, exchange), week };
+  });
+  return [...weeks, ...exchanged.sort((a, b) => a.more - b.more).slice(0, EXCHANGES)]
+    .sort((a, b) => a.more - b.more || (a.week.join() < b.week.join() ? -1 : 1))
+    .map(({ week }) => week);
 }
 
 // ---------------------------------------------------------------- patterns
