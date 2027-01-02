@@ -9,6 +9,7 @@ test('opens on the week and moves between the tabs', async ({ page }) => {
   for (const [name, route] of [
     ['List', 'list'],
     ['Stock', 'stock'],
+    ['Offers', 'offers'],
     ['More', 'more'],
     ['Week', 'week'],
   ] as const) {

@@ -4,8 +4,9 @@ import type { Offer } from '../../domain/types.ts';
 import { t } from '../../i18n/index.ts';
 import { usePort, useSnapshot } from '../port.ts';
 import { save } from '../week/index.ts';
-import { neverThisProduct, productText } from './lines.ts';
+import { productText } from './lines.ts';
 import styles from './offers.module.css';
+import { decide } from './questions.ts';
 
 export function OfferProduct({ offer }: { offer: Offer }) {
   return <span className={styles.line}>{t('offers.product', { product: productText(offer) })}</span>;
@@ -23,6 +24,5 @@ export function CheckPack() {
 export function useNotThisProduct(): (offer: Offer) => Promise<boolean> {
   const port = usePort();
   const me = useSnapshot((s) => s.me);
-  return (offer) =>
-    save(port, { kind: 'rows', puts: [neverThisProduct(offer, me)] }, t('offers.notThisDone'));
+  return (offer) => save(port, { kind: 'rows', puts: [decide(offer, null, me)] }, t('offers.notThisDone'));
 }

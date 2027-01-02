@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import type { AppSlot } from '../../app/slot-types.ts';
+import { offersIcon } from '../../app/icons.tsx';
 import { activeShops } from '../offer-entry/shops.ts';
 import { PortGate } from '../PortGate.tsx';
 import { setBuilder, setShopChoice, useHasPort, usePort, useSnapshot, useToday } from '../port.ts';
@@ -17,6 +18,7 @@ import {
   useHasTotal,
 } from './panels.tsx';
 import { priceBook } from './prices.ts';
+import { QuestionsScreen } from './QuestionsScreen.tsx';
 import { RecommendationScreen } from './RecommendationScreen.tsx';
 import { clearSearch } from './search.ts';
 
@@ -61,6 +63,14 @@ const slot: AppSlot = {
   id: 'offers',
   routes: [
     {
+      path: 'offers/questions',
+      element: (
+        <PortGate titleKey="offers.questions">
+          <QuestionsScreen />
+        </PortGate>
+      ),
+    },
+    {
       // The star keeps the sub-paths inside this slot.
       path: 'offers/*',
       element: (
@@ -70,8 +80,7 @@ const slot: AppSlot = {
       ),
     },
   ],
-  // The tab comes back once the shops can be chosen and the questions answered.
-  nav: [],
+  nav: [{ to: '/offers', labelKey: 'offers.title', icon: offersIcon, order: 40, place: 'tab' }],
   Provider: OffersProvider,
   panels: {
     WeekCard: [{ Component: SearchCard, useHasContent: useHasSearch }],

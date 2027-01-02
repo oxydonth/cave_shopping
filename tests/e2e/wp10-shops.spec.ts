@@ -134,3 +134,39 @@ for (const lang of ['en', 'de'] as const satisfies readonly Lang[]) {
     });
   }
 }
+
+// A title with a word that the matcher does not know: it asks, and shows the shop's own words.
+const UNSURE: Write[] = [offer('q1', 'Möhren Wunderland aus deutschem Anbau, Klasse I, im Beutel', 99, 1730)];
+
+for (const lang of ['en', 'de'] as const satisfies readonly Lang[]) {
+  for (const text of [100, 200]) {
+    test(`320 px, ${text} % text, ${lang}: a question about an offer`, async ({ page }) => {
+      const say =
+        lang === 'en'
+          ? {
+              wait: /offer the app is not sure of/,
+              yes: /^Use it as/,
+              none: 'No offer is waiting for an answer.',
+            }
+          : {
+              wait: /nicht sicher ist/,
+              yes: /^Verwenden als/,
+              none: 'Kein Angebot wartet auf eine Antwort.',
+            };
+      await open(page, 'offers', { scenario: 'real', lang, text });
+      await page.evaluate(async (puts) => {
+        const port = (window as unknown as { fakePort: { dispatch(change: object): Promise<void> } })
+          .fakePort;
+        await port.dispatch({ opId: crypto.randomUUID(), kind: 'rows', puts });
+      }, UNSURE);
+      await click(page.getByRole('link', { name: say.wait }));
+      const yes = page.getByRole('button', { name: say.yes }).first();
+      await expect(yes).toBeVisible();
+      await page.waitForTimeout(550);
+      expect(await faults(page), 'question').toEqual([]);
+      await shot(page, `wp10-question-${lang}-${text}`);
+      await click(yes);
+      await expect(page.getByText(say.none)).toBeVisible();
+    });
+  }
+}

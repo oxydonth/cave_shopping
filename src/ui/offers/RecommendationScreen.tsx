@@ -3,10 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { todayBerlin } from '../../app/today.ts';
-import type { DateStr, Id, Offer, ShopOption, WeekInput, Write } from '../../domain/types.ts';
+import type { DateStr, Offer, ShopOption, WeekInput, Write } from '../../domain/types.ts';
 import { formatDate, formatMoney, formatPercent } from '../../i18n/format.ts';
 import { t, tn } from '../../i18n/index.ts';
-import { getLang } from '../../i18n/lang.ts';
 import { rowId } from '../../sync/ids.ts';
 import { Button, Card, LinkButton, Screen, StateView } from '../base/index.ts';
 import { addDays, weekStartOf } from '../model/logic.ts';
@@ -20,8 +19,10 @@ import { BuildSheet, PreviewDays, problemText, save } from '../week/index.ts';
 import { begin } from './begin.ts';
 import { newest, optimiseInput } from './input.ts';
 import { toAccepted } from './lines.ts';
+import { useFoodName } from './names.ts';
 import styles from './offers.module.css';
 import { CheckPack, OfferProduct, useNotThisProduct } from './Product.tsx';
+import { openQuestions } from './questions.ts';
 import { clearSearch, useSearch, type Search } from './search.ts';
 import {
   inputKey,
@@ -58,12 +59,8 @@ const shortList = (foods: string[]): string =>
     : foods.join(', ');
 
 function useNames() {
-  const ingredients = useSnapshot((s) => s.ingredients);
   const shops = useSnapshot((s) => s.shops);
-  const food = (id: Id) => {
-    const name = ingredients.get(id)?.name;
-    return name ? (getLang() === 'de' ? name.de : name.en) : id;
-  };
+  const food = useFoodName();
   return {
     food,
     shop: (chain: string) => shops.find((one) => one.chain === chain)?.name ?? chain,
@@ -220,6 +217,15 @@ function Offers({ option, onWrong }: { option: ShopOption; onWrong: (offer: Offe
   );
 }
 
+/** The way to the offers that wait for an answer, while there are any. */
+function Questions() {
+  const today = useToday();
+  const count = useSnapshot((s) => openQuestions(s, today).length);
+  return count > 0 ? (
+    <LinkButton to="/offers/questions">{tn('offers.questionsWait', count)}</LinkButton>
+  ) : null;
+}
+
 /** What is not known, and what else there is to see. */
 function Doubts({ view }: { view: RecommendationView }) {
   const names = useNames();
@@ -359,6 +365,7 @@ function Answer({ search }: { search: Extract<Search, { state: 'done' }> }) {
           </Button>
           <Facts view={view} onPair={(option) => void accept(option)} />
           <Offers option={best.option} onWrong={(offer) => void wrong(offer)} />
+          <Questions />
         </>
       ) : (
         <>
@@ -405,6 +412,7 @@ function Start() {
       {activeShops(shops).map(({ chain, name }) => (
         <SourceStatus key={chain} chain={chain} name={name} />
       ))}
+      <Questions />
       <LinkButton to={SHOPS_PATH}>{t('offers.yourShops')}</LinkButton>
       {weekStart && (
         <BuildSheet

@@ -10,11 +10,8 @@ import type {
   PriceBook,
   PriceQuote,
   ShopOption,
-  Write,
 } from '../../domain/types.ts';
 import { coverWithQuotes } from '../../optimiser/packs.ts';
-import { titleKey } from '../../prices/match.ts';
-import { rowId } from '../../sync/ids.ts';
 import { packsOf } from '../model/deriveList.ts';
 import { toPacks } from '../model/logic.ts';
 import type { ShopChoice } from '../port.ts';
@@ -108,16 +105,6 @@ const NEARLY = 0.5;
 export function isDisowned(matches: PriceBook['matches'], offerId: Id, ingredientId: Id): boolean {
   const match = matches.get(offerId);
   return !!match && !(match.status === 'certain' && match.ingredientIds.includes(ingredientId));
-}
-
-/** Remembered for both phones: what this shop sells under this title is not one of our foods. */
-export function neverThisProduct(offer: Offer, me: Id | null): Write {
-  const fixed = { chain: offer.chain, titleKey: titleKey(offer) };
-  return {
-    table: 'match_decisions',
-    id: rowId('match_decisions', fixed),
-    patch: { ...fixed, ingredientIds: [], verdict: 'never', decidedBy: me, centsPerKg: null },
-  };
 }
 
 /** The shop's own words for what it offers. */
