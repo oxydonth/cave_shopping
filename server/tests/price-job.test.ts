@@ -6,7 +6,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { rowId } from '../../src/sync/ids.ts';
 import { runOfferJob } from '../offers/job.ts';
 import { runPriceJob } from '../offers/prices.ts';
-import { rangeHit, rangePage } from '../offers/testing/pages.ts';
+import { productPage, rangeHit, rangePage } from '../offers/testing/pages.ts';
+import { knownProducts } from '../../src/prices/known.ts';
 import { asService, rows } from './harness.ts';
 import { contents, prepare, push, sent, stamp, world, type Prepared, type World } from './world.ts';
 
@@ -124,12 +125,12 @@ describe('the price job', () => {
     () =>
       withShop(async (j) => {
         await j.run();
-        expect(asked).toEqual(['/robots.txt', SITEMAP, ...PAGES]);
+        expect(asked.slice(0, 26)).toEqual(['/robots.txt', SITEMAP, ...PAGES]);
         expect(new Set(j.pauses)).toEqual(new Set([6_000]));
         expect(await j.prices()).toHaveLength(24 * 20 + 1);
         expect((await j.prices())[0]).toMatchObject({ chain: 'aldi-nord', price_cents: 100 });
         await j.run();
-        expect(asked).toHaveLength(26);
+        expect(asked.filter((path) => !path.startsWith('/produkt/'))).toHaveLength(26);
         expect(j.lines).toEqual(['aldi-nord prices ok pages=24 products=481', 'aldi-nord prices not due']);
       }),
     60_000,
@@ -165,6 +166,27 @@ describe('the price job', () => {
         await j.run();
         await j.offers();
         expect(asked).toEqual([]);
+      }),
+    60_000,
+  );
+
+  it(
+    'asks then for single pages of listed foods that are still missing, at most 40',
+    () =>
+      withShop(async (j) => {
+        const [articleNo, name, salesUnit, , , , page] = knownProducts.find(
+          (entry) => entry[3] === 'beer' && entry[6],
+        )!;
+        const hit = rangeHit({ objectID: articleNo, name, salesUnit, price: 0.6 });
+        replies[`/produkt/${page}.html`] = { body: productPage(hit, FILLER) };
+        await j.run();
+        const single = asked.filter((path) => path.startsWith('/produkt/'));
+        expect(single).toContain(`/produkt/${page}.html`);
+        expect(single.length).toBeLessThanOrEqual(40);
+        // the pages that are gone are passed over
+        expect(await j.prices()).toContainEqual(
+          expect.objectContaining({ article_no: articleNo, price_cents: 60 }),
+        );
       }),
     60_000,
   );

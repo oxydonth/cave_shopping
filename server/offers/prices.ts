@@ -1,11 +1,13 @@
 // One weekly run for the prices a shop publishes: robots.txt, the sitemap, then the
-// category pages of food. The offer job's limits; nothing after a refusal.
+// category pages of food, then single pages of listed products whose food is still
+// missing. The offer job's limits; nothing after a refusal.
 import { addDays } from '../../src/domain/dates.ts';
 import type { DateStr } from '../../src/domain/types.ts';
+import { knownFood, knownProducts } from '../../src/prices/known.ts';
 import { fetchPage, type Answer, type FetchOptions } from './fetch.ts';
 import type { JobOptions } from './job.ts';
 import { ReadError, type Reason } from './offer.ts';
-import { readRange, type RangeProduct, type RangeResult } from './range.ts';
+import { readProductPage, readRange, type RangeProduct, type RangeResult } from './range.ts';
 import { isRobotsFile, mayFetch } from './robots.ts';
 
 const CHAIN = 'aldi-nord';
@@ -23,7 +25,9 @@ const PAGE = new RegExp(
 export const PRICE_LIMITS = {
   pauseMs: 6_000,
   minPageBytes: 100_000,
+  minProductBytes: 50_000,
   pages: 50, // there are some 43
+  singlePages: 40,
   fewestPages: 20,
   failedPages: 3,
   fewestProducts: 300,
@@ -147,10 +151,37 @@ async function visit(options: JobOptions, before: number[]): Promise<Run> {
     for (const product of page.products) products.set(product.articleNo, product);
   }
 
-  const all = { ...counts, products: products.size };
+  // what our list knows only from its own page, for foods no category page had
+  const found = new Set([...products.values()].map((product) => knownFood({ ...product, chain: CHAIN })));
+  const single = knownProducts
+    .flatMap(([, , , food, , , page]) =>
+      food !== null && page && !found.has(food) ? [`/produkt/${page}.html`] : [],
+    )
+    .filter((path) => mayFetch(robots.text, path))
+    .slice(0, PRICE_LIMITS.singlePages);
+  const extra: RangeProduct[] = [];
+  for (const path of single) {
+    const answer = await get(path, {
+      kind: 'page',
+      marker: '__NEXT_DATA__',
+      minBytes: PRICE_LIMITS.minProductBytes,
+    });
+    if ('reason' in answer) {
+      if (answer.reason === 'refused') return failed('refused', counts);
+      continue; // a product may be gone
+    }
+    try {
+      extra.push(...readProductPage(answer.text).products);
+    } catch (error) {
+      if (!(error instanceof ReadError)) throw error;
+    }
+  }
+
+  const all = { ...counts, products: products.size, single: extra.length };
   if (counts.badItems * 10 > counts.seen) return failed('badItems', all);
   // against what a good run found before: half a range is a damaged one
   const usual = [...before].sort((a, b) => a - b)[before.length >> 1] ?? 0;
   if (products.size < Math.max(PRICE_LIMITS.fewestProducts, usual * 0.7)) return failed('tooFew', all);
+  for (const product of extra) products.set(product.articleNo, product);
   return { state: 'ok', reason: null, products: [...products.values()], counts: all };
 }

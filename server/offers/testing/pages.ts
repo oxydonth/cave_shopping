@@ -221,6 +221,7 @@ export interface RangeHit {
   validFrom?: string;
   validUntil?: string;
   categories?: string[];
+  categoryIDs?: string[];
   isAvailable?: boolean;
   isDrainedWeight?: boolean;
   drainedWeightValue?: number;
@@ -239,30 +240,42 @@ export function rangeHit(changes: Partial<RangeHit> = {}): RangeHit {
   };
 }
 
+const entry = (hit: RangeHit) => {
+  const { price, strikePrice, strikePriceLabel, promoText, promoted, basePrice } = hit;
+  const { validFrom = '2030-01-01', validUntil = '2031-12-31', categories, ...rest } = hit;
+  const current = {
+    priceValue: price,
+    basePrice,
+    validFrom: Date.parse(validFrom) / 1000,
+    validUntil: Date.parse(validUntil) / 1000,
+    ...(strikePrice ? { strikePrice: { strikePriceValue: strikePrice, strikePriceLabel } } : {}),
+    ...(promoText ? { priceTagLabels: { promoText1: promoText } } : {}),
+  };
+  return {
+    isAvailable: true,
+    isRecall: false,
+    ...rest,
+    currentPrice: current,
+    ...(promoted ? { promotionPrices: [current] } : {}),
+    hierarchicalCategories: { lvl0: categories ?? ['Milchprodukte'] },
+  };
+};
+
+const nextPage = (pageProps: object, filler: number) =>
+  page(
+    `<script id="__NEXT_DATA__" type="application/json">${embed({ props: { pageProps } })}</script>`,
+    filler,
+  );
+
+export function productPage(hit: RangeHit, filler = 0): string {
+  const call = ['PRODUCT_DETAIL_GET', { res: { products: [entry(hit)] } }];
+  return nextPage({ apiData: JSON.stringify([call]) }, filler);
+}
+
 /** A category page of the range; `named` is how many the page says there are. */
 export function rangePage(hits: RangeHit[], filler = 0, named = hits.length): string {
-  const entries = hits.map((hit) => {
-    const { price, strikePrice, strikePriceLabel, promoText, promoted, basePrice } = hit;
-    const { validFrom = '2030-01-01', validUntil = '2031-12-31', categories, ...rest } = hit;
-    const current = {
-      priceValue: price,
-      basePrice,
-      validFrom: Date.parse(validFrom) / 1000,
-      validUntil: Date.parse(validUntil) / 1000,
-      ...(strikePrice ? { strikePrice: { strikePriceValue: strikePrice, strikePriceLabel } } : {}),
-      ...(promoText ? { priceTagLabels: { promoText1: promoText } } : {}),
-    };
-    return {
-      isAvailable: true,
-      isRecall: false,
-      ...rest,
-      currentPrice: current,
-      ...(promoted ? { promotionPrices: [current] } : {}),
-      hierarchicalCategories: { lvl0: categories ?? ['Milchprodukte'] },
-    };
-  });
+  const entries = hits.map(entry);
   const results = [{ hits: entries, nbHits: named }];
   const algoliaState = { initialResults: { products: { results } } };
-  const data = { props: { pageProps: { algoliaState } } };
-  return page(`<script id="__NEXT_DATA__" type="application/json">${embed(data)}</script>`, filler);
+  return nextPage({ algoliaState }, filler);
 }

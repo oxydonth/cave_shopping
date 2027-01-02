@@ -37,7 +37,12 @@ const MOST_HITS = 1_000;
 const FEWEST_DAYS = 28;
 const SEASON = /wintersortiment|sommersortiment|weihnacht|ostern|silvester/i;
 
-export function readRange(html: string): RangeResult {
+export const readRange = (html: string): RangeResult => read(html, hits);
+
+/** A single product's page, for what stands on no category page. */
+export const readProductPage = (html: string): RangeResult => read(html, product);
+
+function read(html: string, find: (html: string, result: RangeResult) => unknown[]): RangeResult {
   const result: RangeResult = {
     products: [],
     seen: 0,
@@ -49,7 +54,7 @@ export function readRange(html: string): RangeResult {
   };
   const count = textBudget();
   const done = new Set<string>();
-  for (const hit of hits(html, result)) {
+  for (const hit of find(html, result)) {
     const articleNo = isObject(hit) ? idOf(hit.objectID) : '';
     if (!isObject(hit) || !/^[A-Za-z0-9-]{1,20}$/.test(articleNo)) {
       result.badItems++;
@@ -126,14 +131,26 @@ export function readRange(html: string): RangeResult {
   return result;
 }
 
-function hits(html: string, result: RangeResult): unknown[] {
+function pageProps(html: string): Json {
   if (html.length > MOST_PAGE) throw new ReadError('noData');
   const marker = html.indexOf('id="__NEXT_DATA__"');
   const start = marker < 0 ? -1 : html.indexOf('>', marker);
   const end = start < 0 ? -1 : html.indexOf('</script>', start);
   if (end < 0) throw new ReadError('noData');
   const data = object(parseData(html.slice(start + 1, end)));
-  const state = object(object(object(data.props).pageProps).algoliaState);
+  return object(object(data.props).pageProps);
+}
+
+function product(html: string): unknown[] {
+  const calls = list(parseData(textOf(pageProps(html).apiData)));
+  const entry = calls.find((e) => Array.isArray(e) && e[0] === 'PRODUCT_DETAIL_GET');
+  const found = list(object(object(list(entry)[1]).res).products);
+  if (found.length > 1) throw new ReadError('noData');
+  return found;
+}
+
+function hits(html: string, result: RangeResult): unknown[] {
+  const state = object(pageProps(html).algoliaState);
   const found: unknown[] = [];
   for (const index of Object.values(object(state.initialResults))) {
     const first = object(list(object(index).results)[0]);
@@ -148,7 +165,8 @@ function hits(html: string, result: RangeResult): unknown[] {
 
 function isSeasonal(hit: Json): boolean {
   const levels = isObject(hit.hierarchicalCategories) ? Object.values(hit.hierarchicalCategories) : [];
-  return levels.flat().some((name) => SEASON.test(textOf(name).slice(0, 200)));
+  const ids = Array.isArray(hit.categoryIDs) ? hit.categoryIDs : [];
+  return [...levels.flat(), ...ids].some((name) => SEASON.test(textOf(name).slice(0, 200)));
 }
 
 function isShortOrLabelled(current: Json): boolean {

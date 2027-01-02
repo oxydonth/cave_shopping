@@ -1,8 +1,8 @@
 // Every page is invented.
 import { describe, expect, it } from 'vitest';
 import { ReadError } from './offer.ts';
-import { readRange } from './range.ts';
-import { rangeHit, rangePage, type RangeHit } from './testing/pages.ts';
+import { readProductPage, readRange } from './range.ts';
+import { productPage, rangeHit, rangePage, type RangeHit } from './testing/pages.ts';
 
 let next = 0;
 const hit = (changes: Partial<RangeHit> = {}) => rangeHit({ objectID: `${3000 + next++}`, ...changes });
@@ -84,6 +84,20 @@ describe('a category page of the range', () => {
       ),
     );
     expect(page).toMatchObject({ products: [], seasonal: 1, noPrice: 1, badItems: 3, seen: 3 });
+  });
+
+  it('reads a single product’s page the same way', () => {
+    const page = readProductPage(productPage(hit({ name: 'Testbrause' })));
+    expect(page.products.map((p) => [p.title, p.priceCents])).toEqual([['Testbrause', 100]]);
+    const season = hit({ categoryIDs: ['wintersortiment'] });
+    expect(readProductPage(productPage(season))).toMatchObject({ products: [], seasonal: 1 });
+    expect(() => readProductPage(rangePage([hit()]))).toThrow(ReadError);
+  });
+
+  it('weighs by the price per kilogram what the text gives no weight for', () => {
+    const basePrice = [{ basePriceValue: 2.5, basePriceScale: 'kg' }];
+    const tin = read(hit({ salesUnit: '425-ml-Dose', price: 1, basePrice }));
+    expect(tin.products[0]!.pack).toEqual({ amount: 400, unit: 'g', loose: false });
   });
 
   it('says it of a page without its data', () => {
