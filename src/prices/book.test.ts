@@ -556,7 +556,9 @@ describe('a receipt from a shop that publishes nothing', () => {
       paid('butter', 250, 89),
       paid('gouda', 250, 149),
     ];
-    const names = new Map(basket.map(([id]) => [id, { verdict: 'is' as const, ingredientIds: [id] }]));
+    const names = new Map(
+      basket.map(([id]) => [id, { verdict: 'is' as const, ingredientIds: [id], centsPerKg: null }]),
+    );
     const b = book({
       shopPrices,
       points,
