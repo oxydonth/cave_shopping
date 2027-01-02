@@ -34,7 +34,7 @@ Read: the BLS site, its 4.0 manual (January 2026), its errata (August 2026) and 
 | `tools/nutrition/match.mjs` | `batches`: the candidates of 20 ids per file, without values. `check`: refuses a code that was not offered |
 | `tools/nutrition/build.mjs` | Seeds, matches and extract to the two generated files; `--check` compares without writing |
 | `tools/nutrition/seed/<group>.json` | Hand-written fields: names, state, packs, piece data, keeping times, labels, family, factors, each with a source key |
-| `tools/nutrition/matches.json` | `{ [id]: { code, blsName, cookedCode?, checkedBy: 'opus' \| 'human', analogue?, note?, excuses?: { [rule]: reason } } }` |
+| `tools/nutrition/matches.json` | `{ [id]: { code, blsName, cookedCode?, checkedBy: 'opus' \| 'sonnet' \| 'human', analogue?, note?, excuses?: { [rule]: reason } } }` |
 | `tools/nutrition/ranges.json`, `ranges.lock.json` | Expected ranges per id, written before any value is looked up; the lock is the state at the gate |
 | `tools/nutrition/shared-aliases.json` | Reviewed list of words that may fit several ids |
 | `tools/nutrition/bls-extract.json` | Only the matched rows and needed columns, so that CI can rebuild without the archive |
@@ -158,7 +158,7 @@ Pinto beans, chickpeas, mung beans and dried broad beans take the bean value, sp
 | Raw poultry, stewing and roasting meat, butter, parsley, dill, chives, coriander leaf, mint, chilli, spinach, green beans | 180 |
 | Absent: eggs, milk, yoghurt, quark, cream, cheese, salad vegetables, potatoes, pickled goods, everything that keeps in the cupboard | – |
 
-- **`rawAnimal`:** true for exactly these 19: `kassler`, and 18 with `state` `raw`: `beef-mince`, `mixed-mince`, `lamb-mince`, `beef-stewing`, `beef-roulade`, `lamb-shoulder`, `lamb-shank`, `pork-shoulder`, `pork-loin`, `pork-neck`, `chicken-breast`, `chicken-thigh`, `chicken-whole`, `turkey-breast`, `salmon-fillet`, `trout`, `saithe-frozen`, `prawns-frozen`. Never for cured, smoked, scalded, cooked or canned goods: `kassler`, `bacon`, `ham-cooked`, `chicken-breast-sliced`, `bratwurst` (defined as scalded), `wiener-sausage`, `smoked-salmon`, `tuna-can`. Eggs have their own rules in WP3. `kassler` is often sold cured but uncooked and is then cooked through like raw meat, so it has the mark although its `state` is `ready` and its value is that of the ready loin; as raw cured meat it keeps 5 days closed (limits 3–7) and 3 opened.
+- **`rawAnimal`:** true for exactly these 22: `kassler`, and 21 with `state` `raw`: `beef-mince`, `mixed-mince`, `lamb-mince`, `beef-stewing`, `beef-roulade`, `lamb-shoulder`, `lamb-shank`, `pork-shoulder`, `pork-loin`, `pork-neck`, `chicken-breast`, `chicken-thigh`, `chicken-whole`, `turkey-breast`, `salmon-fillet`, `trout`, `saithe-frozen`, `prawns-frozen`, `pork-tenderloin`, `pork-leg-roast`, `beef-rump`. Never for cured, smoked, scalded, cooked or canned goods: `kassler`, `bacon`, `ham-cooked`, `chicken-breast-sliced`, `bratwurst` (defined as scalded), `wiener-sausage`, `smoked-salmon`, `tuna-can`. Eggs have their own rules in WP3. `kassler` is often sold cured but uncooked and is then cooked through like raw meat, so it has the mark although its `state` is `ready` and its value is that of the ready loin; as raw cured meat it keeps 5 days closed (limits 3–7) and 3 opened.
 
 ### One exact meaning per id
 
@@ -253,24 +253,24 @@ At matching 17 ranges were moved, each with its reason in `ranges.json`, and the
 
 | Labels | Ids |
 |---|---|
-| Pork, meat | mixed-mince, pork-shoulder, pork-loin, pork-neck, wiener-sausage, red-cabbage-jar |
-| Pork, meat, gluten, lactose | kassler, bacon, ham-cooked, kale-frozen |
+| Pork, meat | mixed-mince, pork-shoulder, pork-loin, pork-neck, wiener-sausage, red-cabbage-jar, pork-tenderloin, pork-leg-roast |
+| Pork, meat, gluten, lactose | kassler, bacon, ham-cooked, kale-frozen, salami |
 | Pork, meat, gluten, lactose, egg | bratwurst |
-| Meat | beef-mince, lamb-mince, beef-stewing, beef-roulade, lamb-shoulder, lamb-shank, chicken-breast, chicken-thigh, chicken-whole, turkey-breast |
+| Meat | beef-mince, lamb-mince, beef-stewing, beef-roulade, lamb-shoulder, lamb-shank, chicken-breast, chicken-thigh, chicken-whole, turkey-breast, beef-rump |
 | Meat, gluten, lactose | chicken-breast-sliced |
 | Fish | salmon-fillet, trout, smoked-salmon, tuna-can, saithe-frozen, prawns-frozen |
 | Nuts | peanut-butter, walnuts, almonds, pistachio-slivers, almond-slivers |
-| Gluten | wholemeal-bread, wheat-roll, oat-drink, short-pasta, pearl-barley, wheat-flour, semolina, rolled-oats, advieh |
+| Gluten | wholemeal-bread, wheat-roll, oat-drink, short-pasta, pearl-barley, wheat-flour, semolina, rolled-oats, advieh, couscous |
 | Gluten, lactose | mixed-rye-bread, lavash, breadcrumbs, vegetable-broth-powder, kashk |
 | Gluten, lactose, egg | flatbread, spaetzle-fresh, potato-dumpling-dough |
 | Gluten, lactose, alcohol | toast-bread |
 | Gluten, egg | spaghetti, egg-noodles, reshteh |
 | Gluten, alcohol | beer |
-| Lactose | milk-1-5, milk-3-5, yoghurt-1-5, yoghurt-3-5, greek-yoghurt, quark-low-fat, cream, sour-cream, creme-fraiche, butter, parmesan, feta, mozzarella, cream-cheese, ghee, peas-frozen, spinach-frozen, green-beans-frozen, broad-beans-frozen, milk-1-5-lactose-free, milk-3-5-lactose-free, yoghurt-1-5-lactose-free, yoghurt-3-5-lactose-free, greek-yoghurt-lactose-free, quark-low-fat-lactose-free, cream-lactose-free, sour-cream-lactose-free, creme-fraiche-lactose-free, butter-lactose-free, mozzarella-lactose-free, cream-cheese-lactose-free |
-| Lactose, egg | gouda, emmental |
+| Lactose | milk-1-5, milk-3-5, yoghurt-1-5, yoghurt-3-5, greek-yoghurt, quark-low-fat, cream, sour-cream, creme-fraiche, butter, parmesan, feta, mozzarella, cream-cheese, ghee, peas-frozen, spinach-frozen, green-beans-frozen, broad-beans-frozen, milk-1-5-lactose-free, milk-3-5-lactose-free, yoghurt-1-5-lactose-free, yoghurt-3-5-lactose-free, greek-yoghurt-lactose-free, quark-low-fat-lactose-free, cream-lactose-free, sour-cream-lactose-free, creme-fraiche-lactose-free, butter-lactose-free, mozzarella-lactose-free, cream-cheese-lactose-free, skyr, cottage-cheese |
+| Lactose, egg | gouda, emmental, mountain-cheese |
 | Egg | egg, mayonnaise |
 | Alcohol | white-wine, red-wine, verjuice, rose-water |
-| None | the other 117 ids |
+| None | the other 120 ids |
 
 `lactose` means made from milk, so butter, ghee, hard cheese and kashk have it. Seafood counts as `fish`, peanuts as `nuts`, oats as `gluten`. Seeds, sesame and tahini have no label.
 
@@ -284,7 +284,7 @@ Labels are filters for dishes, not an allergy guarantee.
 
 ### Families
 
-A family is what a person means by one food when saying "I don't eat that", or "not raw". The food selector stores `{ family }`, so varieties added later are included at once. 27 families cover 71 ids; each id is in at most one.
+A family is what a person means by one food when saying "I don't eat that", or "not raw". The food selector stores `{ family }`, so varieties added later are included at once. 27 families cover 72 ids; each id is in at most one.
 
 | Family | Label (German · English) | Members |
 |---|---|---|
@@ -310,7 +310,7 @@ A family is what a person means by one food when saying "I don't eat that", or "
 | `sesame` | Sesam · Sesame | sesame, tahini |
 | `milk` | Milch · Milk | milk-1-5, milk-1-5-lactose-free, milk-3-5, milk-3-5-lactose-free |
 | `yoghurt` | Joghurt · Yoghurt | yoghurt-1-5, yoghurt-1-5-lactose-free, yoghurt-3-5, yoghurt-3-5-lactose-free, greek-yoghurt, greek-yoghurt-lactose-free |
-| `beef` | Rindfleisch · Beef | beef-mince, beef-stewing, beef-roulade, mixed-mince |
+| `beef` | Rindfleisch · Beef | beef-mince, beef-stewing, beef-roulade, mixed-mince, beef-rump |
 | `lamb` | Lammfleisch · Lamb | lamb-mince, lamb-shoulder, lamb-shank |
 | `chicken` | Hähnchen · Chicken | chicken-breast, chicken-breast-sliced, chicken-thigh, chicken-whole |
 | `salmon` | Lachs · Salmon | salmon-fillet, smoked-salmon |
@@ -375,7 +375,7 @@ Errors fail the build. Warnings need a `note` in `matches.json`, otherwise they 
 | `published-energy` | error | BLS `ENERCC` matches neither our formula nor our formula + 2 × `OLSAC`, same tolerance |
 | `expected` | error | kcal, `edibleShare` or `gramsPerPiece` outside `ranges.json`. Widest range allowed: kcal 40 or 30% of the middle, whichever is larger; share 0.15; piece weight highest = 1.6 × lowest. A range that leaves the one in `ranges.lock.json` needs a note of the form `<id>: <reason>`. Once a value has a source, a missing lock file fails |
 | `limits` | error | `gramsPerMl` outside 0.85–1.45; pack outside 5–5,000 g (saffron from 0.1 g); `cookedFactor` of a `dry` food outside 2.0–3.5, else 0.5–1.25; `closed` outside the aisle's limits: meat 1–30, but `rawAnimal` 1–3 (not in the `frozen` aisle), fish 1–14, bakery 2–14, produce 2–90, dairy 5–90, frozen 90–365, all others 60–730 |
-| `rawAnimal` | error | Set differs from the 19 ids listed; `kassler` not 3–7 days closed; fresh mince and fish not 1 day; fresh poultry not 2 |
+| `rawAnimal` | error | Set differs from the 22 ids listed; `kassler` not 3–7 days closed; fresh mince and fish not 1 day; fresh poultry not 2 |
 | `labels`, `names` | error | An id in `VINEGAR` does not exist; labels differ from the table; a name says "ohne …" and the label is set; an id in the "ohne" table lacks the words in either language; two vinegars without the family `vinegar`; `lactose` or `versionOf` differs from [lactose-free.md](lactose-free.md) |
 | `state` | error | `raw` or `dry`: the source's name contains a cooking word (`gekocht`, `gegart`, `gebraten`, `gegrillt`, `gedünstet`, `geschmort`, `gebacken`, `frittiert`, `pochiert`, `gedämpft`, `gargezogen`, `gratiniert`, `getoastet`, and the English ones: `boiled`, `cooked`, `fried`, `roasted`, `baked`, `poached`, `steamed`, `toasted`). `raw` meat, fish or vegetable: under 40 g water, or none of `roh`, `raw`, `tiefgefroren` in the name without the excuse `raw-word` (BLS leaves out "roh" for frozen food). Raw meat over 25 g protein. `dry`: over 20 g water. `drained`: name without `abgetropft`/`drained`, or water outside 50–95 g (tuna and olives: excuse `water`). `bacon`, `bratwurst`, `ham-cooked`, `kassler`, `smoked-salmon` and `wiener-sausage`, sold ready, take no cooking word either. A marinated row fails unless the name says so. A blank `sourceName` fails; a `dry` food with a `cookedFactor` and no `cookedCode` states why in `noCookedRow` |
 | `sources` | error | A filled field without a source, a duplicate id, or a match for an unknown id; an `analogue` or `assumed` value without a note; a match without `checkedBy`, or beside an `other` row; a `cookedCode` whose row is not cooked or does not keep every word of the raw name |
@@ -476,12 +476,12 @@ Ids are fixed; additions are allowed. `stockUp` is true for the whole last row a
 
 | Aisle | Ids |
 |---|---|
-| `produce` (43) | onion, red-onion, spring-onion, leek, garlic, potato-waxy, potato-floury, carrot, celeriac, celery, kohlrabi, white-cabbage, red-cabbage, savoy-cabbage, cauliflower, broccoli, brussels-sprouts, spinach, lettuce, cucumber, tomato, cherry-tomato, bell-pepper, chilli, courgette, aubergine, hokkaido-squash, green-beans, mushrooms, radish, beetroot, white-asparagus, parsley, coriander-leaf, dill, mint, chives, basil, apple, banana, lemon, orange, pomegranate |
+| `produce` (46) | onion, red-onion, spring-onion, leek, garlic, potato-waxy, potato-floury, carrot, celeriac, celery, kohlrabi, white-cabbage, red-cabbage, savoy-cabbage, cauliflower, broccoli, brussels-sprouts, spinach, lettuce, cucumber, tomato, cherry-tomato, bell-pepper, chilli, courgette, aubergine, hokkaido-squash, green-beans, mushrooms, radish, beetroot, white-asparagus, parsley, coriander-leaf, dill, mint, chives, basil, apple, banana, lemon, orange, pomegranate, avocado, iceberg-lettuce, leaf-salad |
 | `bakery` (6) | mixed-rye-bread, wholemeal-bread, toast-bread, wheat-roll, flatbread, lavash |
-| `meat` (20) | beef-mince, mixed-mince, lamb-mince, beef-stewing, beef-roulade, lamb-shoulder, lamb-shank, pork-shoulder, pork-loin, pork-neck, kassler, bacon, ham-cooked, bratwurst, wiener-sausage, chicken-breast, chicken-breast-sliced, chicken-thigh, chicken-whole, turkey-breast |
+| `meat` (24) | beef-mince, mixed-mince, lamb-mince, beef-stewing, beef-roulade, lamb-shoulder, lamb-shank, pork-shoulder, pork-loin, pork-neck, kassler, bacon, ham-cooked, bratwurst, wiener-sausage, chicken-breast, chicken-breast-sliced, chicken-thigh, chicken-whole, turkey-breast, salami, pork-tenderloin, pork-leg-roast, beef-rump |
 | `fish` (3) | salmon-fillet, trout, smoked-salmon |
-| `dairy` (32) | egg, milk-1-5, milk-1-5-lactose-free, milk-3-5, milk-3-5-lactose-free, oat-drink, yoghurt-1-5, yoghurt-1-5-lactose-free, yoghurt-3-5, yoghurt-3-5-lactose-free, greek-yoghurt, greek-yoghurt-lactose-free, quark-low-fat, quark-low-fat-lactose-free, cream, cream-lactose-free, sour-cream, sour-cream-lactose-free, creme-fraiche, creme-fraiche-lactose-free, butter, butter-lactose-free, gouda, emmental, parmesan, feta, mozzarella, mozzarella-lactose-free, cream-cheese, cream-cheese-lactose-free, spaetzle-fresh, potato-dumpling-dough |
-| `grains` (15) | basmati-rice, parboiled-rice, round-rice, spaghetti, short-pasta, egg-noodles, pearl-barley, brown-lentils-dry, red-lentils-dry, yellow-split-peas-dry, chickpeas-dry, kidney-beans-dry, white-beans-dry, mung-beans-dry, pinto-beans-dry |
+| `dairy` (35) | egg, milk-1-5, milk-1-5-lactose-free, milk-3-5, milk-3-5-lactose-free, oat-drink, yoghurt-1-5, yoghurt-1-5-lactose-free, yoghurt-3-5, yoghurt-3-5-lactose-free, greek-yoghurt, greek-yoghurt-lactose-free, quark-low-fat, quark-low-fat-lactose-free, cream, cream-lactose-free, sour-cream, sour-cream-lactose-free, creme-fraiche, creme-fraiche-lactose-free, butter, butter-lactose-free, gouda, emmental, parmesan, feta, mozzarella, mozzarella-lactose-free, cream-cheese, cream-cheese-lactose-free, spaetzle-fresh, potato-dumpling-dough, skyr, cottage-cheese, mountain-cheese |
+| `grains` (16) | basmati-rice, parboiled-rice, round-rice, spaghetti, short-pasta, egg-noodles, pearl-barley, brown-lentils-dry, red-lentils-dry, yellow-split-peas-dry, chickpeas-dry, kidney-beans-dry, white-beans-dry, mung-beans-dry, pinto-beans-dry, couscous |
 | `cans` (15) | chickpeas-can, kidney-beans-can, sweetcorn-can, chopped-tomatoes, passata, tomato-paste, sauerkraut, red-cabbage-jar, gherkins, olives, sour-cherries-jar, tuna-can, white-beans-can, capers, apple-sauce |
 | `baking` (9) | wheat-flour, semolina, cornstarch, breadcrumbs, sugar, vanilla-sugar, baking-powder, dry-yeast, cocoa |
 | `breakfast` (4) | rolled-oats, honey, jam, peanut-butter |
@@ -492,11 +492,12 @@ Ids are fixed; additions are allowed. `stockUp` is true for the whole last row a
 | `drinks` (4) | white-wine, red-wine, beer, black-tea |
 | `speciality` (21) | saffron, dried-lime, barberries, sumac, pomegranate-molasses, verjuice, rose-water, golpar, advieh, cardamom, dried-mint, dried-fenugreek-leaf, dried-dill, ghormeh-herbs-dry, kashk, reshteh, pistachio-slivers, almond-slivers, orange-peel-slivers, broad-beans-dry, tamarind-paste |
 
-Total: 211 ids. WP3's recipes use 109. The other 102 each have a named use:
+Total: 222 ids. WP3's recipes use 109. The other 113 each have a named use:
 
 | Use | Ids |
 |---|---|
 | Lactose-free versions, for the person who needs them ([lactose-free.md](lactose-free.md)) | milk-1-5-lactose-free, milk-3-5-lactose-free, yoghurt-1-5-lactose-free, yoghurt-3-5-lactose-free, greek-yoghurt-lactose-free, quark-low-fat-lactose-free, cream-lactose-free, sour-cream-lactose-free, creme-fraiche-lactose-free, butter-lactose-free, mozzarella-lactose-free, cream-cheese-lactose-free |
+| Often on offer, so that the offer can be used (added 2027-01-01, matches checked by Sonnet) | avocado, iceberg-lettuce, leaf-salad, salami, pork-tenderloin, pork-leg-roast, beef-rump, skyr, cottage-cheese, mountain-cheese, couscous |
 | WP3 reserve dishes | celery, apple-sauce, mayonnaise |
 | Classic version or fresh form of a WP3 dish | lamb-shoulder, lamb-shank, lamb-mince, chicken-whole, spinach, green-beans, chickpeas-dry, kidney-beans-dry, white-beans-dry, pinto-beans-dry, pearl-barley, ghormeh-herbs-dry, dried-dill, advieh, cardamom, broad-beans-dry, pistachio-slivers, almond-slivers, orange-peel-slivers, mixed-mince, cherry-tomato |
 | Persian family dishes (WP12): abghooreh, polo with sour cherries or prawns, mash polo, ghelyeh mahi, sholeh zard, fruit stews, ardeh, tea | verjuice, sour-cherries-jar, prawns-frozen, mung-beans-dry, tamarind-paste, chilli, chilli-flakes, rose-water, prunes, dried-apricots, tahini, sesame, lavash, golpar, sumac, ghee, basil, pomegranate, olives, black-tea, thyme, spring-onion, red-onion, beetroot |

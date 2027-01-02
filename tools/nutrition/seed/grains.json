@@ -689,5 +689,49 @@
         "note": "planning values; the pack date wins"
       }
     }
+  },
+  {
+    "id": "couscous",
+    "name": {
+      "de": "Couscous",
+      "en": "Couscous"
+    },
+    "state": "dry",
+    "search": {
+      "de": "Couscous Hartweizen roh",
+      "en": "couscous dry"
+    },
+    "edibleShare": 1,
+    "cookedFactor": 2.5,
+    "packs": [
+      {
+        "grams": 500,
+        "label": "Packung"
+      }
+    ],
+    "keepsDays": {
+      "closed": 730,
+      "opened": 365
+    },
+    "labels": ["gluten"],
+    "sources": {
+      "edibleShare": {
+        "key": "no-waste",
+        "quality": "assumed"
+      },
+      "cookedFactor": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "packs": {
+        "key": "estimate",
+        "quality": "assumed"
+      },
+      "keepsDays": {
+        "key": "estimate",
+        "quality": "assumed",
+        "note": "planning values; the pack date wins"
+      }
+    }
   }
 ]

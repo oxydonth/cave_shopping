@@ -362,6 +362,29 @@
     "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
     "otherKcal": 1.8
   },
+  "avocado": {
+    "nutrition": { "key": "bls:F502100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0
+  },
+  "iceberg-lettuce": {
+    "nutrition": { "key": "bls:G103100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "gramsPerPiece": { "key": "estimate", "quality": "assumed" },
+    "otherKcal": 0
+  },
+  "leaf-salad": {
+    "nutrition": { "key": "bls:G108100", "quality": "published" },
+    "edibleShare": { "key": "estimate", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0.564
+  },
   "mixed-rye-bread": {
     "nutrition": { "key": "bls:B271000", "quality": "published" },
     "edibleShare": { "key": "no-waste", "quality": "assumed" },
@@ -596,6 +619,34 @@
   },
   "turkey-breast": {
     "nutrition": { "key": "bls:V486100", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "salami": {
+    "nutrition": { "key": "bls:W140000", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 1.782
+  },
+  "pork-tenderloin": {
+    "nutrition": { "key": "bls:U611100", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "pork-leg-roast": {
+    "nutrition": { "key": "bls:U575100", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 0
+  },
+  "beef-rump": {
+    "nutrition": { "key": "bls:U284100", "quality": "published" },
     "edibleShare": { "key": "no-waste", "quality": "assumed" },
     "packs": { "key": "estimate", "quality": "assumed" },
     "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
@@ -1084,6 +1135,27 @@
     "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
     "otherKcal": 0
   },
+  "skyr": {
+    "nutrition": { "key": "bls:M710100", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 1.758
+  },
+  "cottage-cheese": {
+    "nutrition": { "key": "bls:M711300", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 2.757
+  },
+  "mountain-cheese": {
+    "nutrition": { "key": "bls:M302600", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "otherKcal": 1.953
+  },
   "basmati-rice": {
     "nutrition": {
       "key": "bls:C352000",
@@ -1226,6 +1298,14 @@
     "packs": { "key": "estimate", "quality": "assumed" },
     "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
     "cookedFactor": { "key": "bognar-2002:table-20", "quality": "analogue" },
+    "otherKcal": 0
+  },
+  "couscous": {
+    "nutrition": { "key": "bls:C119200", "quality": "published" },
+    "edibleShare": { "key": "no-waste", "quality": "assumed" },
+    "packs": { "key": "estimate", "quality": "assumed" },
+    "keepsDays": { "key": "estimate", "quality": "assumed", "note": "planning values; the pack date wins" },
+    "cookedFactor": { "key": "estimate", "quality": "assumed" },
     "otherKcal": 0
   },
   "chickpeas-can": {

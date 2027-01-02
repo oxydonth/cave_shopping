@@ -896,5 +896,51 @@
   "tamarind-paste": {
     "kcal": [200, 270],
     "edibleShare": [0.95, 1]
+  },
+  "avocado": {
+    "kcal": [130, 175],
+    "edibleShare": [0.65, 0.8],
+    "gramsPerPiece": [150, 230]
+  },
+  "iceberg-lettuce": {
+    "kcal": [8, 22],
+    "edibleShare": [0.75, 0.9],
+    "gramsPerPiece": [350, 550]
+  },
+  "leaf-salad": {
+    "kcal": [8, 28],
+    "edibleShare": [0.8, 0.95]
+  },
+  "salami": {
+    "kcal": [320, 430],
+    "edibleShare": [0.95, 1]
+  },
+  "pork-tenderloin": {
+    "kcal": [100, 130],
+    "edibleShare": [0.95, 1]
+  },
+  "pork-leg-roast": {
+    "kcal": [105, 145],
+    "edibleShare": [0.95, 1]
+  },
+  "beef-rump": {
+    "kcal": [105, 145],
+    "edibleShare": [0.95, 1]
+  },
+  "skyr": {
+    "kcal": [55, 80],
+    "edibleShare": [0.95, 1]
+  },
+  "cottage-cheese": {
+    "kcal": [80, 115],
+    "edibleShare": [0.95, 1]
+  },
+  "mountain-cheese": {
+    "kcal": [360, 430],
+    "edibleShare": [0.9, 1]
+  },
+  "couscous": {
+    "kcal": [330, 380],
+    "edibleShare": [0.95, 1]
   }
 }

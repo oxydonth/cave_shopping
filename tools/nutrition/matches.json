@@ -998,5 +998,61 @@
       "balance": "The BLS row adds up to 105.04 g",
       "cooked": "The boiled row holds more water than the bean factor of 2.5 assumes"
     }
+  },
+  "avocado": {
+    "code": "F502100",
+    "blsName": "Avocado roh",
+    "checkedBy": "sonnet"
+  },
+  "iceberg-lettuce": {
+    "code": "G103100",
+    "blsName": "Eisbergsalat roh",
+    "checkedBy": "sonnet"
+  },
+  "leaf-salad": {
+    "code": "G108100",
+    "blsName": "Schnittsalat/Pflücksalat, roh",
+    "checkedBy": "sonnet"
+  },
+  "salami": {
+    "code": "W140000",
+    "blsName": "Salami",
+    "checkedBy": "sonnet"
+  },
+  "pork-tenderloin": {
+    "code": "U611100",
+    "blsName": "Schwein Filet/Lende, roh",
+    "checkedBy": "sonnet"
+  },
+  "pork-leg-roast": {
+    "code": "U575100",
+    "blsName": "Schwein Bratenfleisch (Nuss) roh",
+    "checkedBy": "sonnet"
+  },
+  "beef-rump": {
+    "code": "U284100",
+    "blsName": "Rind Hüfte, roh",
+    "checkedBy": "sonnet"
+  },
+  "skyr": {
+    "code": "M710100",
+    "blsName": "Skyr, Frischkäse < 10 % Fett i. Tr.",
+    "checkedBy": "sonnet"
+  },
+  "cottage-cheese": {
+    "code": "M711300",
+    "blsName": "Körniger Frischkäse mind. 20 % Fett i. Tr.",
+    "checkedBy": "sonnet"
+  },
+  "mountain-cheese": {
+    "code": "M302600",
+    "blsName": "Bergkäse mind. 45 % Fett i. Tr.",
+    "checkedBy": "sonnet"
+  },
+  "couscous": {
+    "code": "C119200",
+    "blsName": "Couscous (Hartweizen) roh",
+    "checkedBy": "sonnet",
+    "cookedCode": "C119232"
   }
 }

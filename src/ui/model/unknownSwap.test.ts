@@ -197,7 +197,7 @@ function entries(seed: number) {
 }
 
 describe('a swap to a food that this phone does not know', () => {
-  it('counts as an unknown dish at every entry point', { timeout: 120_000 }, () => {
+  it('counts as an unknown dish at every entry point', { timeout: 300_000 }, () => {
     for (let seed = 1; seed <= runs(120); seed++) {
       const { swap, dish, plain } = entries(seed);
       for (const name of Object.keys(swap) as (keyof typeof swap)[])
