@@ -267,7 +267,7 @@ async function catalogue(db: Db): Promise<string[]> {
   for (const name of TABLE_NAMES) {
     // The rest come with the migrations of their own packages.
     const { position } = TABLES[name];
-    const here = position < 59 || position >= 80;
+    const here = position < 59 || position >= 80 || name === 'accepted_weeks';
     if (here && !tables.has(name)) wrong.push(`${name} is missing`);
   }
 

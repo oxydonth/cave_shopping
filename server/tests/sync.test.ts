@@ -387,6 +387,51 @@ async function registerRefuses(w: World): Promise<void> {
   await register('a text', '{a}', '{}');
 }
 
+/** One row for a week's shops: accepted on both phones, the later tap stands whole. */
+async function acceptedWeeks(w: World): Promise<void> {
+  const planId = newId();
+  const id = rowId('accepted_weeks', { planId });
+  await push(w.db, w.a, [sent('week_plans', planId, { week_start: '2027-03-07' }, [])]);
+  const t = soon();
+  const row = (chain: string, at: number, more: Columns = {}) =>
+    sent(
+      'accepted_weeks',
+      id,
+      {
+        plan_id: planId,
+        choices: { rice: { chain, grams: 500, packs: [{ grams: 500, count: 1 }], quotes: [] } },
+        totals: { chains: [chain], main: chain, tillCents: 199, tripDay: '2027-03-06' },
+        usual: null,
+        accepted_at: '2027-03-05T09:00:00.000Z',
+        ...more,
+      },
+      ['accepted'],
+      stamp(at),
+    );
+  expect((await push(w.db, w.b, [row('shop-b', t + 1000)])).rejected).toEqual([]);
+  await push(w.db, w.a, [row('shop-a', t)]);
+  expect(await stored(w, 'accepted_weeks', id)).toMatchObject({ totals: { main: 'shop-b' }, usual: null });
+  const pulled = (await pull(w.db, w.a)).rows!.filter((r) => r.table === 'accepted_weeks');
+  expect(pulled.map((r) => r.row.id)).toContain(id);
+  // Far more than a week needs, and what is no week at all.
+  const long = 'x'.repeat(500_000);
+  for (const bad of [
+    { choices: { rice: long } },
+    { totals: { chains: [long.slice(0, 2500)] } },
+    { usual: { chain: long.slice(0, 500), tillCents: 1 } },
+    { accepted_at: long.slice(0, 41) },
+    { choices: [] },
+    { usual: 'none' },
+  ])
+    expect(codes(await push(w.db, w.a, [row('shop-a', t + 2500, bad)])), Object.keys(bad)[0]).toEqual([
+      '23514',
+    ]);
+  // Never without its week.
+  const gone = newId();
+  const orphan = row('shop-a', t + 3000, { id: rowId('accepted_weeks', { planId: gone }), plan_id: gone });
+  expect(codes(await push(w.db, w.a, [orphan]))).toEqual(['23503']);
+}
+
 // -----------------------------------------------------------------------------
 
 /**
@@ -426,6 +471,7 @@ const CASES = {
   'a new column': newColumn,
   'an app without the columns of lactose-free': oldAppBesideMilk,
   'register_table refuses': registerRefuses,
+  'the shops a week was accepted with': acceptedWeeks,
 };
 
 /** The migrations of a release before lactose-free. */
