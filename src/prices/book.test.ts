@@ -2,7 +2,14 @@
 import { describe, expect, it } from 'vitest';
 import { ingredients } from '../data/ingredients/index.ts';
 import { addDays } from '../domain/dates.ts';
-import type { Offer, PriceBookInput, PricePoint, StarterPrice } from '../domain/types.ts';
+import type {
+  Offer,
+  PriceBookInput,
+  PricePoint,
+  PriceQuote,
+  ShopPrice,
+  StarterPrice,
+} from '../domain/types.ts';
 import { createPriceBook } from './book.ts';
 import { pointsFromOffers } from './observe.ts';
 import { decisionKey, titleKey } from './match.ts';
@@ -69,15 +76,17 @@ const book = (changes: Partial<PriceBookInput> = {}) =>
 
 const quote = (b: ReturnType<typeof book>, id = 'onion', on = today, cards: string[] = []) =>
   b.quotes(id, 'nord', on, cards);
+// beside what is known stand estimates of the other sizes
+const seen = (quotes: PriceQuote[]) => quotes.filter((q) => q.basis !== 'estimate');
 
 describe('where a price comes from', () => {
   it('is an offer while it runs, the usual price beside it', () => {
     const b = book({ offers: [offer()], points: [point()] });
-    expect(quote(b).map((q) => [q.basis, q.priceCents])).toEqual([
+    expect(seen(quote(b)).map((q) => [q.basis, q.priceCents])).toEqual([
       ['offer', 99],
       ['known', 149],
     ]);
-    expect(quote(b, 'onion', addDays(today, 6)).map((q) => q.basis)).toEqual(['known']);
+    expect(seen(quote(b, 'onion', addDays(today, 6))).map((q) => q.basis)).toEqual(['known']);
   });
 
   it('is known for 42 days for vegetables, then an estimate, and forgotten after a year', () => {
@@ -146,7 +155,7 @@ describe('where a price comes from', () => {
         point({ source: 'leafletUsual', priceCents: 199, seenOn: addDays(today, 1) }),
       ],
     });
-    expect(quote(b).map((q) => q.priceCents)).toEqual([130]);
+    expect(seen(quote(b)).map((q) => q.priceCents)).toEqual([130]);
   });
 
   it('with a card or an app is only for a household that has it', () => {
@@ -261,5 +270,304 @@ describe('prices from offers', () => {
     expect(again(addDays(today, -30))).toBe(1);
     expect(again(addDays(today, -31))).toBe(2);
     expect(again(today, 139)).toBe(2);
+  });
+});
+
+describe('prices a shop publishes itself', () => {
+  const shop = (changes: Partial<ShopPrice> = {}): ShopPrice => ({
+    id: 's1',
+    chain: 'nord',
+    articleNo: '1',
+    title: 'Speisezwiebeln',
+    priceCents: 129,
+    pack: { amount: 1000, unit: 'g', loose: false },
+    packCount: 1,
+    packText: '1 kg',
+    hints: [],
+    seenOn: today,
+    ...changes,
+  });
+  const told = (b: ReturnType<typeof book>) => quote(b).map((q) => [q.basis, q.source, q.priceCents, q.asOf]);
+
+  it('is a known price of that shop, with where it is from and its day', () => {
+    expect(told(book({ shopPrices: [shop()] }))).toEqual([['known', 'shop', 129, today]]);
+  });
+
+  it('counts before our own receipt only where it is newer, and before any leaflet', () => {
+    const before = addDays(today, -7);
+    const older = point({ seenOn: before });
+    expect(told(book({ shopPrices: [shop()], points: [older] }))).toEqual([['known', 'shop', 129, today]]);
+    const own = [['known', 'receipt', 149, today]];
+    expect(told(book({ shopPrices: [shop({ seenOn: before })], points: [point()] }))).toEqual(own);
+    expect(told(book({ shopPrices: [shop()], points: [point()] }))).toEqual(own);
+    const leaflet = point({ source: 'leafletUsual', priceCents: 99 });
+    expect(told(book({ shopPrices: [shop({ seenOn: before })], points: [leaflet] }))).toEqual([
+      ['known', 'shop', 129, before],
+    ]);
+  });
+
+  it('takes the cheapest of several ordinary ones and keeps organic apart', () => {
+    const shopPrices = [
+      shop(),
+      shop({ id: 's2', priceCents: 99 }),
+      shop({ id: 's3', title: 'Bio-Speisezwiebeln', priceCents: 199 }),
+    ];
+    expect(quote(book({ shopPrices })).map((q) => [q.priceCents, q.organic])).toEqual([
+      [99, false],
+      [199, true],
+    ]);
+  });
+
+  it('never asks about it: what is not certain is not used', () => {
+    const b = book({ shopPrices: [shop({ title: 'Zwiebeln, verschiedene Sorten' })] });
+    expect(b.questions(new Set(ingredients.keys()))).toEqual([]);
+    expect(told(b).map(([basis]) => basis)).toEqual(['estimate']);
+    expect(b.history('onion')).toEqual([]);
+  });
+
+  it('is an estimate in a shop that publishes nothing, and goes out with age', () => {
+    const b = book({ shopPrices: [shop()] });
+    expect(b.quotes('onion', 'penny', today, []).map((q) => [q.basis, q.priceCents, q.chain])).toEqual([
+      ['estimate', 129, 'penny'],
+    ]);
+    const old = book({ shopPrices: [shop({ seenOn: addDays(today, -43) })] });
+    expect(seen(quote(old))).toEqual([]);
+    expect(quote(old).map((q) => q.priceCents)).toContain(129);
+  });
+});
+
+describe('a price others reported', () => {
+  const open = (seenOn: string, chain = 'nord', count = 3) => [
+    {
+      ingredientId: 'onion',
+      centsPerKg: 90,
+      count,
+      newest: seenOn,
+      shops: { [chain]: { priceCents: 99, packGrams: 1000, loose: false, seenOn } },
+    },
+  ];
+  const told = (changes: Partial<PriceBookInput>) =>
+    quote(book(changes)).map((q) => [q.basis, q.source, q.priceCents]);
+
+  it('is the shop’s price for ninety days, and says how many reports there are', () => {
+    const b = book({ open: open(addDays(today, -90)) });
+    expect(quote(b).find((q) => q.basis === 'known')).toMatchObject({ source: 'reported', reports: 3 });
+    expect(told({ open: open(addDays(today, -91)) }).map((q) => q[0])).not.toContain('known');
+    expect(told({ open: open(addDays(today, 1)) }).map((q) => q[0])).not.toContain('known');
+  });
+
+  it('counts only from three reports on', () => {
+    expect(told({ open: open(today, 'nord', 2) })).toEqual(told({}));
+  });
+
+  it('never replaces a fresh price of our own, however old beside it', () => {
+    const own = [['known', 'receipt', 149]];
+    const older = point({ seenOn: addDays(today, -40) });
+    expect(told({ open: open(today), points: [older] }).filter((q) => q[0] === 'known')).toEqual(own);
+  });
+
+  it('says something of its own size only and takes no other size away', () => {
+    const half = point({ chain: 'other', packGrams: 500, priceCents: 80 });
+    const sizes = quote(book({ open: open(today), points: [half] }));
+    expect(sizes.map((q) => [q.packGrams, q.basis]).sort()).toEqual(
+      [
+        [1000, 'known'],
+        [500, 'estimate'],
+      ].sort(),
+    );
+  });
+
+  it('is an estimate elsewhere, before our own invented one', () => {
+    const [only] = quote(book({ open: open(today, 'other') }));
+    expect([only!.basis, only!.source, only!.asOf, only!.reports]).toEqual([
+      'estimate',
+      'reported',
+      today,
+      3,
+    ]);
+    const [invented] = quote(book());
+    expect(only!.priceCents).toBeLessThan(invented!.priceCents);
+  });
+});
+
+describe('a shop that publishes nothing', () => {
+  const at = (chain: string, packGrams: number, priceCents: number, organic = false) =>
+    point({ chain, packGrams, priceCents, organic, ref: `${chain}${packGrams}${organic}` });
+  const best = (b: ReturnType<typeof book>, chain: string) =>
+    Math.min(...b.quotes('onion', chain, today, []).map((q) => q.priceCents / q.packGrams));
+  const everywhere = (points: PricePoint[]) => {
+    const b = book({ points });
+    return ['unseen', ...new Set(points.map((p) => p.chain))].map((chain) => best(b, chain));
+  };
+
+  it('gets all ordinary sizes of the middle shop', () => {
+    const b = book({ points: [at('a', 250, 50), at('a', 1250, 180)] });
+    const sizes = b.quotes('onion', 'unseen', today, []).map((q) => q.packGrams);
+    expect(sizes.sort()).toEqual([1250, 250].sort());
+  });
+
+  it.each([
+    ['one shop', [at('a', 250, 50), at('a', 1250, 180)]],
+    ['a shop we know one size of', [at('a', 250, 50), at('a', 1250, 180), at('b', 1250, 180)]],
+    ['organic being the cheapest', [at('a', 250, 75), at('a', 750, 90, true)]],
+  ])('is not dearer only because its prices are estimates: %s', (_, points) => {
+    const [unseen, ...shops] = everywhere(points);
+    expect(unseen).toBe(Math.min(...shops));
+  });
+});
+
+describe('a receipt from a shop that publishes nothing', () => {
+  const shelf = (id: string, packGrams: number, priceCents: number): ShopPrice[] => [
+    {
+      id: `${id}${packGrams}`,
+      chain: 'aldi',
+      articleNo: '1',
+      title: id,
+      priceCents,
+      pack: { amount: packGrams, unit: 'g', loose: false },
+      packCount: 1,
+      packText: '',
+      hints: [],
+      seenOn: today,
+    },
+  ];
+  const paid = (ingredientId: string, packGrams: number, priceCents: number): PricePoint =>
+    point({ ingredientId, chain: 'nord', packGrams, priceCents, ref: `${ingredientId}${packGrams}` });
+  const published = [
+    point({ chain: 'aldi', source: 'shop', packGrams: 250, priceCents: 50, ref: 'a' }),
+    point({ chain: 'aldi', source: 'shop', packGrams: 750, priceCents: 120, ref: 'b' }),
+  ];
+  /** The cheapest way to `need` grams with packs of one size. */
+  const cost = (b: ReturnType<typeof book>, id: string, chain: string, need: number) =>
+    Math.min(
+      ...b
+        .quotes(id, chain, today, [])
+        .map((q) =>
+          q.loose
+            ? Math.ceil((need * q.priceCents) / q.packGrams)
+            : Math.ceil(need / q.packGrams) * q.priceCents,
+        ),
+    );
+
+  it('keeps the other sizes of the middle shop beside it', () => {
+    const quotes = quote(book({ points: [...published, paid('onion', 250, 40)] }));
+    expect(quotes.map((q) => [q.packGrams, q.basis, q.priceCents])).toEqual([
+      [250, 'known', 40],
+      [750, 'estimate', 120],
+    ]);
+  });
+
+  it('takes a size 5 % apart for the same, unless it would cost more to buy', () => {
+    const sizes = (grams: number, cents: number) =>
+      quote(book({ points: [...published, paid('onion', grams, cents)] }))
+        .map((q) => q.packGrams)
+        .sort((a, b) => a - b);
+    expect(sizes(260, 48)).toEqual([260, 750]); // bigger and cheaper
+    expect(sizes(240, 60)).toEqual([240, 750]); // dearer per gram: it corrects
+    expect(sizes(240, 45)).toEqual([240, 250, 750]); // cheaper, but less in it
+  });
+
+  it('adds no size of another shop to what a shop publishes', () => {
+    const b = book({ points: [...published, paid('onion', 500, 70)] });
+    expect(b.quotes('onion', 'aldi', today, []).map((q) => q.packGrams)).toEqual([750, 250]);
+  });
+
+  it('does not make a shop nobody has been to dearer, where another publishes', () => {
+    const at = (points: PricePoint[]) => book({ points }).quotes('onion', 'unseen', today, []);
+    const dear = paid('onion', 250, 60);
+    expect(at([...published, dear])).toEqual(at(published));
+  });
+
+  it('never makes any amount dearer, at the same price per gram or a lower one', () => {
+    let seed = 7;
+    const random = (below: number) => (seed = (seed * 48271) % 2147483647) % below;
+    for (let round = 0; round < 500; round++) {
+      // what other shops publish or somebody paid there, and what we had seen here before
+      const points = Array.from({ length: random(5) }, (_, at) =>
+        point({
+          chain: ['aldi', 'other', 'nord'][random(3)]!,
+          source: random(2) ? 'shop' : 'receipt',
+          packGrams: 100 + random(20) * 50,
+          priceCents: 20 + random(400),
+          seenOn: addDays(today, -random(80)),
+          ref: `p${at}`,
+        }),
+      );
+      if (points.some((p) => p.chain === 'nord' && p.source === 'shop')) continue;
+      const without = book({ points });
+      const rate = Math.min(...quote(without).map((q) => q.priceCents / q.packGrams));
+      const grams = 100 + random(200) * 5;
+      const cents = Math.floor(grams * rate * (1 - random(3) / 10));
+      if (cents < 1) continue;
+      const withIt = book({ points: [...points, paid('onion', grams, cents)] });
+      for (const need of [1, 100, 250, 400, 500, 750, 990, 1000, 1500, 2600]) {
+        const [before, after] = [cost(without, 'onion', 'nord', need), cost(withIt, 'onion', 'nord', need)];
+        expect(after, `round ${round}, ${need} g`).toBeLessThanOrEqual(before);
+      }
+    }
+  });
+
+  it('wins or ties where five foods cost a tenth less there, whatever else is in the basket', () => {
+    // [food, need, what Aldi publishes as [grams, cents]]
+    const basket: [string, number, [number, number][]][] = [
+      [
+        'beef-mince',
+        400,
+        [
+          [500, 579],
+          [800, 879],
+        ],
+      ],
+      [
+        'chicken-breast',
+        400,
+        [
+          [400, 479],
+          [600, 679],
+        ],
+      ],
+      [
+        'spaghetti',
+        400,
+        [
+          [500, 69],
+          [1000, 149],
+        ],
+      ],
+      ['butter', 100, [[250, 99]]],
+      [
+        'gouda',
+        150,
+        [
+          [250, 165],
+          [400, 249],
+        ],
+      ],
+      ['onion', 300, [[750, 149]]],
+      ['passata', 400, [[500, 75]]],
+    ];
+    const shopPrices = basket.flatMap(([id, , sizes]) =>
+      sizes.flatMap(([grams, cents]) => shelf(id, grams, cents)),
+    );
+    const points = [
+      paid('beef-mince', 500, 519),
+      paid('chicken-breast', 600, 609),
+      paid('spaghetti', 500, 62),
+      paid('butter', 250, 89),
+      paid('gouda', 250, 149),
+    ];
+    const names = new Map(
+      basket.map(([id]) => [id, { verdict: 'is' as const, ingredientIds: [id], centsPerKg: null }]),
+    );
+    const b = book({
+      shopPrices,
+      points,
+      decisions: shopPrices.map((p) => [decisionKey('aldi', titleKey(p)), names.get(p.title)!]),
+      starter: basket.map(([id]) => starter(id, 1)),
+    });
+    const total = (chain: string) => basket.reduce((sum, [id, need]) => sum + cost(b, id, chain, need), 0);
+    for (const [id, need] of basket)
+      expect(cost(b, id, 'nord', need), id).toBeLessThanOrEqual(cost(b, id, 'aldi', need));
+    expect(total('nord')).toBeLessThan(total('aldi'));
   });
 });

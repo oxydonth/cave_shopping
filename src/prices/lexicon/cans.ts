@@ -10,7 +10,7 @@ export const cans = [
   }),
   e('passata', 'preserved', 'g ml', 'passata', { phrases: 'passierte tomaten|tomaten passiert' }),
   e('tomato-paste', 'preserved', 'g', 'tomatenmark'),
-  e('sauerkraut', 'preserved', 'g', 'sauerkraut', { prefixes: 'wein fass' }),
+  e('sauerkraut', 'preserved', 'g', 'sauerkraut', { prefixes: 'fass' }),
   e('red-cabbage-jar', 'preserved', 'g', 'rotkohl blaukraut rotkraut', { prefixes: 'apfel' }),
   e('gherkins', 'preserved', 'g', 'gewürzgurken cornichons essiggurken', { prefixes: 'delikatess' }),
   e('olives', 'preserved', 'g', 'oliven', { complements: 'ohne stein' }),

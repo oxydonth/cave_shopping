@@ -15,6 +15,7 @@ import type {
 import { normalizeDigits } from '../i18n/digits.ts';
 import { FAMILIES as FOOD_FAMILIES } from '../data/ingredients/lists.ts';
 import { KNOWN_BRANDS } from './brands.ts';
+import { knownFoods } from './known.ts';
 import { LACTOSE_FREE, lexicon } from './lexicon/index.ts';
 import { ownEntries } from './own.ts';
 import { packGrams } from './units.ts';
@@ -713,6 +714,8 @@ function judge(found: Found, o: ProductText, ctx: MatchContext): Found {
     words_.filter((w) => w.from !== 'brand').flatMap((w) => speciesOf(w.text) ?? []),
   );
   const agrees = (hint: string) => {
+    // a nut in its shell is not the kernel; elsewhere a skin changes nothing
+    if (hint === 'inShell') return ids.every((id) => ctx.ingredients.get(id)?.aisle !== 'nuts');
     // frozen meat and fish are another purchase than the fresh food we have
     if (hint === 'frozen')
       return (
@@ -955,6 +958,13 @@ export function matchOffer(o: ProductText, ctx: MatchContext): MatchResult {
       }
       return result(ask('price', ids));
     }
+  }
+
+  // our list of a shop's own products, where title and pack are still those we looked at
+  const listed = knownFoods(o);
+  if (listed !== undefined) {
+    const ids = listed.filter((id) => ctx.ingredients.has(id));
+    return result({ ...(ids.length ? certain(ids) : none([])), reason: 'list' }, []);
   }
 
   if (o.source === 'manual') {

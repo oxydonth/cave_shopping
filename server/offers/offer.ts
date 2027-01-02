@@ -128,7 +128,11 @@ export function decodeText(value: unknown): string | null {
 export function cleanText(value: unknown): string | null {
   const raw = textOf(value);
   if (raw.length > MOST.line * 5) return null; // no entity of a character is longer
-  const line = decode(raw).replace(/\s+/g, ' ').trim();
+  // marks that turn the writing direction would let a text show as another one
+  const line = decode(raw)
+    .replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
   return within(line, MOST.name) ? line : null;
 }
 

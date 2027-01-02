@@ -149,3 +149,137 @@ const page = (script: string, filler: number) =>
   `<!doctype html><html lang="de"><head><title>Testangebote</title></head><body>${'<div></div>'.repeat(
     Math.ceil(filler / 11),
   )}${script}</body></html>`;
+
+export interface PennyProduct {
+  name: string; // the brand in capitals in front, where there is one
+  description: string;
+  url: string;
+  price?: string; // euros
+  condition?: string; // such as "Nur mit App"
+  validFrom: string;
+  validThrough?: string;
+  priceValidUntil?: string; // as validThrough where not given
+}
+export interface PennySection {
+  name: string;
+  products: PennyProduct[];
+}
+
+export function pennyProduct(changes: Partial<PennyProduct> = {}): PennyProduct {
+  return {
+    name: 'MUSTERHOF Testjoghurt',
+    description: 'je 500 g (1 kg = 2.00)',
+    url: 'https://shop.test/angebote/kuehlregal/testjoghurt',
+    price: '1.00',
+    validFrom: '2030-03-04',
+    validThrough: '2030-03-09',
+    ...changes,
+  };
+}
+
+/** One JSON-LD block per section, as the shop's page has them. */
+export function pennyPage(sections: PennySection[], filler = 0): string {
+  const blocks = sections.map(({ name, products }) => {
+    const itemListElement = products.map((p, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      item: {
+        '@type': 'Product',
+        name: p.name,
+        description: p.description,
+        url: p.url,
+        offers: {
+          '@type': 'Offer',
+          price: p.price,
+          priceCurrency: 'EUR',
+          validFrom: p.validFrom,
+          validThrough: p.validThrough,
+          priceValidUntil: p.priceValidUntil ?? p.validThrough,
+          description: p.condition,
+        },
+      },
+    }));
+    const data = {
+      '@context': 'https://schema.org',
+      '@graph': [{ '@type': 'OfferCatalog', name, itemListElement }],
+    };
+    return `<script type="application/ld+json">${embed(data)}</script>`;
+  });
+  return page(blocks.join(''), filler);
+}
+
+export interface RangeHit {
+  objectID: string;
+  name: string;
+  brandName?: string;
+  salesUnit: string;
+  price: number; // euros
+  strikePrice?: number;
+  strikePriceLabel?: string;
+  promoText?: string;
+  promoted?: boolean; // with an entry among the promotions
+  basePrice?: { basePriceValue: number; basePriceScale: string }[];
+  validFrom?: string;
+  validUntil?: string;
+  categories?: string[];
+  categoryIDs?: string[];
+  isAvailable?: boolean;
+  isRecall?: boolean;
+  isDrainedWeight?: boolean;
+  drainedWeightValue?: number;
+  drainedWeightUnit?: string;
+  isComingSoon?: boolean;
+  promoText2?: string;
+}
+
+export function rangeHit(changes: Partial<RangeHit> = {}): RangeHit {
+  return {
+    objectID: '2000001',
+    name: 'Testquark',
+    brandName: 'Beispielgut',
+    salesUnit: '500-g-Becher',
+    price: 1,
+    basePrice: [{ basePriceValue: 2, basePriceScale: 'kg' }],
+    ...changes,
+  };
+}
+
+const entry = (hit: RangeHit) => {
+  const { price, strikePrice, strikePriceLabel, promoText, promoText2, promoted, basePrice } = hit;
+  const { validFrom = '2030-01-01', validUntil = '2031-12-31', categories, ...rest } = hit;
+  const current = {
+    priceValue: price,
+    basePrice,
+    validFrom: Date.parse(validFrom) / 1000,
+    validUntil: Date.parse(validUntil) / 1000,
+    ...(strikePrice ? { strikePrice: { strikePriceValue: strikePrice, strikePriceLabel } } : {}),
+    ...(promoText || promoText2 ? { priceTagLabels: { promoText1: promoText, promoText2 } } : {}),
+  };
+  return {
+    isAvailable: true,
+    isRecall: false,
+    ...rest,
+    currentPrice: current,
+    ...(promoted ? { promotionPrices: [current] } : {}),
+    hierarchicalCategories: { lvl0: categories ?? ['Milchprodukte'] },
+  };
+};
+
+const nextPage = (pageProps: object, filler: number) =>
+  page(
+    `<script id="__NEXT_DATA__" type="application/json">${embed({ props: { pageProps } })}</script>`,
+    filler,
+  );
+
+export function productPage(hit: RangeHit, filler = 0): string {
+  const call = ['PRODUCT_DETAIL_GET', { res: { products: [entry(hit)] } }];
+  return nextPage({ apiData: JSON.stringify([call]) }, filler);
+}
+
+/** A category page of the range; `named` is how many the page says there are. */
+export function rangePage(hits: RangeHit[], filler = 0, named = hits.length): string {
+  const entries = hits.map(entry);
+  const results = [{ hits: entries, nbHits: named }];
+  const algoliaState = { initialResults: { products: { results } } };
+  return nextPage({ algoliaState }, filler);
+}

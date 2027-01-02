@@ -257,6 +257,21 @@ const rows: Sampled = {
   offer_coverage: {
     row: { chain: 'shop-a', validOn: '2027-01-04', status: 'complete', checkedAt: '2027-01-04T05:00:00Z' },
   },
+  shop_prices: {
+    row: {
+      chain: 'shop-a',
+      articleNo: '2000001',
+      title: 'Basmati rice',
+      brand: null,
+      priceCents: 249,
+      pack: { amount: 1000, unit: 'g', loose: false },
+      packCount: 1,
+      packText: '1 kg',
+      hints: [],
+      fatPercent: null,
+      seenOn: '2027-01-04',
+    },
+  },
   offer_sources: {
     row: {
       chain: 'shop-a',

@@ -1,0 +1,18 @@
+{"source": "Open Prices (Open Food Facts)", "license": "ODbL 1.0", "read": "2027-01-02", "foods": [
+{"ingredientId":"apple","centsPerKg":199,"count":8,"newest":"2026-08-25","shops":{"lidl":{"priceCents":199,"packGrams":1000,"loose":true,"seenOn":"2026-08-25"},"kaufland":{"priceCents":179,"packGrams":1000,"loose":true,"seenOn":"2026-08-14"}}},
+{"ingredientId":"avocado","centsPerKg":626,"count":4,"newest":"2026-12-18","shops":{"lidl":{"priceCents":99,"packGrams":190,"loose":false,"seenOn":"2026-04-09"}}},
+{"ingredientId":"banana","centsPerKg":129,"count":33,"newest":"2026-12-08","shops":{"lidl":{"priceCents":129,"packGrams":1000,"loose":true,"seenOn":"2026-11-14"},"penny":{"priceCents":100,"packGrams":1000,"loose":true,"seenOn":"2026-08-31"},"kaufland":{"priceCents":129,"packGrams":1000,"loose":true,"seenOn":"2026-08-14"}}},
+{"ingredientId":"carrot","centsPerKg":189,"count":6,"newest":"2026-08-22","shops":{"lidl":{"priceCents":169,"packGrams":1000,"loose":false,"seenOn":"2026-08-22"},"kaufland":{"priceCents":201,"packGrams":1000,"loose":true,"seenOn":"2026-05-16"}}},
+{"ingredientId":"courgette","centsPerKg":109,"count":4,"newest":"2026-09-07","shops":{"lidl":{"priceCents":99,"packGrams":1000,"loose":true,"seenOn":"2026-09-07"}}},
+{"ingredientId":"cucumber","centsPerKg":198,"count":16,"newest":"2026-11-28","shops":{"lidl":{"priceCents":79,"packGrams":400,"loose":false,"seenOn":"2026-10-05"},"penny":{"priceCents":66,"packGrams":400,"loose":false,"seenOn":"2026-06-11"},"kaufland":{"priceCents":79,"packGrams":400,"loose":false,"seenOn":"2026-06-06"}}},
+{"ingredientId":"egg","centsPerKg":490,"count":6,"newest":"2026-12-18","shops":{"kaufland":{"priceCents":249,"packGrams":610,"loose":false,"seenOn":"2026-08-11"}}},
+{"ingredientId":"gherkins","centsPerKg":331,"count":3,"newest":"2026-12-22","shops":{"kaufland":{"priceCents":129,"packGrams":360,"loose":false,"seenOn":"2026-12-22"}}},
+{"ingredientId":"milk-1-5","centsPerKg":83,"count":4,"newest":"2026-08-24","shops":{}},
+{"ingredientId":"milk-3-5","centsPerKg":92,"count":7,"newest":"2026-12-22","shops":{"kaufland":{"priceCents":88,"packGrams":1030,"loose":false,"seenOn":"2026-12-22"},"lidl":{"priceCents":135,"packGrams":1030,"loose":false,"seenOn":"2026-11-25"}}},
+{"ingredientId":"olive-oil","centsPerKg":1520,"count":3,"newest":"2026-08-08","shops":{"lidl":{"priceCents":699,"packGrams":460,"loose":false,"seenOn":"2026-07-31"},"kaufland":{"priceCents":799,"packGrams":460,"loose":false,"seenOn":"2026-07-13"}}},
+{"ingredientId":"skyr","centsPerKg":270,"count":6,"newest":"2026-08-31","shops":{"lidl":{"priceCents":129,"packGrams":500,"loose":false,"seenOn":"2026-08-29"},"penny":{"priceCents":129,"packGrams":500,"loose":false,"seenOn":"2026-08-19"}}},
+{"ingredientId":"smoked-salmon","centsPerKg":3000,"count":3,"newest":"2026-12-17","shops":{"lidl":{"priceCents":249,"packGrams":90,"loose":false,"seenOn":"2026-12-17"}}},
+{"ingredientId":"sour-cream","centsPerKg":320,"count":4,"newest":"2026-12-18","shops":{}},
+{"ingredientId":"tomato","centsPerKg":249,"count":5,"newest":"2026-10-24","shops":{"kaufland":{"priceCents":99,"packGrams":500,"loose":false,"seenOn":"2026-08-05"}}},
+{"ingredientId":"walnuts","centsPerKg":1495,"count":5,"newest":"2026-09-16","shops":{"kaufland":{"priceCents":299,"packGrams":200,"loose":false,"seenOn":"2026-07-31"}}}
+]}

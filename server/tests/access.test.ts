@@ -199,7 +199,14 @@ const FUNCTIONS: Record<string, string[]> = {
     'private.signin_start',
     'private.signout',
   ],
-  caveshop_offers: ['private.begin_offer_run', 'private.offer_job_config', 'private.replace_offers'],
+  caveshop_offers: [
+    'private.begin_offer_run',
+    'private.begin_price_run',
+    'private.offer_job_config',
+    'private.price_job_config',
+    'private.replace_offers',
+    'private.replace_shop_prices',
+  ],
   caveshop_backup: [],
   public: [],
 };

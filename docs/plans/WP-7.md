@@ -22,6 +22,22 @@ Repeat it whenever a reader changes. Twelve requests in all, at least 5 s apart,
 | Kaufland | `robots.txt`; sitemap (6296 addresses); imprint; links and meta tag of the offers page; response headers | **Allowed.** No rule matches the offers page or the branch list. No terms of use found or linked, no machine-readable reservation in what was read |
 | Aldi Nord | `robots.txt`; sitemap index and its page sitemap (677 addresses); the "Teilnahmebedingungen & AGB" overview; imprint; response headers | **Allowed.** No rule matches the two offer pages. The overview lists only terms for charging stations and competitions, the imprint has no usage clause. The single terms pages behind the overview and the other three sitemaps (products, stores, help) were not read |
 
+### Gate for Penny and Lidl (1 January 2027)
+Same agent name, at least 5 s apart, no redirect and no refusal. Not legal advice.
+
+| Chain | Checked | Result |
+|---|---|---|
+| Penny | `robots.txt`; sitemap index and its page sitemap (223 addresses); the imprint and the offers page, read earlier the same day | **Allowed.** `robots.txt` allows everything. The sitemap lists no terms of use for the website, only terms of competitions and privacy notes; none of these was read. The imprint has no word on automated reading |
+| Lidl | `robots.txt` of `www.lidl.de`, the leaflet host and its data host; one leaflet page of next week; the data of that leaflet; the imprint, read earlier | **Allowed as far as read, but no reader:** the food offers are pictures |
+
+What a Lidl leaflet holds as data (one leaflet, 66 pages, one request):
+- A list of 152 products with title, brand, price and description: online shop goods, mostly not food, besides wine and spirits. No pack field and no dates per product; the leaflet has one date range.
+- Per page the picture, a short description of it and a bag of single words for the search. Neither says which price or pack belongs to which food.
+- The address of the data was not taken from the page's script: the leaflet host answers `robots.txt` with a web page, which counts as "not allowed" here, so nothing else was fetched from it. The data host has no `robots.txt` (404).
+- A PDF of the leaflet is named in the data and was not fetched; the page does not offer it for download.
+
+Lidl stays a shop with typed offers.
+
 Kaufland branch test with two branches in different regions, neither the household's (food offers of sections 01 to 08 valid this week, counted by article number):
 
 | Measure | Branch A | Branch B |
@@ -50,9 +66,10 @@ Kaufland branch test with two branches in different regions, neither the househo
 ### Files
 | Path | Content |
 |---|---|
-| `server/offers/main.ts` | The program, argument `kaufland` or `aldi-nord`. Settings, due check, fetch, read, check, write. The only file with clock and database; only `fetch.ts` uses the network |
+| `server/offers/main.ts`, `job.ts` | The program, argument `kaufland`, `aldi-nord` or `penny`. `main.ts` connects as `caveshop_offers` (`DB_PASSWORD_FILE`, default `/run/secrets/db_offers`) and handles crashes; `runOfferJob(chain, { query, log, now?, fetch?, sleep? })` is the run: settings, due check, fetch, read, check, write. Only `fetch.ts` uses the network |
 | `server/offers/fetch.ts`, `robots.ts` | `fetchPage(url, opts): Promise<{ text } \| { reason }>` with all limits below; `visitShop(chain, opts)`, the requests of one run in order, `null` without a request for Kaufland without a branch code; `mayFetch(robotsText, path): boolean`. WP8's private evaluation uses both |
 | `server/offers/kaufland.ts`, `aldi.ts` | `readKaufland(html, branchList \| null, today): ReadResult`, `readAldi(html, week: 'current' \| 'next', today): ReadResult` |
+| `server/offers/penny.ts` | `readPenny(html, today): ReadResult` |
 | `server/offers/pack.ts` | `parsePack(text): Pack \| null`, `parseBase(text): Base \| null`; for the readers `resolvePack({ text, priceCents, packCount, base, drainedGrams? }): { pack, compared, agreed }`, which also does the pack rules that need a price. No imports; the entry screen uses it too |
 | `server/offers/hints.ts` | `HINTS`, `type Hint`, `findHints(texts: string[]): Hint[]`, `readFat(title: string, texts: string[]): number \| undefined`. No imports; WP8 and the entry screen use it too |
 | `server/offers/food.ts`, `health.ts`, `schedule.ts` | `isFood(chain, sections, item: { title, packText, base })`; `checkHealth(result, { foodCounts, today, week }): { reason: Reason \| null; thin: boolean }`; `isDue(state, today)`, `robotsDue(robotsAt, today)`, `coverage(page, thin, today): OfferCoverage[]`, one page at a time (`page` = `ReadResult` with `chain`, `week`, `checkedAt`), `withdrawIn(coverage)` |
@@ -114,6 +131,15 @@ The list holds article numbers and dates but no prices, so it cannot prove that 
 1. `https://www.aldi-nord.de/angebote.html`, then `…/angebote-vorschau.html`. If only the second fails, this week is stored with reason `preview`.
 2. Parse the `__NEXT_DATA__` script, then parse the string `props.pageProps.apiData` again. Take the entry named `OFFER_GET`. `req.week` must be `current` or `next` as expected, else `wrongWeek`.
 3. Products are in `res.algoliaDataMap`, sections in `res.categories[].content[]` (`title`, `productIds`); the section's `startDate` and `endDate` stand one level up, on `res.categories[]`. Some blocks have neither (banners), and some ids have no product. Skip both, and items with `isRecall` or without `isAvailable`.
+
+### Reading Penny
+One page, `https://www.penny.de/angebote`, holds this week and the next as JSON-LD: one `OfferCatalog` per section, each product with one `Offer`.
+
+- `name` holds brand and product in one line; `splitBrand` of `src/prices/brand.ts` takes the words in capitals as the brand. `description` is the pack text with the base price; "1 I" is read as "1 l".
+- The offer text "Nur mit App" gives `condition: 'app'`, never a normal price. Any other text is a condition that is not known: the price is left out and counted in `unreadDeals`.
+- No former price is on the page, so `usualCents` is `null`. The end is the earlier of `validThrough` and `priceValidUntil`.
+- No article number is given: `articleNo` is a short hash of the last part of the product's address.
+- The page is read without a chosen store and offers to choose one to see everything, so Penny is never `complete` and nothing is withdrawn. Next week is shown too and is `partial` like Kaufland's.
 
 ### Field mapping
 | `Offer` | Kaufland | Aldi Nord |
@@ -246,7 +272,18 @@ Entries go through WP5's outbox, so this works offline. Target: 15 offers in 4 m
 ### What step 3 must guarantee
 - **One try per chain and day,** recorded atomically before the first request (`begin_offer_run`), also across restarts and two starts at once.
 - **A refusal on any request,** not only the first (the branch list and the preview too, and a ban in `robots.txt`), switches the chain off.
+- A ban in `robots.txt` stores no reading time, so the run after "Turn on again" reads it anew.
+- Only stored pages carry `counts.food`, the history of the health check. Offers that start more than 60 days from today are not handed in.
 - **The UUID namespace** in `offer.ts` is agreed with WP5 before the first real run: changing it later duplicates offers.
+
+### Aldi Nord's own range (added 2 January 2027)
+So that normal prices come by themselves, `node offers.mjs prices aldi-nord` reads once a week robots.txt, the sitemap and the category pages of food (some 45 requests, 6 s apart, the offer job's limits, stop at the first refusal, which stops the offer job too). Of each product the price outside offers is taken: a lasting price as it stands, of an offer only the shop's own old price, nothing of goods of a season or of a few days. The rows (`shop_prices`, written by the server) are matched on the phone like offers; certain ones are known prices of that shop with source `shop` and their day, after a receipt of a later day and before leaflets. Nothing is deleted for being missing: a price goes out by its age. A run with under 300 products or under 70 % of the usual number stores nothing. Both jobs ask a shop once per run and store the result for every household (Kaufland once per branch), and a refusal stored for one household holds for all until someone turns the shop on again. The price job also stores nothing, with the run's state `jumped`, where more than 5 % (and more than 3) of the known articles moved by a factor over 1.5, or more than 2 by 5 or more; the limits come from the saved pages (see `PRICE_LIMITS`). It compares with rows of the last 35 days, so a lasting change gets through in the end. A pack is never weighed by the price per kilogram against a weight the text names. Open: a timer for this job (WP-16), other shops.
+
+**Our list** (`src/prices/known/aldi-nord.json`) names the products we looked at, each with our food or none of ours; an entry holds while title and pack are unchanged, wins over the matcher and gives way to a household's own answer. A food still missing after the category pages is looked for on the single pages the list names, at most 40. Shop prices never raise a question: what neither the list nor the matcher is sure of is not used. Questions stay for offers.
+
+**Reported prices** (`src/prices/open/open-prices.json`) are Open Prices data (Open Food Facts, ODbL 1.0), summed up per food: the middle price over German shops of the last year with their number and newest day, and per shop of ours the last one. A food counts from three reports on (with one or two the middle was off by a factor of 1.5 against known shelf prices, our own guess by 1.16). Rows further than a factor of 1.8 from the middle, organic goods and unclear packs are left out; a shop's last report is believed only within a factor of 1.5. No user, proof or place is stored. The price book takes them as `open: openPrices`: a shop's price for 90 days unless we have a fresh or newer one of our own there, beside the other sizes; elsewhere an estimate before our invented one. The quote carries the number of reports (`reports`). It is data in the repo, renewed before a release with `tools/open-prices/build.ts` (at most 40 requests to datasets-server.huggingface.co).
+
+Coverage of the 222 foods (2 January 2027): 102 with a published price, 2 with a reported one, 3 with a median only, 115 with our guess alone; of the 114 foods our recipes use 60, 2, 2 and 50. No screen reads the price book yet.
 
 ## 3. Build steps
 1. **Gate, before any code:**

@@ -313,6 +313,29 @@ export interface Offer {
   source: 'auto' | 'manual';
   fetchedAt: string;
 }
+/** A price a shop publishes for its own range, as it held outside offers on `seenOn`. */
+export interface ShopPrice {
+  id: Id;
+  chain: string;
+  articleNo: string;
+  title: string;
+  brand?: string;
+  priceCents: number;
+  pack: Offer['pack'];
+  packCount: number;
+  packText: string;
+  hints: string[];
+  fatPercent?: number;
+  seenOn: DateStr;
+}
+/** What Open Prices holds of one food: the middle price over German shops, and of our shops the last. */
+export interface OpenPrice {
+  ingredientId: Id;
+  centsPerKg: number;
+  count: number;
+  newest: DateStr;
+  shops: Record<string, { priceCents: number; packGrams: number; loose: boolean; seenOn: DateStr }>;
+}
 export interface OfferCoverage {
   chain: string;
   validOn: DateStr;
@@ -343,6 +366,8 @@ export interface PriceQuote {
   priceCents: number; // for all packCount packs
   basis: 'offer' | 'known' | 'estimate';
   asOf: DateStr;
+  source?: PricePoint['source']; // of a price seen in a shop: where from; `asOf` says how old
+  reports?: number; // of a reported price: how many reports of the food there are in all
   organic: boolean;
   offerId?: Id;
 }
@@ -485,7 +510,16 @@ export type LookupReply =
 export type ProductText = { title: string } & Partial<
   Pick<
     Offer,
-    'chain' | 'brand' | 'packText' | 'pack' | 'packCount' | 'hints' | 'fatPercent' | 'priceCents' | 'source'
+    | 'chain'
+    | 'articleNo'
+    | 'brand'
+    | 'packText'
+    | 'pack'
+    | 'packCount'
+    | 'hints'
+    | 'fatPercent'
+    | 'priceCents'
+    | 'source'
   >
 >;
 export interface MatchContext {
@@ -503,6 +537,7 @@ export interface MatchResult {
   suggested: Id[]; // up to 3, best first, whatever the status; for questions and for WP15
   reason:
     | 'decision'
+    | 'list' // our list of a shop's own products
     | 'rule'
     | 'neighbour'
     | 'complement'
@@ -545,7 +580,7 @@ export interface PricePoint {
   organic: boolean; // loose: packGrams 1000
   priceCents: number; // for all packs
   seenOn: DateStr;
-  source: 'receipt' | 'shelf' | 'leafletUsual' | 'leafletOffer';
+  source: 'receipt' | 'shelf' | 'leafletUsual' | 'leafletOffer' | 'shop' | 'reported'; // shop: published by it
   promo: boolean;
   titleKey: string | null;
   ref: Id;
@@ -559,6 +594,8 @@ export interface StarterPrice {
 }
 export interface PriceBookInput {
   offers: Offer[];
+  shopPrices?: ShopPrice[];
+  open?: OpenPrice[];
   points: PricePoint[];
   decisions: [string, Decision][];
   ingredients: Ingredient[];

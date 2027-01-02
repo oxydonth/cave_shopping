@@ -216,6 +216,8 @@ export interface Rows {
     status: OfferCoverage['status'];
     checkedAt: string | null;
   };
+  shop_prices: Pick<OfferColumns, 'chain' | 'title' | 'brand' | 'priceCents' | 'pack' | 'packCount'> &
+    Pick<OfferColumns, 'packText' | 'hints' | 'fatPercent'> & { articleNo: string; seenOn: DateStr };
   offer_sources: {
     chain: string;
     state: OfferSource['state'];
@@ -530,6 +532,27 @@ export const TABLES: { [T in TableName]: TableDef<T> } = {
     server,
   ),
 
+  shop_prices: table(
+    93,
+    ['chain'],
+    {
+      price: [
+        'articleNo',
+        'title',
+        'brand',
+        'priceCents',
+        'pack',
+        'packCount',
+        'packText',
+        'hints',
+        'fatPercent',
+        'seenOn',
+      ],
+    },
+    null,
+    server,
+  ),
+
   own_recipes: table(
     60,
     ['copiedFrom'],
@@ -633,6 +656,7 @@ export const FIELDS = {
   offers: 'offers',
   offer_coverage: 'coverage',
   offer_sources: 'sources',
+  shop_prices: 'shopPrices',
   own_recipes: 'own',
   own_recipe_versions: 'own',
   own_recipe_marks: 'own',

@@ -6,13 +6,23 @@ import { AGENT_NAME, isRobotsFile, mayFetch } from './robots.ts';
 export const USER_AGENT = `${AGENT_NAME}/1.0 (private, non-commercial)`;
 export const LIMITS = { timeoutMs: 12_000, pauseMs: 5_000, maxBytes: 6_000_000, minPageBytes: 200_000 };
 
-const HOSTS = ['filiale.kaufland.de', 'www.aldi-nord.de'];
+const SHOPS = {
+  kaufland: { host: 'filiale.kaufland.de', marker: 'window.SSR[' },
+  'aldi-nord': { host: 'www.aldi-nord.de', marker: '__NEXT_DATA__' },
+  penny: { host: 'www.penny.de', marker: 'application/ld+json' },
+};
+export type Chain = keyof typeof SHOPS;
+export const isChain = (name: unknown): name is Chain =>
+  typeof name === 'string' && Object.hasOwn(SHOPS, name);
+
+const HOSTS = Object.values(SHOPS).map((shop) => shop.host);
 const BOT_CHECK = /captcha|challenge|access (?:denied|refused)|zugriff (?:verweigert|abgelehnt|verwehrt)/i;
 
-export type Answer = { text: string } | { reason: Reason };
+export type Answer = { text: string } | { reason: Reason; gone?: boolean }; // gone: no such page
 
 export interface FetchOptions {
-  kind: 'page' | 'list' | 'robots';
+  kind: 'page' | 'list' | 'robots' | 'sitemap';
+  minBytes?: number; // of a page, where it is not an offers page
   marker?: string; // what a page with data holds
   cookie?: string;
   smallBefore?: boolean; // the last run ended with 'tooSmall'
@@ -20,7 +30,7 @@ export interface FetchOptions {
   timeoutMs?: number;
 }
 
-const TYPES = { page: 'text/html', list: 'json', robots: 'text/plain' };
+const TYPES = { page: 'text/html', list: 'json', robots: 'text/plain', sitemap: 'xml' };
 
 /** One request. A failure is a reason and nothing else: no address and no error text. */
 export async function fetchPage(url: string, options: FetchOptions): Promise<Answer> {
@@ -53,10 +63,11 @@ export async function fetchPage(url: string, options: FetchOptions): Promise<Ans
     const isHtml = type.includes('text/html');
     const hasData = marker !== undefined && text.includes(marker);
     // a small page is no page with data, even with a data block in it, as an error page may have
-    const small = kind === 'page' && bytes.length < LIMITS.minPageBytes;
+    const small = kind === 'page' && bytes.length < (options.minBytes ?? LIMITS.minPageBytes);
     if (isHtml && (!hasData || small) && BOT_CHECK.test(text)) return { reason: 'refused' };
     if (kind === 'robots' && status === 200 && isHtml && text.trim() !== '')
       return { reason: 'robotsUnread' };
+    if (status === 404 || status === 410) return { reason: 'http', gone: true };
     if (status !== 200 || !type.includes(TYPES[kind])) return { reason: 'http' };
     if (small) {
       // a small page without data twice in a row is taken as a refusal
@@ -80,9 +91,6 @@ async function readAtMost(response: Response, limit: number): Promise<Uint8Array
   return Buffer.concat(parts);
 }
 
-const KAUFLAND = 'https://filiale.kaufland.de';
-const ALDI = 'https://www.aldi-nord.de';
-
 export interface VisitOptions {
   branchCode?: string | null; // Kaufland only
   readRobots: boolean;
@@ -94,28 +102,28 @@ export interface VisitOptions {
 
 export interface Visit {
   robotsRead: boolean;
-  first: Answer; // Kaufland's offers page, or Aldi's page of this week
-  second: Answer | null; // the branch list or the preview; null if it was not asked for
+  first: Answer; // the offers page of this week
+  second: Answer | null; // Kaufland's branch list or Aldi's preview; null if it was not asked for
 }
 
-const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+export const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /**
- * The requests of one run for one chain: robots.txt if due and two pages. Returns
- * null, without a request, for Kaufland without a branch code.
+ * The requests of one run for one chain: robots.txt if due and the chain's one or two
+ * pages. Returns null, without a request, for Kaufland without a branch code.
  */
-export async function visitShop(
-  chain: 'kaufland' | 'aldi-nord',
-  options: VisitOptions,
-): Promise<Visit | null> {
+export async function visitShop(chain: Chain, options: VisitOptions): Promise<Visit | null> {
   const { readRobots, smallBefore = false, sleep = wait } = options;
   const code = options.branchCode ?? '';
   if (chain === 'kaufland' && !/^DE\d{4}$/.test(code)) return null;
-  const host = chain === 'kaufland' ? KAUFLAND : ALDI;
-  const [first, second] =
-    chain === 'kaufland'
-      ? ['/angebote/uebersicht.html', `/.kloffers.storeName=${code}.json`]
-      : ['/angebote.html', '/angebote-vorschau.html'];
+  const { marker } = SHOPS[chain];
+  const host = `https://${SHOPS[chain].host}`;
+  const paths = {
+    kaufland: ['/angebote/uebersicht.html', `/.kloffers.storeName=${code}.json`],
+    'aldi-nord': ['/angebote.html', '/angebote-vorschau.html'],
+    penny: ['/angebote'],
+  }[chain];
+  const [first, second] = paths;
 
   let requests = 0;
   const get = async (path: string, more: Pick<FetchOptions, 'kind' | 'marker' | 'smallBefore'>) => {
@@ -141,13 +149,12 @@ export async function visitShop(
     }
     // not marked as read, so the next run asks again
     if (!isRobotsFile(robots.text)) return stop('robotsUnread', false);
-    if (![first!, second!].every((path) => mayFetch(robots.text, path))) return stop('robots', true);
+    if (!paths.every((path) => mayFetch(robots.text, path))) return stop('robots', true);
   }
 
-  const marker = chain === 'kaufland' ? 'window.SSR[' : '__NEXT_DATA__';
   const page = await get(first!, { kind: 'page', marker, smallBefore });
   // after a failure of the first page the second would be of no use
-  if ('reason' in page) return { robotsRead: readRobots, first: page, second: null };
-  const other = await get(second!, chain === 'kaufland' ? { kind: 'list' } : { kind: 'page', marker });
+  if ('reason' in page || second === undefined) return { robotsRead: readRobots, first: page, second: null };
+  const other = await get(second, chain === 'kaufland' ? { kind: 'list' } : { kind: 'page', marker });
   return { robotsRead: readRobots, first: page, second: other };
 }

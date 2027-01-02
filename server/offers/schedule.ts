@@ -64,6 +64,8 @@ export function coverage(page: CheckedPage, thin: boolean, today: DateStr): Offe
   const full =
     !thin &&
     isWhole(page) &&
+    // Penny's page is read without a store, so it may lack what a store offers
+    chain !== 'penny' &&
     (chain !== 'kaufland' || (page.branchMatched !== null && page.branchMatched >= 0.95));
   const status = full ? 'complete' : 'partial';
   const nextMonday = addDays(monday, 7);
@@ -71,8 +73,10 @@ export function coverage(page: CheckedPage, thin: boolean, today: DateStr): Offe
 
   if (page.week === 'next') return days(nextMonday, nextSunday, status);
   const rows = days(today, sunday, status);
+  // these two show a part of next week on the same page
   const more =
-    chain === 'kaufland' && page.offers.some((o) => overlaps(o.validFrom, o.validTo, nextMonday, nextSunday));
+    (chain === 'kaufland' || chain === 'penny') &&
+    page.offers.some((o) => overlaps(o.validFrom, o.validTo, nextMonday, nextSunday));
   return more ? [...rows, ...days(nextMonday, nextSunday, 'partial')] : rows;
 }
 

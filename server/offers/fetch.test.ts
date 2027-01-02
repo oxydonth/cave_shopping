@@ -90,7 +90,7 @@ describe('fetchPage', () => {
 
   it.each([404, 500, 503])('does not retry after %i', async (status) => {
     replies[PAGE] = { status };
-    expect(await get()).toEqual({ reason: 'http' });
+    expect(await get()).toEqual(status === 404 ? { reason: 'http', gone: true } : { reason: 'http' });
     expect(log).toHaveLength(1);
   });
 

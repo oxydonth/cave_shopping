@@ -80,6 +80,9 @@ describe('no address, key or path', () => {
     ['database address with a password', ['postgres://', 'u', ':', 'p4ss', '@', 'db/x'].join('')],
     ['home folder', ['', 'home', 'someone', 'x'].join('/')],
     ['host unreviewed.example', ['https:/', 'unreviewed.example', 'x'].join('/')],
+    ['host unreviewed.example', ['', '', 'unreviewed.example', 'x'].join('/')],
+    ['host unreviewed.example', ['wss:/', 'unreviewed.example', 'x'].join('/')],
+    ['host unreviewed.example', ['https:', '', 'unreviewed.example'].join('\\/')],
   ];
 
   it.each(planted)('fails on a planted %s', (what, value) => {

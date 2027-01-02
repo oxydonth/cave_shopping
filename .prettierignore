@@ -12,3 +12,5 @@ release
 coverage
 test-results
 playwright-report
+src/prices/known/*.json
+src/prices/open/*.json

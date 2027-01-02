@@ -31,7 +31,7 @@ export function sent(table: string, id: string, columns: Columns, groups: string
 }
 
 const OWN_ROWS = ['weight_entries', 'weight_prefs', 'weight_goals', 'target_notes', 'ratings'];
-const SERVER_ROWS = ['person_shares', 'offers', 'offer_coverage', 'offer_sources'];
+const SERVER_ROWS = ['person_shares', 'offers', 'offer_coverage', 'offer_sources', 'shop_prices'];
 
 const day = '2027-01-04';
 

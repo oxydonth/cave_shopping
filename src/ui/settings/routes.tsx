@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { RouteObject } from 'react-router';
 import { attribution } from '../../data/ingredients/attribution.ts';
+import { pricesAttribution } from '../../prices/open/attribution.ts';
 import { PortGate } from '../PortGate.tsx';
 import { DeleteScreen, PasswordScreen, SignOutScreen } from './AccountScreens.tsx';
 import { HouseholdScreen } from './HouseholdScreen.tsx';
@@ -13,7 +14,15 @@ export const routes: RouteObject[] = [
   {
     path: 'settings',
     element: (
-      <PortGate titleKey="ui.settings" without={<p>{attribution}</p>}>
+      <PortGate
+        titleKey="ui.settings"
+        without={
+          <>
+            <p>{attribution}</p>
+            <p>{pricesAttribution}</p>
+          </>
+        }
+      >
         <SettingsScreen />
       </PortGate>
     ),

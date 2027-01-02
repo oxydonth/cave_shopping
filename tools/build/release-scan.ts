@@ -7,6 +7,8 @@ export const HOSTS = new Set<string>([
   'bit.ly', // workbox: the address in an error message
   'creativecommons.org', // the licence of the food values, which must be linked
   'doi.org', // the nutrition table the food values come from
+  'opendatacommons.org', // the licence of the reported prices, which must be linked
+  'prices.openfoodfacts.org', // their source, named to the reader; the app asks it for nothing
   'json-schema.org', // zod: names of JSON Schema drafts
   'localhost', // react-router: a base for parsing relative addresses
   'react.dev', // React: addresses in error messages
@@ -26,9 +28,15 @@ const rules: [string, RegExp][] = [
   ['home folder', /(?:\/home\/|\/Users\/|[A-Z]:\\+Users\\+)[A-Za-z0-9._-]+/],
 ];
 
+// An address with its scheme, the slashes also as JSON may write them; without a scheme
+// only at the start of a string, so that a comment or a long run of characters is none.
+const ADDRESS =
+  /\b(?:https?|wss?):(?:\\?\/){2}([a-z0-9.-]+)|(?<=["'`(=])(?:\\?\/){2}((?:[a-z0-9-]+\.)+[a-z]{2,})/gi;
+
 export function scanText(text: string): string[] {
   const found = rules.filter(([, rule]) => rule.test(text)).map(([name]) => name);
-  for (const [, host] of text.matchAll(/\bhttps?:\/\/([a-z0-9.-]+)/gi)) {
+  for (const [, withScheme, without] of text.matchAll(ADDRESS)) {
+    const host = withScheme ?? without;
     if (!HOSTS.has(host!.toLowerCase())) found.push(`host ${host}`);
   }
   return found;

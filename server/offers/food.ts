@@ -13,6 +13,10 @@ const MOST = 500; // a longer name or text is not looked at
 const KAUFLAND_FOOD = /^(01a?|0[2-8])_/;
 const KAUFLAND_OTHER = /^(09|1[0-2])_|feuerwerk|pyroland|_nf/i;
 const ALDI_FOOD = /obst|fleisch|fisch|wochen(?:end)?-angebote|tiefgekühlt|haltbare|snacks|getränke/i;
+// other sections of Penny, such as "Top Angebote", hold both
+const PENNY_FOOD =
+  /obst|gemüse|kühlregal|milprima|süßigkeiten|fleisch|wurst|getränke|food|naturgut|tiefkühl/i;
+const PENNY_OTHER = /drogerie|wohnen|sport|pflanzen|feuerwerk|partyspaß|^kochen & backen/i;
 
 // cleaning agents, cosmetics, pet food, plants, flowers, candles and fuel, matched against single words
 const NOT_FOOD = new RegExp(
@@ -29,7 +33,8 @@ const NOT_FOOD = new RegExp(
 
 /** Whether a section of this name holds food by its name alone. */
 export const isFoodSection = (chain: string, name: string): boolean =>
-  name.length <= MOST && (chain === 'kaufland' ? KAUFLAND_FOOD : ALDI_FOOD).test(name);
+  name.length <= MOST &&
+  (chain === 'kaufland' ? KAUFLAND_FOOD : chain === 'penny' ? PENNY_FOOD : ALDI_FOOD).test(name);
 
 export function isFood(chain: string, sections: string[], item: FoodItem): boolean {
   const words =
@@ -38,10 +43,11 @@ export function isFood(chain: string, sections: string[], item: FoodItem): boole
       .toLowerCase()
       .match(/\p{L}+/gu) ?? [];
   if (words.some((word) => NOT_FOOD.test(word))) return false;
-  if (chain === 'kaufland') {
-    if (sections.some((name) => KAUFLAND_FOOD.test(name))) return true;
-    if (sections.some((name) => KAUFLAND_OTHER.test(name))) return false;
-    // only in promotion or next-week sections: something weighed, poured or counted
+  if (chain === 'kaufland' || chain === 'penny') {
+    if (sections.some((name) => isFoodSection(chain, name))) return true;
+    const other = chain === 'kaufland' ? KAUFLAND_OTHER : PENNY_OTHER;
+    if (sections.some((name) => other.test(name))) return false;
+    // only in promotion, next-week or mixed sections: something weighed, poured or counted
     const unit = parsePack(item.packText)?.unit;
     return (
       unit === 'g' ||
