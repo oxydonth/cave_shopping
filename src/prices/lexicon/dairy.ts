@@ -38,7 +38,8 @@ export const dairy = [
   e('skyr', 'chilled', 'g ml', 'skyr', { prefixes: 'natur' }),
   e('cottage-cheese', 'chilled', 'g', 'hüttenkäse', { phrases: 'körniger frischkäse|cottage cheese' }),
   e('mountain-cheese', 'chilled', 'g', 'bergkäse', { prefixes: 'alpen allgäuer' }),
-  e('spaetzle-fresh', 'chilled', 'g', 'spätzle', { prefixes: 'eier' }),
+  // the word alone is mostly the dried pasta
+  e('spaetzle-fresh', 'chilled', 'g', 'spätzle', { prefixes: 'eier', needs: 'frisch' }),
   e('potato-dumpling-dough', 'chilled', 'g', 'kloßteig', {
     prefixes: 'kartoffel',
     phrases: 'kartoffel knödelteig',

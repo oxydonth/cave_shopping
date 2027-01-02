@@ -15,7 +15,7 @@ import type {
 import { normalizeDigits } from '../i18n/digits.ts';
 import { FAMILIES as FOOD_FAMILIES } from '../data/ingredients/lists.ts';
 import { KNOWN_BRANDS } from './brands.ts';
-import { knownFood } from './known.ts';
+import { knownFoods } from './known.ts';
 import { LACTOSE_FREE, lexicon } from './lexicon/index.ts';
 import { ownEntries } from './own.ts';
 import { packGrams } from './units.ts';
@@ -961,9 +961,9 @@ export function matchOffer(o: ProductText, ctx: MatchContext): MatchResult {
   }
 
   // our list of a shop's own products, where title and pack are still those we looked at
-  const listed = knownFood(o);
+  const listed = knownFoods(o);
   if (listed !== undefined) {
-    const ids = listed && ctx.ingredients.has(listed) ? [listed] : [];
+    const ids = listed.filter((id) => ctx.ingredients.has(id));
     return result({ ...(ids.length ? certain(ids) : none([])), reason: 'list' }, []);
   }
 

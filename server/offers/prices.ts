@@ -3,7 +3,7 @@
 // missing. The offer job's limits; nothing after a refusal.
 import { addDays } from '../../src/domain/dates.ts';
 import type { DateStr } from '../../src/domain/types.ts';
-import { knownFood, knownProducts } from '../../src/prices/known.ts';
+import { knownFoods, knownProducts } from '../../src/prices/known.ts';
 import { fetchPage, type Answer, type FetchOptions } from './fetch.ts';
 import type { JobOptions } from './job.ts';
 import { ReadError, type Reason } from './offer.ts';
@@ -152,10 +152,12 @@ async function visit(options: JobOptions, before: number[]): Promise<Run> {
   }
 
   // what our list knows only from its own page, for foods no category page had
-  const found = new Set([...products.values()].map((product) => knownFood({ ...product, chain: CHAIN })));
+  const found = new Set(
+    [...products.values()].flatMap((product) => knownFoods({ ...product, chain: CHAIN }) ?? []),
+  );
   const single = knownProducts
     .flatMap(([, , , food, , , page]) =>
-      food !== null && page && !found.has(food) ? [`/produkt/${page}.html`] : [],
+      page && [food ?? []].flat().some((id) => !found.has(id)) ? [`/produkt/${page}.html`] : [],
     )
     .filter((path) => mayFetch(robots.text, path))
     .slice(0, PRICE_LIMITS.singlePages);
