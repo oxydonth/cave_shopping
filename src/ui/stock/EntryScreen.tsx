@@ -191,8 +191,10 @@ function Amount({
   const place = places.includes(wanted) ? wanted : 'fridge';
 
   const valid = count !== null && count > 0 && (unit !== 'packs' || (count % 1 === 0 && count <= MOST_PACKS));
-  const raw = !!ingredient.rawAnimal;
-  // Out of the freezer, the date on the pack says nothing any more, except for frozen goods.
+  // Frozen goods outside the freezer have thawed: their date on the pack no longer holds.
+  const thaws = isFrozenGoods(ingredient) && place !== 'freezer';
+  const raw = !!ingredient.rawAnimal && !thaws;
+  // Frozen at home, the date on the pack says nothing any more.
   const longFrozen = place === 'freezer' && !isFrozenGoods(ingredient);
 
   const add = async (useBy?: DateStr) => {
@@ -287,6 +289,7 @@ function Amount({
             value={place}
             onChange={setPlace}
           />
+          {thaws && <p className={styles.note}>{t('stock.enter.thawed')}</p>}
           {!raw && (
             <Button variant="main" type="submit" disabled={!valid}>
               {t('stock.enter.add')}
@@ -334,7 +337,8 @@ function Amount({
             </div>
           </>
         ) : (
-          !longFrozen && (
+          !longFrozen &&
+          !thaws && (
             <>
               <Button variant="quiet" aria-expanded={dating} onClick={() => setDating(!dating)}>
                 {t('stock.enter.withDate')}

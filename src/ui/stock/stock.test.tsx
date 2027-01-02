@@ -208,6 +208,44 @@ describe('entering food', () => {
     expect(out!.useBy! <= addDays(TODAY, 2)).toBe(true);
   });
 
+  it('counts frozen food that is not in the freezer as thawed, and asks it no date', async () => {
+    const port = household();
+    const { user } = show(port, '/stock/enter/all');
+    for (const word of ['saithe', 'prawns', 'Frozen peas']) {
+      await choose(user, word);
+      await user.click(screen.getByRole('radio', { name: 'fridge' }));
+      expect(text()).toContain('counts as thawed');
+      expect(screen.queryByLabelText('Date on the pack')).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Add with|^Tomorrow$/ })).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Add' }));
+    }
+    expect(stock(port)).toHaveLength(3);
+    for (const item of stock(port))
+      expect(item).toMatchObject({ place: 'fridge', thawed: true, useBy: addDays(TODAY, 2) });
+    // In the freezer the date on the pack still counts for raw fish.
+    await choose(user, 'saithe');
+    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
+    screen.getByLabelText('Date on the pack');
+  });
+
+  it('forgets the date of frozen goods that go from the freezer into the fridge', async () => {
+    const port = household();
+    const far = addDays(TODAY, 200);
+    // Entered here today, bought earlier with a date, and found after its date.
+    await store(port, enter('prawns-frozen', 250, { place: 'freezer', origin: 'entry', useBy: far }));
+    await store(
+      port,
+      enter('saithe-frozen', 250, { place: 'freezer', useBy: far, gotOn: addDays(TODAY, -9) }),
+    );
+    const past = addDays(TODAY, -3);
+    await store(port, enter('peas-frozen', 450, { place: 'freezer', origin: 'entry', useBy: past }));
+    for (const { id } of stock(port)) await store(port, { do: 'move', lotId: id, place: 'fridge' });
+    for (const item of stock(port))
+      expect(item).toMatchObject({ place: 'fridge', thawed: true, useBy: addDays(TODAY, 2) });
+    show(port);
+    expect(text()).not.toMatch(/as on the pack|Throw it away/);
+  });
+
   it('guesses for what has no date, and says so', async () => {
     const port = household();
     const { user } = show(port, '/stock/enter/all');

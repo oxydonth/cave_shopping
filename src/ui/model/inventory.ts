@@ -109,13 +109,15 @@ function datesOf(lot: Lot, root: Lot, ingredient: Ingredient, marks: Marks, type
     if (closed === null || opened <= closed) fridge = dated(opened, guessed ? 'guess' : 'opened');
   }
   const frozen = [...marks.frozen, ...(lot.place === 'freezer' && lot.movedOn ? [lot.movedOn] : [])].sort();
+  // Frozen goods came frozen: out of the freezer only the thawed time holds, whatever the pack says.
+  const bought = isFrozenGoods(ingredient);
   // Frozen when its date had passed, which only two phones or a later "wrong date" can show.
-  if (frozen.length > 0 && fridge.useBy !== null && frozen[0]! > fridge.useBy) return fridge;
+  if (!bought && frozen.length > 0 && fridge.useBy !== null && frozen[0]! > fridge.useBy) return fridge;
   if (thawedOn) {
     const after = openedOn && openedOn >= thawedOn ? addDays(openedOn, keepsDays.opened) : null;
     const thawed = earliest(addDays(thawedOn, Math.min(THAWED_DAYS, keepsDays.closed)), after)!;
     // Out again on the day it went in: it never froze.
-    const never = frozen.length > 0 && thawedOn <= frozen.at(-1)!;
+    const never = !bought && frozen.length > 0 && thawedOn <= frozen.at(-1)!;
     return never && fridge.useBy !== null && fridge.useBy < thawed ? fridge : dated(thawed, 'thawed');
   }
   if (lot.place === 'freezer' && !isFrozenGoods(ingredient) && frozen.length > 0) {
@@ -406,7 +408,9 @@ export function toWrites(
           place: action.place,
           // Found in the freezer: in it since today at the latest.
           movedOn: frozenAs ? today : null,
-          thawedOn: null,
+          // Frozen goods that are not in the freezer have thawed.
+          thawedOn:
+            food && isFrozenGoods(food) && action.place !== 'freezer' ? (action.gotOn ?? today) : null,
           openedOn: action.opened ? today : null,
           useBy: action.useBy ?? null,
           useByFor: !action.useBy ? null : frozenAs && food && !isFrozenGoods(food) ? 'frozen' : 'closed',

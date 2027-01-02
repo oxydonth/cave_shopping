@@ -24,6 +24,7 @@ export default {
   'stock.enter.how.grams': 'How many grams',
   'stock.enter.opened': 'Opened',
   'stock.enter.where': 'Where is it?',
+  'stock.enter.thawed': 'Out of the freezer it counts as thawed, whatever date the pack says.',
   'stock.enter.add': 'Add',
   'stock.enter.withDate': 'Add with the date on the pack',
   'stock.enter.addDate': 'Add with this date',
