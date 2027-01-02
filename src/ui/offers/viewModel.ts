@@ -1,6 +1,13 @@
 // Turns the optimiser's answer into what the screen says (WP-10, "Recommendation"). Screens never
 // rank shops. Pure: `now` is passed in.
-import type { Id, Offer, OptimiseInput, OptimiseResult, ShopOption } from '../../domain/types.ts';
+import type {
+  Id,
+  Offer,
+  OptimiseInput,
+  OptimiseResult,
+  ShopComparison,
+  ShopOption,
+} from '../../domain/types.ts';
 import { explainShop, type ShopReasons } from '../../optimiser/explain.ts';
 import { freshness } from './freshness.ts';
 
@@ -17,29 +24,33 @@ export type Reason =
   | { kind: 'taste' }
   /** Nothing but guessed prices speaks for the shop, or only everything taken together. */
   | { kind: 'guess' }
+  /** The search was stopped: nothing can be said of the other shop. */
+  | { kind: 'late' }
   | { kind: 'overall' };
-
-/** Is the difference in food cost more than prices that are only guessed could explain? */
-const isSure = (why: ShopReasons): boolean =>
-  why.foodCents >= WORTH_SAYING && why.foodCents > why.guessedCents + why.errorCents;
 
 /**
  * Why the first shop and not the runner-up: what really decided the ranking, at most two. `compared`
- * is what the page says of the two food costs: no reason claims more than that, or anything else.
+ * is what the optimiser says of the two food costs: no reason claims more than that.
  */
 export function reasons(
   why: ShopReasons,
   choice: OptimiseResult['choice'],
   nearlySame: boolean,
-  compared: OtherShop['kind'],
+  compared: ShopComparison,
+  finished: boolean,
 ): Reason[] {
-  const other = why.against[0]!;
-  const same = compared === 'same';
+  const other = compared.chain;
+  const same = compared.kind === 'same';
   if (choice !== 'price') return [{ kind: choice, other: same ? other : null }];
   if (nearlySame && same) return [{ kind: 'nearlySame', other }];
-  const dearerCents = compared === 'cheaper' ? -why.foodCents : 0;
+  // A stopped search may have found a far worse week there than there is: only a cheaper one says something.
+  if (!finished && compared.kind !== 'cheaper') return [{ kind: 'late' }];
+  const dearerCents = compared.kind === 'cheaper' ? -compared.foodCents : 0;
   const parts: [number, Reason | null][] = [
-    [why.foodCents, compared === 'dearer' ? { kind: 'food', cents: why.foodCents, other } : null],
+    [
+      compared.foodCents,
+      compared.kind === 'dearer' ? { kind: 'food', cents: compared.foodCents, other } : null,
+    ],
     [why.spoilingCents, { kind: 'spoil', dearerCents }],
     [why.tasteCents, { kind: 'taste' }],
   ];
@@ -50,7 +61,7 @@ export function reasons(
     .slice(0, 2);
   if (found.length) return found;
   if (same) return [{ kind: 'little', other }];
-  return [{ kind: compared === 'unsure' ? 'guess' : 'overall' }];
+  return [{ kind: compared.kind === 'unsure' ? 'guess' : 'overall' }];
 }
 
 export interface UsedFood {
@@ -108,8 +119,8 @@ function percent(part: number, whole: number): number {
 
 export interface OtherShop {
   chain: string;
-  /** `unsure`: there is a difference, but it rests on guessed prices. */
-  kind: 'dearer' | 'cheaper' | 'same' | 'unsure';
+  /** As in `ShopComparison`; `late`: the search was stopped before it could be said. */
+  kind: ShopComparison['kind'] | 'late';
   cents: number;
   about: boolean;
   usesUp: UsedFood[];
@@ -142,35 +153,19 @@ export interface RecommendationView {
   noWeek: string[];
 }
 
-/** Where every price is a guess, nothing is known about either. */
-const isAllGuessed = (...options: ShopOption[]): boolean =>
-  options.every((one) => one.estimatedCents >= one.tillCents);
-
-function otherShop(
-  input: OptimiseInput,
-  best: ShopOption,
-  other: ShopOption,
-  explain: typeof explainShop,
-): OtherShop {
-  const cents = other.foodCostCents - best.foodCostCents;
-  const dearer = cents > 0;
-  const why = dearer ? explain(input, best, other) : explain(input, other, best);
-  const guessed = isAllGuessed(best, other);
-  return {
-    chain: other.chains[0]!,
-    kind: guessed
-      ? 'unsure'
-      : Math.abs(cents) < WORTH_SAYING
-        ? 'same'
-        : isSure(why)
-          ? dearer
-            ? 'dearer'
-            : 'cheaper'
-          : 'unsure',
-    cents: Math.abs(cents),
-    about: best.estimatedCents > 0 || other.estimatedCents > 0,
-    usesUp: usedFood(other),
-  };
+/** One line for each other shop, from what the optimiser says of it and from nothing else. */
+function otherShops(result: OptimiseResult, best: ShopOption): OtherShop[] {
+  return result.others.map(({ chain, kind, foodCents }) => {
+    const other = result.ranked.find((one) => one.chains.length === 1 && one.chains[0] === chain)!;
+    return {
+      chain,
+      // Of a stopped search, `unsure` says nothing of the prices.
+      kind: kind === 'unsure' && !result.finished ? 'late' : kind,
+      cents: Math.abs(foodCents),
+      about: best.estimatedCents > 0 || other.estimatedCents > 0,
+      usesUp: usedFood(other),
+    };
+  });
 }
 
 export function toRecommendation(
@@ -190,7 +185,6 @@ export function toRecommendation(
     ),
   }));
   const shop = best?.chains[0];
-  const singles = result.ranked.filter((one) => one.chains.length === 1 && one.chains[0] !== shop);
   // Without offers every price is a guess, and one shop cannot be told from another.
   const compares = !isUsual && !!best && shop !== undefined;
 
@@ -205,14 +199,10 @@ export function toRecommendation(
   }
 
   const runner = runnerUp?.chains.length === 1 ? runnerUp : undefined;
+  const compared = result.others.find((one) => one.chain === runner?.chains[0]);
   const why =
-    compares && runner
-      ? reasons(
-          explain(input, best, runner),
-          result.choice,
-          result.nearlySame,
-          otherShop(input, best, runner, explain).kind,
-        )
+    compares && runner && compared
+      ? reasons(explain(input, best, runner), result.choice, result.nearlySame, compared, finished)
       : [];
   // "About the same as" a shop has said all there is of it: no second line says so again.
   const said = why.flatMap((one) => ('other' in one && one.kind !== 'food' ? [one.other] : []));
@@ -230,11 +220,18 @@ export function toRecommendation(
       confirm: best.lines.filter((line) => line.confirm).map((line) => line.ingredientId),
     },
     reasons: why,
-    others: compares
-      ? singles
-          .map((other) => otherShop(input, best, other, explain))
-          .filter((one) => !said.includes(one.chain))
-      : [],
+    others: isUsual
+      ? []
+      : [
+          ...(compares ? otherShops(result, best).filter((one) => !said.includes(one.chain)) : []),
+          ...result.notSearched.map((chain) => ({
+            chain,
+            kind: 'late' as const,
+            cents: 0,
+            about: false,
+            usesUp: [],
+          })),
+        ],
     second,
     unchecked: isUsual ? input.chains : result.unchecked,
     partial: offers

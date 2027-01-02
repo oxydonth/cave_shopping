@@ -113,7 +113,7 @@ function Head({ view }: { view: RecommendationView }) {
                     : t('offers.why.spoil')
                   : reason.kind === 'taste'
                     ? t('offers.why.taste')
-                    : reason.kind === 'guess' || reason.kind === 'overall'
+                    : reason.kind === 'guess' || reason.kind === 'overall' || reason.kind === 'late'
                       ? t(`offers.why.${reason.kind}`)
                       : reason.other === null
                         ? t(`offers.why.${reason.kind as 'betterKnown' | 'usual'}Alone`)
@@ -373,7 +373,7 @@ function Answer({ search }: { search: Extract<Search, { state: 'done' }> }) {
         </>
       ) : (
         <>
-          <p>{t('offers.noBest')}</p>
+          <p>{t(view.finished ? 'offers.noBest' : 'offers.noBestLate')}</p>
           {result.problems.map((problem, at) => (
             <Card key={at}>
               <p>{problemText(problem, s)}</p>
@@ -381,6 +381,9 @@ function Answer({ search }: { search: Extract<Search, { state: 'done' }> }) {
           ))}
           {view.noWeek.map((chain) => (
             <p key={chain}>{t('offers.noWeek', { shop: names.shop(chain) })}</p>
+          ))}
+          {view.others.map(({ chain }) => (
+            <p key={chain}>{t('offers.other.late', { shop: names.shop(chain) })}</p>
           ))}
         </>
       )}
