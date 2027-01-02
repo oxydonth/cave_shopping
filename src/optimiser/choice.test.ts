@@ -1,9 +1,10 @@
 // privacy: sample-data
 // Which shop, and when two: with options written by hand, so that every cent counts.
 import { describe, expect, it } from 'vitest';
+import { rng } from '../domain/random.ts';
 import type { PlannedLine, ShopOption } from '../domain/types.ts';
-import { chooseShop, pairOf, priceError } from './choice.ts';
-import { PRICE_MARGIN } from './limits.ts';
+import { byScore, chooseShop, pairOf, priceError } from './choice.ts';
+import { PRICE_MARGIN, SAME_SHARE } from './limits.ts';
 
 /** `lines`: food, shop, cents, and how much of that is estimated. */
 function option(
@@ -51,13 +52,31 @@ describe('the shop', () => {
     expect(at(Math.floor(5000 - error) - 1).option.chains).toEqual(['shop-b']);
   });
 
-  it('is never the dearer of two known ones', () => {
+  it('is not turned round by a dearer one', () => {
     // The lead over the dearest rests on guesses, that over the one between them does not.
     const lead = { ...unknown, scoreCents: 4000 };
     const between = option(4700, [['a', 'shop-c', 4700, 0]]);
-    const guessOf = (_: ShopOption, other: ShopOption) => (other === known ? 1000 : 0);
+    const guessOf = (one: ShopOption, other: ShopOption) => (one === lead && other === known ? 1000 : 0);
     expect(chooseShop([lead, between], rules, guessOf)!.option).toBe(lead);
-    expect(chooseShop([lead, known, between], rules, guessOf)!.option).toBe(between);
+    expect(chooseShop([lead, known], rules, guessOf)!.option).toBe(known);
+    expect(chooseShop([lead, known, between], rules, guessOf)).toMatchObject({
+      option: lead,
+      choice: 'price',
+    });
+  });
+
+  it('is not the usual one if that is surely dearer than any other, also than one that does not win', () => {
+    // Each differs from the next one in one food, guessed in the cheapest shop: 315 cents of it are in doubt.
+    const lowest = option(4000, [
+      ['a', 'shop-b', 2100, 2100],
+      ['b', 'shop-b', 19_000, 0],
+    ]);
+    const between = option(4100, [['a', 'shop-c', 21_100, 0]]);
+    const usual = option(4250, [['a', 'shop-a', 21_100, 0]]);
+    const choose = (options: ShopOption[]) => chooseShop(options, { ...rules, usualChain: 'shop-a' })!;
+    expect(choose([lowest, usual])).toMatchObject({ option: usual, choice: 'usual' });
+    expect(choose([between, usual])).toMatchObject({ option: between, choice: 'price' });
+    expect(choose([lowest, between, usual])).toMatchObject({ option: lowest, choice: 'price' });
   });
 
   it('is never the dearer of two known ones because an unknown one is there', () => {
@@ -105,6 +124,70 @@ describe('the shop', () => {
       nearlySame: true,
     });
     expect(chooseShop([], rules)).toBeNull();
+  });
+
+  it('keeps the rule, whatever the prices and guesses are', () => {
+    const random = rng(4711);
+    const upTo = (most: number): number => Math.floor(random() * most);
+    const count = { known: 0, beaten: 0, usual: 0, better: 0, turned: 0, chained: 0 };
+    for (let n = 0; n < 20_000; n++) {
+      const all = ['shop-a', 'shop-b', 'shop-c', 'shop-d', 'shop-e'].slice(0, 2 + upTo(4)).map((chain) => {
+        const part = [0, 0.05, 0.12, 0.5, 1][upTo(5)]!;
+        const cents = [1000 + upTo(1500), 1000 + upTo(1500)];
+        return option(
+          5000 + upTo(900),
+          cents.map((price, at) => [`food-${at}`, chain, price, Math.round(part * price)]),
+        );
+      });
+      // Any numbers: then the rule holds for those that real prices give as well.
+      const guesses = new Map(
+        all.map((one) => [one, new Map(all.map((other) => [other, random() < 0.5 ? 0 : upTo(600)]))]),
+      );
+      const guessOf = (one: ShopOption, other: ShopOption) => guesses.get(one)!.get(other)!;
+      const usualChain = random() < 0.5 ? null : 'shop-b';
+      const choose = (options: ShopOption[]) => chooseShop(options, { ...rules, usualChain }, guessOf)!;
+      const share = (one: ShopOption) => one.estimatedCents / one.tillCents;
+      const isClearlyBetterKnown = (one: ShopOption, other: ShopOption) =>
+        share(one) < share(other) - SAME_SHARE;
+      const isSurelyCheaper = (one: ShopOption, other: ShopOption) =>
+        other.scoreCents - one.scoreCents >
+        Math.round(guessOf(one, other)) + Math.round(priceError(one, other, PRICE_MARGIN));
+
+      const { option: won, choice } = choose(all);
+      const say = `${n}: ${won.chains[0]}, ${choice}`;
+      expect(choice === 'price', say).toBe([...all].sort(byScore)[0] === won);
+      if (choice === 'usual') count.usual++;
+      if (choice === 'betterKnown') count.better++;
+      for (const other of all) {
+        expect(isSurelyCheaper(other, won), `${say} is surely dearer than ${other.chains[0]}`).toBe(false);
+        // No shop wins by guesses over one that is clearly better known, unless that one is beaten itself.
+        if (!isClearlyBetterKnown(other, won)) continue;
+        count.known++;
+        const isBeaten = all.some((one) => isSurelyCheaper(one, other));
+        expect(isBeaten, `${say} wins by guesses over ${other.chains[0]}`).toBe(true);
+        if (!isSurelyCheaper(won, other)) count.beaten++;
+      }
+      // One more shop that does not win changes nothing between two others, unless it is better itself than
+      // the one that won before, or surely cheaper than a better known one that kept the new winner out.
+      for (const added of all) {
+        if (added === won || all.length < 3) continue;
+        const without = all.filter((one) => one !== added);
+        const before = choose(without).option;
+        if (before === won) continue;
+        count.turned++;
+        const isBetter = choose([before, added]).option === added;
+        const hasOpened = without.some(
+          (one) => isClearlyBetterKnown(one, won) && isSurelyCheaper(added, one),
+        );
+        if (!isBetter) count.chained++;
+        expect(isBetter || hasOpened, `${say}, before ${added.chains[0]} came: ${before.chains[0]}`).toBe(
+          true,
+        );
+      }
+    }
+    const { chained, ...often } = count;
+    for (const [what, times] of Object.entries(often)) expect(times, what).toBeGreaterThan(20);
+    expect(chained).toBeGreaterThan(0);
   });
 
   it('counts an estimate that two options share only once it differs', () => {

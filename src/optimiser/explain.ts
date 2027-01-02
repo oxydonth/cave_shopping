@@ -2,7 +2,7 @@
 // section 6.
 import type { Id, MealReason, OptimiseInput, PriceQuote, ShopOption, WeekPlan } from '../domain/types.ts';
 import { dishId, mealKey } from '../logic/nutrition.ts';
-import { guessedLead, priceError, shareOf } from './choice.ts';
+import { doubtOf, guessedLead, isSurelyBetter, shareOf } from './choice.ts';
 import { inOrder } from './in-order.ts';
 import { createModel, createState, patternOf, type Pattern } from './model.ts';
 import type { Priced } from './price.ts';
@@ -191,8 +191,8 @@ export function explainShop(given: OptimiseInput, option: ShopOption, other: Sho
   const foodCents = other.foodCostCents - option.foodCostCents;
   const spoilingCents = Math.round(input.spoilWeight * (other.spoilingCents - option.spoilingCents));
   const lead = other.scoreCents - option.scoreCents;
-  const guessedCents = Math.round(guessedLead(world, option, other));
-  const errorCents = Math.round(priceError(option, other, input.priceMargin));
+  const guessOf = (one: ShopOption, two: ShopOption): number => guessedLead(world, one, two);
+  const { guessedCents, errorCents } = doubtOf(option, other, input, guessOf);
   const shops = option.chains.map((chain) => world.chains.indexOf(chain));
   return {
     chains: option.chains,
@@ -202,7 +202,7 @@ export function explainShop(given: OptimiseInput, option: ShopOption, other: Sho
     tasteCents: lead - foodCents - spoilingCents,
     guessedCents,
     errorCents,
-    isSure: lead > guessedCents + errorCents,
+    isSure: isSurelyBetter(option, other, input, guessOf),
     estimatedShare: shareOf(option),
     guessed: option.lines
       .filter((line) => line.buys.some(({ quote }) => quote.basis === 'estimate'))
