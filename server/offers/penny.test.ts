@@ -83,6 +83,13 @@ describe('readPenny', () => {
     expect(offer.hints).toEqual(['pork']);
   });
 
+  it.each([
+    ['2030-03-07', '2030-03-09'],
+    ['2030-03-09', '2030-03-07'],
+  ])('takes the earlier of two ends, %s and %s', (validThrough, priceValidUntil) => {
+    expect(only({ validThrough, priceValidUntil }).validTo).toBe('2030-03-07');
+  });
+
   it('takes the first day only where no end is stated', () => {
     expect(only({ validThrough: undefined, validFrom: TODAY })).toMatchObject({
       validTo: TODAY,

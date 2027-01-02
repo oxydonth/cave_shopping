@@ -158,6 +158,7 @@ export interface PennyProduct {
   condition?: string; // such as "Nur mit App"
   validFrom: string;
   validThrough?: string;
+  priceValidUntil?: string; // as validThrough where not given
 }
 export interface PennySection {
   name: string;
@@ -193,7 +194,7 @@ export function pennyPage(sections: PennySection[], filler = 0): string {
           priceCurrency: 'EUR',
           validFrom: p.validFrom,
           validThrough: p.validThrough,
-          priceValidUntil: p.validThrough,
+          priceValidUntil: p.priceValidUntil ?? p.validThrough,
           description: p.condition,
         },
       },
