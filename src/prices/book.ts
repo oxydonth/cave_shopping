@@ -31,6 +31,8 @@ const KNOWN_DAYS_BY_AISLE: Partial<Record<Ingredient['aisle'], number>> = {
 const FORGOTTEN_DAYS = 365;
 /** A price someone reported counts as the shop's for this long. */
 const REPORTED_DAYS = 90;
+/** Packs that differ by this share at most are the same size to a buyer. */
+const SAME_SIZE = 0.05;
 /** Below this many reports their price is worse than our own guess. */
 const FEWEST_REPORTS = 3;
 const LOOSE_GRAMS = 1000;
@@ -95,12 +97,11 @@ export function createPriceBook(input: PriceBookInput): PriceBook {
     (input.open ?? []).filter((o) => o.count >= FEWEST_REPORTS).map((o) => [o.ingredientId, o]),
   );
 
-  /** What others saw in this shop, unless what we saw there ourselves is as new. */
-  function reported(id: Id, chain: string, on: DateStr, own: PricePoint[]): PriceQuote | undefined {
+  /** What others saw in this shop. */
+  function reported(id: Id, chain: string, on: DateStr): PriceQuote | undefined {
     const food = open.get(id);
     const seen = food?.shops[chain];
     if (!seen || diffDays(seen.seenOn, on) > REPORTED_DAYS || seen.seenOn > input.today) return undefined;
-    if (own.some((p) => p.seenOn >= seen.seenOn)) return undefined;
     const { priceCents, packGrams: grams, loose, seenOn } = seen;
     return {
       ingredientId: id,
@@ -195,9 +196,13 @@ export function createPriceBook(input: PriceBookInput): PriceBook {
    * What a shop that was never seen with the food is taken to ask: everything
    * ordinary of the middle one of the other shops, by their cheapest per gram,
    * and what is organic there and cheaper still. Of two middle ones the dearer,
-   * so that no shop wins by what we do not know.
+   * so that no shop wins by what we do not know. Where shops publish their
+   * range, only those count: what somebody paid is one size of it, and a shop
+   * nobody has been to must not look dearer for that.
    */
-  function middle(list: PricePoint[]): PricePoint[] {
+  function middle(all_: PricePoint[]): PricePoint[] {
+    const published = all_.filter((p) => p.source === 'shop');
+    const list = published.length ? published : all_;
     const anyPlain = list.some((p) => !p.organic);
     const shops = [...group(list, (p) => p.chain).values()]
       .flatMap((of) => {
@@ -213,11 +218,29 @@ export function createPriceBook(input: PriceBookInput): PriceBook {
     return [...sizes, ...all.filter((p) => !sizes.includes(p) && perGram(p) < cheapest)];
   }
 
-  /** What a shop without a fresh price of ours is taken to ask. */
-  function estimates(id: Id, chain: string, here: PricePoint[], elsewhere: PricePoint[]): PriceQuote[] {
+  /**
+   * `base`, with what we know better laid over it. A known price takes the place
+   * of one of practically the same size only where it is at least as good for a
+   * buyer (no smaller and no dearer), or dearer per gram and so corrects it. A
+   * price therefore never makes a shop dearer than it was without it. What it
+   * says per gram is not carried over to other sizes: one pack tells nothing
+   * about how the shop prices the others.
+   */
+  function overlay(base: PriceQuote[], tops: PriceQuote[]): PriceQuote[] {
+    const amount = (q: PriceQuote) => q.packGrams * q.packCount;
+    const replaces = (top: PriceQuote, q: PriceQuote) =>
+      top.loose === q.loose &&
+      top.organic === q.organic &&
+      Math.abs(amount(top) - amount(q)) <= SAME_SIZE * amount(q) &&
+      // a report is not taken back by what we saw before it
+      !(q.source === 'reported' && q.basis === 'known' && top.basis !== 'known' && top.asOf < q.asOf) &&
+      ((amount(top) >= amount(q) && top.priceCents <= q.priceCents) || perGram(top) > perGram(q));
+    return [...base.filter((q) => !tops.some((top) => replaces(top, q))), ...tops];
+  }
+
+  /** What a shop is taken to ask that we know nothing of. */
+  function guesses(id: Id, chain: string, elsewhere: PricePoint[]): PriceQuote[] {
     const food = foods.get(id);
-    const outdated = newest(here);
-    if (outdated.length) return outdated.map((p) => fromPoint(p, 'estimate'));
     const others = middle(elsewhere);
     if (others.length) return others.map((p) => ({ ...fromPoint(p, 'estimate'), chain }));
     if (!food) return [];
@@ -260,14 +283,22 @@ export function createPriceBook(input: PriceBookInput): PriceBook {
     const fresh = (p: PricePoint) => diffDays(p.seenOn, on) <= limit;
 
     const here = ordinary.filter((p) => p.chain === chain);
-    const known = newest(here.filter(fresh));
-    if (known.length) return known.map((p) => fromPoint(p, 'known'));
-    const guessed = estimates(id, chain, here, ordinary.filter(fresh));
-    const report = reported(id, chain, on, here);
-    if (!report) return guessed;
-    // it says something of one size only
+    const known = newest(here.filter(fresh)).map((p) => fromPoint(p, 'known'));
+    const report = reported(id, chain, on);
+    const reports = report ? [report] : [];
+    // what a shop publishes is its range, so no size of another shop is added to it
+    if (here.some((p) => p.source === 'shop' && fresh(p))) return overlay(reports, known);
     const size = (q: PriceQuote) => `${q.packGrams}|${q.loose}|${q.organic}`;
-    return [report, ...guessed.filter((q) => size(q) !== size(report))];
+    const have = new Set(known.map(size));
+    const outdated = newest(here)
+      .map((p) => fromPoint(p, 'estimate'))
+      .filter((q) => !have.has(size(q)));
+    const guessed = guesses(
+      id,
+      chain,
+      ordinary.filter((p) => p.chain !== chain && fresh(p)),
+    );
+    return overlay(overlay(overlay(guessed, reports), outdated), known);
   }
 
   const cache = new Map<string, PriceQuote[]>();
