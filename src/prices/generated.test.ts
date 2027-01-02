@@ -4,6 +4,7 @@
 // The neighbours are listed here and nowhere in the matcher's own lists.
 import { describe, expect, it } from 'vitest';
 import type { Hint } from '../../server/offers/hints.ts';
+import { runs } from '../logic/test/random-week.ts';
 import { lexicon } from './lexicon/index.ts';
 import { matchOffer } from './match.ts';
 import { context } from './testing.ts';
@@ -67,14 +68,15 @@ const joined = (name: string, other: string): string[] => [
 
 /**
  * All places make some 700,000 titles and take minutes. The suite takes two of
- * them in turn; set `EVERY` after a change to the matcher's rules.
+ * them in turn; run with `SIM_EVERY=1` after a change to the matcher's rules.
  */
-const EVERY = false;
-const places = (list: string[], turn: number): string[] =>
-  EVERY ? list : [list[turn % list.length]!, list[(turn + 7) % list.length]!];
-
-const places2 = <T>(list: T[], turn: number): T[] =>
-  EVERY ? list : [list[turn % list.length]!, list[(turn + 5) % list.length]!];
+const EVERY = import.meta.env['SIM_EVERY'] === '1';
+/** How many of the neighbours each title gets in turn: one in the small run, two in the full one. */
+const TURNS = runs(2);
+const inTurn = <T>(list: T[], turn: number, step: number): T[] =>
+  EVERY ? list : Array.from({ length: TURNS }, (_, i) => list[(turn + i * step) % list.length]!);
+const places = (list: string[], turn: number) => inTurn(list, turn, 7);
+const places2 = <T>(list: T[], turn: number) => inTurn(list, turn, 5);
 
 const DISHES = `Pizza Salat Suppe Eintopf Auflauf Pfanne Gratin Lasagne Kuchen Torte Sandwich Burger
   Sauce Soße Dip Aufstrich Creme Mus Saft Nektar Limonade Getränk Chips Riegel Pudding Dessert Eis
@@ -144,7 +146,6 @@ function wrong(titles: [string, string[], string?][]): string[] {
     if (title.includes('getrocknet') && ids.join() === `dried-${right[0]}`) return [];
     return [`${title}${packText ? ` | ${packText}` : ''} → ${ids.join(' ')}`];
   });
-  console.log('TITLES', titles.length);
   return bad;
 }
 
@@ -252,7 +253,6 @@ describe('a title with anything beside the food is never certain', () => {
         .map((brand) => ({ brand, title: a.name }));
     });
     const sure = titles.filter((t) => matchOffer({ ...t, source: 'auto' }, ctx).status === 'certain');
-    console.log('TITLES', titles.length);
     expect(sure).toEqual([]);
   });
 
@@ -275,16 +275,48 @@ describe('a title with anything beside the food is never certain', () => {
         .map((hint) => ({ title: a.name, hints: [hint] })),
     );
     const sure = titles.filter((t) => matchOffer({ ...t, source: 'auto' }, ctx).status === 'certain');
-    console.log('TITLES', titles.length);
     expect(sure).toEqual([]);
   });
 
   it('in the pack text', () => {
-    const titles = forms.flatMap((a) =>
+    // in turn: every fourth word beside each food, every third in the full run
+    const step = EVERY ? 1 : 5 - TURNS;
+    const titles = forms.flatMap((a, i) =>
       [...DISHES, ...STATE, ...FLAVOUR]
-        .filter((other) => !own(a.entry, other))
+        .filter((other, j) => (i + j) % step === 0 && !own(a.entry, other))
         .map((other): [string, string[], string] => [a.name, [a.entry.id], `${other}, 500 g`]),
     );
     expect(wrong(titles)).toEqual([]);
+  });
+
+  /** Words that nobody has listed, the same in every run: letters by a fixed recipe. */
+  const invented = (() => {
+    const letters = 'abcdefghijklmnopqrstuvwxyzäöüß';
+    let seed = 20270102;
+    const next = (below: number) => (seed = (seed * 48271) % 2147483647) % below;
+    return (count: number) =>
+      Array.from({ length: count }, () =>
+        Array.from({ length: 6 + next(9) }, () => letters[next(letters.length)]).join(''),
+      );
+  })();
+
+  it('an invented word in each of the four inputs', () => {
+    const each = runs(5);
+    const sure = forms.flatMap(({ name }) =>
+      invented(each).flatMap((word, i) =>
+        [
+          { title: places2(joined(name, capital(word)), i)[0]! },
+          { title: `${word.toUpperCase()} ${name}` },
+          { title: name, brand: word },
+          { title: name, brand: `Herta ${word}` },
+          { title: name, packText: `${word}, 500 g` },
+          { title: name, packText: `je 500 g ${word}` },
+          { title: name, hints: [word as Hint] },
+        ]
+          .filter((offer) => matchOffer({ ...offer, source: 'auto' }, ctx).status === 'certain')
+          .map((offer) => JSON.stringify(offer)),
+      ),
+    );
+    expect(sure).toEqual([]);
   });
 });

@@ -30,11 +30,11 @@ export const NEUTRAL = set(`
  */
 export const HARMLESS = set(`
   lose loser ware stück stk bund beutel netz schale packung pack becher flasche je ca der die das
-  g kg gramm ml l liter und oder od bzw
+  g kg gramm ml l liter
   jung junge junger junges neu neue frisch frische frischer frisches frischen
   deutsch deutsche deutscher deutsches regional regionale heimisch heimische
   klein kleine kleiner groß große großer fein feine feiner zart zarte saftig saftige
-  reif reife knackig knackige natur naturbelassen pur original klassisch klassische
+  reif reife knackig knackige natur naturbelassen pur original
   premium qualität auslese unbehandelt ungespritzt gold delikatess qualitäts
 `);
 
@@ -42,9 +42,8 @@ export const HARMLESS = set(`
 export const PACKING = set(`
   i je ca z b zb g kg gramm ml l liter stück stk er x packung pack becher beutel netz schale flasche
   bund lose topf karton schachtel tüte tray sb verpackt vakuumverpackt gewicht füllmenge einwaage
-  der die oder und od im in am ab bis pro preis paar set kilo
+  der die im in am ab bis pro preis paar set kilo
   kl klasse handelsklasse hkl ii ursprung herkunft aus bedienung selbstbedienung theke gekühlt
-  versch verschiedene größen
 `);
 
 /** Words of a state that a food in that state may carry. */
@@ -60,6 +59,7 @@ const also = (ids: string, text: string): [string, string[]][] =>
 const SLICES = 'scheiben scheibe geschnitten';
 const CHEESE = `${SLICES} gerieben geriebener mild würzig käse hartkäse schnittkäse`;
 const COLD_CUT = `${SLICES} mild würzig geräuchert gekocht gegart`;
+const FILLET = 'filet filets brust unterfilet';
 const RAW_MEAT = 'mager magere natur küchenfertig fleisch';
 const SPICE = 'gemahlen gemahlene ganz ganze';
 const MILK = 'haltbar haltbare länger pasteurisiert homogenisiert ultrahocherhitzt h fettarm fettarme';
@@ -109,6 +109,10 @@ export const ALSO: Readonly<Record<string, readonly string[]>> = Object.fromEntr
     'beef-mince mixed-mince lamb-mince beef-stewing beef-roulade beef-rump lamb-shoulder lamb-shank pork-shoulder pork-loin pork-neck pork-tenderloin pork-leg-roast chicken-breast chicken-thigh chicken-whole turkey-breast kassler',
     RAW_MEAT,
   ),
+  // "Lachs" is the loin of a pig, a fillet beside mince is a second piece
+  ...also('pork-loin kassler', `${RAW_MEAT} lachs`),
+  ...also('chicken-breast turkey-breast pork-tenderloin chicken-thigh', `${RAW_MEAT} ${FILLET}`),
+  ...also('mixed-mince', `${RAW_MEAT} gemischt gemischtes gemischte`),
 ]);
 
 /** What may follow the cut word without saying that it is another product. */
@@ -132,20 +136,7 @@ export const COMMON_COMPLEMENTS = [
 ];
 
 export const MEAT_COMPLEMENTS = [
-  'vom jungbullen',
-  'vom rind und schwein',
-  'aus dem lachs',
-  'aus dem nacken',
-  'vom rind',
-  'vom schwein',
-  'vom lamm',
-  'vom hähnchen',
-  'von der pute',
   'ohne knochen',
-  'mit haut',
-  'aus der keule',
-  'aus der schulter',
-  'vom strohschwein',
   'zum schmoren',
   'zum braten',
   'zum kurzbraten',
@@ -175,19 +166,7 @@ export const NOT_COOKING =
   /secco|(?<![\p{L}])sekt|pizza|flammkuchen|sandwich|burger|spritz|likör|aperitif|alkoholfrei|cocktail|limonade|schorle|dessert|pudding|praline|schokolade|bonbon|riegel/u;
 
 /** Before a food in one word these only praise it: "Goldmais", "Delikatessgurken". */
-export const PRAISE = set('gold delikatess premium speise tafel frisch frische qualitäts');
-
-/** Treatment that makes another product, unless the entry expects it. */
-export const STATES: Readonly<Record<State, RegExp>> = {
-  marinated: /mariniert|marinade/,
-  seasoned: /(?<!un)gewürzt/,
-  smoked: /geräuchert|räucher/,
-  cooked: /(?<!un)(gekocht|gegart)|vorgegart/,
-  filled: /gefüllt/,
-  vegan: /vegan|vegetarisch/,
-  sugared: /(?<!un)(gezuckert|gesüßt)|in sirup/,
-  cured: /gepökelt|gepöckelt/,
-};
+export const PRAISE = set('gold delikatess premium speise frisch frische qualitäts');
 
 export const FROZEN = /tiefgefroren|tiefgekühlt|gefroren|tiefkühl|(?<![\p{L}])tk(?![\p{L}])/u;
 export const PRESERVED =
@@ -250,19 +229,29 @@ export const MEAT_NEUTRAL = set(`
   jungbullen brust ober unterfilet küchenfertig und oder dem lachs
 `);
 
-// The three lists below only ever make a match ask. They are matched anywhere in
-// a word, for a brand also inside a compound.
+/** Phrases for the meat of one animal, or of the two of mixed mince. */
+export const ANIMAL_PHRASES: Readonly<Record<string, readonly string[]>> = {
+  beef: ['vom rind', 'vom jungbullen'],
+  pork: ['vom schwein', 'vom strohschwein'],
+  lamb: ['vom lamm'],
+  chicken: ['vom hähnchen'],
+  turkey: ['von der pute'],
+  'beef+pork': ['vom rind und schwein', 'rind und schwein', 'rinder- und', 'rind- und', 'halb und halb'],
+};
 
-/** Animals beside `SPECIES`, in a title or pack text. */
-export const EXOTIC =
-  /^(kaninchen|hase$|hasen|pferd|fohlen|ziegen?($|fleisch|käse|milch)|schafs?($|fleisch|käse|milch)|büffel|strauß|känguru|wachtel|fasan|tauben?$|rentier|elch|bison|esel)/;
-
-/** Any animal inside a brand. */
-export const BRAND_ANIMALS =
-  /rind|kalb|schwein|lamm|hähnchen|hühn|huhn|pute|truthahn|kaninchen|pferd|fohlen|ziege|schaf|büffel|hirsch|wild|strauß|känguru|wachtel|fasan|rentier|bison|lachs|forelle|thunfisch|hering|^(reh|kuh|esel|elch|hase|hasen|ente|enten|gans|gänse)|(ente|gans)$/;
-
-export const ALLERGENS =
-  /nuss|nüsse|mandel|pistazie|cashew|sellerie|senf|soja|sesam|gluten|weizen|roggen|gerste|dinkel|hafer|milch|laktose|fisch|garnele|krebs|krabbe|muschel|weichtier|schalentier|lupine|sulfit|^ei$|^eier/;
-
-export const DISHES =
-  /pizza|salat|suppe|sauce|soße|sosse|kuchen|torte|eintopf|auflauf|pfanne|gratin|lasagne|knödel|spieß|aufstrich|^dip|dip$|pesto|dressing|creme|^mus$|mus$|^mus(?=hof)|saft|nektar|limonade|getränk|chips|riegel|pudding|dessert|likör|bonbon|^eis(?!e)|bratling|futter|püree|brötchen|burger|sandwich|marmelade|fertiggericht|snack|menü/;
+/** Phrases that belong to one food. */
+export const FOOD_PHRASES: Readonly<Record<string, readonly string[]>> = {
+  onion: ['suppen- und'],
+  'potato-waxy': ['suppen- und'],
+  'potato-floury': ['suppen- und'],
+  spaghetti: ['spaghetti oder penne'],
+  'short-pasta': ['spaghetti oder penne'],
+  'pork-loin': ['aus dem lachs'],
+  kassler: ['aus dem lachs', 'aus dem nacken'],
+  'pork-neck': ['aus dem nacken'],
+  'pork-shoulder': ['aus der schulter'],
+  'lamb-shoulder': ['aus der schulter'],
+  'pork-leg-roast': ['aus der keule'],
+  'chicken-thigh': ['aus der keule', 'mit haut'],
+  'salmon-fillet': ['mit haut'],
+};
