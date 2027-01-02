@@ -260,6 +260,7 @@ const rows: Sampled = {
   shop_prices: {
     row: {
       chain: 'shop-a',
+      articleNo: '2000001',
       title: 'Basmati rice',
       brand: null,
       priceCents: 249,

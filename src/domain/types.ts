@@ -317,6 +317,7 @@ export interface Offer {
 export interface ShopPrice {
   id: Id;
   chain: string;
+  articleNo: string;
   title: string;
   brand?: string;
   priceCents: number;
@@ -500,7 +501,16 @@ export type LookupReply =
 export type ProductText = { title: string } & Partial<
   Pick<
     Offer,
-    'chain' | 'brand' | 'packText' | 'pack' | 'packCount' | 'hints' | 'fatPercent' | 'priceCents' | 'source'
+    | 'chain'
+    | 'articleNo'
+    | 'brand'
+    | 'packText'
+    | 'pack'
+    | 'packCount'
+    | 'hints'
+    | 'fatPercent'
+    | 'priceCents'
+    | 'source'
   >
 >;
 export interface MatchContext {
@@ -518,6 +528,7 @@ export interface MatchResult {
   suggested: Id[]; // up to 3, best first, whatever the status; for questions and for WP15
   reason:
     | 'decision'
+    | 'list' // our list of a shop's own products
     | 'rule'
     | 'neighbour'
     | 'complement'

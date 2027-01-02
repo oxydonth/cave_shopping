@@ -466,6 +466,7 @@ function shopPrices(tables: StoredTables): ShopPrice[] {
     .map((row) => ({
       id: row.id,
       chain: row.chain,
+      articleNo: row.articleNo,
       title: row.title,
       ...defined({ brand: row.brand ?? undefined }),
       priceCents: row.priceCents,

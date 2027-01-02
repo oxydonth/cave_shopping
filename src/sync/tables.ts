@@ -217,7 +217,7 @@ export interface Rows {
     checkedAt: string | null;
   };
   shop_prices: Pick<OfferColumns, 'chain' | 'title' | 'brand' | 'priceCents' | 'pack' | 'packCount'> &
-    Pick<OfferColumns, 'packText' | 'hints' | 'fatPercent'> & { seenOn: DateStr };
+    Pick<OfferColumns, 'packText' | 'hints' | 'fatPercent'> & { articleNo: string; seenOn: DateStr };
   offer_sources: {
     chain: string;
     state: OfferSource['state'];
@@ -537,6 +537,7 @@ export const TABLES: { [T in TableName]: TableDef<T> } = {
     ['chain'],
     {
       price: [
+        'articleNo',
         'title',
         'brand',
         'priceCents',

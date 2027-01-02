@@ -268,6 +268,7 @@ describe('prices a shop publishes itself', () => {
   const shop = (changes: Partial<ShopPrice> = {}): ShopPrice => ({
     id: 's1',
     chain: 'nord',
+    articleNo: '1',
     title: 'Speisezwiebeln',
     priceCents: 129,
     pack: { amount: 1000, unit: 'g', loose: false },

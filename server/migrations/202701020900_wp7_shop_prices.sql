@@ -4,6 +4,7 @@
 
 create table public.shop_prices (
   chain text not null,
+  article_no text,
   title text,
   brand text,
   price_cents int,
@@ -15,7 +16,7 @@ create table public.shop_prices (
   seen_on date
 );
 select private.register_table('shop_prices', 93, '{chain}', '{
-  "price": ["title", "brand", "price_cents", "pack", "pack_count", "pack_text", "hints", "fat_percent",
+  "price": ["article_no", "title", "brand", "price_cents", "pack", "pack_count", "pack_text", "hints", "fat_percent",
             "seen_on"]
 }', writer => 'server');
 
@@ -116,17 +117,17 @@ begin
 
   if p_run ->> 'state' = 'ok' then
     insert into public.shop_prices as o (
-      household_id, id, chain, title, brand, price_cents, pack, pack_count, pack_text, hints,
+      household_id, id, chain, article_no, title, brand, price_cents, pack, pack_count, pack_text, hints,
       fat_percent, seen_on)
     select p_household, md5('shop:' || p_chain || ':' || (x ->> 'articleNo'))::uuid, p_chain,
-      x ->> 'title', x ->> 'brand', (x ->> 'priceCents')::int, nullif(x -> 'pack', 'null'::jsonb),
+      x ->> 'articleNo', x ->> 'title', x ->> 'brand', (x ->> 'priceCents')::int, nullif(x -> 'pack', 'null'::jsonb),
       (x ->> 'packCount')::int, x ->> 'packText',
       array(select jsonb_array_elements_text(coalesce(x -> 'hints', '[]'))),
       (x ->> 'fatPercent')::numeric, today
     from jsonb_array_elements(products) x
     on conflict (household_id, id) do update set
-      (title, brand, price_cents, pack, pack_count, pack_text, hints, fat_percent, seen_on, deleted)
-      = (excluded.title, excluded.brand, excluded.price_cents, excluded.pack, excluded.pack_count,
+      (article_no, title, brand, price_cents, pack, pack_count, pack_text, hints, fat_percent, seen_on, deleted)
+      = (excluded.article_no, excluded.title, excluded.brand, excluded.price_cents, excluded.pack, excluded.pack_count,
          excluded.pack_text, excluded.hints, excluded.fat_percent, excluded.seen_on, false);
     -- as the price book forgets
     update public.shop_prices o set deleted = true

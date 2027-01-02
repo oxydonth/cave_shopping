@@ -17,9 +17,9 @@ import {
   textOf,
   type Json,
 } from './offer.ts';
-import { resolvePack } from './pack.ts';
+import { resolvePack, type Base, type Pack } from './pack.ts';
 
-export type RangeProduct = Omit<ShopPrice, 'id' | 'chain' | 'seenOn'> & { articleNo: string };
+export type RangeProduct = Omit<ShopPrice, 'id' | 'chain' | 'seenOn'>;
 
 export interface RangeResult {
   products: RangeProduct[];
@@ -93,11 +93,12 @@ export function readRange(html: string): RangeResult {
     }
     const drained = hit.isDrainedWeight === true ? drainedGrams(hit) : undefined;
     // the base price belongs to the price shown, also where the older one is taken
+    const base = readBase(current.basePrice);
     const size = resolvePack({
       text: packText,
       priceCents: shown,
       packCount: 1,
-      base: readBase(current.basePrice),
+      base,
       ...(drained ? { drainedGrams: drained } : {}),
     });
     const short = decodeText(hit.shortDescription);
@@ -107,7 +108,8 @@ export function readRange(html: string): RangeResult {
     const hints = new Set(findHints([title, short ?? '', long ?? '', packText]));
     if (hit.isFreezing === true) hints.add('frozen');
     const fat = short === null || long === null ? undefined : readFat(title, [brand, short, long]);
-    const pack = drained === null ? null : size.pack;
+    // the shop's drained weight needs no proof; without a pack, its price per kg gives one
+    const pack = drained ? grams(drained) : ((drained === null ? null : size.pack) ?? weighed(shown, base));
     if (!pack) result.noPack++;
     result.products.push({
       articleNo,
@@ -158,6 +160,16 @@ function isShortOrLabelled(current: Json): boolean {
     typeof validUntil === 'number' &&
     validUntil - validFrom < FEWEST_DAYS * 86_400
   );
+}
+
+const grams = (amount: number): Pack => ({ amount, unit: 'g', loose: false });
+
+/** What the price weighs, by the one price per kg beside it; of a tin that is what is drained. */
+function weighed(priceCents: number, base: Base | null): Pack | null {
+  if (base?.unit !== 'g' || base.low !== base.high) return null;
+  const amount = (priceCents / base.low) * 10;
+  if (!(amount >= 5 && amount <= 50_000)) return null;
+  return grams(amount < 50 ? Math.round(amount * 2) / 2 : Math.round(amount / 5) * 5);
 }
 
 // null: none, or none a shop asks
