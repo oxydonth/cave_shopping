@@ -1,7 +1,14 @@
 // Which shop it is, once every shop has its week: what a lead is worth if prices are only estimated, and
 // when a second shop pays. See docs/plans/WP-9.md, section 4.
-import type { Id, OptimiseInput, OptimiseResult, PriceQuote, ShopOption } from '../domain/types.ts';
-import { SAME_SHARE } from './limits.ts';
+import type {
+  Id,
+  OptimiseInput,
+  OptimiseResult,
+  PriceQuote,
+  ShopComparison,
+  ShopOption,
+} from '../domain/types.ts';
+import { ABOUT_THE_SAME, MOST_GUESSED, SAME_SHARE, WORTH_SAYING } from './limits.ts';
 import { bestFor, unitsOf } from './packs.ts';
 import type { World } from './world.ts';
 
@@ -56,39 +63,104 @@ function dearerAt({ quotesOf, foodOf, isEstimated }: World, option: ShopOption, 
 export const guessedLead = (world: World, option: ShopOption, other: ShopOption): number =>
   Math.max(0, dearerAt(world, option, other) - dearerAt(world, other, option));
 
+/** The same without what rests on guesses of the other shop, where those are the dearer ones. */
+export const ownGuessedLead = (world: World, option: ShopOption, other: ShopOption): number =>
+  Math.max(0, dearerAt(world, option, other) - Math.max(0, dearerAt(world, other, option)));
+
 /** What of the lead of the first option over the second one rests on guesses. */
 type GuessOf = (option: ShopOption, other: ShopOption) => number;
 const noGuess: GuessOf = () => 0;
 
+type Rules = Pick<OptimiseInput, 'priceMargin'>;
+
+/** What may be wrong with the lead of the first option over the second one, in whole cents. */
+export const doubtOf = (
+  option: ShopOption,
+  other: ShopOption,
+  { priceMargin }: Rules,
+  guessOf: GuessOf = noGuess,
+): { guessedCents: number; errorCents: number } => ({
+  guessedCents: Math.round(guessOf(option, other)),
+  errorCents: Math.round(priceError(option, other, priceMargin)),
+});
+
+/** Whether the first option is better than the second one even if the prices are wrong by all of that. */
+export function isSurelyBetter(
+  option: ShopOption,
+  other: ShopOption,
+  rules: Rules,
+  guessOf: GuessOf = noGuess,
+): boolean {
+  const lead = other.scoreCents - option.scoreCents;
+  if (lead <= 0) return false;
+  const { guessedCents, errorCents } = doubtOf(option, other, rules, guessOf);
+  return lead > guessedCents + errorCents;
+}
+
 /**
- * The shop with the lowest score, unless others are as good as far as anybody can know: then the one whose
- * prices are known best. A shop that loses this way is left out, and the same is asked of the others: so a
- * shop that nobody knows never decides between two that are known.
+ * What can be said of another shop beside the recommended one: of the money for food, and with the same doubts
+ * as in `explainShop`. Each statement holds also if the guessed prices are wrong by all of that.
+ */
+export function compareFood(
+  best: ShopOption,
+  other: ShopOption,
+  rules: Rules,
+  guessOf: GuessOf = noGuess,
+): ShopComparison {
+  const foodCents = other.foodCostCents - best.foodCostCents;
+  const apart = Math.abs(foodCents);
+  const doubt = (one: ShopOption, two: ShopOption): number => {
+    const { guessedCents, errorCents } = doubtOf(one, two, rules, guessOf);
+    return guessedCents + errorCents;
+  };
+  const [cheap, dear] = foodCents >= 0 ? [best, other] : [other, best];
+  const kindOf = (): ShopComparison['kind'] => {
+    // Where every price is a guess, nothing is known about either.
+    if ([best, other].every((one) => shareOf(one) >= 1)) return 'unsure';
+    if (apart >= WORTH_SAYING && apart > doubt(cheap, dear)) return foodCents > 0 ? 'dearer' : 'cheaper';
+    return apart + Math.max(doubt(cheap, dear), doubt(dear, cheap)) <= ABOUT_THE_SAME ? 'same' : 'unsure';
+  };
+  return { chain: other.chains[0]!, kind: kindOf(), foodCents };
+}
+
+/** Whether a shop is surely cheaper: in the score, or with a better one also in the money for food alone. */
+const isOut = (option: ShopOption, other: ShopOption, rules: Rules, guessOf: GuessOf): boolean =>
+  isSurelyBetter(other, option, rules, guessOf) ||
+  (other.scoreCents < option.scoreCents && compareFood(option, other, rules, guessOf).kind === 'cheaper');
+
+/**
+ * The rule: a shop is out if any other is surely cheaper; of the rest the usual shop wins, unless most of its
+ * prices are guessed and another shop has a real lead; else the one with the lowest score among those whose
+ * prices are known about as well as the best known one's.
+ *
+ * Here is the line: while at most half of its till is guessed, the usual shop has the benefit of every doubt.
+ * Beyond that its own guesses, if they are dearer than what the other shop asks, excuse no more than the error
+ * of the single prices once again. So offers that are worth more than the error beat it in any case.
  */
 export function chooseShop(
   options: readonly ShopOption[],
   rules: Pick<OptimiseInput, 'priceMargin' | 'usualChain'>,
   guessOf: GuessOf = noGuess,
-): { option: ShopOption; choice: OptimiseResult['choice']; nearlySame: boolean } | null {
+  ownGuessOf: GuessOf = guessOf,
+): { option: ShopOption; choice: OptimiseResult['choice'] } | null {
   const ranked = [...options].sort(byScore);
   const lowest = ranked[0];
   if (!lowest) return null;
-  const isEqual = (option: ShopOption): boolean =>
-    option === lowest ||
-    option.scoreCents - lowest.scoreCents <=
-      guessOf(lowest, option) + priceError(option, lowest, rules.priceMargin);
-  // What is cheaper than one of them is a candidate too: else the dearer of two known shops could win.
-  const equal = ranked.slice(0, 1 + ranked.reduce((last, option, at) => (isEqual(option) ? at : last), 0));
-  const nearlySame = equal.length > 1;
-  const least = Math.min(...equal.map(shareOf));
-  const isKnown = (option: ShopOption): boolean => shareOf(option) <= least + SAME_SHARE;
-  if (!isKnown(lowest))
-    return { option: chooseShop(equal.slice(1), rules, guessOf)!.option, choice: 'betterKnown', nearlySame };
-  const usual = equal.find(
-    (option) => option.chains[0] === rules.usualChain && isKnown(option) && isEqual(option),
-  );
-  if (usual && usual !== lowest) return { option: usual, choice: 'usual', nearlySame };
-  return { option: lowest, choice: 'price', nearlySame };
+  // Than any other, not only than the lowest: that one may be a guess that cannot even beat the dearest.
+  const open = ranked.filter((option) => !ranked.some((other) => isOut(option, other, rules, guessOf)));
+  const least = Math.min(...open.map(shareOf));
+  const known = open.find((option) => shareOf(option) <= least + SAME_SHARE)!;
+  const usual = open.find(({ chains }) => chains[0] === rules.usualChain);
+  const hasRealLead = (other: ShopOption, option: ShopOption): boolean => {
+    const { guessedCents, errorCents } = doubtOf(other, option, rules, guessOf);
+    const own = Math.round(ownGuessOf(other, option));
+    return option.scoreCents - other.scoreCents > errorCents + Math.min(guessedCents, own + errorCents);
+  };
+  const mayWin = (option: ShopOption): boolean =>
+    shareOf(option) <= MOST_GUESSED || !ranked.some((other) => hasRealLead(other, option));
+  if (usual && mayWin(usual))
+    return { option: usual, choice: usual === lowest && usual === known ? 'price' : 'usual' };
+  return { option: known, choice: known === lowest ? 'price' : 'betterKnown' };
 }
 
 /** Two shops, only if the saving is worth a second trip and does not rest on estimates. */

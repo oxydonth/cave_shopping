@@ -559,15 +559,18 @@ export function tastes(world: World, plan: WeekPlan): number {
     const meals = mealsOf.get(batch.id) ?? [];
     if (!recipe || meals.length === 0) continue;
     if (meals.every((meal) => isUsual(meal, recipe, personById.get(meal.personId)))) continue;
-    const { slot } = meals[0]!;
     const isSmall = meals.every((meal) => meal.slot === 'breakfast' || meal.slot === 'snack');
-    // The same breakfast on two days in a row is one place, also if it is made twice.
-    const day = Math.min(...meals.map((meal) => world.dayOf(meal.date)));
-    const place = isSmall ? `${slot}|${Math.floor(day / 2)}` : batch.id;
+    // The same breakfast on two days in a row is one place, also if it is made twice. Made for breakfast and
+    // for a snack, a dish has a place in both.
+    const days = Math.floor(Math.min(...meals.map((meal) => world.dayOf(meal.date))) / 2);
+    const own = isSmall ? new Set(meals.map((meal) => `${meal.slot}|${days}`)) : [batch.id];
     const dish = dishId(recipe);
     const known = places.get(dish) ?? new Set<string>();
-    if (!known.has(place)) cents += tasteOf(recipe, world) + (known.size > 0 ? REPEATED : 0);
-    places.set(dish, known.add(place));
+    for (const place of own) {
+      if (!known.has(place)) cents += tasteOf(recipe, world) + (known.size > 0 ? REPEATED : 0);
+      known.add(place);
+    }
+    places.set(dish, known);
     const main = mainOf(recipe, world);
     mains.set(main, (mains.get(main) ?? 0) + 1);
     if (meals.some((meal) => meal.slot === 'dinner'))

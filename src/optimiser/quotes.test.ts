@@ -157,7 +157,13 @@ describe('a shop without a single known price', () => {
     const cheap = [...seen('shop-c', 0.75, 'all'), ...seen('shop-d', 0.8, 'all')];
     const { input, found } = compareAt([...dear, ...cheap], ['shop-a', 'shop-b']);
     expect(found.ranked[0]!.chains).toEqual(['shop-b']);
-    expect(found).toMatchObject({ choice: 'betterKnown', nearlySame: true, pair: null });
+    // Its lead is only guessed: nobody says that they cost about the same.
+    expect(found).toMatchObject({
+      choice: 'betterKnown',
+      others: [{ chain: 'shop-b', kind: 'unsure' }],
+      nearlySame: false,
+      pair: null,
+    });
     expect(found.best!.chains).toEqual(['shop-a']);
     const why = explainShop(input, found.runnerUp!, found.best!);
     expect(why).toMatchObject({ chains: ['shop-b'], isSure: false, estimatedShare: 1 });

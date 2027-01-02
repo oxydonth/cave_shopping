@@ -3,14 +3,16 @@
 // well the quick amounts agree with the exact ones.
 import { describe, expect, it } from 'vitest';
 import { addDays } from '../domain/dates.ts';
-import type { Id, OptimiseInput, WeekPlan } from '../domain/types.ts';
+import { rng } from '../domain/random.ts';
+import type { Id, OptimiseInput, Slot, WeekPlan } from '../domain/types.ts';
+import { buildWeek } from '../logic/build.ts';
 import { runs } from '../logic/test/random-week.ts';
 import { dishesOf } from './explain.ts';
 import { createModel, createState, patternOf } from './model.ts';
-import { priceWeek } from './price.ts';
+import { priceWeek, tastes } from './price.ts';
 import { setTo } from './search.ts';
 import { compare } from './shops.ts';
-import { TIERS } from './limits.ts';
+import { REPEATED, TIERS } from './limits.ts';
 import { invented } from './test/data.ts';
 import { openWorld } from './world.ts';
 
@@ -42,8 +44,8 @@ const weekWith = (recipeId: Id, day: number): WeekPlan => {
     guests: [],
   };
 };
-const priced = (plan: WeekPlan, more: Partial<OptimiseInput> = {}) =>
-  priceWeek(openWorld({ ...base, ...more }), plan, [0], new Set());
+const priced = (plan: WeekPlan, more: Partial<OptimiseInput> = {}, kept: Id[] = []) =>
+  priceWeek(openWorld({ ...base, ...more }), plan, [0], new Set(kept));
 const errors = (problems: ReturnType<typeof priced>['problems']) =>
   problems.filter((problem) => problem.severity === 'error').map((problem) => problem.code);
 
@@ -79,6 +81,111 @@ describe('meat that does not last until its day', () => {
     expect(errors(found.problems)).toEqual([]);
     expect(bought(found)!.neededGrams).toBeGreaterThan(0);
     expect(found).toMatchObject({ later: [], freezerUsed: 0 });
+  });
+});
+
+describe('a dish that lacks something', () => {
+  const isPlain = (id: Id) => !base.ingredients.get(id)!.stockUp;
+  /** What is eaten raw in it does not last six days and is no garnish that could wait for the day. */
+  const fresh = [...base.recipes.values()].flatMap(({ id, items }) => {
+    const found = items.find(({ ingredientId, raw, plate }) => {
+      const { keepsDays, rawAnimal } = base.ingredients.get(ingredientId)!;
+      return raw && !plate && !rawAnimal && keepsDays.closed < 6;
+    });
+    return found && items.every((row) => isPlain(row.ingredientId)) ? [{ id, food: found.ingredientId }] : [];
+  })[0]!;
+
+  it('is not possible if it was only chosen here, and bought on the day if it was there before', () => {
+    const plan = weekWith(fresh.id, 5);
+    const chosen = priced(plan);
+    expect(chosen.problems).toContainEqual(
+      expect.objectContaining({ code: 'notFresh', severity: 'error', ingredientId: fresh.food }),
+    );
+    expect(chosen.later).toEqual([]);
+    const kept = priced(plan, {}, ['pot']);
+    expect(errors(kept.problems)).toEqual([]);
+    expect(kept.later).toMatchObject([{ ingredientId: fresh.food, firstUse: addDays(base.weekStart, 5) }]);
+  });
+
+  it('before the trip is an error if it was only chosen here, or if that is raw meat', () => {
+    const more = { tripDay: addDays(base.weekStart, 2) };
+    const plan = weekWith(dinnerWith('beef-mince').id, 0);
+    const closed = (kept: Id[]) =>
+      priced(plan, more, kept)
+        .problems.filter((problem) => problem.code === 'shopsClosed')
+        .map(({ ingredientId, severity }) => [ingredientId, severity] as const);
+    const chosen = closed([]);
+    expect(chosen.length).toBeGreaterThan(2);
+    expect(chosen.every(([, severity]) => severity === 'error')).toBe(true);
+    const kept = closed(['pot']);
+    expect(kept.map(([id]) => id)).toEqual(chosen.map(([id]) => id));
+    for (const [id, severity] of kept)
+      expect(severity, id).toBe(base.ingredients.get(id!)!.rawAnimal ? 'error' : 'warning');
+    expect(new Set(kept.map(([, severity]) => severity)).size).toBe(2);
+  });
+});
+
+describe('what the week before left for this trip', () => {
+  it('is bought also if no dish here uses it, and on top of what one uses', () => {
+    const plan = weekWith(dinnerWith('beef-mince').id, 0);
+    const alone = priced(plan);
+    const grams = (one: ReturnType<typeof priced>, id: Id) =>
+      one.lines.find((line) => line.ingredientId === id)?.neededGrams ?? 0;
+    const other = [...base.ingredients.values()].find(
+      (food) => food.aisle === 'grains' && !food.stockUp && grams(alone, food.id) === 0,
+    )!.id;
+    const carried = [other, 'beef-mince'].map((ingredientId) => ({
+      ingredientId,
+      grams: 730,
+      firstUse: base.weekStart,
+    }));
+    const found = priced(plan, { carried });
+    expect(errors(found.problems)).toEqual([]);
+    expect(grams(found, other)).toBe(730);
+    expect(grams(found, 'beef-mince')).toBeCloseTo(grams(alone, 'beef-mince') + 730, 6);
+  });
+});
+
+describe('the freezer', () => {
+  it('does not promise the same room to food from home and to what is bought', () => {
+    // Mince from home has to be frozen before the trip, chicken after it: each fits, but not both.
+    const trip = addDays(base.weekStart, 2);
+    const grams = { home: 0, bought: 0 };
+    const [mince, chicken] = ['beef-mince', 'chicken-breast'].map((id) => dinnerWith(id).id) as [Id, Id];
+    const [first, second] = [weekWith(mince, 4), weekWith(chicken, 5)];
+    const plan: WeekPlan = {
+      ...first,
+      batches: [...first.batches, { ...second.batches[0]!, id: 'second' }],
+      meals: [...first.meals, ...second.meals.map((one) => ({ ...one, batchId: 'second' }))],
+    };
+    const stock: OptimiseInput['stock'] = [
+      {
+        id: 'home',
+        ingredientId: 'beef-mince',
+        grams: 2500,
+        opened: false,
+        useBy: addDays(base.today, 1),
+        place: 'fridge',
+        level: 'exact',
+      },
+    ];
+    const at = (freezerGrams: number) => priced(plan, { stock, tripDay: trip, freezerGrams });
+    const roomy = at(20_000);
+    expect(errors(roomy.problems)).toEqual([]);
+    grams.home = at(20_000).uses.reduce((sum, one) => sum + one.grams, 0);
+    grams.bought = roomy.lines.find((line) => line.ingredientId === 'chicken-breast')!.neededGrams;
+    expect(grams.home).toBeGreaterThan(0);
+    expect(roomy.freezerUsed).toBeGreaterThan(grams.bought);
+    const tight = at(Math.ceil(roomy.freezerUsed) - 50);
+    // It names the food and the dish, so that the search can look for weeks without it.
+    expect(tight.problems).toContainEqual(
+      expect.objectContaining({
+        code: 'freezerFull',
+        severity: 'error',
+        ingredientId: 'chicken-breast',
+        recipeId: chicken,
+      }),
+    );
   });
 });
 
@@ -132,6 +239,65 @@ describe('frozen goods', () => {
     }
     const tight = priced(weekOf(count), { freezerGrams: limit });
     expect(errors(tight.problems)).toContain('freezerFull');
+  });
+});
+
+type Meal = WeekPlan['meals'][number];
+
+describe('the cents for taste and variety', () => {
+  const dish = [...base.recipes.values()].find(
+    ({ slots }) => slots.includes('breakfast') && slots.includes('snack'),
+  )!;
+  const [one, two] = base.people.map((person) => person.id) as [Id, Id];
+  const pot = (id: Id, day: number) => ({
+    id,
+    recipeId: dish.id,
+    scale: 1,
+    cookDate: addDays(base.weekStart, day),
+  });
+  const meal = (personId: Id, day: number, slot: Slot, batchId: Id): Meal => ({
+    personId,
+    date: addDays(base.weekStart, day),
+    slot,
+    kind: 'batch',
+    batchId,
+    share: 0.5,
+  });
+  const weekOf = (batches: WeekPlan['batches'], meals: Meal[]): WeekPlan => ({
+    ...weekWith(dish.id, 0),
+    batches,
+    meals,
+  });
+  const world = openWorld(base);
+
+  it('do not depend on which meal is listed first', () => {
+    const pots = [pot('first', 0), pot('second', 1)];
+    const breakfasts = [meal(one, 0, 'breakfast', 'first'), meal(one, 1, 'breakfast', 'second')];
+    const snack = meal(two, 0, 'snack', 'first');
+    // The same breakfast on two days is one place, and the snack another one.
+    const once = tastes(world, weekOf(pots, breakfasts));
+    for (const batches of [pots, [...pots].reverse()])
+      for (const meals of [
+        [...breakfasts, snack],
+        [snack, ...breakfasts],
+        [...breakfasts].reverse().concat(snack),
+      ])
+        expect(tastes(world, weekOf(batches, meals))).toBe(2 * once + REPEATED);
+  });
+
+  it('are the same for a whole week in any order', () => {
+    for (let seed = 9021; seed < 9041; seed++) {
+      const built = buildWeek({ ...world.week, seed });
+      if (!('plan' in built)) throw new Error(`No week: ${seed}`);
+      const { plan } = built;
+      const random = rng(seed);
+      const meals = plan.meals
+        .map((one) => ({ one, at: random() }))
+        .sort((a, b) => a.at - b.at)
+        .map(({ one }) => one);
+      const other = priced({ ...plan, meals, batches: [...plan.batches].reverse() });
+      expect(other.scoreCents, `seed ${seed}`).toBe(priced(plan).scoreCents);
+    }
   });
 });
 

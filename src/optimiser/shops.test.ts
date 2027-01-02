@@ -18,7 +18,7 @@ import { allowedFor } from '../logic/fit.ts';
 import { potOf } from '../logic/pot.ts';
 import { allocate } from '../logic/stock.ts';
 import { runs } from '../logic/test/random-week.ts';
-import { priceError } from './choice.ts';
+import { guessedLead, pairOf, priceError } from './choice.ts';
 import { createJudge, type Judge } from './exact.ts';
 import { inOrder } from './in-order.ts';
 import { optimise } from './index.ts';
@@ -94,6 +94,17 @@ describe('the same input', () => {
       expect(run(other)).toEqual(once);
       expect(given).toEqual(before);
     }
+  });
+
+  it('gives each dish an id that no other week has, always the same one', () => {
+    const given = input(6005, { shops: 1 });
+    const idsOf = (one: OptimiseInput): Id[] => run(one).best!.plan.batches.map((batch) => batch.id);
+    const ids = idsOf(given);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(idsOf(given)).toEqual(ids);
+    const others = idsOf({ ...given, id: `${given.id}-next` });
+    expect(others.length).toBeGreaterThan(5);
+    expect(others.filter((id) => ids.includes(id))).toEqual([]);
   });
 
   it('comes through `optimise` with its progress', () => {
@@ -227,6 +238,7 @@ describe('the shops', () => {
     const found = run(settled);
     expect(chainsOf(found.ranked)).toEqual(['shop-b']);
     expect(found.noWeek).toMatchObject([{ chain: 'shop-a', problems: [{ code: 'notSold', ingredientId }] }]);
+    expect(found.notSearched).toEqual([]);
     expect(found.best!.plan.batches).toEqual([...plan.batches].sort((a, b) => (a.id < b.id ? -1 : 1)));
   });
 });
@@ -260,6 +272,18 @@ describe('a second shop', () => {
     expect(run({ ...given, onlyChain: 'shop-a' }).pair).toBeNull();
   });
 
+  it('is not even looked for where the offers of one are not all known, as it could not be recommended', () => {
+    const given = split(6031, 0.45);
+    const all = compare(given, SMALL);
+    const [, second] = all.result.ranked;
+    const coverage = given.coverage.map((row) =>
+      second!.chains.includes(row.chain) ? { ...row, status: 'partial' as const } : row,
+    );
+    const less = compare({ ...given, coverage }, SMALL);
+    expect(less.result).toMatchObject({ best: { chains: all.result.best!.chains }, pair: null });
+    expect(less.evaluations).toBeLessThan(all.evaluations - TIERS.small.bestPair);
+  });
+
   it('keeps all four rules on random shops', { timeout: 300_000 }, () => {
     let pairs = 0;
     for (let n = 0; n < runs(40); n++) {
@@ -280,6 +304,42 @@ describe('a second shop', () => {
     }
     expect(pairs).toBeGreaterThan(runs(40) / 5);
   });
+
+  it(
+    'is found if the week of one shop, simply bought in two, already saves enough',
+    { timeout: 300_000 },
+    () => {
+      let expected = 0;
+      for (let n = 0; n < runs(30); n++) {
+        const seed = 6171 + n;
+        const setting = { shops: 2 + (n % 3), known: [0.9, 1, 0.7, 0.95], level: [1, 1, 1, 1] };
+        const given = { ...split(seed, 0.12 + 0.02 * (n % 4), setting), thresholdCents: 300 };
+        const { pair, best, ranked } = run(given);
+        const world = openWorld(inOrder(given));
+        const guessOf = (one: ShopOption, other: ShopOption) => guessedLead(world, one, other);
+        const judge = createJudge(world);
+        const simple = ranked.flatMap((option) =>
+          given.chains.flatMap((a, at) =>
+            given.chains.slice(at + 1).flatMap((b) => {
+              const judged = judge.judgePlan(
+                option.plan,
+                [a, b].map((chain) => world.chains.indexOf(chain)),
+              );
+              const both: ShopOption = { ...option, ...judged.priced, chains: [a, b] };
+              return judged.isGood && judged.missed === 0 && pairOf(both, best!, ranked[0]!, given, guessOf)
+                ? [both.scoreCents]
+                : [];
+            }),
+          ),
+        );
+        if (simple.length === 0) continue;
+        expected++;
+        expect(pair, `seed ${seed}`).not.toBeNull();
+        expect(pair!.option.scoreCents, `seed ${seed}`).toBeLessThanOrEqual(Math.min(...simple));
+      }
+      expect(expected).toBeGreaterThan(runs(30) / 5);
+    },
+  );
 });
 
 describe('a shop of which little is known', () => {
@@ -329,14 +389,55 @@ describe('a shop of which little is known', () => {
       );
       if (b!.scoreCents < a!.scoreCents - priceError(a!, b!, given.priceMargin)) looksCheaper++;
       expect(found.best!.chains, `seed ${seed}`).toEqual(['shop-a']);
-      expect(found).toMatchObject({ choice: 'betterKnown', nearlySame: true, pair: null });
+      // A lead that is only guessed: nobody says that they cost the same, or which one is cheaper.
+      expect(found).toMatchObject({
+        choice: 'betterKnown',
+        others: [{ chain: 'shop-b', kind: 'unsure' }],
+        nearlySame: false,
+        pair: null,
+      });
       expect(b!.estimatedCents).toBe(b!.tillCents);
-      // Nor if it is the usual one.
-      expect(run({ ...without, usualChain: 'shop-b' }).best!.chains).toEqual(['shop-a']);
+      // The usual one wins where nobody can say which one is cheaper. Its missing prices do not help it
+      // against C, though: that one has a real lead, also if B may be as cheap.
+      const usual = { usualChain: 'shop-b' };
+      expect(run({ ...without, ...usual })).toMatchObject({ best: { chains: ['shop-b'] }, choice: 'usual' });
+      expect(run({ ...given, ...usual }).best!.chains, `seed ${seed}`).toEqual(['shop-c']);
     }
     // Otherwise this test would show nothing.
     expect(looksCheaper).toBeGreaterThan(runs(15) / 2);
   });
+
+  it(
+    'wins as the usual one until offers elsewhere are worth more than the error',
+    { timeout: 300_000 },
+    () => {
+      const count = { usual: 0, other: 0, withOffers: 0 };
+      for (let seed = 6551; seed < 6551 + runs(25); seed++) {
+        // Only A publishes its prices, so they are also the guess for B. The offers of both are known.
+        const { given } = withUnknown(seed, [1, 1], 'shop-b', 45);
+        const atUsual = { ...given, usualChain: 'shop-b' };
+        const { best, ranked, choice } = run(atUsual);
+        const [a, b] = ['shop-a', 'shop-b'].map((chain) =>
+          ranked.find((one) => one.chains[0] === chain)!,
+        ) as [ShopOption, ShopOption];
+        expect(b.estimatedCents / b.tillCents, `seed ${seed}`).toBeGreaterThan(0.5);
+        const error = Math.round(priceError(a, b, given.priceMargin));
+        const isAhead = b.scoreCents - a.scoreCents > error || b.foodCostCents - a.foodCostCents > error;
+        if (best === b) {
+          expect(b.scoreCents - a.scoreCents, `seed ${seed}`).toBeLessThanOrEqual(2 * error);
+          if (choice === 'usual') count.usual++;
+        } else {
+          expect(isAhead, `seed ${seed}`).toBe(true);
+          count.other++;
+        }
+        const quotes = given.quotes.filter((quote) => quote.basis !== 'offer' || quote.chain === 'shop-a');
+        if (run({ ...atUsual, quotes }).best!.chains[0] === 'shop-a') count.withOffers++;
+      }
+      expect(count.usual).toBeGreaterThan(0);
+      expect(count.other).toBeGreaterThan(0);
+      expect(count.withOffers).toBeGreaterThan(0.8 * runs(25));
+    },
+  );
 
   it('may win by its offers, which are known', () => {
     let wins = 0;
@@ -528,6 +629,36 @@ describe('speciality items', () => {
   });
 });
 
+describe('the week that is found', () => {
+  it('was compared with others in which two of its dishes change places', () => {
+    /** Its dishes, and when each is cooked. */
+    const dishesOf = (plan: WeekPlan) => plan.batches.map((batch) => `${batch.recipeId} ${batch.cookDate}`);
+    const counts = [6075, 6076, 6077].map((seed) => {
+      const tried = new Map<string, WeekPlan>();
+      const judgeOf: Hooks['judgeOf'] = (world) => {
+        const judge = createJudge(world);
+        return {
+          ...judge,
+          judge: (...args) => {
+            const found = judge.judge(...args);
+            if (args[2].length > 0) tried.set(dishesOf(found.plan).sort().join(), found.plan);
+            return found;
+          },
+        };
+      };
+      const best = run(input(seed, { shops: 1, home: 0 }), { ...SMALL, judgeOf }).best!.plan;
+      const own = new Set(dishesOf(best));
+      const names = (plan: WeekPlan) => plan.batches.map((batch) => batch.recipeId).sort();
+      return [...tried.values()].filter((plan) => {
+        const moved = dishesOf(plan).filter((dish) => !own.has(dish)).length;
+        return moved === 2 && names(plan).join() === names(best).join();
+      }).length;
+    });
+    // The search alone remembers four of them.
+    expect(counts.reduce((sum, one) => sum + one, 0)).toBeGreaterThan(8);
+  });
+});
+
 describe('if the search finds nothing that holds', () => {
   const refusing =
     (isRefused: (nth: number) => boolean): Hooks['judgeOf'] =>
@@ -582,13 +713,40 @@ describe('the emergency brake', () => {
       for (let after = 0; after < steps; after += Math.ceil(steps / runs(40))) {
         let n = 0;
         const found = run(given, { ...SMALL, isLate: () => n++ >= after });
-        expect(found).toMatchObject({ finished: false, pair: null });
+        expect(found).toMatchObject({ finished: false, pair: null, noWeek: [], notSearched: [] });
         expect(found.ranked.length, `after ${after}`).toBeGreaterThanOrEqual(3);
         for (const option of found.ranked) expect(wrong(given, option), `after ${after}`).toEqual([]);
       }
       expect(run(given).finished).toBe(true);
     },
   );
+
+  it('never says that a shop has no week where nobody has looked for one yet', () => {
+    const given = input(6082, { shops: 2, home: 0 });
+    const atOnce: Hooks = { ...SMALL, isLate: () => true };
+    const start = run(given, atOnce).ranked.find((one) => one.chains[0] === 'shop-a')!;
+    // The one week that there is so far cannot be bought there.
+    const { ingredientId } = start.lines[0]!;
+    const less = { ...given, notSold: [{ chain: 'shop-a', ingredientId }] };
+    const stopped = run(less, atOnce);
+    expect(stopped).toMatchObject({ finished: false, noWeek: [], notSearched: ['shop-a'] });
+    expect(chainsOf(stopped.ranked)).toEqual(['shop-b']);
+    const found = run(less);
+    expect(found).toMatchObject({ finished: true, noWeek: [], notSearched: [] });
+    expect(chainsOf(found.ranked)).toEqual(['shop-a', 'shop-b']);
+  });
+
+  it('leaves no other shop surely dearer, as its week was perhaps only the first one', () => {
+    const given = input(6083, { shops: 3, home: 0, known: [1, 1, 1], level: [0.7, 1, 1.3] });
+    expect(run(given).others.map((one) => one.kind)).toEqual(['dearer', 'dearer']);
+    const { best, others } = run(given, { ...SMALL, isLate: () => true });
+    expect(best!.chains).toEqual(['shop-a']);
+    expect(others).toMatchObject([
+      { chain: 'shop-b', kind: 'unsure' },
+      { chain: 'shop-c', kind: 'unsure' },
+    ]);
+    expect(others[0]!.foodCents).toBeGreaterThan(0);
+  });
 });
 
 describe('planning again', () => {
