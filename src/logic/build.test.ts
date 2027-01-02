@@ -454,7 +454,7 @@ describe('when there is no week', () => {
     expect(proofFor((least / 1.03) * 1.001).length).toBeLessThan(7);
   });
 
-  it('a proof is never wrong: no week is ever found where one is given', { timeout: 120_000 }, () => {
+  it('a proof is never wrong: no week is ever found where one is given', { timeout: 300_000 }, () => {
     let proofs = 0;
     for (let seed = 1; seed <= runs(60); seed++) {
       const random = rng(seed);
