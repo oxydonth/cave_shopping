@@ -60,6 +60,7 @@ export default {
   'stock.row.passedEstimate': 'über unsere Schätzung hinaus, {day}',
   'stock.row.throw': '{passed}. Bitte wegwerfen.',
   'stock.row.check': '{passed}. Bitte prüfen.',
+  'stock.row.taste': '{passed}. Vielleicht schmeckt es nicht mehr so gut: bald verbrauchen.',
   'stock.row.opened': 'geöffnet',
   'stock.row.thawed': 'aufgetaut',
   'stock.row.cold': 'muss gekühlt werden',
@@ -102,8 +103,6 @@ export default {
     '{what}: geöffnet am {since}, nach unserer Schätzung haltbar bis {until}. Bitte wegwerfen.',
   'stock.past.thawed':
     '{what}: aufgetaut am {since}, nach unserer Schätzung haltbar bis {until}. Bitte wegwerfen.',
-  'stock.past.freezer':
-    '{what}: eingefroren seit {since}, nach unserer Schätzung haltbar bis {until}. Bitte wegwerfen.',
   'stock.freeze.wrongDate': 'Datum stimmt nicht',
   'stock.freeze.packDate': 'Datum auf der Packung',
   'stock.freeze.saveDate': 'Datum speichern',

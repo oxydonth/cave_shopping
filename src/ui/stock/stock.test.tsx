@@ -17,6 +17,7 @@ import { stockItems, toWrites } from '../model/inventory.ts';
 import { addDays } from '../model/logic.ts';
 import { PortProvider, type AppPort } from '../port.ts';
 import { createRealPort } from '../real/port.ts';
+import { freezeLines } from './freezing.ts';
 import stockSlot from './slot.tsx';
 
 const TODAY: DateStr = '2027-01-06';
@@ -213,7 +214,7 @@ describe('entering food', () => {
     expect(screen.getByRole<HTMLInputElement>('radio', { name: 'freezer' }).checked).toBe(true);
     await user.click(screen.getByRole('button', { name: 'This month' }));
     const keeps = ingredients.get('beef-mince')!.keepsDays.frozen!;
-    expect(of(port, 'beef-mince')[0]).toMatchObject({ place: 'freezer', useBy: addDays(TODAY, keeps - 30) });
+    expect(of(port, 'beef-mince')[0]).toMatchObject({ place: 'freezer', useBy: addDays(TODAY, keeps) });
     expect(text()).toContain('our estimate');
     // Taken out on the day it was entered, it counts as thawed all the same.
     await store(port, { do: 'move', lotId: of(port, 'beef-mince')[0]!.id, place: 'fridge' });
@@ -258,6 +259,35 @@ describe('entering food', () => {
       expect(item).toMatchObject({ place: 'fridge', thawed: true, useBy: addDays(TODAY, 2) });
     show(port);
     expect(text()).not.toMatch(/as on the pack|Throw it away/);
+  });
+
+  it('never says to throw away what has just been called some months old', async () => {
+    const port = household();
+    const { user } = show(port, '/stock/enter/freezer');
+    for (const word of ['minced beef', 'Kassler', 'salmon', 'trout']) {
+      await choose(user, word);
+      await user.click(screen.getByRole('button', { name: '1 to 3 months ago' }));
+    }
+    expect(stock(port)).toHaveLength(4);
+    for (const item of stock(port)) {
+      const { frozen } = ingredients.get(item.ingredientId)!.keepsDays;
+      expect(item.useBy, item.ingredientId).toBe(addDays(TODAY, frozen! - 30));
+    }
+    expect(text()).not.toContain('Throw it away');
+    cleanup();
+    // The same for raw goods that were bought frozen, past the date on their pack.
+    const past = addDays(TODAY, -3);
+    await store(port, enter('prawns-frozen', 250, { place: 'freezer', useBy: past }));
+    const later = freezeLines(port.getSnapshot(), addDays(TODAY, 200));
+    expect(later.filter((line) => line.kind === 'past')).toEqual([]);
+    // Also long after: in the freezer it has lost taste, and nothing is hidden or thrown away.
+    show(port, '/stock', addDays(TODAY, 200));
+    expect(text()).not.toContain('Throw it away');
+    expect(rows().filter((row) => row.includes('It may have lost taste: use it soon.'))).toHaveLength(5);
+    await user.click(screen.getByRole('button', { name: /Beef mince/ }));
+    sheet().getByRole('button', { name: 'Used up' });
+    sheet().getByRole('button', { name: 'Into the fridge' });
+    sheet().getByLabelText(/^How many/);
   });
 
   it('guesses for what has no date, and says so', async () => {

@@ -15,6 +15,7 @@ import {
 } from '../model/inventory.ts';
 import { addDays, allocate } from '../model/logic.ts';
 import type { Change, Snapshot } from '../port.ts';
+import { onlyTaste } from './rows.ts';
 
 /** `dated`: no alarm, only the date of a pack that gives more time than we would. */
 export type LineKind = 'freeze' | 'spare' | 'thaw' | 'useToday' | 'noRoom' | 'past' | 'dated';
@@ -126,9 +127,10 @@ function calculate(s: Snapshot, today: DateStr): Line[] {
     const isRaw = ingredient.rawAnimal;
     // No date: nobody knows how old it is. Nothing is said, and it is never frozen.
     if (item.useBy === null) continue;
-    const past = (isRaw || item.thawed) && item.useBy < today;
-    if (past && item.grams < NEARLY) continue;
     const { by, pack, boughtOn, openedOn, thawedOn } = dates.get(item.id)!;
+    // Frozen food past its time is nothing to throw away.
+    const past = (isRaw || item.thawed) && item.useBy < today && !onlyTaste(item, by, ingredient);
+    if (past && item.grams < NEARLY) continue;
     const movedOn = s.lots.find((lot) => lot.id === item.id)!.movedOn;
     const starts = { bought: boughtOn, guess: boughtOn, pack: boughtOn, opened: openedOn };
     const since = { ...starts, thawed: thawedOn, freezer: movedOn }[by];

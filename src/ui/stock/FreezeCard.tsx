@@ -93,8 +93,10 @@ function Lines({ quiet }: { quiet: boolean }) {
       const { by, since, until } = line.dates!;
       const several = by === 'bought' && new Set(line.parts.map((part) => part.pack)).size > 1;
       const said = { what, since: dayName(since), until: dayName(until) };
-      // Only raw and thawed food has such a line, and neither is ever guessed.
-      return t(several ? 'stock.past.boughtPacks' : `stock.past.${by === 'guess' ? 'bought' : by}`, said);
+      // Only raw and thawed food has such a line, and neither is ever guessed, nor still frozen
+      // at home (`onlyTaste`).
+      const kind = by === 'guess' || by === 'freezer' ? 'bought' : by;
+      return t(several ? 'stock.past.boughtPacks' : `stock.past.${kind}`, said);
     }
     switch (line.kind) {
       case 'freeze':

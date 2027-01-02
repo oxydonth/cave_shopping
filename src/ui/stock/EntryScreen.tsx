@@ -309,14 +309,15 @@ function Amount({
             </Button>
           )}
         </form>
+        {/* The kinder end of a rough answer: frozen food past its time has lost taste, no more. */}
         {raw && longFrozen ? (
           <>
             <p>{t('stock.enter.frozenWhen')}</p>
             <div className={styles.buttons}>
               {(
                 [
-                  ['stock.enter.thisMonth', 30],
-                  ['stock.enter.longer', 90],
+                  ['stock.enter.thisMonth', 0],
+                  ['stock.enter.longer', 30],
                 ] as const
               ).map(([label, days]) => (
                 <Button
