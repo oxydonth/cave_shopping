@@ -14,7 +14,6 @@ import type {
 import { buildWeek } from '../logic/build.ts';
 import { SLOTS } from '../logic/limits.ts';
 import { mealKey } from '../logic/nutrition.ts';
-import { nameBatches } from '../logic/week/ids.ts';
 import { byScore, chooseShop, guessedLead, pairOf } from './choice.ts';
 import { costOf, createJudge, keptIn, type Judge, type Judged } from './exact.ts';
 import { createReasons, dishesOf } from './explain.ts';
@@ -465,16 +464,12 @@ function dishesAtHome(world: World): ReadonlyMap<Id, Recipe> | null {
 
 function toOption(
   world: World,
-  { plan: draft, priced }: Judged,
+  { plan, priced }: Judged,
   shops: readonly number[],
   statusOf: ((chain: string) => OfferCoverage['status']) | null,
   reasonsFor: ReturnType<typeof createReasons>,
 ): ShopOption {
-  const { week, input, replaced, chains } = world;
-  const kept = new Set(week.keep.batches.map((batch) => batch.id));
-  const taken = [...replaced, ...week.open.flatMap((other) => other.batches.map((batch) => batch.id))];
-  const plan = nameBatches(draft, kept, taken, input.seed);
-  const meals = reasonsFor(draft, priced, shops, keptIn(world, draft));
+  const { input, chains } = world;
   const mine = shops.map((shop) => chains[shop]!);
   return {
     chains: mine,
@@ -497,7 +492,6 @@ function toOption(
         : mine.every((chain) => statusOf(chain) === 'complete')
           ? 'complete'
           : 'partial',
-    // The batches have got their lasting ids, in the same order.
-    meals: meals.map((reason, at) => ({ ...reason, batchId: plan.batches[at]!.id })),
+    meals: reasonsFor(plan, priced, shops, keptIn(world, plan)),
   };
 }

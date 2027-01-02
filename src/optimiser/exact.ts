@@ -4,6 +4,7 @@ import { fixedParts, isUsual } from '../logic/fixed.ts';
 import { potOf } from '../logic/pot.ts';
 import { createPortioner } from '../logic/portions.ts';
 import { withSwaps } from '../logic/swaps.ts';
+import { nameBatches } from '../logic/week/ids.ts';
 import { checkFreshness, validateWeek } from '../logic/validate.ts';
 import { BROKEN, PER_MISSED } from './limits.ts';
 import { planOf, type Pattern } from './model.ts';
@@ -54,13 +55,21 @@ export function keptIn({ week }: World, plan: WeekPlan): Set<Id> {
 }
 
 export function createJudge(world: World) {
-  const { week, kitchen, trip } = world;
+  const { week, input, kitchen, trip, replaced } = world;
   const { people, recipes, ingredients, eaten, timeLimits, cookDays } = week;
   const portioner = createPortioner(people, recipes, ingredients);
   const solved = new Map<string, Solved>();
   const judged = new Map<string, Judged>();
   const names = new Map<Pattern, number>();
   let solves = 0;
+
+  const keptIds = new Set(week.keep.batches.map((batch) => batch.id));
+  const taken = [...replaced, ...week.open.flatMap((other) => other.batches.map((batch) => batch.id))];
+  /**
+   * With the ids that the week is stored with. Of two dishes on one day the id decides which one takes its
+   * food first, so the week that is checked here has to be the one that is cooked.
+   */
+  const named = (plan: WeekPlan): WeekPlan => nameBatches(plan, keptIds, taken, input.seed);
 
   const options = { ...week, tripDay: trip, from: kitchen.from };
   const asBought = (plan: WeekPlan): WeekPlan => ({ ...plan, shoppingDay: week.shoppingDay });
@@ -73,7 +82,7 @@ export function createJudge(world: World) {
     const fixed = fixedParts(keep, kitchen.from, eaten);
     // Who eats from a pot decides which products it gets, except where it may be cooked already.
     const made = withSwaps(draft, people, recipes, ingredients, (batch: Batch) => fixed.batch(batch));
-    const { plan, problems } = portioner.solve(made, {
+    const { plan, problems } = portioner.solve(named(made), {
       keep,
       from: kitchen.from,
       eaten,
@@ -113,7 +122,8 @@ export function createJudge(world: World) {
     solve,
     judge,
     /** A finished week, such as the one the pattern was taken from. */
-    judgePlan(plan: WeekPlan, shops: readonly number[]): Judged {
+    judgePlan(given: WeekPlan, shops: readonly number[]): Judged {
+      const plan = named(given);
       const problems = validate(plan);
       return inShops({ plan, errors: errorsOf(problems), missed: missedIn(problems) }, shops);
     },

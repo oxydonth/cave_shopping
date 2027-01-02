@@ -649,8 +649,11 @@ describe('reprice', () => {
   const given = input(6301, { shops: 2 });
   const { best } = run(given);
 
-  it('gives the same money for the same prices', () => {
-    expect(reprice(best!, given, given.quotes)).toEqual(best);
+  it('gives the same money for the same prices, and takes the same food from home', () => {
+    for (let seed = 6301; seed < 6301 + runs(15); seed++) {
+      const more = input(seed, { shops: 2, home: seed % 2 ? 0.1 : 0.6 });
+      for (const option of run(more).ranked) expect(reprice(option, more, more.quotes)).toEqual(option);
+    }
   });
 
   it('prices the same dishes at other prices', () => {
