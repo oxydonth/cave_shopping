@@ -38,6 +38,7 @@ export type Hint =
   | 'sliced'
   | 'grated'
   | 'peeled'
+  | 'inShell'
   | 'vegan'
   // potatoes and pasta
   | 'waxy'
@@ -117,6 +118,7 @@ export const HINTS: Readonly<Record<Hint, readonly string[]>> = {
   sliced: ['geschnitten', 'vorgeschnitten', 'in scheiben', 'scheibletten'],
   grated: ['gerieben', 'geraspelt'],
   peeled: ['geschält'],
+  inShell: ['in der schale', 'in schale'],
   vegan: ['vegan'],
   waxy: ['festkochend', 'fest kochend'],
   mainlyWaxy: ['vorwiegend festkochend', 'vorwiegend fest kochend', 'vorw festkochend', 'vorw fest kochend'],
@@ -188,7 +190,19 @@ const GROUPS: readonly (readonly Hint[])[] = [
   ['beef', 'veal', 'pork', 'lamb', 'chicken', 'turkey', 'duck', 'goose', 'game'],
   ['shoulder', 'leg', 'neck', 'loin', 'fillet', 'belly', 'breast', 'boneless'],
   ['frozen', 'raw', 'cooked', 'ownJuice', 'sugared'],
-  ['seasoned', 'refined', 'marinated', 'breaded', 'smoked', 'cured', 'sliced', 'grated', 'peeled', 'vegan'],
+  [
+    'seasoned',
+    'refined',
+    'marinated',
+    'breaded',
+    'smoked',
+    'cured',
+    'sliced',
+    'grated',
+    'peeled',
+    'inShell',
+    'vegan',
+  ],
   ['waxy', 'mainlyWaxy', 'floury'],
   ['spaghetti', 'penne', 'fusilli', 'farfalle', 'tagliatelle', 'macaroni', 'lasagne', 'soupPasta'],
 ];

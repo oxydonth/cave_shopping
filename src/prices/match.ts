@@ -714,6 +714,8 @@ function judge(found: Found, o: ProductText, ctx: MatchContext): Found {
     words_.filter((w) => w.from !== 'brand').flatMap((w) => speciesOf(w.text) ?? []),
   );
   const agrees = (hint: string) => {
+    // a nut in its shell is not the kernel; elsewhere a skin changes nothing
+    if (hint === 'inShell') return ids.every((id) => ctx.ingredients.get(id)?.aisle !== 'nuts');
     // frozen meat and fish are another purchase than the fresh food we have
     if (hint === 'frozen')
       return (

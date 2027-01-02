@@ -16,7 +16,7 @@
 ["1002177", "Bio Ahornsirup", "250-ml-Flasche", null],
 ["1002315", "Bio Leinöl", "250-ml-Flasche", null],
 ["1002485", "Frischkäsespezialität", "150-g-Becher", null],
-["1002720", "Walnüsse", "1-kg-Beutel", "walnuts", 449, {"amount": 1000, "unit": "g", "loose": false}],
+["1002720", "Walnüsse", "1-kg-Beutel", null],
 ["1002761", "Express-Reis", "250-g-Beutel", null],
 ["1002762", "Würziger Express-Reis", "250-g-Beutel", null],
 ["1002796", "Geflügel-Fleischwurst", "2x250-g-Packung", null],
