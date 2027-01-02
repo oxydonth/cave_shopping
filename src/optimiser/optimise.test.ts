@@ -7,7 +7,7 @@ import { runs } from '../logic/test/random-week.ts';
 import { validateWeek } from '../logic/validate.ts';
 import { TIERS } from './limits.ts';
 import { compare, mostEvaluations } from './shops.ts';
-import { wrongBasket, wrongLater, wrongMoney, wrongRules, wrongUses } from './test/checks.ts';
+import { tripOf, wrongBasket, wrongLater, wrongMoney, wrongRules, wrongUses } from './test/checks.ts';
 import { invented, type Setting } from './test/data.ts';
 import { crowded, household, KINDS } from './test/households.ts';
 
@@ -82,7 +82,30 @@ describe('every week that comes back', () => {
   });
 });
 
-describe('a meal out', () => {
+describe('a day with a meal out or a skipped one', () => {
+  const CALORIES = ['dayOver', 'dayUnder', 'weekOver', 'weekUnder'];
+  const missed = (input: OptimiseInput, { plan }: ShopOption): number =>
+    validateWeek(
+      { ...plan, shoppingDay: tripOf(input) },
+      input.people,
+      input.recipes,
+      input.ingredients,
+      input,
+    )
+      .filter((problem) => CALORIES.includes(problem.code))
+      .reduce((sum, { actual = 0, limit = 0 }) => sum + Math.abs(actual - limit), 0);
+
+  // The cheapest dishes alone missed 557, 1255 and 388 kcal in these weeks; the validator only warns.
+  it.each([
+    [52269, 'allergy', 0],
+    [57285, 'out', 332],
+    [53200, 'freezer', 81],
+  ] as const)('counts like all others: %s', { timeout: 120_000 }, (seed, kind, most) => {
+    const input = household(seed, kind)!;
+    const { best } = compare(input).result;
+    expect(missed(input, best!)).toBeLessThanOrEqual(most);
+  });
+
   it('keeps the guests of a meal at which nobody of the household eats, and says so', () => {
     const input = household(50232, 'out')!;
     const { plan } = compare(input, { tier: TIERS.small }).result.best!;

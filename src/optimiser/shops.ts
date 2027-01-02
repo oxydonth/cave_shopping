@@ -16,7 +16,7 @@ import { SLOTS } from '../logic/limits.ts';
 import { mealKey } from '../logic/nutrition.ts';
 import { nameBatches } from '../logic/week/ids.ts';
 import { byScore, chooseShop, guessedLead, pairOf } from './choice.ts';
-import { createJudge, keptIn, type Judge, type Judged } from './exact.ts';
+import { costOf, createJudge, keptIn, type Judge, type Judged } from './exact.ts';
 import { createReasons, dishesOf } from './explain.ts';
 import { inOrder } from './in-order.ts';
 import {
@@ -227,7 +227,7 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
   /** Takes a week if it is good and cheaper than what is there. */
   const consider = (one: Contender, found: Settled): void => {
     const { plan, priced, isGood, errors } = found.judged;
-    if (isGood && one.best && priced.scoreCents >= one.best.judged.priced.scoreCents) return;
+    if (isGood && one.best && costOf(found.judged) >= costOf(one.best.judged)) return;
     // No week is taken that the validator of all other plans has not seen.
     const broken = isGood ? judge.rules(plan) : [...errors, ...priced.problems];
     if (broken.length === 0) one.best = found;
@@ -246,11 +246,13 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
     judgedCount++;
     consider(one, { judged: judge.judgePlan(plan, one.shops), from: null });
   };
+  /** No day misses its calories. */
+  const isMet = ({ judged }: Settled): boolean => judged.missed === 0;
   const settle = (one: Contender, most: number, isLeading: boolean): void => {
     let left = most;
     const take = (from: number, to: number): void => {
       for (const { pattern, week } of one.found.slice(from, to)) {
-        if (left <= 0 || (one.best && (!isLeading || !goesOn()))) break;
+        if (left <= 0 || (one.best && ((!isLeading && isMet(one.best)) || !goesOn()))) break;
         if (tryWeek(one, pattern, week.chosen)) left--;
       }
     };
@@ -271,7 +273,7 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
       }
     };
     take(0, FIRST_LOOK);
-    if (isLeading || !one.best) {
+    if (isLeading || !one.best || !isMet(one.best)) {
       if (isLeading) refine();
       const before = one.best;
       take(FIRST_LOOK, REMEMBERED);

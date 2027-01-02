@@ -5,6 +5,7 @@ import { potOf } from '../logic/pot.ts';
 import { createPortioner } from '../logic/portions.ts';
 import { withSwaps } from '../logic/swaps.ts';
 import { checkFreshness, validateWeek } from '../logic/validate.ts';
+import { BROKEN, PER_MISSED } from './limits.ts';
 import { planOf, type Pattern } from './model.ts';
 import { priceWeek, type Priced } from './price.ts';
 import type { World } from './world.ts';
@@ -13,6 +14,12 @@ export interface Solved {
   plan: WeekPlan;
   /** Errors of the rules; empty for a valid week. */
   errors: Problem[];
+  /**
+   * Cents for days, and for a week, that miss their calories although no rule is broken: beside a meal
+   * out or a skipped one a dish may be as large or as small as it can be, and still not be enough or be
+   * too much. It counts as on all other days in the search, so that other dishes are chosen if there are.
+   */
+  missed: number;
 }
 export interface Judged extends Solved {
   priced: Priced;
@@ -23,6 +30,15 @@ export type Judge = ReturnType<typeof createJudge>;
 
 const errorsOf = (problems: readonly Problem[]): Problem[] =>
   problems.filter((problem) => problem.severity === 'error');
+
+const CALORIES: ReadonlySet<string> = new Set(['dayOver', 'dayUnder', 'weekOver', 'weekUnder']);
+const missedIn = (problems: readonly Problem[]): number =>
+  problems
+    .filter(({ code }) => CALORIES.has(code))
+    .reduce((sum, { actual = 0, limit = 0 }) => sum + BROKEN + PER_MISSED.kcal * Math.abs(actual - limit), 0);
+
+/** What a week costs when it is compared with another one in the same shop. */
+export const costOf = ({ priced, missed }: Judged): number => priced.scoreCents + missed;
 
 /** Dishes that were not chosen here: kept ones and those of every day. */
 export function keptIn({ week }: World, plan: WeekPlan): Set<Id> {
@@ -48,9 +64,10 @@ export function createJudge(world: World) {
 
   const options = { ...week, tripDay: trip, from: kitchen.from };
   const asBought = (plan: WeekPlan): WeekPlan => ({ ...plan, shoppingDay: week.shoppingDay });
+  const validate = (plan: WeekPlan): Problem[] =>
+    validateWeek(asBought(plan), people, recipes, ingredients, options);
   /** Every rule, whatever the shop. */
-  const rules = (plan: WeekPlan): Problem[] =>
-    errorsOf(validateWeek(asBought(plan), people, recipes, ingredients, options));
+  const rules = (plan: WeekPlan): Problem[] => errorsOf(validate(plan));
   const portion = (draft: WeekPlan, keep: Keep): Solved => {
     solves++;
     const fixed = fixedParts(keep, kitchen.from, eaten);
@@ -64,8 +81,10 @@ export function createJudge(world: World) {
       cookDays,
     });
     const errors = errorsOf(problems);
-    if (errors.length > 0) return { plan, errors };
-    return { plan, errors: errorsOf(checkFreshness(asBought(plan), people, recipes, ingredients, options)) };
+    const missed = missedIn(problems);
+    if (errors.length > 0) return { plan, errors, missed };
+    const freshness = errorsOf(checkFreshness(asBought(plan), people, recipes, ingredients, options));
+    return { plan, errors: freshness, missed };
   };
   const nameOf = (pattern: Pattern): number => {
     let name = names.get(pattern);
@@ -94,8 +113,10 @@ export function createJudge(world: World) {
     solve,
     judge,
     /** A finished week, such as the one the pattern was taken from. */
-    judgePlan: (plan: WeekPlan, shops: readonly number[]): Judged =>
-      inShops({ plan, errors: rules(plan) }, shops),
+    judgePlan(plan: WeekPlan, shops: readonly number[]): Judged {
+      const problems = validate(plan);
+      return inShops({ plan, errors: errorsOf(problems), missed: missedIn(problems) }, shops);
+    },
     rules,
     solves: () => solves,
   };
