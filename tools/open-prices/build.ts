@@ -7,11 +7,7 @@
 // The folder keeps the pages fetched, so a second run asks nothing twice.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ingredients } from '../../src/data/ingredients/index.ts';
-import { matchOffer } from '../../src/prices/match.ts';
-import { starterPrices } from '../../src/prices/starter/index.ts';
-import { packGrams } from '../../src/prices/units.ts';
-import { aggregate, CATEGORY_FOODS, productFits, type Row, type Seen } from './aggregate.ts';
+import { aggregate, seenIn, type Row } from './aggregate.ts';
 
 const MOST_REQUESTS = 40;
 const PAUSE_MS = 2_000;
@@ -83,61 +79,7 @@ for (const name of Object.keys(QUERIES) as (keyof typeof QUERIES)[]) {
   }
 }
 
-const typical = new Map(starterPrices.map((s) => [s.ingredientId, s.centsPerKg]));
-const context = {
-  decisions: new Map(),
-  brands: new Set<string>(),
-  typicalCentsPerKg: (id: string) => typical.get(id) ?? null,
-  ingredients,
-  shared: new Map(),
-};
-
-/** What one row says of one of our foods, or nothing. */
-function seen(row: Row): Seen | null {
-  const price = Math.round(Number(row.price) * 100);
-  if (!(price > 0) || row.duplicate_of || row.labels_tags?.includes('en:organic')) return null;
-  const made = (id: string, grams: number, loose: boolean): Seen | null => {
-    const centsPerKg = (price * 1000) / grams;
-    const usual = typical.get(id);
-    // a slip of the hand or another thing
-    if (usual && (centsPerKg < usual * 0.3 || centsPerKg > usual * 4)) return null;
-    return {
-      id,
-      chain: row.location_osm_brand ?? '',
-      date: row.date,
-      centsPerKg,
-      priceCents: loose ? Math.round(centsPerKg) : price,
-      packGrams: loose ? 1000 : grams,
-      loose,
-    };
-  };
-
-  if (row.type === 'CATEGORY') {
-    const id = CATEGORY_FOODS[row.category_tag ?? ''];
-    if (!id) return null;
-    if (row.price_per === 'KILOGRAM') return made(id, 1000, true);
-    const piece = ingredients.get(id)?.gramsPerPiece;
-    return row.price_per === 'UNIT' && piece ? made(id, piece, false) : null;
-  }
-
-  const title = row.product_name || row.product_product_name;
-  const size = /^\s*(\d+(?:[.,]\d+)?)\s*(g|kg|ml|l|stück)\s*$/i.exec(row.product_quantity ?? '');
-  if (!title || !size || /(?<!\p{L})bio/iu.test(title)) return null;
-  const match = matchOffer({ title, packText: row.product_quantity!, source: 'auto' }, context);
-  const [id, ...more] = match.status === 'certain' && !match.organic ? match.ingredientIds : [];
-  if (!id || more.length || !productFits(id, row.product_categories_tags ?? [])) return null;
-  const amount = Number(size[1]!.replace(',', '.'));
-  const unit = size[2]!.toLowerCase();
-  const pack = {
-    amount: unit === 'kg' || unit === 'l' ? amount * 1000 : amount,
-    unit: unit === 'stück' ? ('piece' as const) : unit.endsWith('l') ? ('ml' as const) : ('g' as const),
-    loose: false,
-  };
-  const grams = packGrams(ingredients.get(id)!, pack, title);
-  return grams ? made(id, grams, false) : null;
-}
-
-const foods = aggregate(rows.flatMap((row) => seen(row) ?? []));
+const foods = aggregate(rows.flatMap((row) => seenIn(row) ?? []));
 const lines = foods.map((food) => JSON.stringify(food)).join(',\n');
 writeFileSync(
   new URL('../../src/prices/open/open-prices.json', import.meta.url),
