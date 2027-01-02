@@ -150,20 +150,81 @@ begin
   perform pg_catalog.pg_notify('caveshop', 'household:' || p_household);
 end $$;
 
--- A run that began before a refusal must not end it with its own "ok": only the next
--- try, which sets a new `last_try`, takes the state "refused" away.
-create function private.keep_refusal() returns trigger
-language plpgsql set search_path = pg_catalog, pg_temp as $$
+-- As in the migration of the offer job, but for one thing: a run that began before a
+-- refusal must not end it with its own "ok".
+create or replace function private.replace_offers(p_household uuid, p_chain text, p_run jsonb) returns void
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare
+  good boolean := coalesce(p_run ->> 'state', '') = 'ok';
+  ran text := coalesce(p_run ->> 'at', private.utc_text(now()));
 begin
-  if old.state = 'refused' and new.state is distinct from 'refused'
-      and new.last_try is not distinct from old.last_try then
-    new.state := old.state;
-    new.reason := old.reason;
+  perform private.check_offer_run(p_run);
+  perform 1 from private.sync_clock k where k.household_id = p_household for update;
+  -- The log keeps what is known and checked above, nothing else.
+  update private.offer_runs r set done = true, run = (
+    select coalesce(jsonb_object_agg(e.key, e.value), '{}') from jsonb_each(p_run) e
+    where e.key in ('state', 'reason', 'at', 'ms', 'robotsAt', 'withdrawIn', 'counts'))
+  where r.household_id = p_household and r.chain = p_chain and not r.done
+    and r.at > now() - interval '1 hour';
+  if not found then raise exception 'no run was started' using errcode = '22023'; end if;
+
+  if good then
+    insert into public.offers as o (
+      household_id, id, chain, title, brand, price_cents, usual_cents, pack, pack_count, pack_text,
+      article_no, hints, fat_percent, valid_from, valid_to, valid_to_assumed, condition, source,
+      fetched_at, withdrawn)
+    select p_household, md5('offer:' || p_chain || ':' || (x ->> 'id'))::uuid, p_chain, x ->> 'title',
+      x ->> 'brand', (x ->> 'priceCents')::int, (x ->> 'usualCents')::int,
+      nullif(x -> 'pack', 'null'::jsonb), (x ->> 'packCount')::int, x ->> 'packText', x ->> 'articleNo',
+      array(select jsonb_array_elements_text(coalesce(x -> 'hints', '[]'))),
+      (x ->> 'fatPercent')::numeric, (x ->> 'validFrom')::date, (x ->> 'validTo')::date,
+      (x ->> 'validToAssumed')::boolean, x ->> 'condition', 'auto', ran, false
+    from jsonb_array_elements(p_run -> 'offers') x
+    on conflict (household_id, id) do update set
+      (title, brand, price_cents, usual_cents, pack, pack_count, pack_text, article_no, hints,
+       fat_percent, valid_from, valid_to, valid_to_assumed, condition, fetched_at, withdrawn, deleted)
+      = (excluded.title, excluded.brand, excluded.price_cents, excluded.usual_cents, excluded.pack,
+         excluded.pack_count, excluded.pack_text, excluded.article_no, excluded.hints,
+         excluded.fat_percent, excluded.valid_from, excluded.valid_to, excluded.valid_to_assumed,
+         excluded.condition, excluded.fetched_at, false, false)
+    -- Unchanged offers keep their number, so phones do not fetch them again.
+    where (o.title, o.brand, o.price_cents, o.usual_cents, o.pack, o.pack_count, o.pack_text,
+           o.article_no, o.hints, o.fat_percent, o.valid_from, o.valid_to, o.valid_to_assumed,
+           o.condition, o.withdrawn, o.deleted)
+      is distinct from
+          (excluded.title, excluded.brand, excluded.price_cents, excluded.usual_cents, excluded.pack,
+           excluded.pack_count, excluded.pack_text, excluded.article_no, excluded.hints,
+           excluded.fat_percent, excluded.valid_from, excluded.valid_to, excluded.valid_to_assumed,
+           excluded.condition, false, false);
+
+    -- Missing offers go only in weeks that were read completely.
+    update public.offers o set withdrawn = true
+    where o.household_id = p_household and o.chain = p_chain and not o.withdrawn
+      and o.valid_from - (extract(isodow from o.valid_from)::int - 1) in (
+        select w::date from jsonb_array_elements_text(coalesce(p_run -> 'withdrawIn', '[]')) w)
+      and o.id not in (
+        select md5('offer:' || p_chain || ':' || (x ->> 'id'))::uuid
+        from jsonb_array_elements(p_run -> 'offers') x);
+
+    insert into public.offer_coverage as k (household_id, id, chain, valid_on, status, checked_at)
+    select p_household, md5('coverage:' || p_chain || ':' || (x ->> 'validOn'))::uuid, p_chain,
+      (x ->> 'validOn')::date, x ->> 'status', ran
+    from jsonb_array_elements(coalesce(p_run -> 'coverage', '[]')) x
+    on conflict (household_id, id) do update
+      set status = excluded.status, checked_at = excluded.checked_at;
   end if;
-  return new;
+
+  update public.offer_sources s set
+    -- the run began as 'failed', so 'refused' here is the price job's answer of meanwhile
+    state = case when s.state = 'refused' then s.state else p_run ->> 'state' end,
+    reason = case when s.state = 'refused' then s.reason else p_run ->> 'reason' end,
+    failures = case when good then 0 else s.failures end,
+    last_good = case when good then ran else s.last_good end,
+    food_count = case when good then (p_run -> 'counts' ->> 'food')::int else s.food_count end,
+    robots_at = coalesce(p_run ->> 'robotsAt', s.robots_at)
+  where s.household_id = p_household and s.chain = p_chain;
+  perform pg_catalog.pg_notify('caveshop', 'household:' || p_household);
 end $$;
-create trigger a_keep_refusal before update on public.offer_sources
-  for each row execute function private.keep_refusal();
 
 grant execute on function
   private.price_job_config(), private.begin_price_run(uuid, text),
