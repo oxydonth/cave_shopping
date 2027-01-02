@@ -453,6 +453,32 @@ describe('both phones shopping at once', () => {
     expect(screen.queryByRole('button', { name: /Show/ })).toBeNull();
   });
 
+  it('shows at once what arrives on a list that shows no row, and holds back from then on', async () => {
+    const { port } = open();
+    // Everything is bought here: the page is open, and empty.
+    const { list, ingredients } = port.getSnapshot();
+    const ticked = list.map((r) => ({ ...r, checked: true }));
+    await act(() =>
+      port.dispatch({
+        opId: newId(),
+        kind: 'finishShopping',
+        items: list.map((r) => ({ id: r.id, chain: null })),
+        on: FAKE_TODAY,
+        actions: boughtActions(ticked, ingredients, FAKE_TODAY),
+      }),
+    );
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+    expect(boxes()).toEqual([]);
+    const add = [typed('Kerzen'), typed('Seife')];
+    await other(port, { opId: newId(), kind: 'saveItems', add, remove: [] });
+    expect(box(/Kerzen/)).toBeTruthy();
+    expect(box(/Seife/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Show/ })).toBeNull();
+    await other(port, { opId: newId(), kind: 'saveItems', add: [typed('Salz')], remove: [] });
+    expect(screen.queryByRole('checkbox', { name: /Salz/ })).toBeNull();
+    screen.getByRole('button', { name: '1 change · Show' });
+  });
+
   it('adds and ticks here while the other phone’s changes still wait', async () => {
     const { port, user } = open();
     await other(port, { opId: newId(), kind: 'saveItems', add: [typed('Kerzen')], remove: [] });

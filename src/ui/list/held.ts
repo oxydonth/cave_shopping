@@ -76,7 +76,9 @@ export function useHeldList() {
       if (!fresh) return;
       fresh = false;
       const [prior, next] = [before, now];
-      setHeld((h) => hold(h, prior, next));
+      // Nothing is under the thumb on a list that shows no row: what arrives there shows at once.
+      // Held back it would leave the page empty in the shop, beside a count of what is open.
+      setHeld((h) => (shownRows(prior, h).some((r) => !r.finished) ? hold(h, prior, next) : NOTHING));
     });
     return () => {
       stopData();
