@@ -14,15 +14,18 @@ import type {
 } from '../domain/types.ts';
 import { normalizeDigits } from '../i18n/digits.ts';
 import { FAMILIES as FOOD_FAMILIES } from '../data/ingredients/lists.ts';
+import { KNOWN_BRANDS } from './brands.ts';
 import { LACTOSE_FREE, lexicon } from './lexicon/index.ts';
 import { ownEntries } from './own.ts';
 import { packGrams } from './units.ts';
 import {
   ALSO,
+  ANIMAL_PHRASES,
   COMMON_COMPLEMENTS,
   CUT_WORDS,
   CUTS,
   type Cut,
+  FOOD_PHRASES,
   FROZEN,
   HARMLESS,
   PACKING,
@@ -38,13 +41,11 @@ import {
   PRESERVED,
   SPECIES,
   type Species,
-  type State,
-  STATES,
 } from './words.ts';
 
 type Reason = MatchResult['reason'];
 const FAMILY_NAMES = new Map(FOOD_FAMILIES.map((f) => [f.id, f.de.toLowerCase()]));
-const words = (text: string) => text.match(/[\p{L}_]+/gu) ?? [];
+const words = (text: string): string[] => text.match(/[\p{L}_]+/gu) ?? [];
 
 // ---------------------------------------------------------------- the index
 
@@ -98,6 +99,8 @@ const normal = (text: string) =>
 
 const FAT_TEXT =
   /\d+(?:[.,]\d+)?\s*%(?:\s*fett(?:gehalt)?)?(?:\s*(?:i\.?\s*(?:d\.?\s*)?tr\.?|im milchanteil))?/g;
+const FAT_SAID =
+  /\d+(?:[.,]\d+)?\s*%\s*fett\p{L}*(?:\s*i\.\s?tr\.?)?|fett(?:gehalt)?:?\s*(?:max\.?\s*)?\d+(?:[.,]\d+)?\s*%/gu;
 const SIZE_TEXT =
   /(?<![\p{L}\d])(?:ca\.?\s*)?(?:\d+\s*x\s*)?\d+(?:[.,]\d+)?(?:\s*-\s*\d+(?:[.,]\d+)?)?[\s-]*(?:g|kg|ml|cl|l|liter|stück|stk\.?|er)(?![\p{L}])-?/gu;
 
@@ -182,7 +185,7 @@ function byName(text: string, family: readonly Id[]): Id | null {
 
 // ---------------------------------------------------------------- one part of a title
 
-interface Found {
+export interface Found {
   status: MatchResult['status'];
   ids: Id[];
   reason: Reason;
@@ -412,118 +415,6 @@ function cut(text: string): [before: string, after: string] {
   return at && at.index > 0 ? [text.slice(0, at.index).trim(), text.slice(at.index).trim()] : [text, ''];
 }
 
-// ---------------------------------------------------------------- nothing left over
-
-const entriesOf = (ids: Id[]) => lexicon.filter((e) => ids.includes(e.id));
-
-/** The words a title may hold beside the ones that named these foods. */
-function allowedWords(ids: Id[], ctx: MatchContext): (word: string) => boolean {
-  const allowed = new Set<string>(HARMLESS);
-  const needs: string[] = [];
-  for (const entry of entriesOf(ids)) {
-    const food = ctx.ingredients.get(entry.id);
-    for (const w of STATE_WORDS[entry.state] ?? []) allowed.add(w);
-    for (const w of ALSO[food?.versionOf ?? entry.id] ?? []) allowed.add(w);
-    // a jar says nothing of food that does not come fresh
-    if (entry.state !== 'fresh' && food && !food.rawAnimal && food.aisle !== 'meat') allowed.add('glas');
-    needs.push(...(entry.needs ?? []));
-  }
-  // "rot" allows "rote", never "Rotwein"
-  return (word) =>
-    allowed.has(word) ||
-    needs.some((need) => word.startsWith(need) && /^(e[rsnm]?)?$/.test(word.slice(need.length)));
-}
-
-/** The phrases after which nothing is left to doubt, taken out of the title. */
-function withoutComplements(text: string, ids: Id[], meat: boolean): string {
-  const own = entriesOf(ids).flatMap((e) => [...(e.complements ?? []), ...(e.phrases ?? [])]);
-  const known = [...own, ...COMMON_COMPLEMENTS, ...(meat ? MEAT_COMPLEMENTS : [])]
-    .map(normal)
-    .sort((a, b) => b.length - a.length);
-  let rest = text.replace(/_/g, ' ');
-  for (const phrase of known)
-    rest = rest.replace(new RegExp(`(?<![\\p{L}])${phrase}(?![\\p{L}])`, 'gu'), ' ');
-  return rest;
-}
-
-/**
- * Certain only if every word is understood: the words of the title that named
- * nothing, and the words of the pack text that are no packaging.
- */
-function leftOver(text: string, packText: string, found: Found, ctx: MatchContext): string[] {
-  const allowed = allowedWords(found.ids, ctx);
-  const entries = entriesOf(found.ids);
-  const used = new Set((found.used ?? []).flatMap((w) => [w, ...w.split('_')]));
-  const meat = [...used].some((w) => cutOf(w) || KASSLER.test(w));
-  const prefixes = new Set(entries.flatMap((e) => e.prefixes));
-  // "Reis: Basmatireis": the kind, before a colon or in brackets
-  let named = text;
-  for (const id of found.ids) {
-    const family = FAMILY_NAMES.get(ctx.ingredients.get(id)?.family ?? '');
-    if (family) named = named.replace(new RegExp(`^\\s*${family}\\s*:|\\(\\s*${family}\\s*\\)`, 'u'), ' ');
-  }
-  const title = withoutComplements(named, found.ids, meat)
-    // "Suppen- und Speisezwiebeln": a known beginning that shares the head
-    .replace(/([\p{L}]+)-(?=\s|$)/gu, (all, w: string) =>
-      prefixes.has(w) || PRAISE.has(w) || (meat && speciesOf(w)) ? ' ' : all,
-    );
-  // brackets hold what a food is made with: only the closed patterns are taken
-  const packing = normal(packText).replace(SIZE_TEXT, ' ').replace(FAT_TEXT, ' ');
-  // "Gulasch, Filet": a part of nouns that no food was read from is a second thing
-  const alone = title
-    .split(SPLIT)
-    .flatMap((part) =>
-      words(part).filter((w) => !used.has(w)).length && words(part).every(isMeatWord) ? words(part) : [],
-    )
-    .filter((w) => MEAT_NOUNS.has(w));
-  // "Lachs" is the loin of a pig, and a fish everywhere else
-  const loin = found.ids.some((id) => id === 'pork-loin' || id === 'kassler');
-  // a fillet or breast beside mince or a roast is a second piece
-  const fillet = found.ids.some((id) => FILLETS.has(id));
-  const meatWord = (w: string) =>
-    meat &&
-    MEAT_NEUTRAL.has(w) &&
-    (w !== 'lachs' || loin) &&
-    (fillet || !FILLET_WORDS.has(w)) &&
-    (w !== 'fleisch' || found.ids.every((id) => ctx.ingredients.get(id)?.aisle === 'meat'));
-  return [
-    ...(meat ? alone : []),
-    ...words(title).filter((w) => !used.has(w) && !meatWord(w) && !allowed(w)),
-    ...words(withoutComplements(packing, found.ids, meat)).filter(
-      (w) => !PACKING.has(w) && !ORIGIN.has(w) && !allowed(w),
-    ),
-  ];
-}
-
-const isMeatWord = (w: string) => MEAT_NEUTRAL.has(w) || HARMLESS.has(w);
-const FILLETS = new Set(['chicken-breast', 'turkey-breast', 'pork-tenderloin', 'chicken-thigh']);
-const FILLET_WORDS = new Set(['filet', 'filets', 'brust', 'unterfilet']);
-const MEAT_NOUNS = new Set(['lachs', 'filet', 'filets', 'brust', 'unterfilet', 'fleisch']);
-
-/** A brand is left out unread, so it must not name a food, an animal or a kind of food. */
-function brandTells(brand: string): boolean {
-  const text = normal(brand);
-  return (
-    /salat|suppe|sauce|so(ß|ss)e|kuchen|eintopf|auflauf|pfanne|gratin/.test(text) ||
-    NEVER_FOOD.test(text) ||
-    NOT_COOKING.test(text) ||
-    Object.values(STATES).some((re) => re.test(text)) ||
-    words(text).some((w) => {
-      const found = lookUp(w, builtIn);
-      // "Molkerei" only happens to end in an egg
-      const food = found && (found.head === w || found.entries.length > 0 || found.head.length >= 5);
-      return !!food || !!speciesOf(w) || !!cutOf(w) || w.includes('lachs');
-    })
-  );
-}
-
-/** Two animals are two meats; only mixed mince is made of two. */
-function twoAnimals(text: string, ids: Id[]): boolean {
-  const animals = new Set<Species>(words(text.replace(/-/g, ' ')).flatMap((w) => speciesOf(w) ?? []));
-  if (ids.join() !== 'mixed-mince') return animals.size > 1;
-  return [...animals].some((a) => a !== 'beef' && a !== 'pork');
-}
-
 function partFound(part: string[], all: string[], facts: Facts): Found {
   const meat = meatFound(part, all, facts);
   if (meat) return meat;
@@ -561,46 +452,337 @@ function combine(found: Found[]): Found {
   return ask('mixed', suggest);
 }
 
-// ---------------------------------------------------------------- rule 7: state
+// ---------------------------------------------------------------- every word, once
 
-const EXPECTS: Readonly<Record<Id, readonly State[]>> = {
-  bacon: ['smoked', 'cured'],
-  kassler: ['smoked', 'cured'],
-  'smoked-salmon': ['smoked', 'cured'],
-  bratwurst: ['cooked', 'seasoned'],
-  'wiener-sausage': ['smoked', 'cooked', 'cured'],
-  'ham-cooked': ['smoked', 'cooked', 'cured'],
-  'chicken-breast-sliced': ['smoked', 'cooked', 'cured', 'seasoned'],
-  'chickpeas-can': ['cooked'],
-  gherkins: ['marinated', 'seasoned', 'sugared'],
-  'red-cabbage-jar': ['seasoned'],
-  sauerkraut: ['seasoned', 'cooked'],
-  'sweetcorn-can': ['cooked'],
-  jam: ['sugared'],
+/** What a word of an offer is. Every kind but `unknown` is a word that is positively known. */
+export type Kind =
+  'food' | 'number' | 'origin' | 'quality' | 'form' | 'harmless' | 'brand' | 'version' | 'unknown';
+
+export interface Word {
+  text: string;
+  kind: Kind;
+  from: 'brand' | 'title' | 'packText';
+}
+
+const NOT_JOINED =
+  /(?<![\d\s-](?:g|kg|ml|cl|l))(?<!(?<![\p{L}])(?:bio|demeter|naturland|bioland))(?<=\p{L})-(?=\p{L})/gu;
+
+const entriesOf = (ids: Id[]) => lexicon.filter((e) => ids.includes(e.id));
+
+/** Every name that is cut off a title before the food is looked for. */
+const brandNames = (ctx: MatchContext): string[] => [...Object.keys(KNOWN_BRANDS), ...ctx.brands];
+
+/** The known brands that may stand beside every one of these foods. */
+const brandsFor = (ids: Id[], ctx: MatchContext): string[] =>
+  Object.entries(KNOWN_BRANDS)
+    .filter(
+      ([, sells]) =>
+        sells === 'all' ||
+        ids.every((id) => {
+          const food = ctx.ingredients.get(id);
+          return sells.includes(food?.versionOf ?? id) || sells.includes(food?.aisle ?? '');
+        }),
+    )
+    .map(([name]) => normal(name))
+    .sort((a, b) => b.length - a.length);
+
+/**
+ * The phrases that may stand beside these foods, each as a whole: a word like
+ * "und" or "mit" is understood only inside one of them.
+ */
+function phrasesOf(ids: Id[]): string[] {
+  const animals = new Set(ids.map((id) => animalsOf(id).join('+')));
+  const meat = ids.flatMap((id) => (animalsOf(id).length && id !== 'egg' ? [id] : []));
+  return [
+    ...entriesOf(ids).flatMap((e) => [...(e.complements ?? []), ...(e.phrases ?? [])]),
+    ...COMMON_COMPLEMENTS,
+    ...(meat.length ? MEAT_COMPLEMENTS : []),
+    ...[...animals].flatMap((a) => ANIMAL_PHRASES[a] ?? []),
+    ...ids.flatMap((id) => FOOD_PHRASES[id] ?? []),
+  ]
+    .map(normal)
+    .sort((a, b) => b.length - a.length);
+}
+
+/**
+ * Every word of the brand, the title and the pack text with its class, for an
+ * offer that may be `found`. Nothing is taken out before, and a word that no
+ * rule knows is `unknown`: there is no list of forbidden words.
+ */
+export function classify(o: ProductText, found: Found, ctx: MatchContext): Word[] {
+  const { ids } = found;
+  const entries = entriesOf(ids);
+  const used = new Set((found.used ?? []).flatMap((w) => [w, ...w.split('_')]));
+  const prefixes = new Set(entries.flatMap((e) => e.prefixes));
+  const needs = entries.flatMap((e) => e.needs ?? []);
+  const raw = ids.some((id) => ctx.ingredients.get(id)?.rawAnimal);
+  const also = new Set<string>();
+  const families = new Set<string>();
+  for (const id of ids) {
+    const food = ctx.ingredients.get(id);
+    const entry = entries.find((e) => e.id === id);
+    for (const w of STATE_WORDS[entry?.state ?? ''] ?? []) also.add(w);
+    for (const w of ALSO[food?.versionOf ?? id] ?? []) also.add(w);
+    // a jar says nothing of food that does not come fresh
+    if (entry && entry.state !== 'fresh' && food && !food.rawAnimal && food.aisle !== 'meat')
+      also.add('glas');
+    const family = FAMILY_NAMES.get(food?.family ?? '');
+    if (family) families.add(family);
+  }
+  const phrases = phrasesOf(ids);
+  const brands = brandsFor(ids, ctx);
+
+  const kindOf = (w: string, from: Word['from'], shelf: boolean, dashed: boolean): Kind => {
+    if (shelf && families.has(w)) return 'form';
+    if (from === 'title' && used.has(w)) return 'food';
+    if (ORGANIC.has(w) || /^(laktose|lactose)frei(e[rsnm]?)?$/.test(w)) return 'version';
+    // "Suppen- und Speisezwiebeln": a known beginning that shares the head
+    if (dashed && (prefixes.has(w) || PRAISE.has(w))) return 'form';
+    // "Delikatess Hähnchenbrust" is the cooked and sliced one
+    if (w === 'delikatess' && raw) return 'unknown';
+    if (also.has(w) || needs.some((n) => w.startsWith(n) && /^(e[rsnm]?)?$/.test(w.slice(n.length))))
+      return 'harmless';
+    if (ORIGIN.has(w)) return 'origin';
+    if (PRAISE.has(w)) return 'quality';
+    if (HARMLESS.has(w)) return 'harmless';
+    return from === 'packText' && PACKING.has(w) ? 'form' : 'unknown';
+  };
+
+  const textWords = (rawText: string, from: 'title' | 'packText'): Word[] => {
+    let text = normal(rawText);
+    // "Lamm-Hackfleisch" is one word, as it is for the food; not "500-g-Beutel" or "Bio-Apfel"
+    if (from === 'title') text = text.replace(NOT_JOINED, '');
+    const words_: Word[] = [];
+    const brand = from === 'title' ? brands.find((b) => text.startsWith(`${b} `)) : undefined;
+    if (brand) {
+      text = text.slice(brand.length);
+      words_.push(...words(brand).map((w): Word => ({ text: w, kind: 'brand', from: 'brand' })));
+    }
+    // where the closed patterns and the listed phrases stand
+    const spans: [number, number, Kind][] = [];
+    for (const [re, kind] of [
+      [SIZE_TEXT, 'number'],
+      [FAT_TEXT, 'version'],
+      [/(?<![\p{L}])g\.\s?g\.\s?a\.?|(?<![\p{L}])g\.\s?u\.(\s?a\.)?/gu, 'quality'],
+      // "auch laktosefrei": the ordinary one, which is also sold without
+      [/(?<![\p{L}])auch (laktose|lactose)frei(e[rsnm]?)?(?![\p{L}])/gu, 'form'],
+      ...phrases.map((p) => [new RegExp(`(?<![\\p{L}])${p}(?![\\p{L}])`, 'gu'), 'form'] as const),
+    ] as [RegExp, Kind][]) {
+      for (const m of text.matchAll(re)) spans.push([m.index, m.index + m[0].length, kind]);
+    }
+    for (const m of text.matchAll(/[\p{L}_]+/gu)) {
+      const w = m[0];
+      const before = text.slice(0, m.index);
+      const after = text.slice(m.index + w.length);
+      const shelf =
+        from === 'title' &&
+        ((/^\s*\)/.test(after) && /\(\s*$/.test(before)) || (/^\s*:/.test(after) && !before.trim()));
+      const span = spans.find(([a, b]) => m.index >= a && m.index < b)?.[2];
+      words_.push({ text: w, kind: span ?? kindOf(w, from, shelf, /^-(\s|$)/.test(after)), from });
+    }
+    return words_;
+  };
+
+  // a brand is passed over as a whole or not at all
+  const field = normal(o.brand ?? '');
+  const kind: Kind = brands.includes(field) ? 'brand' : 'unknown';
+  return [
+    ...words(field).map((text): Word => ({ text, kind, from: 'brand' })),
+    ...textWords(o.title, 'title'),
+    ...textWords(o.packText ?? '', 'packText'),
+  ];
+}
+
+// ---------------------------------------------------------------- rule 7: may it be certain?
+
+/** The animals a food is made of; no other food is made of any. */
+function animalsOf(id: Id): Species[] {
+  if (id === 'mixed-mince') return ['beef', 'pork'];
+  if (/^(bacon|ham-cooked|salami|wiener-sausage|bratwurst|kassler)$/.test(id)) return ['pork'];
+  if (id === 'egg') return ['chicken'];
+  return (['beef', 'pork', 'lamb', 'chicken', 'turkey'] as const).filter((a) => id.startsWith(a));
+}
+
+/** What a hint may say of a food and agree with it. A hint that is not here agrees with none. */
+const HINT_FITS: Readonly<Record<string, RegExp>> = {
+  // cut
+  shoulder: /shoulder|kassler/,
+  leg: /thigh|leg-roast|shank/,
+  neck: /neck|kassler/,
+  loin: /loin|kassler/,
+  fillet: /breast|tenderloin|fillet|saithe|trout/,
+  breast: /breast/,
+  boneless: /beef|pork|lamb|chicken|turkey|mince|kassler|salmon|saithe/,
+  // state and form
+  raw: /beef|pork|lamb|chicken|turkey|mince|salmon|trout|egg/,
+  ownJuice: /-can$|tomatoes/,
+  sliced: /salami|ham|sliced|bacon|smoked-salmon|gouda|emmental|cheese|bread/,
+  grated: /gouda|emmental|parmesan|cheese|mozzarella/,
+  peeled: /tomatoes|prawns/,
+  smoked: /^(bacon|kassler|smoked-salmon|wiener-sausage|ham-cooked|chicken-breast-sliced)$/,
+  cured: /^(bacon|kassler|smoked-salmon|wiener-sausage|ham-cooked|chicken-breast-sliced)$/,
+  cooked:
+    /^(bratwurst|wiener-sausage|ham-cooked|chicken-breast-sliced|sauerkraut)$|^(chickpeas|sweetcorn)-can$/,
+  seasoned: /^(bratwurst|chicken-breast-sliced|gherkins|red-cabbage-jar|sauerkraut)$/,
+  marinated: /^gherkins$/,
+  sugared: /^(gherkins|jam)$/,
+  // potatoes and pasta
+  waxy: /potato-waxy/,
+  mainlyWaxy: /potato/,
+  floury: /potato-floury/,
+  spaghetti: /spaghetti/,
+  penne: /short-pasta/,
+  fusilli: /short-pasta/,
+  farfalle: /short-pasta/,
+  macaroni: /short-pasta/,
+  tagliatelle: /egg-noodles/,
+  soupPasta: /egg-noodles/,
 };
 
-function treated(ids: Id[], facts: Facts): boolean {
-  return (Object.entries(STATES) as [State, RegExp][]).some(
-    ([state, re]) =>
-      (re.test(facts.full) || facts.hints.has(state)) && ids.some((id) => !EXPECTS[id]?.includes(state)),
-  );
-}
-
+/** Grams up to which a pack is a small one. */
+const SMALL_PACK = 200;
 /** Also sold cooked and sliced, in small packs. */
 const SLICED_TOO = new Set(['chicken-breast', 'turkey-breast', 'pork-loin', 'pork-leg-roast', 'kassler']);
-
-function mayBeReadyToEat(ids: Id[], facts: Facts, ctx: MatchContext): boolean {
-  // "Delikatess Hähnchenbrust" is the cooked and sliced one
-  const raw = ids.some((id) => ctx.ingredients.get(id)?.rawAnimal);
-  if (raw && (facts.hints.has('sliced') || /delikatess/.test(facts.full))) return true;
-  const { pack } = facts.o;
-  return (
-    !!pack && !pack.loose && pack.unit === 'g' && pack.amount <= 200 && ids.some((id) => SLICED_TOO.has(id))
-  );
-}
-
 /** A dish and a food by the same name: rice pudding in cups is not rice. */
 const DISH_TOO = new Set(['milchreis']);
+
+type Offered = { text: string; pack: ProductText['pack'] };
+const said = (words: RegExp) => (o: Offered) => words.test(o.text);
+const counted = (o: Offered) => !!o.pack && (o.pack.loose || o.pack.unit === 'piece');
+const herb = (o: Offered) => counted(o) || /bund|topf|frisch/u.test(o.text);
+
+/**
+ * Names of a food that also name another thing a supermarket sells. Such a name
+ * is certain only where this holds; else the offer is asked about.
+ */
+const ALSO_ANOTHER: Readonly<Record<string, (o: Offered) => boolean>> = {
+  // pastry
+  hörnchen: said(/nudel|teigware|pasta/u),
+  // a roast of nuts
+  nussbraten: said(/schwein/u),
+  // Wiener Boden, Wiener Schnitzel
+  wiener: said(/würstchen/u),
+  // the spice
+  paprika: (o) =>
+    counted(o) ||
+    (!!o.pack && o.pack.unit === 'g' && o.pack.amount >= 250) ||
+    /(?<![\p{L}])(rot|rote|gelb|gelbe|grün|grüne|bunt|bunte|mix)(?![\p{L}])/u.test(o.text),
+  // pickles in a jar
+  gurke: counted,
+  gurken: counted,
+  // a dish
+  chili: (o) => counted(o) || /schote|rot|grün/u.test(o.text),
+  chilis: (o) => counted(o) || /schote|rot|grün/u.test(o.text),
+  // dry maize
+  mais: said(PRESERVED),
+  // grilled, or any part of a chicken
+  hähnchen: (o) => o.pack?.unit === 'piece' || /ganz/u.test(o.text),
+  // the fresh root
+  kurkuma: (o) => /gemahlen/u.test(o.text) || (!!o.pack && o.pack.unit === 'g' && o.pack.amount <= 100),
+  // dried in a jar, or the seed
+  koriander: herb,
+  dill: herb,
+  petersilie: herb,
+  basilikum: herb,
+  minze: herb,
+  pfefferminze: herb,
+  schnittlauch: herb,
+};
+
+/** A choice or a ratio that no word shows: "Rind/Schwein", "50:50". */
+const CHOICE_SIGN = /[&+/]|\d\s*:\s*\d|\p{Extended_Pictographic}/u;
+
+/**
+ * The one place that lets a match by rule be certain: one food, every word of
+ * the brand, the title and the pack text known, and the hints agreeing.
+ */
+function judge(found: Found, o: ProductText, ctx: MatchContext): Found {
+  if (found.status !== 'certain') return found;
+  const { ids } = found;
+  const words_ = classify(o, found, ctx);
+  const title = words_.filter((w) => w.from === 'title');
+  const full = normal(`${o.title} ${o.packText ?? ''}`);
+  const hints = new Set<string>([...(o.hints ?? []), ...findHints([o.title, o.packText ?? ''])]);
+
+  // what cannot be cooked with is not asked about
+  if (NEVER_FOOD.test(full) || hints.has('breaded')) return none(ids, 'state');
+  if (hints.has('assorted')) return ask('assorted', ids);
+
+  // every hint must be one that these foods may carry
+  const named = new Set<string>(
+    words_.filter((w) => w.from !== 'brand').flatMap((w) => speciesOf(w.text) ?? []),
+  );
+  const agrees = (hint: string) => {
+    // frozen meat and fish are another purchase than the fresh food we have
+    if (hint === 'frozen')
+      return (
+        lexicon.some((e) => ids.includes(e.id) && e.state === 'frozen') ||
+        !ids.some((id) => ctx.ingredients.get(id)?.rawAnimal)
+      );
+    if (hint in SPECIES)
+      return ids.some((id) => animalsOf(id).includes(hint as Species)) && (!named.size || named.has(hint));
+    return ids.some((id) => HINT_FITS[hint]?.test(id));
+  };
+  if (![...hints].every(agrees)) return ask('state', ids);
+  const { pack } = o;
+  if (
+    pack &&
+    !pack.loose &&
+    pack.unit === 'g' &&
+    pack.amount <= SMALL_PACK &&
+    ids.some((id) => SLICED_TOO.has(id))
+  )
+    return ask('state', ids);
+  if (o.source !== 'manual' && title.some((w) => DISH_TOO.has(w.text))) return ask('state', ids);
+
+  const offered: Offered = { text: full, pack: o.pack };
+  const open = title.some(
+    (w) =>
+      w.kind === 'food' &&
+      ALSO_ANOTHER[w.text]?.(offered) === false &&
+      (w.text !== 'hähnchen' || ids.includes('chicken-whole')),
+  );
+  if (o.source !== 'manual' && open) return ask('shared', ids);
+
+  const unknown = words_.filter((w) => w.kind === 'unknown');
+  if (unknown.length) {
+    const behind = words(cut(normal(o.title))[1]);
+    return ask(unknown.some((w) => behind.includes(w.text)) ? 'complement' : 'neighbour', ids);
+  }
+  if (CHOICE_SIGN.test(full.replace(FAT_TEXT, ' '))) return ask('mixed', ids);
+
+  const meat = ids.some((id) => ctx.ingredients.get(id)?.aisle === 'meat');
+  const versions = words_.filter((w) => w.kind === 'version');
+  // on meat a share that is not called fat is a share of an animal: "50 % Lamm"
+  if (meat && full.replace(FAT_SAID, ' ').includes('%')) return ask('mixed', ids);
+  // "laktosefrei - Vollmilch" offers a second one beside the first
+  const foods = words_.filter((w) => w.kind === 'food').map((w) => w.text);
+  if (versions.some((w) => /frei/.test(w.text)) && new Set(foods).size < foods.length)
+    return ask('mixed', ids);
+
+  // "Mischhackfleisch Lamm": the word of a mixture names only the mixed mince
+  const mixture = words_.some((w) => w.kind === 'food' && /^(misch|gemischt|halb)/.test(w.text));
+  if (meat && mixture && ids.join() !== 'mixed-mince') return ask('mixed', ['mixed-mince', ...ids]);
+  // "Rinderhackfleisch, Rind und Schwein" does not say which of the two it is
+  const oneOfTwo = words_.some((w) => w.kind === 'food' && cutOf(w.text) && speciesOf(w.text));
+  const both = /(?<![\p{L}])(rinder|rinds?|schweine?)-\s*(und|&)\s/u.test(normal(o.title));
+  if (ids.join() === 'mixed-mince' && oneOfTwo && !both) return ask('mixed', ['beef-mince', ...ids]);
+
+  // versions: one of a kind, and none offered beside something else
+  const fats = new Set([...full.matchAll(FAT_TEXT)].map((m) => parseFloat(m[0].replace(',', '.'))));
+  const free = (from: Word['from']) => versions.some((w) => w.from === from && /frei/.test(w.text));
+  const listed = /[,;]/.test(normal(o.title).replace(FAT_TEXT, ' '));
+  if (fats.size > 1 || (listed && free('title'))) return ask('mixed', ids);
+  // the title decides which product it is
+  if (free('packText') && !free('title')) return ask('state', ids);
+
+  if (o.pack?.unit === 'ml') {
+    const sold = entriesOf(ids).some((e) => e.sold.includes('ml'));
+    if (!sold) return none(ids, 'state');
+  }
+  if (title.some((w) => ASK_FIRST.has(foldWord(w.text)))) return ask('shared', ids);
+  return found;
+}
 
 // ---------------------------------------------------------------- suggestions
 
@@ -632,22 +814,33 @@ function suggestions(found: Id[], text: string, ctx: MatchContext): Id[] {
 
 export const decisionKey = (chain: string, key: string): string => `${chain}\n${key}`;
 
-/** What must be the same for a remembered answer to hold: all but the size, "XXL" and the origin. */
-export function titleKey(o: ProductText): string {
-  const cleaned = clean(o.title, o.brand, []);
-  const dairy = /milch|jogh?urt|quark/.test(cleaned.whole);
-  const value = fatOf(o);
-  let fat = value === undefined ? '' : String(value);
-  if (value === undefined && dairy) fat = `fat:?${o.pack ? ` ${o.pack.amount}${o.pack.unit}` : ''}`;
-  const title = cleaned.whole
-    .replace(/[\p{L}]+/gu, (word) => (ORIGIN.has(word) ? '' : word))
+/** A text as it is judged, without the numbers of size and price. */
+const judged = (text: string) =>
+  normal(text)
+    .replace(/\|/g, ' ')
+    .replace(SIZE_TEXT, ' ')
+    .replace(/(?<![\p{L}])(xxl|xl)(?![\p{L}])/gu, ' ')
+    .replace(/\d+(?:[.,]\d+)?\s*(?:€|euro)/g, ' ')
+    .replace(/=\s*\d+(?:[.,]\d+)?/g, ' ')
+    .replace(/\(\s*\)/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+
+/**
+ * What must be the same for a remembered answer to hold: everything that was
+ * judged, that is brand, title, pack text and the reader's hints and fat.
+ */
+export function titleKey(o: ProductText): string {
   return [
-    o.brand ? normal(o.brand) : '',
-    title,
-    fat,
-    cleaned.organic ? 'bio' : '',
+    judged(o.brand ?? ''),
+    judged(o.title),
+    judged(o.packText ?? ''),
+    // `observe.ts` reads the organic mark here
+    clean(o.title, o.brand, []).organic ? 'bio' : '',
+    o.fatPercent ?? '',
+    // A cup and a tub may be two foods (a fruit yoghurt, sliced turkey), so a small
+    // pack has answers of its own. Other sizes of the same words are the same food.
+    o.pack && !o.pack.loose && o.pack.unit === 'g' && o.pack.amount <= SMALL_PACK ? 'small' : '',
     ...[...(o.hints ?? [])].sort(),
   ].join('|');
 }
@@ -687,13 +880,12 @@ function read(o: ProductText, ctx: MatchContext, cleaned: Cleaned): Found {
   const facts: Facts = { full, hints, state, o };
 
   for (const [re, token] of builtIn.phrases) text = text.replace(re, token);
-  const everything = text;
-  // "Nudeln: Spaghetti, Penne": what stands before the colon is the shelf. It is
-  // read again by `leftOver`, which lets only a name of the foods pass.
+  // "Nudeln: Spaghetti, Penne": what stands before the colon is the shelf; `judge`
+  // reads it again and lets only the kind of the foods pass
   const colon = text.indexOf(':');
   if (colon >= 0 && words(text.slice(colon)).some((w) => lookUp(w, builtIn)))
     text = text.slice(colon + 1).trim();
-  const [before, after] = cut(text);
+  const [before] = cut(text);
   const all = words(text);
   const parts = before
     .split(SPLIT)
@@ -721,32 +913,6 @@ function read(o: ProductText, ctx: MatchContext, cleaned: Cleaned): Found {
       found = ask('mixed', found.ids);
   }
 
-  if (found.status !== 'certain') return found;
-  if (NEVER_FOOD.test(full) || hints.has('breaded')) return none(found.ids, 'state');
-  if (hints.has('assorted') || /versch[a-z.]* sorten|sortiert/.test(full)) return ask('assorted', found.ids);
-  if (treated(found.ids, facts)) return ask('state', found.ids);
-  // "gemischt" is never said of one animal's mince
-  if (/gemischt/.test(full) && found.ids.some((id) => id === 'beef-mince' || id === 'lamb-mince'))
-    return ask('mixed', ['mixed-mince', ...found.ids]);
-  if (twoAnimals(full, found.ids)) return ask('mixed', found.ids);
-  // frozen meat and fish are another purchase than the fresh food we have
-  if (facts.state === 'frozen' && found.ids.some((id) => ctx.ingredients.get(id)?.rawAnimal)) {
-    const ours = lexicon.some((e) => found.ids.includes(e.id) && e.state === 'frozen');
-    if (!ours) return ask('state', found.ids);
-  }
-  if (o.pack?.unit === 'ml') {
-    const sold = lexicon.filter((e) => found.ids.includes(e.id)).some((e) => e.sold.includes('ml'));
-    if (!sold) return none(found.ids, 'state');
-  }
-  if ([cleaned.text, ...words(before)].some((w) => ASK_FIRST.has(foldWord(w))))
-    return ask('shared', found.ids);
-  if (o.source !== 'manual' && words(before).some((w) => DISH_TOO.has(w))) return ask('state', found.ids);
-  if (mayBeReadyToEat(found.ids, facts, ctx)) return ask('state', found.ids);
-  const left = leftOver(everything, o.packText ?? '', found, ctx);
-  if (left.length) {
-    const behind = words(after).some((w) => left.includes(w));
-    return ask(behind ? 'complement' : 'neighbour', found.ids);
-  }
   return found;
 }
 
@@ -761,7 +927,7 @@ function priced(o: ProductText, ctx: MatchContext, ids: Id[], level: number | nu
 }
 
 export function matchOffer(o: ProductText, ctx: MatchContext): MatchResult {
-  const cleaned = clean(o.title, o.brand, ctx.brands);
+  const cleaned = clean(o.title, o.brand, brandNames(ctx));
   const result = (found: Found, suggest = found.suggest): MatchResult => ({
     status: found.status,
     ingredientIds: found.ids,
@@ -797,18 +963,13 @@ export function matchOffer(o: ProductText, ctx: MatchContext): MatchResult {
     if (ids) {
       const shared = ctx.shared.get(typed) ?? (ids.length > 1 || ASK_FIRST.has(typed) ? ids : null);
       if (shared) return result(version(ask('shared', shared)));
-      const named = version(certain(ids, words(cleaned.text)));
-      if (leftOver(cleaned.text, o.packText ?? '', named, ctx).length || (o.brand && brandTells(o.brand)))
-        return result(ask('state', named.ids));
+      const named = version(judge(certain(ids, words(cleaned.text)), o, ctx));
+      if (named.status !== 'certain') return result(named);
       return result(priced(o, ctx, named.ids, null) ? named : ask('price', named.ids));
     }
   }
 
-  let found = version(read(o, ctx, cleaned));
-  // `clean` leaves out a brand at the start, and a reader splits one off
-  const title = normal(o.title);
-  const left = [o.brand ?? '', ...[...ctx.brands].filter((b) => title.startsWith(`${normal(b)} `))];
-  if (found.status === 'certain' && left.some(brandTells)) found = ask('neighbour', found.ids);
+  let found = version(judge(read(o, ctx, cleaned), o, ctx));
   // what cannot be cooked with is not worth a question, nor is a half-fitting
   // word ("Knallerbsen") on an offer that states no size at all
   const unweighed =
