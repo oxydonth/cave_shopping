@@ -44,8 +44,8 @@ const weekWith = (recipeId: Id, day: number): WeekPlan => {
     guests: [],
   };
 };
-const priced = (plan: WeekPlan, more: Partial<OptimiseInput> = {}) =>
-  priceWeek(openWorld({ ...base, ...more }), plan, [0], new Set());
+const priced = (plan: WeekPlan, more: Partial<OptimiseInput> = {}, kept: Id[] = []) =>
+  priceWeek(openWorld({ ...base, ...more }), plan, [0], new Set(kept));
 const errors = (problems: ReturnType<typeof priced>['problems']) =>
   problems.filter((problem) => problem.severity === 'error').map((problem) => problem.code);
 
@@ -81,6 +81,111 @@ describe('meat that does not last until its day', () => {
     expect(errors(found.problems)).toEqual([]);
     expect(bought(found)!.neededGrams).toBeGreaterThan(0);
     expect(found).toMatchObject({ later: [], freezerUsed: 0 });
+  });
+});
+
+describe('a dish that lacks something', () => {
+  const isPlain = (id: Id) => !base.ingredients.get(id)!.stockUp;
+  /** What is eaten raw in it does not last six days and is no garnish that could wait for the day. */
+  const fresh = [...base.recipes.values()].flatMap(({ id, items }) => {
+    const found = items.find(({ ingredientId, raw, plate }) => {
+      const { keepsDays, rawAnimal } = base.ingredients.get(ingredientId)!;
+      return raw && !plate && !rawAnimal && keepsDays.closed < 6;
+    });
+    return found && items.every((row) => isPlain(row.ingredientId)) ? [{ id, food: found.ingredientId }] : [];
+  })[0]!;
+
+  it('is not possible if it was only chosen here, and bought on the day if it was there before', () => {
+    const plan = weekWith(fresh.id, 5);
+    const chosen = priced(plan);
+    expect(chosen.problems).toContainEqual(
+      expect.objectContaining({ code: 'notFresh', severity: 'error', ingredientId: fresh.food }),
+    );
+    expect(chosen.later).toEqual([]);
+    const kept = priced(plan, {}, ['pot']);
+    expect(errors(kept.problems)).toEqual([]);
+    expect(kept.later).toMatchObject([{ ingredientId: fresh.food, firstUse: addDays(base.weekStart, 5) }]);
+  });
+
+  it('before the trip is an error if it was only chosen here, or if that is raw meat', () => {
+    const more = { tripDay: addDays(base.weekStart, 2) };
+    const plan = weekWith(dinnerWith('beef-mince').id, 0);
+    const closed = (kept: Id[]) =>
+      priced(plan, more, kept)
+        .problems.filter((problem) => problem.code === 'shopsClosed')
+        .map(({ ingredientId, severity }) => [ingredientId, severity] as const);
+    const chosen = closed([]);
+    expect(chosen.length).toBeGreaterThan(2);
+    expect(chosen.every(([, severity]) => severity === 'error')).toBe(true);
+    const kept = closed(['pot']);
+    expect(kept.map(([id]) => id)).toEqual(chosen.map(([id]) => id));
+    for (const [id, severity] of kept)
+      expect(severity, id).toBe(base.ingredients.get(id!)!.rawAnimal ? 'error' : 'warning');
+    expect(new Set(kept.map(([, severity]) => severity)).size).toBe(2);
+  });
+});
+
+describe('what the week before left for this trip', () => {
+  it('is bought also if no dish here uses it, and on top of what one uses', () => {
+    const plan = weekWith(dinnerWith('beef-mince').id, 0);
+    const alone = priced(plan);
+    const grams = (one: ReturnType<typeof priced>, id: Id) =>
+      one.lines.find((line) => line.ingredientId === id)?.neededGrams ?? 0;
+    const other = [...base.ingredients.values()].find(
+      (food) => food.aisle === 'grains' && !food.stockUp && grams(alone, food.id) === 0,
+    )!.id;
+    const carried = [other, 'beef-mince'].map((ingredientId) => ({
+      ingredientId,
+      grams: 730,
+      firstUse: base.weekStart,
+    }));
+    const found = priced(plan, { carried });
+    expect(errors(found.problems)).toEqual([]);
+    expect(grams(found, other)).toBe(730);
+    expect(grams(found, 'beef-mince')).toBeCloseTo(grams(alone, 'beef-mince') + 730, 6);
+  });
+});
+
+describe('the freezer', () => {
+  it('does not promise the same room to food from home and to what is bought', () => {
+    // Mince from home has to be frozen before the trip, chicken after it: each fits, but not both.
+    const trip = addDays(base.weekStart, 2);
+    const grams = { home: 0, bought: 0 };
+    const [mince, chicken] = ['beef-mince', 'chicken-breast'].map((id) => dinnerWith(id).id) as [Id, Id];
+    const [first, second] = [weekWith(mince, 4), weekWith(chicken, 5)];
+    const plan: WeekPlan = {
+      ...first,
+      batches: [...first.batches, { ...second.batches[0]!, id: 'second' }],
+      meals: [...first.meals, ...second.meals.map((one) => ({ ...one, batchId: 'second' }))],
+    };
+    const stock: OptimiseInput['stock'] = [
+      {
+        id: 'home',
+        ingredientId: 'beef-mince',
+        grams: 2500,
+        opened: false,
+        useBy: addDays(base.today, 1),
+        place: 'fridge',
+        level: 'exact',
+      },
+    ];
+    const at = (freezerGrams: number) => priced(plan, { stock, tripDay: trip, freezerGrams });
+    const roomy = at(20_000);
+    expect(errors(roomy.problems)).toEqual([]);
+    grams.home = at(20_000).uses.reduce((sum, one) => sum + one.grams, 0);
+    grams.bought = roomy.lines.find((line) => line.ingredientId === 'chicken-breast')!.neededGrams;
+    expect(grams.home).toBeGreaterThan(0);
+    expect(roomy.freezerUsed).toBeGreaterThan(grams.bought);
+    const tight = at(Math.ceil(roomy.freezerUsed) - 50);
+    // It names the food and the dish, so that the search can look for weeks without it.
+    expect(tight.problems).toContainEqual(
+      expect.objectContaining({
+        code: 'freezerFull',
+        severity: 'error',
+        ingredientId: 'chicken-breast',
+        recipeId: chicken,
+      }),
+    );
   });
 });
 

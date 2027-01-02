@@ -96,6 +96,17 @@ describe('the same input', () => {
     }
   });
 
+  it('gives each dish an id that no other week has, always the same one', () => {
+    const given = input(6005, { shops: 1 });
+    const idsOf = (one: OptimiseInput): Id[] => run(one).best!.plan.batches.map((batch) => batch.id);
+    const ids = idsOf(given);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(idsOf(given)).toEqual(ids);
+    const others = idsOf({ ...given, id: `${given.id}-next` });
+    expect(others.length).toBeGreaterThan(5);
+    expect(others.filter((id) => ids.includes(id))).toEqual([]);
+  });
+
   it('comes through `optimise` with its progress', () => {
     const seen: number[] = [];
     const found = optimise(input(6004), (done) => seen.push(done));
@@ -259,6 +270,18 @@ describe('a second shop', () => {
     expect(errorCents).toBe(0);
     expect(run({ ...given, thresholdCents: savingCents + 1 }).pair).toBeNull();
     expect(run({ ...given, onlyChain: 'shop-a' }).pair).toBeNull();
+  });
+
+  it('is not even looked for where the offers of one are not all known, as it could not be recommended', () => {
+    const given = split(6031, 0.45);
+    const all = compare(given, SMALL);
+    const [, second] = all.result.ranked;
+    const coverage = given.coverage.map((row) =>
+      second!.chains.includes(row.chain) ? { ...row, status: 'partial' as const } : row,
+    );
+    const less = compare({ ...given, coverage }, SMALL);
+    expect(less.result).toMatchObject({ best: { chains: all.result.best!.chains }, pair: null });
+    expect(less.evaluations).toBeLessThan(all.evaluations - TIERS.small.bestPair);
   });
 
   it('keeps all four rules on random shops', { timeout: 300_000 }, () => {
@@ -562,6 +585,36 @@ describe('speciality items', () => {
     expect(agreed.ranked.map((one) => [one.chains, one.foodCostCents])).toEqual(
       atHome.ranked.map((one) => [one.chains, one.foodCostCents]),
     );
+  });
+});
+
+describe('the week that is found', () => {
+  it('was compared with others in which two of its dishes change places', () => {
+    /** Its dishes, and when each is cooked. */
+    const dishesOf = (plan: WeekPlan) => plan.batches.map((batch) => `${batch.recipeId} ${batch.cookDate}`);
+    const counts = [6075, 6076, 6077].map((seed) => {
+      const tried = new Map<string, WeekPlan>();
+      const judgeOf: Hooks['judgeOf'] = (world) => {
+        const judge = createJudge(world);
+        return {
+          ...judge,
+          judge: (...args) => {
+            const found = judge.judge(...args);
+            if (args[2].length > 0) tried.set(dishesOf(found.plan).sort().join(), found.plan);
+            return found;
+          },
+        };
+      };
+      const best = run(input(seed, { shops: 1, home: 0 }), { ...SMALL, judgeOf }).best!.plan;
+      const own = new Set(dishesOf(best));
+      const names = (plan: WeekPlan) => plan.batches.map((batch) => batch.recipeId).sort();
+      return [...tried.values()].filter((plan) => {
+        const moved = dishesOf(plan).filter((dish) => !own.has(dish)).length;
+        return moved === 2 && names(plan).join() === names(best).join();
+      }).length;
+    });
+    // The search alone remembers four of them.
+    expect(counts.reduce((sum, one) => sum + one, 0)).toBeGreaterThan(8);
   });
 });
 
