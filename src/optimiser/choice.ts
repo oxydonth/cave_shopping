@@ -8,7 +8,7 @@ import type {
   ShopComparison,
   ShopOption,
 } from '../domain/types.ts';
-import { ABOUT_THE_SAME, SAME_SHARE, WORTH_SAYING } from './limits.ts';
+import { ABOUT_THE_SAME, MOST_GUESSED, SAME_SHARE, WORTH_SAYING } from './limits.ts';
 import { bestFor, unitsOf } from './packs.ts';
 import type { World } from './world.ts';
 
@@ -62,6 +62,10 @@ function dearerAt({ quotesOf, foodOf, isEstimated }: World, option: ShopOption, 
  */
 export const guessedLead = (world: World, option: ShopOption, other: ShopOption): number =>
   Math.max(0, dearerAt(world, option, other) - dearerAt(world, other, option));
+
+/** The same without what rests on guesses of the other shop, where those are the dearer ones. */
+export const ownGuessedLead = (world: World, option: ShopOption, other: ShopOption): number =>
+  Math.max(0, dearerAt(world, option, other) - Math.max(0, dearerAt(world, other, option)));
 
 /** What of the lead of the first option over the second one rests on guesses. */
 type GuessOf = (option: ShopOption, other: ShopOption) => number;
@@ -119,28 +123,44 @@ export function compareFood(
   return { chain: other.chains[0]!, kind: kindOf(), foodCents };
 }
 
+/** Whether a shop is surely cheaper: in the score, or with a better one also in the money for food alone. */
+const isOut = (option: ShopOption, other: ShopOption, rules: Rules, guessOf: GuessOf): boolean =>
+  isSurelyBetter(other, option, rules, guessOf) ||
+  (other.scoreCents < option.scoreCents && compareFood(option, other, rules, guessOf).kind === 'cheaper');
+
 /**
- * The rule: of the shops that are not surely dearer than any other, those whose prices are known about as well
- * as the best known one's come into question, and of these the usual shop wins, else the one with the lowest
- * score.
+ * The rule: a shop is out if any other is surely cheaper; of the rest the usual shop wins, unless most of its
+ * prices are guessed and another shop has a real lead; else the one with the lowest score among those whose
+ * prices are known about as well as the best known one's.
+ *
+ * Here is the line: while at most half of its till is guessed, the usual shop has the benefit of every doubt.
+ * Beyond that its own guesses, if they are dearer than what the other shop asks, excuse no more than the error
+ * of the single prices once again. So offers that are worth more than the error beat it in any case.
  */
 export function chooseShop(
   options: readonly ShopOption[],
   rules: Pick<OptimiseInput, 'priceMargin' | 'usualChain'>,
   guessOf: GuessOf = noGuess,
+  ownGuessOf: GuessOf = guessOf,
 ): { option: ShopOption; choice: OptimiseResult['choice'] } | null {
   const ranked = [...options].sort(byScore);
   const lowest = ranked[0];
   if (!lowest) return null;
   // Than any other, not only than the lowest: that one may be a guess that cannot even beat the dearest.
-  const open = ranked.filter(
-    (option) => !ranked.some((other) => isSurelyBetter(other, option, rules, guessOf)),
-  );
+  const open = ranked.filter((option) => !ranked.some((other) => isOut(option, other, rules, guessOf)));
   const least = Math.min(...open.map(shareOf));
-  const known = open.filter((option) => shareOf(option) <= least + SAME_SHARE);
-  const option = known.find(({ chains }) => chains[0] === rules.usualChain) ?? known[0]!;
-  const choice = option === lowest ? 'price' : known[0] === lowest ? 'usual' : 'betterKnown';
-  return { option, choice };
+  const known = open.find((option) => shareOf(option) <= least + SAME_SHARE)!;
+  const usual = open.find(({ chains }) => chains[0] === rules.usualChain);
+  const hasRealLead = (other: ShopOption, option: ShopOption): boolean => {
+    const { guessedCents, errorCents } = doubtOf(other, option, rules, guessOf);
+    const own = Math.round(ownGuessOf(other, option));
+    return option.scoreCents - other.scoreCents > errorCents + Math.min(guessedCents, own + errorCents);
+  };
+  const mayWin = (option: ShopOption): boolean =>
+    shareOf(option) <= MOST_GUESSED || !ranked.some((other) => hasRealLead(other, option));
+  if (usual && mayWin(usual))
+    return { option: usual, choice: usual === lowest && usual === known ? 'price' : 'usual' };
+  return { option: known, choice: known === lowest ? 'price' : 'betterKnown' };
 }
 
 /** Two shops, only if the saving is worth a second trip and does not rest on estimates. */

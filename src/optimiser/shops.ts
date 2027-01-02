@@ -14,7 +14,15 @@ import type {
 import { buildWeek } from '../logic/build.ts';
 import { SLOTS } from '../logic/limits.ts';
 import { mealKey } from '../logic/nutrition.ts';
-import { byScore, chooseShop, compareFood, guessedLead, isSurelyBetter, pairOf } from './choice.ts';
+import {
+  byScore,
+  chooseShop,
+  compareFood,
+  guessedLead,
+  isSurelyBetter,
+  ownGuessedLead,
+  pairOf,
+} from './choice.ts';
 import { costOf, createJudge, keptIn, type Judge, type Judged } from './exact.ts';
 import { createReasons, dishesOf } from './explain.ts';
 import { inOrder } from './in-order.ts';
@@ -398,7 +406,8 @@ export function compare(given: OptimiseInput, hooks: Hooks = {}): Compared {
     .filter((one) => !one.best)
     .map((one) => ({ chain: chains[one.shops[0]!]!, problems: one.problems }));
   const guessOf = (option: ShopOption, other: ShopOption): number => guessedLead(world, option, other);
-  const chosen = chooseShop(shops, input, guessOf);
+  const ownGuessOf = (option: ShopOption, other: ShopOption): number => ownGuessedLead(world, option, other);
+  const chosen = chooseShop(shops, input, guessOf, ownGuessOf);
   const needsTrip =
     !home || (chosen !== null && chosen.option.scoreCents <= home.scoreCents - input.thresholdCents);
   const best = needsTrip ? (chosen?.option ?? null) : home;

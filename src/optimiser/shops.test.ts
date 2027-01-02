@@ -397,12 +397,47 @@ describe('a shop of which little is known', () => {
         pair: null,
       });
       expect(b!.estimatedCents).toBe(b!.tillCents);
-      // Nor if it is the usual one.
-      expect(run({ ...without, usualChain: 'shop-b' }).best!.chains).toEqual(['shop-a']);
+      // The usual one wins where nobody can say which one is cheaper. Its missing prices do not help it
+      // against C, though: that one has a real lead, also if B may be as cheap.
+      const usual = { usualChain: 'shop-b' };
+      expect(run({ ...without, ...usual })).toMatchObject({ best: { chains: ['shop-b'] }, choice: 'usual' });
+      expect(run({ ...given, ...usual }).best!.chains, `seed ${seed}`).toEqual(['shop-c']);
     }
     // Otherwise this test would show nothing.
     expect(looksCheaper).toBeGreaterThan(runs(15) / 2);
   });
+
+  it(
+    'wins as the usual one until offers elsewhere are worth more than the error',
+    { timeout: 300_000 },
+    () => {
+      const count = { usual: 0, other: 0, withOffers: 0 };
+      for (let seed = 6551; seed < 6551 + runs(25); seed++) {
+        // Only A publishes its prices, so they are also the guess for B. The offers of both are known.
+        const { given } = withUnknown(seed, [1, 1], 'shop-b', 45);
+        const atUsual = { ...given, usualChain: 'shop-b' };
+        const { best, ranked, choice } = run(atUsual);
+        const [a, b] = ['shop-a', 'shop-b'].map((chain) =>
+          ranked.find((one) => one.chains[0] === chain)!,
+        ) as [ShopOption, ShopOption];
+        expect(b.estimatedCents / b.tillCents, `seed ${seed}`).toBeGreaterThan(0.5);
+        const error = Math.round(priceError(a, b, given.priceMargin));
+        const isAhead = b.scoreCents - a.scoreCents > error || b.foodCostCents - a.foodCostCents > error;
+        if (best === b) {
+          expect(b.scoreCents - a.scoreCents, `seed ${seed}`).toBeLessThanOrEqual(2 * error);
+          if (choice === 'usual') count.usual++;
+        } else {
+          expect(isAhead, `seed ${seed}`).toBe(true);
+          count.other++;
+        }
+        const quotes = given.quotes.filter((quote) => quote.basis !== 'offer' || quote.chain === 'shop-a');
+        if (run({ ...atUsual, quotes }).best!.chains[0] === 'shop-a') count.withOffers++;
+      }
+      expect(count.usual).toBeGreaterThan(0);
+      expect(count.other).toBeGreaterThan(0);
+      expect(count.withOffers).toBeGreaterThan(0.8 * runs(25));
+    },
+  );
 
   it('may win by its offers, which are known', () => {
     let wins = 0;
