@@ -21,7 +21,7 @@ const TIMES = String.raw`(?:(\d+)\s*[x×*]\s*)?`;
 const LEAD = String.raw`(?:(?:packg\.|ka\.|becher)\s*(?:=\s*)?|\d+(?:\s*-\s*\d+)?[\s-]*st\.?\s*=\s*)?`;
 const BOX =
   '(?:pet-)?(?:großpackg\\.?|großpackung|packg\\.?|packung|pack|fl\\.|flasche|dose|becher|glas|beutel|netz|' +
-  'schale|stück|tafel|riegel|tube|bund|fass|kanister|sack|roller|karton|tüte|box|eimer|kiste|rolle)';
+  'schale|stück|tafel|riegel|tube|bund|fass|kanister|sack|roller|karton|tüte|box|eimer|kiste|rolle|spender)';
 const BOXES = String.raw`(?:${BOX}(?:\s*/\s*-?${BOX})?)`;
 // The whole text has to be read. A word or number that is left over may change the
 // size ("4 Becher je 125 g", "6er-Pack à 0,33 l"), so then there is no answer.

@@ -117,6 +117,35 @@ describe('a category page of the range', () => {
     expect(tin.products[0]!.pack).toEqual({ amount: 400, unit: 'g', loose: false });
   });
 
+  it.each([
+    ['500-g-Packung', 1.99, 1.99],
+    ['150-g-Dose', 1.95, 15],
+    ['200-g-Packung', 3.99, 26.6],
+    // a size this file cannot read still names its weight
+    ['2 mal 250 g im Doppelpack', 1, 2],
+  ])('weighs nothing against the weight in "%s"', (salesUnit, price, basePriceValue) => {
+    const page = read(hit({ salesUnit, price, basePrice: [{ basePriceValue, basePriceScale: 'kg' }] }));
+    expect(page.products.map((p) => p.pack)).toEqual([null]);
+    expect(page.noPack).toBe(1);
+  });
+
+  it('counts where text and price per kilogram disagree', () => {
+    const basePrice = [{ basePriceValue: 2, basePriceScale: 'kg' }];
+    const page = read(hit({ price: 1, basePrice }), hit({ price: 1.5, basePrice }), hit({ basePrice: [] }));
+    expect(page).toMatchObject({ baseChecked: 2, baseAgreed: 1 });
+  });
+
+  it('reads the weight of a dispenser', () => {
+    const basePrice = [{ basePriceValue: 5, basePriceScale: 'kg' }];
+    const page = read(hit({ salesUnit: '340-g-Spender', price: 1.7, basePrice }));
+    expect(page.products[0]!.pack).toEqual({ amount: 340, unit: 'g', loose: false });
+  });
+
+  it('takes out of names the marks that turn the writing direction', () => {
+    const marked = hit({ name: 'Test\u202equark\u2066\u200f', brandName: '\u061cBeispiel\u200egut' });
+    expect(read(marked).products[0]).toMatchObject({ title: 'Testquark', brand: 'Beispielgut' });
+  });
+
   it('says it of a page without its data', () => {
     expect(() => readRange('<html></html>')).toThrow(ReadError);
   });

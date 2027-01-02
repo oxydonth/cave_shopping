@@ -28,6 +28,8 @@ export interface RangeResult {
   offerOnly: number; // an offer or a few days only, without the price that holds otherwise
   noPrice: number;
   noPack: number; // of the products
+  baseChecked: number; // the printed base price could be checked against the text's pack
+  baseAgreed: number;
   badItems: number; // also what the page counts and does not carry
 }
 
@@ -50,6 +52,8 @@ function read(html: string, find: (html: string, result: RangeResult) => unknown
     offerOnly: 0,
     noPrice: 0,
     noPack: 0,
+    baseChecked: 0,
+    baseAgreed: 0,
     badItems: 0,
   };
   const count = textBudget();
@@ -113,8 +117,14 @@ function read(html: string, find: (html: string, result: RangeResult) => unknown
     const hints = new Set(findHints([title, short ?? '', long ?? '', packText]));
     if (hit.isFreezing === true) hints.add('frozen');
     const fat = short === null || long === null ? undefined : readFat(title, [brand, short, long]);
-    // the shop's drained weight needs no proof; without a pack, its price per kg gives one
-    const pack = drained ? grams(drained) : ((drained === null ? null : size.pack) ?? weighed(shown, base));
+    if (!drained && size.compared) {
+      result.baseChecked++;
+      if (size.agreed) result.baseAgreed++;
+    }
+    // the shop's drained weight needs no proof; where the text gives no weight, the price per kg does
+    const pack = drained
+      ? grams(drained)
+      : ((drained === null ? null : size.pack) ?? (namesWeight(packText) ? null : weighed(shown, base)));
     if (!pack) result.noPack++;
     result.products.push({
       articleNo,
@@ -181,6 +191,13 @@ function isShortOrLabelled(current: Json): boolean {
 }
 
 const grams = (amount: number): Pack => ({ amount, unit: 'g', loose: false });
+
+// What the text says about the content is believed or nothing is. A volume of a jar or
+// tin is what it holds with the liquid, so there the price per kg may weigh.
+const WEIGHT = /\d[\s-]*(?:kg|g)(?![\p{L}])/iu;
+const VOLUME = /\d[\s-]*(?:ml|cl|l|liter)(?![\p{L}])/iu;
+const TIN = /(?:glas|dose)(?![\p{L}])/iu;
+const namesWeight = (text: string) => WEIGHT.test(text) || (VOLUME.test(text) && !TIN.test(text));
 
 /** What the price weighs, by the one price per kg beside it; of a tin that is what is drained. */
 function weighed(priceCents: number, base: Base | null): Pack | null {
